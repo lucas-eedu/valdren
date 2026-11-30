@@ -22,6 +22,7 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 | Skills | 5 por classe |
 | Combate | Alvo selecionado |
 | Classes planejadas | DK, Arqueiro, Mago, Healer, SK, Assassino, Mago das sombras |
+| Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |
 | Nome | Valdren |
 
 ## Portões antes de escrever código
@@ -30,7 +31,7 @@ Nenhum código de jogo começa antes destes três itens estarem fechados.
 
 ### 1. Escolher a stack
 
-Ler `docs/tecnico/2026-11-30-como-construir.md` e escolher o caminho. Recomendação: **caminho A** (TypeScript de ponta a ponta, cliente web com Phaser 3, servidor Node autoritativo, PostgreSQL, monorepo pnpm).
+Ler `docs/tecnico/2026-11-30-como-construir.md` e escolher o caminho. Com o cliente instalável, a recomendação é o **caminho A**: Godot 4 com C# no cliente, servidor .NET (C#) e biblioteca compartilhada entre os dois, PostgreSQL e launcher próprio em Tauri. Alternativa: **caminho B**, com o mesmo cliente Godot e o servidor em TypeScript.
 
 ### 2. Definir onde fica o kanban
 
@@ -68,14 +69,15 @@ Adaptações que o Valdren precisa decidir:
 Por ordem de impacto:
 
 1. **Modelo de monetização:** compra única, free-to-play com loja de cosméticos, assinatura ou premium opcional. Afeta economia, itens e infraestrutura.
-2. **Plataforma de lançamento:** navegador, Steam (cliente empacotado) ou os dois.
+2. **Distribuição:** só launcher próprio pelo site, ou também Steam (que passa a cuidar das atualizações de quem compra lá).
 3. **Mundo e história:** nome do continente, das três regiões e das cidades; fio da história das missões.
 4. **Números de balanceamento:** curva de experiência, atributos por classe e nível, dano das skills, quantidade de missões por região.
 5. **Arte:** pacotes com licença comercial no protótipo, ou artista desde o início; tamanho do tile (32×32 proposto).
 6. **Contas:** login próprio (e-mail e senha) ou via Steam/Google/Discord.
 7. **Meta de escala inicial:** quantos jogadores simultâneos por mundo (proposta: 50–100 na base).
 8. **Nomes finais das classes:** "DK" e "SK" são nomes de trabalho.
-9. **Registros:** domínios (`playvaldren.com`, `valdren.gg`) e busca de marca no INPI e no USPTO antes de lançar.
+9. **Assinatura de código:** conta Apple Developer (macOS) e certificado de assinatura no Windows, necessários antes do lançamento público.
+10. **Registros:** domínios (`playvaldren.com`, `valdren.gg`) e busca de marca no INPI e no USPTO antes de lançar.
 
 ## Ordem sugerida
 
