@@ -1,0 +1,83 @@
+# Valdren — design da base do jogo
+
+Data: 2026-11-30. Status: base aprovada em conversa; números de balanceamento ainda em aberto (ver `docs/proximos-passos.md`).
+
+## Intenção
+
+Valdren é um MMORPG original, 2D em pixel art com visão de cima, feito para ser lançado comercialmente. O desenvolvimento é também um hobby: o jogo vai sendo jogado com amigos enquanto amadurece, então ter algo jogável cedo importa mais do que ter tudo pronto.
+
+Referências de sensação e de sistemas: **MU Online, Lineage 2, Perfect World, Karos Online e Ravendawn**. Na prática é o "MMO asiático clássico" (classes bem definidas, sets, refino, PvP) com o visual e o mundo de um Ravendawn. Nada é copiado: nomes, arte, mapas, itens e textos são próprios. Mecânicas e gênero são livres; ativos e marcas dos jogos de referência não entram.
+
+## Escopo do jogo completo e da base
+
+| Faixa | Como evolui | Status |
+| --- | --- | --- |
+| Nível 1–30 | Missões (com um pouco de experiência de monstros) | **Base — primeiro alvo** |
+| Nível 30–50 | Fim das missões, evolução por grinding; PvP liberado no 30 | Depois da base |
+
+A base **não tem crafting** nem sistemas diferenciados ainda. Ela existe para provar que o jogo é divertido do nível 1 ao 30.
+
+**Primeiro entregável dentro da base:** só a região dos níveis 1–10, completa e jogável com os amigos. Ela valida movimento, combate, missões, equipamento, skills e o lado multijogador antes de produzir conteúdo das outras regiões.
+
+## Mundo
+
+- Um mapa do mundo (visão geral) e regiões jogáveis em tiles.
+- Três regiões na base: **níveis 1–10**, **10–20** e **20–30**.
+- Cada região tem uma cidade ou ponto seguro (renascimento, NPCs de missão).
+
+## Classes
+
+Planejadas para o jogo:
+
+| Classe | Papel | Referência | Arma |
+| --- | --- | --- | --- |
+| **DK (Dark Knight)** | Tanque e dano corpo a corpo | Dark Knight do MU | Espada e escudo |
+| **Arqueiro** | Dano físico à distância | Clássico | Arco (duas mãos) |
+| **Mago** | Dano mágico em área | Clássico | Cajado (duas mãos) |
+| **Healer** | Cura e buffs | Clássico | Cetro e escudo |
+| **SK** | Híbrido: dano corpo a corpo e mágico com a espada, controle (atordoar, lentidão), segundo tanque | Seeker do Perfect World | Espada longa de duas mãos |
+| **Assassino** | Dano físico corpo a corpo, rápido | Clássico | Duas adagas (a segunda na mão secundária) |
+| **Mago das sombras** | Dano mágico com maldições e efeitos negativos | Dark elf do Lineage 2 | Cajado ou livro sombrio |
+
+**Na base (proposta aceita):** DK, Arqueiro, Mago e Healer — fecham um grupo completo. SK, Assassino e Mago das sombras entram depois.
+
+Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
+
+## Skills
+
+- 5 skills por classe.
+- Liberadas nos níveis **1, 5, 10, 15 e 20**; cada uma tem níveis de melhoria até o 30. *(proposta)*
+- Teclas 1–5; ataque básico automático no alvo.
+
+## Combate
+
+**Alvo selecionado** (decidido): o jogador anda com WASD, seleciona o alvo com clique ou Tab, o ataque básico é automático e as skills ficam nas teclas 1–5. Skills de área são lançadas num ponto do chão. O servidor valida alcance, recarga, custo de mana e linha de visão. Skills com mira direcional podem entrar depois, sem refazer a base.
+
+## Equipamento
+
+- Espaços: **mão principal, mão secundária, elmo, torso, perna, luva, bota e capa** (8). A arma de duas mãos vai na mão principal e bloqueia a secundária. *(proposta)*
+- **Set novo a cada 5 níveis** e **arma nova a cada 10 níveis**.
+- Na base, sets e armas vêm como **recompensa de missão**. Drops e crafting ficam para depois. *(proposta)*
+- **O equipamento aparece no boneco, desenhado em camadas** (decidido): corpo, perna, torso, luva, bota, elmo, capa e arma. As camadas são reaproveitadas por todas as classes.
+
+## Progressão
+
+- Experiência principalmente de missões, com um pouco dos monstros. Assim ninguém trava por ter pulado ou falhado uma missão. *(proposta)*
+- Atributos fixos por classe, crescendo a cada nível (estilo Lineage 2), sem distribuição de pontos na base. Distribuir pontos, como no MU, pode entrar depois. *(proposta)*
+- Morte: perde uma parte da experiência do nível atual, sem perder itens, e renasce na cidade da região. *(proposta)*
+
+## Multijogador (mínimo para ser MMO)
+
+- Ver os outros jogadores no mundo.
+- Chat local e chat de grupo.
+- Grupo (party) de até 5 jogadores, com experiência e progresso de missão compartilhados. *(proposta)*
+
+## Fora da base
+
+Crafting, refino e encantamento, drops, comércio entre jogadores, PvP, guildas e guerra de guildas, níveis 30–50 e grinding, as classes SK, Assassino e Mago das sombras, casas e mobile.
+
+## Anti-objetivos
+
+- Copiar ativos, nomes ou mapas dos jogos de referência.
+- Passar meses construindo sem nada jogável com os amigos.
+- Começar pelos sistemas avançados (crafting, PvP) antes da base estar divertida.
