@@ -6,7 +6,7 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 
 - Repositório criado (`lucas-eedu/valdren`, privado).
 - Design da base aprovado em conversa: `docs/design/2026-11-30-base-do-jogo.md`.
-- Alternativas técnicas escritas, **aguardando escolha**: `docs/tecnico/2026-11-30-como-construir.md`.
+- Stack escolhida (caminho A): `docs/tecnico/2026-11-30-como-construir.md`.
 - Pesquisa de kanban e agentes feita: `docs/pesquisa/2026-11-30-kanban-e-agentes.md`.
 
 ## Decisões já tomadas
@@ -23,15 +23,16 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 | Combate | Alvo selecionado |
 | Classes planejadas | DK, Arqueiro, Mago, Healer, SK, Assassino, Mago das sombras |
 | Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |
+| Stack | Godot 4 com C# no cliente, servidor .NET (C#), biblioteca C# compartilhada, PostgreSQL. Lucas já trabalha com .NET/C# |
 | Nome | Valdren |
 
 ## Portões antes de escrever código
 
-Nenhum código de jogo começa antes destes três itens estarem fechados.
+Nenhum código de jogo começa antes destes três itens estarem fechados. Situação: 1 fechado; 2 e 3 em aberto.
 
-### 1. Escolher a stack
+### 1. Escolher a stack — **fechado em 2026-11-30**
 
-Ler `docs/tecnico/2026-11-30-como-construir.md` e escolher o caminho. Com o cliente instalável, a recomendação é o **caminho A**: Godot 4 com C# no cliente, servidor .NET (C#) e biblioteca compartilhada entre os dois, PostgreSQL e launcher próprio em Tauri. Alternativa: **caminho B**, com o mesmo cliente Godot e o servidor em TypeScript.
+Caminho A: Godot 4 com C# no cliente, servidor .NET (C#), biblioteca compartilhada, PostgreSQL. Launcher proposto em .NET (Avalonia + Velopack), ver `docs/tecnico/2026-11-30-como-construir.md`.
 
 ### 2. Definir onde fica o kanban
 
@@ -81,7 +82,7 @@ Por ordem de impacto:
 
 ## Ordem sugerida
 
-1. Escolher a stack (portão 1).
+1. ~~Escolher a stack (portão 1).~~ Feito: caminho A.
 2. Definir o kanban (portão 2).
 3. Configurar a esteira de agentes (portão 3), com um plano próprio.
 4. Responder às questões 1 a 3 acima.

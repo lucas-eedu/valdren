@@ -1,6 +1,6 @@
 # Valdren — como construir (alternativas técnicas)
 
-Data: 2026-11-30. Status: **aguardando decisão**. Este documento apresenta os caminhos; a escolha entra em `docs/proximos-passos.md` e, depois, no plano de implementação.
+Data: 2026-11-30. Status: **decidido em 2026-11-30: caminho A** (Godot 4 com C# + servidor .NET). C# já é uma linguagem de trabalho do Lucas, o que elimina o principal contra do caminho A.
 
 ## O que já está decidido e pesa na técnica
 
@@ -50,7 +50,7 @@ Data: 2026-11-30. Status: **aguardando decisão**. Este documento apresenta os c
 
 | Prós | Contras |
 | --- | --- |
-| Uma linguagem nos dois lados, com código compartilhado de verdade | C# é uma linguagem nova para você (próxima de TypeScript e Java, mas é curva) |
+| Uma linguagem nos dois lados, com código compartilhado de verdade | ~~Curva de C#~~: não se aplica, C#/.NET já é domínio do Lucas |
 | .NET tem desempenho de servidor muito acima do Node para simulação de mundo | Ecossistema de MMO em C# menor que o de C++ |
 | Cliente nativo e leve, com cara de jogo instalável | |
 | Ferramentas de motor completas para pixel art, animação em camadas e efeitos | |
@@ -92,9 +92,9 @@ Data: 2026-11-30. Status: **aguardando decisão**. Este documento apresenta os c
 
 Se o custo de aprender C# pesar mais, o **caminho B** mantém o servidor em TypeScript com o mesmo cliente.
 
-## Launcher (vale para qualquer caminho)
+## Launcher
 
-Proposta: launcher próprio feito com **Tauri** (binário pequeno; interface em TypeScript/HTML, núcleo em Rust já pronto). Ele usa o atualizador do próprio Tauri para se atualizar e um manifesto de arquivos com hash para atualizar o jogo. A alternativa é fazer o launcher no próprio Godot.
+Proposta: launcher próprio em **.NET**, com **Avalonia** (interface multiplataforma em C#) e **Velopack** (instalador e atualizador de apps .NET para Windows, macOS e Linux). Ele se atualiza com o Velopack e atualiza o jogo por um manifesto de arquivos com hash. Assim o projeto inteiro fica em C#. Alternativas: Tauri (interface em TypeScript, núcleo em Rust) ou o launcher feito no próprio Godot.
 
 ## Infraestrutura inicial (proposta)
 
