@@ -232,3 +232,24 @@ test('ehSegredo: chaves SSH privadas e .p12', () => {
   assert.equal(ehSegredo('/Users/x/.ssh/id_rsa.pub'), false);
   assert.equal(ehSegredo('a/b.p12'), true);
 });
+
+test('Windows: segmento só de pontos/espaços não deixa o ".." subir a mais', () => {
+  const ctx = { raiz: 'C:\\r\\valdren' };
+  const d = (p) => decidir(evento('Write', { file_path: p }, ctx.raiz), missao, ctx).bloquear;
+  assert.equal(d('C:\\r\\valdren\\.claude\\...\\..\\hooks\\x.mjs'), true);
+  assert.equal(d('C:\\r\\valdren\\.claude\\ \\..\\hooks\\x.mjs'), true);
+  assert.equal(d('C:\\r\\valdren\\.github\\workflows\\. .\\..\\ci.yml'), true);
+});
+
+test('Grep e Glob: expansão de chaves, sem falsos positivos, e path fora da raiz', () => {
+  const d = (f, e) => decidir(evento(f, e, '/r/valdren'), missao, { raiz: '/r/valdren' }).bloquear;
+  assert.equal(d('Grep', { pattern: 'x', glob: '*.{pem,key}' }), true);
+  assert.equal(d('Grep', { pattern: 'x', glob: '*.{cs,key}' }), true);
+  assert.equal(d('Grep', { pattern: 'x', glob: '.e[n]v*' }), true);
+  assert.equal(d('Glob', { pattern: '**/Keyboard*.cs' }), false);
+  assert.equal(d('Grep', { pattern: 'x', glob: '**/monkey*.cs' }), false);
+  assert.equal(d('Grep', { pattern: 'x', path: '/r/valdren/src/environment' }), false);
+  assert.equal(d('Glob', { pattern: '**/*.cs' }), false);
+  assert.equal(d('Grep', { pattern: 'x', path: '/Users/x/.ssh' }), true);
+  assert.equal(d('Glob', { pattern: '*', path: '/tmp' }), true);
+});

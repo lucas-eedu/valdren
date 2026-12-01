@@ -8,6 +8,7 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // Riscos residuais conhecidos (aceitos nesta versão):
 // - Links simbólicos não são resolvidos em Write/Edit (só normalização lexical).
 // - Grep sem filtro sobre a raiz pode alcançar `.env` se a busca incluir arquivos ocultos.
+// - `?` e classes de caracteres em globs (`*.?em`, `.?nv*`, `.e[a-z]v`) ainda contornam o filtro do Grep.
 const PREFIXO = 'Bloqueado pela esteira: ';
 const SUFIXO = 'Barreira da missão: não contorne nem desative; devolva `RESULTADO: bloqueado` citando esta mensagem.';
 
@@ -45,7 +46,7 @@ export function normalizarCaminho(caminho, cwd) {
     // O Windows ignora pontos/espaços finais de segmento e trata ":fluxo" (NTFS/ADS) como o mesmo arquivo.
     t = t.split('/').map((seg, i) => (seg === '.' || seg === '..' || (i === 0 && seg === '')
       ? seg
-      : seg.split(':')[0].replace(/[. ]+$/, ''))).join('/');
+      : (seg.split(':')[0].replace(/[. ]+$/, '') || seg))).join('/');
   }
   t = posix.normalize(t.startsWith('/') ? t : `/${t}`);
   if (t.length > 1) t = t.replace(/\/+$/, '');
@@ -100,12 +101,31 @@ function decidirEscrita(entrada, evento, ctx) {
   return LIBERA;
 }
 
-const TERMOS_SEGREDO = ['env', 'pem', 'key', 'pfx', 'p12', 'credenciais', 'secret', 'id_rsa', 'id_ed25519', 'id_ecdsa'];
+// Expande chaves de um nível (repetido para várias chaves): "*.{cs,key}" -> "*.cs", "*.key".
+function expandirChaves(glob) {
+  let alternativas = [glob];
+  for (let i = 0; i < 8; i++) {
+    const proxima = [];
+    let mudou = false;
+    for (const a of alternativas) {
+      const m = /\{([^{}]*)\}/.exec(a);
+      if (!m) { proxima.push(a); continue; }
+      mudou = true;
+      for (const opcao of m[1].split(',')) proxima.push(a.slice(0, m.index) + opcao + a.slice(m.index + m[0].length));
+    }
+    alternativas = proxima.slice(0, 64);
+    if (!mudou) break;
+  }
+  return alternativas;
+}
 
-// Globs podem esconder o nome ("*.{pem,key}", ".e[n]v*"): sem os caracteres de glob, procura os termos.
+// Globs podem esconder o nome ("*.{pem,key}", ".e[n]v*"): expande, tira `[ ] ? *` e aplica a regra de segredo.
 function globSuspeito(texto) {
-  const limpo = texto.replace(/[[\]{}?*,]/g, '').toLowerCase();
-  return TERMOS_SEGREDO.some((t) => limpo.includes(t));
+  return expandirChaves(texto).some((alt) => {
+    const limpo = alt.replace(/[[\]?*]/g, '');
+    const nome = limpo.replace(/\\/g, '/').split('/').pop().toLowerCase();
+    return ehSegredo(alt) || ehSegredo(limpo) || nome.startsWith('secret');
+  });
 }
 
 function decidirLeitura(ferramenta, entrada, evento, ctx) {
@@ -119,6 +139,10 @@ function decidirLeitura(ferramenta, entrada, evento, ctx) {
     const candidatos = ferramenta === 'Grep'
       ? [entrada.path, entrada.glob]
       : [entrada.path, entrada.glob, entrada.pattern];
+    const caminhoBusca = texto(entrada.path);
+    if (caminhoBusca && !dentro(normalizarCaminho(caminhoBusca, cwd), ctx.raiz)) {
+      return bloqueio(`a missão não busca fora da raiz do repositório (${caminhoBusca}).`);
+    }
     achado = candidatos.map(texto).find((c) => c && (ehSegredo(c) || globSuspeito(c)));
     if (!achado) {
       const p = texto(ferramenta === 'Grep' ? entrada.pattern : null);
