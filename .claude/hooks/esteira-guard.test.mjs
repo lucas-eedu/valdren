@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -739,4 +739,127 @@ test('[github] rodada 1: leitura explícita, números estritos, projects_write, 
   const ext = decidir(evento('mcp__plugin_x_github__create_pull_request', { ...REPO_OK, base: 'develop' }, '/r/valdren'), missaoGh, ctxGh);
   assert.equal(ext.bloquear, true);
   assert.equal(decidir(evento('mcp__plugin_x_github__create_pull_request', {}, '/r/valdren'), null, ctxGh).bloquear, false);
+});
+
+// ---------- Revisão final ----------
+
+for (const { nome, raiz, sep } of raizes) {
+  const c = (rel) => caminho(raiz, sep, rel);
+  const dec = (ferramenta, entrada) => decidir(evento(ferramenta, entrada, raiz), missao12, { raiz }).bloquear;
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando, extra) => assert.equal(bash(comando, extra), true, comando);
+  const libera = (comando, extra) => assert.equal(bash(comando, extra), false, comando);
+
+  test(`[${nome}] final 1: caixa no caminho do estado não abre a guarda`, () => {
+    assert.equal(dec('Write', { file_path: c('.claude/STATE/missao.json') }), true);
+    assert.equal(dec('Edit', { file_path: c('.Claude/state/Missao.json') }), true);
+    assert.equal(dec('Write', { file_path: c('.claude/state/planos/issue-12.md') }), false);
+    bloqueia('rm .claude/STATE/missao.jso?');
+    bloqueia('truncate -s 0 .claude/State/m*');
+    bloqueia('rm .claude/STATE/missao.json');
+    bloqueia('rm -rf .claude/STATE');
+    bloqueia('mv .claude/stat? /tmp/x');
+    bloqueia('rm .claude/stat?/missao.json');
+    bloqueia('cp x .claude/state/*.json');
+    bloqueia('rm .CLAUDE/state/*');
+    libera('rm .claude/state/planos/*.md');
+    libera('rm -rf .claude/state/evidencias/issue-12');
+    libera('echo x > .claude/state/planos/issue-12.md');
+  });
+
+  test(`[${nome}] final 1: ln com .claude/, .git/ ou fora da raiz bloqueia`, () => {
+    bloqueia('ln -s ../../.claude/state .worktrees/x/s');
+    bloqueia('ln -s .claude/hooks h');
+    bloqueia('ln -s .claude/STATE s');
+    bloqueia('ln -s /etc/passwd p');
+    bloqueia('ln -s ../.git g');
+    bloqueia('ln -s .git/hooks h');
+    bloqueia('ln -s src/a.cs .claude/state/x');
+    bloqueia('ln -s $HOME/x p');
+    libera('ln a.txt b.txt');
+    libera('ln -s src/a.cs .worktrees/feature-12-x/b');
+  });
+
+  test(`[${nome}] final 2: stash com não rastreados e clean fora da worktree bloqueiam`, () => {
+    bloqueia('git stash -a');
+    bloqueia('git stash push --all');
+    bloqueia('git stash -u');
+    bloqueia('git stash push --include-untracked');
+    bloqueia('git stash save -ku');
+    bloqueia('git -c clean.requireForce=false clean -dx');
+    bloqueia('git -c clean.requireForce=false clean -d');
+    bloqueia('git clean -fdx');
+    bloqueia('git clean -d');
+    bloqueia('git clean -n');
+    bloqueia('git -C .worktrees/feature-12-x clean -fdx');
+    bloqueia('git -C .worktrees/feature-12-x clean -fX');
+    bloqueia('git -C .worktrees/feature-12-x --work-tree=. clean -fd');
+    bloqueia('git -C .worktrees/feature-12-x --git-dir ../../.git clean -fd');
+    bloqueia('GIT_WORK_TREE=. git -C .worktrees/feature-12-x clean -fd');
+    bloqueia('git stash push --al');
+    bloqueia('git stash push --include');
+    libera('git stash');
+    libera('git stash push -m "wip"');
+    libera('git stash pop');
+    libera('git -C .worktrees/feature-12-x clean -fd');
+  });
+
+  test(`[${nome}] final 2: subagente da esteira sem missão válida bloqueia tudo`, () => {
+    const sem = (ferramenta, entrada, extra) => decidir({ ...evento(ferramenta, entrada, raiz), ...extra }, null, { raiz });
+    const r = sem('Read', { file_path: c('src/a.cs') }, { agent_id: 'a1', agent_type: 'missao-executor' });
+    assert.equal(r.bloquear, true);
+    assert.ok(r.motivo.includes('missão inativa ou expirada; devolva RESULTADO: bloqueado'));
+    assert.equal(sem('Bash', { command: 'ls' }, { agent_id: 'a1', agent_type: 'missao-testador' }).bloquear, true);
+    assert.equal(sem('Read', { file_path: c('src/a.cs') }, { agent_id: 'a1', agent_type: 'general-purpose' }).bloquear, false);
+    assert.equal(sem('Read', { file_path: c('src/a.cs') }, { agent_id: 'a1' }).bloquear, false);
+    assert.equal(sem('Read', { file_path: c('src/a.cs') }, {}).bloquear, false);
+  });
+
+  test(`[${nome}] final 3: o pattern de conteúdo do Grep não é tratado como caminho`, () => {
+    for (const p of ['\\.env|\\.pem|id_rsa', '\\.env', 'secrets', 'id_rsa', '\\.pem', 'server.key', 'PRIVATE KEY']) {
+      assert.equal(dec('Grep', { pattern: p, path: c('.worktrees/x') }), false, p);
+    }
+    assert.equal(dec('Grep', { pattern: 'x', glob: '*.pem' }), true);
+    assert.equal(dec('Grep', { pattern: 'x', path: c('.env') }), true);
+    assert.equal(dec('Glob', { pattern: '**/.env*' }), true);
+    assert.equal(dec('Glob', { pattern: '*', path: c('secrets') }), true);
+  });
+}
+
+test('final 1: link simbólico não esconde o estado nem .claude/ em Write/Edit', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'guarda-link-'));
+  try {
+    mkdirSync(join(raiz, '.claude', 'state', 'planos'), { recursive: true });
+    mkdirSync(join(raiz, '.claude', 'hooks'), { recursive: true });
+    mkdirSync(join(raiz, '.worktrees', 'x'), { recursive: true });
+    symlinkSync('../../.claude/state', join(raiz, '.worktrees', 'x', 's'));
+    symlinkSync('../../.claude/hooks', join(raiz, '.worktrees', 'x', 'h'));
+    symlinkSync('/etc', join(raiz, '.worktrees', 'x', 'fora'));
+    const w = (rel) => decidir(
+      { tool_name: 'Write', tool_input: { file_path: join(raiz, ...rel.split('/')) }, cwd: raiz },
+      missao12,
+      { raiz },
+    ).bloquear;
+    assert.equal(w('.worktrees/x/s/missao.json'), true);
+    assert.equal(w('.worktrees/x/h/a.mjs'), true);
+    assert.equal(w('.worktrees/x/fora/x'), true);
+    assert.equal(w('.worktrees/x/s/planos/issue-12.md'), false);
+    assert.equal(w('.worktrees/x/novo/a.cs'), false);
+    assert.equal(w('.claude/state/planos/issue-12.md'), false);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
+});
+
+test('final 2: script bloqueia subagente da esteira sem estado ou com estado expirado', () => {
+  const base = { ...evento('Read', { file_path: '/r/valdren/src/a.cs' }, '/r/valdren'), agent_id: 'a1' };
+  assert.equal(rodar(null, { ...base, agent_type: 'missao-executor' }).status, 2);
+  const expirada = JSON.stringify({ ...missao, expiraEm: '2000-01-01T00:00:00.000Z' });
+  assert.equal(rodar(expirada, { ...base, agent_type: 'missao-revisor' }).status, 2);
+  assert.equal(rodar(null, { ...base, agent_type: 'general-purpose' }).status, 0);
+  assert.equal(rodar(null, base).status, 0);
 });

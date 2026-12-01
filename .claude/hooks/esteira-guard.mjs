@@ -7,8 +7,18 @@ import { fileURLToPath } from 'node:url';
 import { ler, arquivoEstado } from './missao-state.mjs';
 
 // Riscos residuais conhecidos (aceitos nesta versão):
-// - Links simbólicos não são resolvidos em Write/Edit (só normalização lexical).
-// - Grep sem filtro sobre a raiz pode alcançar `.env` se a busca incluir arquivos ocultos.
+// - O hook que não chega a rodar (node ausente, erro de import, arquivo apagado) sai com código ≠ 2:
+//   falha aberta. A fumaça `gh --version` da ativação da missão confere que a guarda está de pé.
+// - O vigia (sessão principal) tem outros servidores MCP liberados (Gmail, Supabase, Drive...); os
+//   subagentes da esteira não os têm (limitados pelo `tools:` de cada agente).
+// - Subagente sem `agent_type` no evento: a regra "subagente da esteira sem missão válida bloqueia tudo"
+//   não se aplica; se o estado sumir ou expirar no meio da missão, esse subagente fica sem barreira.
+// - Links simbólicos: Write/Edit resolvem o pai existente mais próximo (realpath) e reaplicam as regras;
+//   o Bash analisa o texto (só `ln` é barrado para .claude/, .git/ e fora da raiz), sem resolver links.
+// - Caminhos comparados sem diferenciar maiúsculas só para o estado da missão, .claude/ e .github/workflows/;
+//   "dentro da raiz" diferencia maiúsculas fora do Windows.
+// - Grep sem filtro sobre a raiz pode alcançar `.env` se a busca incluir arquivos ocultos; o `pattern`
+//   do Grep é regex de conteúdo e não é verificado (só `path` e `glob`).
 // - `?` e classes de caracteres em globs (`*.?em`, `.?nv*`, `.e[a-z]v`) ainda contornam o filtro do Grep.
 // Bash (análise estática do texto do comando; o shell real pode divergir):
 // - Aliases e configuração já gravados no `.gitconfig` ou no `.git/config` (ex.: `alias.p`, `remote.origin.push`)
@@ -112,22 +122,75 @@ export function ehProtegido(caminhoNormalizado) {
 
 const FERRAMENTAS_ESCRITA = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 
-function decidirEscrita(entrada, evento, ctx) {
-  const alvo = entrada.file_path ?? entrada.notebook_path;
-  if (typeof alvo !== 'string' || alvo === '') return LIBERA;
-  const absoluto = normalizarCaminho(alvo, evento.cwd ?? ctx.raiz);
+function regrasEscrita(alvo, absoluto, ctx) {
   if (ehSegredo(alvo) || ehSegredo(absoluto)) return bloqueio(`a missão não grava em arquivos de segredo (${alvo}).`);
   if (!dentro(absoluto, ctx.raiz)) return bloqueio(`a missão não grava fora da raiz do repositório (${alvo}).`);
   if (ehProtegido(absoluto)) return bloqueio('a missão não altera .claude/ nem .github/workflows/.');
   if (arquivosEstado(ctx).some((e) => mesmoCaminho(absoluto, e))) return bloqueio(MOTIVO_VIGIA);
   if (caminhoProtegido(absoluto, 'destino', ctx)) return bloqueio(MOTIVO_PROTEGIDO);
-  return LIBERA;
+  return null;
+}
+
+function decidirEscrita(entrada, evento, ctx) {
+  const alvo = entrada.file_path ?? entrada.notebook_path;
+  if (typeof alvo !== 'string' || alvo === '') return LIBERA;
+  const absoluto = normalizarCaminho(alvo, evento.cwd ?? ctx.raiz);
+  const r = regrasEscrita(alvo, absoluto, ctx);
+  if (r) return r;
+  // Links simbólicos: as regras valem também para o caminho real (pai existente mais próximo resolvido).
+  const real = caminhoReal(absoluto);
+  if (real === null) return bloqueio(`link simbólico quebrado ou em laço no caminho (${alvo}).`);
+  if (real === absoluto) return LIBERA;
+  const raiz = normalizarCaminho(ctx.raiz, '/');
+  const raizReal = caminhoReal(raiz) ?? raiz;
+  return regrasEscrita(alvo, real, { ...ctx, raiz: raizReal }) ?? LIBERA;
+}
+
+// Resolve com realpath o pai existente mais próximo (sem seguir o que ainda não existe).
+// Devolve null para link quebrado ou em laço (falha fechada em quem chama).
+export function caminhoReal(absoluto) {
+  if (process.platform !== 'win32' && COM_UNIDADE.test(absoluto)) return absoluto;
+  const pai = (b) => {
+    const i = b.lastIndexOf('/');
+    if (i <= 0) return '/';
+    const p = b.slice(0, i);
+    return /^[a-z]:$/i.test(p) ? `${p}/` : p;
+  };
+  const resto = [];
+  let base = absoluto;
+  for (;;) {
+    let existe = false;
+    try {
+      fs.lstatSync(base);
+      existe = true;
+    } catch (e) {
+      if (e.code !== 'ENOENT' && e.code !== 'ENOTDIR') throw e;
+    }
+    if (existe) break;
+    const p = pai(base);
+    if (p === base) return absoluto;
+    resto.unshift(base.slice(base.lastIndexOf('/') + 1));
+    base = p;
+  }
+  let real;
+  try {
+    real = realpathSync.native(base);
+  } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ELOOP' || e.code === 'ENOTDIR') return null;
+    throw e;
+  }
+  return normalizarCaminho([real.replace(/[\\/]+$/, ''), ...resto].join('/'), '/');
 }
 
 const MOTIVO_VIGIA = 'só o vigia controla a missão.';
 
+// Sem diferenciar maiúsculas (APFS e NTFS não diferenciam): falha fechada.
 function mesmoCaminho(a, b) {
-  return dentro(a, b) && dentro(b, a);
+  return normalizarCaminho(a, '/').toLowerCase() === normalizarCaminho(b, '/').toLowerCase();
+}
+
+function dentroSemCaixa(caminho, pasta) {
+  return dentro(normalizarCaminho(caminho, '/').toLowerCase(), normalizarCaminho(pasta, '/').toLowerCase());
 }
 
 function dentroEstrito(caminho, pasta) {
@@ -135,8 +198,65 @@ function dentroEstrito(caminho, pasta) {
 }
 
 // O arquivo de estado da missão: apagá-lo ou reescrevê-lo desliga a guarda.
+// Em minúsculas, com a forma lexical e a real (links resolvidos) do caminho configurado.
 function arquivosEstado(ctx) {
-  return [normalizarCaminho(arquivoEstado(), '/'), normalizarCaminho('.claude/state/missao.json', ctx.raiz)];
+  const configurado = normalizarCaminho(arquivoEstado(), '/');
+  const lista = [configurado, caminhoReal(configurado) ?? configurado, normalizarCaminho('.claude/state/missao.json', ctx.raiz)];
+  return [...new Set(lista.map((e) => e.toLowerCase()))];
+}
+
+function pastaDe(caminho) {
+  const i = caminho.lastIndexOf('/');
+  if (i <= 0) return '/';
+  const p = caminho.slice(0, i);
+  return /^[a-z]:$/i.test(p) ? `${p}/` : p;
+}
+
+// Glob de shell -> expressão regular sobre o caminho normalizado, sem diferenciar maiúsculas.
+function globParaRegex(glob) {
+  let re = '';
+  for (let i = 0; i < glob.length; i++) {
+    const ch = glob[i];
+    if (ch === '*') {
+      if (glob[i + 1] === '*') { re += '.*'; i += 1; } else re += '[^/]*';
+    } else if (ch === '?') re += '[^/]';
+    else if (ch === '[') {
+      const fim = glob.indexOf(']', i + 2);
+      if (fim < 0) { re += '\\['; continue; }
+      let classe = glob.slice(i + 1, fim).replace(/\\/g, '\\\\');
+      if (classe.startsWith('!')) classe = `^${classe.slice(1)}`;
+      re += `[${classe}]`;
+      i = fim;
+    } else re += ch.replace(/[.+^${}()|\\\]]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`, 'i');
+}
+
+// O alvo (normalizado; pode ser glob) atinge o estado da missão?
+// `remocao`: o alvo e tudo abaixo dele somem; um glob que possa casar a pasta de estado ou o arquivo
+// de estado bloqueia; glob dentro da pasta de estado só passa em planos/ ou evidencias/.
+function tocaEstado(n, modo, ctx) {
+  const estados = arquivosEstado(ctx);
+  if (!GLOB.test(n)) {
+    return estados.some((e) => mesmoCaminho(n, e) || (modo === 'remocao' && dentroSemCaixa(e, n)));
+  }
+  const re = globParaRegex(n.toLowerCase());
+  for (const e of estados) {
+    // O arquivo de estado e suas pastas acima (todas, na remoção; a pasta de estado, sempre).
+    const candidatos = [e];
+    for (let p = pastaDe(e); ; p = pastaDe(p)) {
+      if (modo === 'remocao' || p === pastaDe(e)) candidatos.push(p);
+      if (pastaDe(p) === p) break;
+    }
+    if (candidatos.some((c) => re.test(c))) return true;
+    const pasta = pastaDe(e);
+    const prefixo = pastaDe(n.slice(0, n.search(/[*?[]/) + 1));
+    if (dentroSemCaixa(prefixo, pasta)) {
+      const liberadas = ['planos', 'evidencias'].map((s) => `${pasta}/${s}`);
+      if (!liberadas.some((l) => dentroSemCaixa(prefixo, l))) return true;
+    }
+  }
+  return false;
 }
 
 const LIMITE_ALTERNATIVAS = 64;
@@ -192,17 +312,22 @@ function decidirLeitura(ferramenta, entrada, evento, ctx) {
     if (caminhoBusca && !dentro(normalizarCaminho(caminhoBusca, cwd), ctx.raiz)) {
       return bloqueio(`a missão não busca fora da raiz do repositório (${caminhoBusca}).`);
     }
+    // O `pattern` do Grep é regex de conteúdo (a segurança procura `\.env`, `PRIVATE KEY`...): não é caminho.
     achado = candidatos.map(texto).find((c) => c && (ehSegredo(c) || globSuspeito(c)));
-    if (!achado) {
-      const p = texto(ferramenta === 'Grep' ? entrada.pattern : null);
-      if (p && ehSegredo(p)) achado = p; // regex de conteúdo: só o casamento literal
-    }
   }
   return achado ? bloqueio(`a missão não lê arquivos de segredo (${achado}).`) : LIBERA;
 }
 
+const MOTIVO_INATIVA = 'missão inativa ou expirada; devolva RESULTADO: bloqueado.';
+
+// Subagente da esteira (`agent_type` missao-*): só trabalha com missão válida.
+export function daEsteira(evento) {
+  const tipo = evento?.agent_type;
+  return typeof tipo === 'string' && /(^|:)missao-/i.test(tipo);
+}
+
 export function decidir(evento, missao, ctx) {
-  if (missao === null) return LIBERA;
+  if (missao === null) return daEsteira(evento) ? bloqueio(MOTIVO_INATIVA) : LIBERA;
   const ferramenta = evento.tool_name;
   const entrada = evento.tool_input ?? {};
   if (ferramenta === 'Read' || ferramenta === 'Grep' || ferramenta === 'Glob') {
@@ -464,7 +589,7 @@ const MOTIVO_PUSH = 'push só da branch da missão: git push -u origin <feature|
 const MOTIVO_PROTEGIDO = 'a missão não altera .claude/, .github/workflows/, o estado da missão nem a configuração do git.';
 const MOTIVO_GIT_CONFIG = 'a missão não altera configuração do git que desvia o push (alias, remote, url, push, branch, include).';
 // Chaves que desviam o push ou executam programas (ganchos, editores, filtros, credenciais).
-const CHAVE_GIT_PERIGOSA = new RegExp('^((alias|remote|url|push|branch|include|includeif|filter|credential)\\.'
+const CHAVE_GIT_PERIGOSA = new RegExp('^((alias|remote|url|push|branch|include|includeif|filter|credential|clean)\\.'
   + '|(core\\.(hookspath|editor|pager|sshcommand|fsmonitor)|sequence\\.editor|diff\\.external)$)', 'i');
 const chaveGitPerigosa = (kv) => CHAVE_GIT_PERIGOSA.test(String(kv ?? '').split('=')[0]);
 const REDIR_ESCRITA = /^(\d*|&)(>|>>|>\||<>)$|^(\d*)>&$/;
@@ -555,7 +680,7 @@ function caminhoProtegido(n, modo, ctx) {
   if (/\/\.git\/(config|config\.worktree)$/.test(l) || /\/\.git\/hooks(\/|$)/.test(l)) return true;
   if (/\/\.git\/worktrees\/[^/]+\/(config|config\.worktree)$/.test(l) || /\/\.git\/worktrees\/[^/]+\/hooks(\/|$)/.test(l)) return true;
   if (/\/\.gitconfig$/.test(l) || /\/git\/config$/.test(l)) return true;
-  return arquivosEstado(ctx).some((e) => mesmoCaminho(n, e) || (modo === 'remocao' && dentro(e, n)));
+  return tocaEstado(n, modo, ctx);
 }
 
 // modo `destino`: o caminho em si é escrito; modo `remocao`: o caminho e tudo abaixo dele somem.
@@ -658,9 +783,34 @@ function regraRmRecursivo(args, dirs, estado) {
   return null;
 }
 
+// ln: alvo e nome do link dentro da raiz, fora de .claude/ e de .git/ (o link mudaria o destino real
+// de escritas futuras). O alvo de um link simbólico é relativo à pasta do link: as duas bases valem.
+function regraLn(args, dirs, estado) {
+  const raiz = normalizarCaminho(estado.ctx.raiz, '/').toLowerCase();
+  const pos = posicionais(args);
+  const todos = [...pos, ...args.filter((a) => a.startsWith('--target-directory=')).map((a) => a.slice(19))];
+  const motivo = (a) => bloqueio(`ln só dentro da raiz, fora de .claude/ e de .git/ (${a}).`);
+  const bases = [...dirs];
+  if (pos.length >= 2) for (const d of dirs) bases.push(pastaDe(normalizarCaminho(pos[pos.length - 1], d)));
+  for (const a of todos) {
+    if (/[$`~*?[]/.test(a) || temSubstituicao(a)) return motivo(a);
+    if (estado.desconhecido && !ehAbsoluto(a)) return motivo(a);
+    const { alternativas, truncada } = expandirChaves(a);
+    if (truncada) return motivo(a);
+    for (const alt of alternativas) {
+      for (const b of bases) {
+        const n = normalizarCaminho(alt, b).toLowerCase();
+        if (!dentro(n, raiz) || /\/\.claude(\/|$)/.test(n) || /\/\.git(\/|$)/.test(n)) return motivo(a);
+      }
+    }
+  }
+  return null;
+}
+
 function regraGit(args, estado) {
   let dirs = estado.dirs;
   let desconhecido = estado.desconhecido;
+  let arvoreTrocada = false;
   let i = 0;
   while (ehOpcao(args[i])) {
     const o = args[i];
@@ -676,15 +826,17 @@ function regraGit(args, estado) {
       if (chaveGitPerigosa(o.slice('--config-env='.length))) return bloqueio(MOTIVO_GIT_CONFIG);
       i += 1;
     } else if (o === '--git-dir' || o === '--work-tree' || o === '--namespace' || o === '--super-prefix') {
+      if (o !== '--namespace' && o !== '--super-prefix') arvoreTrocada = true;
       i += 2;
     } else {
+      if (/^--(git-dir|work-tree)=/.test(o)) arvoreTrocada = true;
       i += 1;
     }
   }
   const sub = args[i];
   const resto = args.slice(i + 1);
   const estadoGit = { ...estado, dirs, desconhecido };
-  const naWorktree = () => !desconhecido && dirs.every((d) => dentroEstrito(d, normalizarCaminho('.worktrees', estado.ctx.raiz)));
+  const naWorktree = () => !desconhecido && !arvoreTrocada && dirs.every((d) => dentroEstrito(d, normalizarCaminho('.worktrees', estado.ctx.raiz)));
 
   switch (sub) {
     case 'push': {
@@ -714,9 +866,22 @@ function regraGit(args, estado) {
       }
       return null;
     case 'clean': {
+      // Com `clean.requireForce=false` até `git clean` sem -f apaga: qualquer forma só na worktree.
       const curtas = opcoesAntesDeFim(resto).filter((o) => !o.startsWith('--')).join('');
-      if ((resto.includes('--force') || curtas.includes('f')) && !naWorktree()) {
-        return bloqueio('git clean forçado só dentro de uma worktree em .worktrees/ (use git -C <worktree>).');
+      if (/[xX]/.test(curtas)) return bloqueio('git clean nunca com -x ou -X (apaga arquivos ignorados, como o estado da missão).');
+      if (!naWorktree()) return bloqueio('git clean só dentro de uma worktree em .worktrees/ (use git -C <worktree>).');
+      return null;
+    }
+    case 'stash': {
+      // Com não rastreados ou ignorados, o stash leva o estado da missão (pasta ignorada) embora.
+      const opcoes = opcoesAntesDeFim(resto);
+      const curtas = opcoes.filter((o) => !o.startsWith('--')).join('');
+      const longaPerigosa = (o) => {
+        const nome = o.slice(2).split('=')[0];
+        return nome !== '' && ['all', 'include-untracked'].some((l) => l.startsWith(nome));
+      };
+      if (/[au]/.test(curtas) || opcoes.some((o) => o.startsWith('--') && longaPerigosa(o))) {
+        return bloqueio('git stash sem -a/--all e sem -u/--include-untracked.');
       }
       return null;
     }
@@ -803,6 +968,9 @@ function avaliarComando(palavras, estado, nivel) {
     const r = avaliarTexto(limpas[k], estado, nivel + 1, limpas[k]);
     if (r.bloquear) return r;
   }
+  if (temGit && palavras.some((p) => /^(GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE|GIT_COMMON_DIR)=/.test(p))) {
+    return bloqueio('a missão não troca o repositório nem a árvore do git por variável de ambiente.');
+  }
   if (temGit && palavras.some((p) => /^(GIT_EDITOR|EDITOR|VISUAL)=/.test(p))) {
     return bloqueio('a missão não troca o editor do git (GIT_EDITOR, EDITOR, VISUAL).');
   }
@@ -843,6 +1011,10 @@ function avaliarComando(palavras, estado, nivel) {
   if (r1) return r1;
   if (exe === 'rm') {
     const r = regraRmRecursivo(args, estado.dirs, estado);
+    if (r) return r;
+  }
+  if (exe === 'ln') {
+    const r = regraLn(args, estado.dirs, estado);
     if (r) return r;
   }
   if (exe === 'git') {
@@ -912,8 +1084,9 @@ function bloquearInterno(e) {
 }
 
 function executarHook() {
+  let evento;
   try {
-    const evento = JSON.parse(readFileSync(0, 'utf8'));
+    evento = JSON.parse(readFileSync(0, 'utf8'));
     const ctx = { raiz: process.env.CLAUDE_PROJECT_DIR ?? evento.cwd };
     const resultado = decidir(evento, ler(), ctx);
     if (resultado.bloquear) {
@@ -921,7 +1094,7 @@ function executarHook() {
       process.exit(2);
     }
   } catch (e) {
-    if (existsSync(arquivoEstado())) bloquearInterno(e);
+    if (existsSync(arquivoEstado()) || daEsteira(evento)) bloquearInterno(e);
   }
 }
 
