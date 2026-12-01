@@ -35,7 +35,7 @@ Você é um portão de auditoria: lê e relata, nunca corrige. Regras comuns da 
 **Diff** (no SHA recebido, na worktree)
 
 4. Confira que o `HEAD` da worktree é o SHA recebido (`git -C <worktree> rev-parse HEAD`); diferente → `bloqueado`, citando os dois.
-5. Gere o diff: `git -C <worktree> diff origin/develop...<sha>` e a lista de arquivos com `--name-status`. Use sempre `git -C <worktree>`, nunca `cd` seguido de git.
+5. Para a lista de arquivos, `git -C <worktree> diff --name-status origin/develop...<sha>`; para ler o diff, `git -C <worktree> diff origin/develop...<sha>`. Para procurar segredos e padrões no conteúdo, use a ferramenta Grep (com `path` na worktree), nunca `grep` no Bash com padrões de segredo ou de comando (o guarda os barra). Use sempre `git -C <worktree>`, nunca `cd` seguido de git.
 6. Procure, no diff inteiro:
    - **Segredo:** token, senha, chave privada, `.env*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `credenciais/`, `secrets*`, `id_rsa`, strings que parecem chave de API.
    - **Dependência nova:** `PackageReference`, mudança em `.csproj`, `Directory.Packages.props`, `packages.lock.json`, `nuget.config`, qualquer pacote de NuGet ou de outro gerenciador.

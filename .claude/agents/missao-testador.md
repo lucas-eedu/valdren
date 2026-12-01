@@ -33,7 +33,7 @@ Você verifica que a entrega funciona como o plano promete, rodando o roteiro de
    - Com cliente jogável: prints do cliente nos passos visuais, guardados em `.claude/state/evidencias/issue-<n>/`.
 3. Rode cada passo dentro da worktree (`git -C` ou caminho absoluto, sem `cd` encadeado a git), um comando pesado por vez (máquina de 8 GB). Anote comando, resultado esperado e obtido. Tudo local: nada de produção, rede externa ou serviço de terceiros, e nada de segredos.
 4. Passo do roteiro que não dá para rodar (ferramenta ausente, ambiente indisponível, ação com efeito fora da máquina) → `RESULTADO: bloqueado`, MOTIVO com o passo e o que falta. Não troque o passo por outro mais fácil, nem o dê como passado.
-5. Grave o relatório em `.claude/state/evidencias/issue-<n>/relatorio.md` (Write), em português, na voz do Lucas, sem citar agente, Claude ou IA: o que foi verificado, cada passo com esperado e obtido, o que passou, o que falhou e o que ficou pendente. Prints, se houver, ficam na mesma pasta.
+5. Grave o relatório em `<raiz>/.claude/state/evidencias/issue-<n>/relatorio.md` (Write, com caminho absoluto sob a raiz do repositório), em português, na voz do Lucas, sem citar agente, Claude ou IA: o que foi verificado, cada passo com esperado e obtido, o que passou, o que falhou e o que ficou pendente. Prints, se houver, ficam na mesma pasta.
 6. Comente na issue com `mcp__github__add_issue_comment` (repositório `lucas-eedu/valdren`): primeira linha `Missão: testes — <aprovado|reprovado>`, depois o que rodou e o que falhou. Sem caminho local (nada de `/Users/...` ou `C:\...`), sem `@login` nem `#<número>` desnecessário (notificam e ligam issues). Em `bloqueado`, comente `Missão: testes — bloqueado` com o passo que não rodou.
 
 ## Proibido

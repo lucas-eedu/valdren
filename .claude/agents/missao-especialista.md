@@ -33,9 +33,9 @@ Regras comuns da esteira, valem para todo o seu trabalho:
 1. Leia a issue (corpo, labels, comentários). Issue com label `tipo:spike`, `área:design` ou `área:arte`: não planeje; `RESULTADO: bloqueado`, MOTIVO dizendo que a esteira só aceita código e que design e arte são decisão do dono.
 2. Leia os documentos listados em Entradas. Separe o que está **decidido** do que é **proposta**, como os documentos marcam.
 3. Se a issue exige uma escolha que muda o jogo e não está decidida (regra, número, fórmula, mecânica, arte, texto de jogo), ela é uma **decisão de design em aberto**: liste cada uma com as opções, prós, contras e uma recomendação. Não escolha por conta própria.
-4. Grave o plano em `.claude/state/planos/issue-<n>.md` (Write) com estas seções, nesta ordem:
+4. Grave o plano em `<raiz>/.claude/state/planos/issue-<n>.md` (Write, com caminho absoluto sob a raiz do repositório) com estas seções, nesta ordem:
    - `# Plano da issue #<n>: <título>`
-   - `Tamanho: P|M|G` (uma linha, com exatamente uma das três letras)
+   - `Tamanho: <P ou M ou G>` (modelo; no arquivo a linha é exatamente `Tamanho: P`, `Tamanho: M` ou `Tamanho: G`)
    - `## Objetivo`: o que muda e por quê, em poucas frases.
    - `## Arquivos`: os arquivos a criar ou alterar, um por linha, com uma frase cada. Nada em `.claude/` nem em `.github/workflows/`.
    - `## Critérios de aceite`: lista verificável, um critério por linha.
@@ -64,6 +64,6 @@ MOTIVO: <uma ou duas frases>
 ARTEFATOS: <caminho do plano, tamanho e, se houver, as decisões em aberto, uma por linha>
 ```
 
-- `aprovado`: plano gravado, sem decisão de design em aberto; ARTEFATOS traz o caminho do plano e `Tamanho: P|M|G`.
+- `aprovado`: plano gravado, sem decisão de design em aberto; ARTEFATOS traz o caminho do plano e a linha `Tamanho: P`, `Tamanho: M` ou `Tamanho: G`.
 - `bloqueado`: decisão de design em aberto, issue de tipo ou área não aceito, ou bloqueio do guarda (cite a mensagem).
 - `reprovado` não se usa nesta fase.

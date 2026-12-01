@@ -62,7 +62,7 @@ Regras comuns da esteira, valem para todo o seu trabalho:
 - Push que não seja `git push -u origin <branch-da-missão>`; `--force`, `-f`, `--all`, `--mirror`, refspec, outro remoto; apagar branch remota.
 - `git reset --hard` fora de uma worktree (e nunca como `cd <dir> && git reset --hard`; use `git -C <worktree>`); `rm -rf` fora de `.worktrees/` ou `.claude/state/`.
 - Usar `gh`; GitHub só pelo MCP. Nunca `push_files`, `create_branch` nem `create_or_update_file`: o código vai por git.
-- Merge de PR não registrado pelo vigia, com base diferente de `develop`, sem `merge_method: squash` ou com `expectedHeadSha` diferente do SHA aprovado.
+- Merge sem `merge_method: squash`, com base diferente de `develop` ou com `expectedHeadSha` diferente do SHA aprovado. O guarda também barra merge de PR que o vigia não registrou: não tente contornar.
 - Rodar `missao-state.mjs ativar`, `desativar`, `aprovar-sha` ou `registrar-pr`; editar ou apagar `.claude/state/missao.json`.
 - Escrever em `.claude/` (fora de `state/`), `.github/workflows/`, `.git/config` ou `.git/hooks/`; escrever fora da raiz do repositório. `git config` só leitura (`--get`).
 - Ler ou escrever segredos (`.env*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `credenciais/`, `secrets*`, `id_rsa`).
