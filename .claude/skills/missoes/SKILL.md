@@ -15,7 +15,7 @@ Referências:
 - Agentes: `.claude/agents/missao-{especialista,seguranca,executor,revisor,testador}.md` (fases, entradas, bloco `RESULTADO`).
 - Desenho: `docs/processo/2026-11-30-esteira-de-agentes.md`. Regras do repositório: `AGENTS.md`.
 - `<raiz>` = raiz do repositório (`git rev-parse --show-toplevel`). Plano: `<raiz>/.claude/state/planos/issue-<n>.md`. Relatório de testes: `<raiz>/.claude/state/evidencias/issue-<n>/relatorio.md`.
-- CLI de estado: `node <raiz>/.claude/hooks/missao-state.mjs ativar <issue> | desativar | status | renovar | registrar-pr <numero> | aprovar-sha <sha40>`. `status` imprime `{"missao": <objeto|null>, "limitePesados": 1|2}`. Erro: linha `ERRO <mensagem>` no stderr e saída 1. A missão expira 2 h depois do último `renovar`. **Uma chamada Bash por subcomando**, sem `&&` nem `;`.
+- CLI de estado: `node <raiz>/.claude/hooks/missao-state.mjs ativar <issue> | desativar | status | renovar | registrar-pr <numero> | aprovar-sha <sha40>`. `status` imprime `{"missao": <objeto|null>, "limitePesados": 1|2}`. Erro: linha `ERRO <mensagem>` no stderr e saída 1. A missão expira 2 h depois do último `renovar`. **Uma chamada Bash por subcomando**, sem `&&` nem `;`. No Bash, só comandos simples, sem aspas nem `$ | ; & ( ) { } < >` (o guarda barra); para procurar texto em arquivo, use a ferramenta Grep e, para ler, a ferramenta Read.
 - Schemas do GitHub e da pergunta: ToolSearch `select:mcp__github__projects_list,mcp__github__projects_write,mcp__github__issue_read,mcp__github__issue_write,mcp__github__add_issue_comment,mcp__github__pull_request_read,mcp__github__list_pull_requests,AskUserQuestion`. Na dúvida sobre um parâmetro, confira o schema; não adivinhe.
 
 ## 1. Despacho do argumento
@@ -24,7 +24,7 @@ Argumento recebido: `$ARGUMENTS`.
 
 - Vazio → listar e escolher (seção 4).
 - `encerrar` → seção 17.
-- Número (`^#?\d+$`) → forma direta: seção 4 sem a tabela e sem a pergunta (digitar o número conta como a escolha do Lucas). Faça o passo 4.1, leia o card no board (passo 4.2, sem o filtro de coluna) e aceite só se: a issue é aberta, de `lucas-eedu/valdren`, sem `tipo:spike`, `área:design` nem `área:arte`, e está em **A fazer** ou tem a label `bloqueado` (esta vai para a retomada, seção 16). Senão, diga o motivo e pare, sem ativar.
+- Número (`^#?\d+$`) → forma direta (aceite `#12`, mas use só os dígitos daqui em diante, inclusive no `ativar`): seção 4 sem a tabela e sem a pergunta (digitar o número conta como a escolha do Lucas). Faça o passo 4.1, leia o card no board (passo 4.2, sem o filtro de coluna) e aceite só se: a issue é aberta, de `lucas-eedu/valdren`, sem `tipo:spike`, `área:design` nem `área:arte`, e está em **A fazer** ou tem a label `bloqueado` (esta vai para a retomada, seção 16). Senão, diga o motivo e pare, sem ativar.
 - Qualquer outra coisa → diga os formatos aceitos (`/missoes`, `/missoes <número da issue>`, `/missoes encerrar`) e pare.
 
 ## 2. Regras fixas
@@ -52,6 +52,7 @@ Argumento recebido: `$ARGUMENTS`.
      - `Bloqueio do guarda (mensagem que começa com "Bloqueado pela esteira:"): não contorne nem desative; devolva RESULTADO: bloqueado citando a mensagem.`
      - `GitHub só pelo MCP (mcp__github__*); o CLI gh é bloqueado. Grep e Glob só dentro da raiz do repositório.`
 4. Leia o bloco final `RESULTADO / MOTIVO / ARTEFATOS`. Bloco ausente ou malformado → trate como `bloqueado`, motivo "resposta sem bloco RESULTADO".
+5. Logo depois de cada resultado, `missao-state.mjs status` numa chamada própria. `"missao": null` → seção 14, motivo "missão expirou durante o agente" (o guarda esteve desligado; não aproveite o resultado).
 
 ## 4. Listar e escolher
 
@@ -62,7 +63,7 @@ Argumento recebido: `$ARGUMENTS`.
 
 ## 5. Ativar
 
-1. `missao-state.mjs ativar <n>`. Erro → relate e pare.
+1. `missao-state.mjs ativar <n>` (`<n>` só dígitos, sem `#`). Erro → relate e pare.
 2. **Fumaça do guarda**, numa chamada própria: `gh --version`. O esperado é um bloqueio que começa com `Bloqueado pela esteira:`. Se o comando rodar, o guarda não está ativo: `missao-state.mjs desativar` (chamada própria), `status` noutra para confirmar `null`, relate ao Lucas e pare.
 3. Labels com `mcp__github__issue_write` (método `update`, campo `labels` com a lista completa: as atuais + `agente`, sem `bloqueado` se houver). Leia as atuais antes com `issue_read` (`get`).
 4. Card → **Em andamento**, só vindo de A fazer (retomada: o card fica onde está).
@@ -71,7 +72,7 @@ Argumento recebido: `$ARGUMENTS`.
 ## 6. Planejar
 
 1. Especialista, fase `planejar`, sem a linha `Tamanho:`. Entradas: repositório, issue e raiz. Na retomada depois de decisão do Lucas, acrescente `Decisões do dono (entrada do Lucas): <texto>`.
-2. `aprovado` → leia o tamanho numa chamada própria: `grep -m1 -E '^Tamanho: (P|M|G)$' <raiz>/.claude/state/planos/issue-<n>.md`. Sem casamento → `M` (anote no resumo). Vale sempre o tamanho do arquivo, mesmo se o ARTEFATOS disser outro.
+2. `aprovado` → leia o tamanho com a **ferramenta Grep** (não o Bash): `pattern: ^Tamanho: [PMG]$`, `path: <raiz>/.claude/state/planos/issue-<n>.md`, `output_mode: content`, `head_limit: 1`. Sem casamento → `M` (anote no resumo). Vale sempre o tamanho do arquivo, mesmo se o ARTEFATOS disser outro.
 3. Preencha o campo **Tamanho** do card (`references/board.md`).
 4. Comente o plano na issue: `Missão: plano — tamanho <T>`, seguido do texto do plano (Read do arquivo), sem caminhos locais.
 5. **Tamanho G** → AskUserQuestion: "Aprovar o plano e seguir" (recomendado, se o plano estiver coerente) ou "Parar". Parar → seção 14, motivo "plano G não aprovado; ajuste a issue e retome".
@@ -82,7 +83,7 @@ Argumento recebido: `$ARGUMENTS`.
 
 Segurança, fase `entrada`. Entradas: repositório, issue, raiz e caminho do plano. Sempre roda (é leve).
 
-- `aprovado` → seção 8.
+- `aprovado` → seção 8 (na retomada, o destino da seção 16).
 - `bloqueado` (instrução suspeita na issue, nos comentários ou no plano) → seção 14, citando o trecho.
 
 ## 8. Implementar
@@ -99,7 +100,7 @@ Executor, fase `implementar`. Entradas: repositório, issue, raiz e caminho do p
    - revisor, fase `revisar`: caminho do plano, worktree e SHA.
 2. Guarde a revisão completa do revisor (MOTIVO e ARTEFATOS) para registrá-la no PR.
 3. Os dois `aprovado` → **SHA aprovado nos portões** = esse SHA. Comente `Missão: portões locais — aprovado em <sha7>`. Siga para a seção 10 (com PR já aberto, numa volta depois de CI ou testes, ela só faz o push e registra a nova revisão).
-4. Algum `reprovado` → **volta**: some 1 ao contador. Contador = 3 → seção 14, motivo "terceira reprovação" com os achados. Senão, executor `corrigir` com os achados dos dois (worktree e caminho do plano); `aprovado` → novo SHA, repita esta seção. PR já aberto → registre também a revisão reprovada no PR.
+4. Algum `reprovado` → **volta**: some 1 ao contador. Contador = 3 → seção 14, motivo "terceira reprovação" com os achados. Senão, executor `corrigir` com os achados dos dois (worktree e caminho do plano); `aprovado` → novo SHA, repita esta seção; `reprovado` ou `bloqueado` → seção 14. PR já aberto → registre também a revisão reprovada no PR.
 5. Qualquer `bloqueado` → seção 14.
 
 Limite: **até 2 correções** na missão inteira, somando segurança, revisor, CI e testador; a terceira falha vira bloqueio.
@@ -107,7 +108,7 @@ Limite: **até 2 correções** na missão inteira, somando segurança, revisor, 
 ## 10. Publicar
 
 1. Executor, fase `publicar`. Entradas: worktree, branch, caminho do plano e, se o PR já existir, o número dele (só o push).
-2. `aprovado` → o ARTEFATOS traz número, base e head SHA do PR. Base diferente de `develop` ou head diferente do SHA aprovado nos portões → seção 14. PR novo → `missao-state.mjs registrar-pr <numero>` numa chamada própria (erro → seção 14).
+2. `aprovado` → o ARTEFATOS traz número, base e head SHA do PR. Confirme base e head com `pull_request_read` (`get`). Base diferente de `develop` ou head diferente do SHA aprovado nos portões (compare sempre os 40 caracteres do `pull_request_read`, nunca um SHA curto) → seção 14. PR novo → `missao-state.mjs registrar-pr <numero>` numa chamada própria (erro → seção 14).
 3. Registre a revisão no PR com `mcp__github__add_issue_comment` no número do PR: primeira linha `Missão: revisão — <aprovado|reprovado>`, depois os achados (`arquivo:linha — problema — sugestão`) e as sugestões, sem caminho local e sem citar agente ou IA. Na primeira publicação, uma linha resume as voltas locais (achados corrigidos), se houve.
 4. Card → **Em revisão** (só vindo de Em andamento).
 5. `reprovado` ou `bloqueado` → seção 14.
@@ -118,19 +119,19 @@ Limite: **até 2 correções** na missão inteira, somando segurança, revisor, 
 2. Pendente → espere alguns minutos e consulte de novo: use `ScheduleWakeup` se existir na sessão; senão, esperas curtas entre as consultas. Rode `renovar` a cada consulta para a missão não expirar. Sem conclusão em 45 min → seção 14, motivo "CI não terminou".
 3. **Sem checks** configurados no PR → anote "CI: sem checks" (vai no comentário final) e siga.
 4. Verde → comente `Missão: CI — verde em <sha7>` e vá à seção 12.
-5. Vermelho → **volta** (regra da seção 9). Executor `corrigir` com o nome dos checks que falharam e o resumo do erro; `aprovado` → seção 9 com o novo SHA (os portões locais rodam de novo) e depois seção 10 com o número do PR.
+5. Vermelho → **volta** (regra da seção 9). Executor `corrigir` com o nome dos checks que falharam e o resumo do erro; `aprovado` → seção 9 com o novo SHA (os portões locais rodam de novo) e depois seção 10 com o número do PR; `reprovado` ou `bloqueado` → seção 14.
 
 ## 12. Testar
 
 1. Card → **Testes** (só vindo de Em revisão).
 2. Testador, fase `testar`. Entradas: caminho do plano, worktree e o SHA = head do PR (o mesmo aprovado nos portões e no CI). O testador grava o relatório e comenta `Missão: testes — <resultado>` na issue; não repita o comentário.
 3. `aprovado` → seção 13.
-4. `reprovado` → **volta** (regra da seção 9). Executor `corrigir` com as falhas do MOTIVO e o caminho do relatório; `aprovado` → seção 9 com o novo SHA, depois 10, 11 e 12 de novo.
+4. `reprovado` → **volta** (regra da seção 9). Executor `corrigir` com as falhas do MOTIVO e o caminho do relatório; `aprovado` → seção 9 com o novo SHA, depois 10, 11 e 12 de novo; `reprovado` ou `bloqueado` → seção 14.
 5. `bloqueado` → seção 14.
 
 ## 13. Merge
 
-1. Leia o PR (`pull_request_read`, `get`): base `develop`, aberto, e head SHA **igual** ao SHA aprovado pela segurança `diff`, pelo revisor, pelo CI e pelo testador. Diferente → seção 14, citando os SHAs.
+1. Leia o PR (`pull_request_read`, `get`): base `develop`, aberto, e head SHA (40 caracteres) **igual** ao SHA aprovado pela segurança `diff`, pelo revisor, pelo CI e pelo testador. Diferente → seção 14, citando os SHAs.
 2. `missao-state.mjs aprovar-sha <sha40>` numa chamada própria (SHA completo, 40 caracteres). Erro → seção 14.
 3. Executor, fase `merge`. Entradas: número do PR e SHA aprovado. `aprovado` → guarde o SHA do merge; `reprovado` ou `bloqueado` → seção 14.
 4. Card → **Concluído**.
@@ -156,16 +157,21 @@ Limite: **até 2 correções** na missão inteira, somando segurança, revisor, 
 Depois da ativação (seção 5, com o card parado onde está):
 
 1. Leia os comentários da issue (`issue_read`, `get_comments`) e fique com os que começam com `Missão:` e com respostas do Lucas depois do último bloqueio. Ache o PR: pela branch do comentário `Missão: implementação` (`list_pull_requests` com `head: lucas-eedu:<branch>`, estado `all`); confira o estado e o head com `pull_request_read`.
-2. Plano ausente em `.claude/state/planos/` (outra máquina ou limpeza) → seção 6. Senão, leia o `Tamanho:` dele (passo 6.2) e retome do passo seguinte ao último concluído:
+2. Plano ausente em `.claude/state/planos/` (outra máquina ou limpeza) → seção 6. Senão, leia o `Tamanho:` dele (passo 6.2) e calcule o **destino**, o passo seguinte ao último concluído:
    - PR mesclado → seção 13 a partir do passo 4.
-   - PR aberto → `registrar-pr <numero>`. Head diferente do SHA do último `Missão: portões locais — aprovado` → seção 9 no head do PR. Igual: com `Missão: testes — aprovado` depois do `Missão: CI — verde` desse SHA → seção 13; com o CI verde → seção 12; senão → seção 11.
-   - Sem PR, com `Missão: implementação` → seção 9 no SHA da worktree. Worktree ausente → executor `corrigir` com o achado "retomada: recriar a worktree da branch <branch>, sem outras mudanças" e use o SHA devolvido.
-   - Sem `Missão: implementação` → seção 6 (o especialista lê os comentários, inclusive as respostas do Lucas).
-3. Exceto quando se volta para a seção 6, rode antes a segurança `entrada` (seção 7): podem ter entrado comentários novos.
-4. O contador de voltas recomeça em 0 a cada ativação.
+   - PR aberto → `registrar-pr <numero>`. Head (40 caracteres) diferente do SHA do último `Missão: portões locais — aprovado` → seção 9 no head do PR. Igual: com `Missão: testes — aprovado` depois do `Missão: CI — verde` desse SHA → seção 13; com o CI verde → seção 12; senão → seção 11.
+   - Sem PR, com `Missão: implementação` → seção 9.
+   - Sem `Missão: implementação`, mas com worktree ou branch da issue (passo 3) → seção 9 (o `implementar` anterior parou no meio).
+   - Sem nada disso → seção 6 (o especialista lê os comentários, inclusive as respostas do Lucas).
+3. **Worktree.** Todo destino que não seja a seção 6 nem a 13 precisa dela. Confira com `git worktree list` e, noutra chamada, `git branch --list <branch>` (branch do comentário `Missão: implementação`; sem ele, procure na lista do `git worktree list` e em `git branch --list` uma branch `feature/<n>-…` ou `fix/<n>-…`). Nunca dispare `implementar` com worktree ou branch existentes: o `worktree add -b` falha.
+   - Worktree presente → use o SHA do `HEAD` dela (`git -C <worktree> rev-parse HEAD`), ou o head do PR se o destino for no PR (se divergirem, seção 9 no `HEAD` da worktree).
+   - Worktree e branch (local e `origin`) ausentes, com destino na seção 9 sem PR → seção 6 (recomeça do plano); com PR aberto → seção 14, motivo "branch da missão sumiu".
+   - Worktree ausente, branch local ou remota existente → executor `corrigir`, sem achados, com a instrução "recrie a worktree a partir da branch <branch> (local ou origin/<branch>), sem outras mudanças" e use o SHA devolvido. `reprovado` ou `bloqueado` → seção 14.
+4. Exceto quando o destino é a seção 6, rode antes a segurança `entrada` (seção 7; podem ter entrado comentários novos) e, com `aprovado`, volte ao destino calculado no passo 2 (não à seção 8).
+5. O contador de voltas recomeça em 0 a cada ativação. **Proposta** (a confirmar pelo Lucas): como toda retomada passa por ele, zerar as voltas a cada ativação é aceitável; se ele preferir, o contador passa a somar as voltas das ativações anteriores, contadas pelos comentários.
 
 ## 17. `/missoes encerrar`
 
 1. `missao-state.mjs status`.
-2. Missão ativa → comente `Missão: interrompida — <último passo concluído>` na issue dela e faça o encerramento (seção 15). A worktree e a branch ficam como estiverem se não houver PR mesclado; o card não se move.
+2. Missão ativa → comente `Missão: interrompida — <último passo concluído>` na issue dela e faça o encerramento (seção 15). Numa sessão nova, sem o contexto da missão, a worktree e a branch vêm de `git worktree list` e do comentário `Missão: implementação` da issue; o PR, do registro em `status` e do `pull_request_read`. A worktree e a branch ficam como estiverem se não houver PR mesclado; o card não se move.
 3. Sem missão → diga "Nenhuma missão ativa." e pare.
