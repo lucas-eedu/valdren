@@ -204,3 +204,31 @@ test('script: entrada que não é JSON com missão presente bloqueia', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Windows: desvios de normalização (ponto final, 8.3, ADS) bloqueiam', () => {
+  const ctx = { raiz: 'C:\\r\\valdren' };
+  const d = (f, p) => decidir(evento(f, { file_path: p }, ctx.raiz), missao, ctx).bloquear;
+  assert.equal(d('Write', 'C:\\r\\valdren\\.claude.\\hooks\\x.mjs'), true);
+  assert.equal(d('Write', 'C:\\r\\valdren\\CLAUDE~1\\hooks\\x.mjs'), true);
+  assert.equal(d('Write', 'C:\\r\\valdren\\.github\\workflows.\\ci.yml'), true);
+  assert.equal(d('Read', 'C:\\r\\valdren\\.env::$DATA'), true);
+  assert.equal(d('Read', 'C:\\r\\valdren\\a\\b.pem.'), true);
+  assert.equal(d('Write', 'C:\\r\\valdren\\src\\a.cs'), false);
+});
+
+test('Grep e Glob: globs que escondem o nome do segredo bloqueiam', () => {
+  const d = (f, e) => decidir(evento(f, e, '/r/valdren'), missao, { raiz: '/r/valdren' }).bloquear;
+  assert.equal(d('Grep', { pattern: 'KEY', glob: '*.{pem,key}' }), true);
+  assert.equal(d('Grep', { glob: '.e[n]v*' }), true);
+  assert.equal(d('Glob', { pattern: '**/id_r[s]a*' }), true);
+  assert.equal(d('Glob', { pattern: '**/*.cs' }), false);
+  assert.equal(d('Grep', { pattern: 'Jogador', glob: '**/*.{cs,gd}' }), false);
+});
+
+test('ehSegredo: chaves SSH privadas e .p12', () => {
+  assert.equal(ehSegredo('/Users/x/.ssh/id_rsa'), true);
+  assert.equal(ehSegredo('/Users/x/.ssh/id_ed25519'), true);
+  assert.equal(ehSegredo('/Users/x/.ssh/id_ecdsa'), true);
+  assert.equal(ehSegredo('/Users/x/.ssh/id_rsa.pub'), false);
+  assert.equal(ehSegredo('a/b.p12'), true);
+});
