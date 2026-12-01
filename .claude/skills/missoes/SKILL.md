@@ -161,7 +161,7 @@ Depois da ativação (seção 5, com o card parado onde está):
    - PR mesclado → seção 13 a partir do passo 4.
    - PR aberto → `registrar-pr <numero>`. Head (40 caracteres) diferente do SHA do último `Missão: portões locais — aprovado` → seção 9 (no SHA escolhido no passo 4). Igual: com `Missão: testes — aprovado` depois do `Missão: CI — verde` desse SHA → seção 13; com o CI verde → seção 12; senão → seção 11.
    - Sem PR, com `Missão: implementação` → seção 9 (no SHA do passo 4).
-   - Sem `Missão: implementação`, mas com worktree ou branch da issue (passo 3) → seção 9 (o `implementar` anterior parou no meio).
+   - Sem `Missão: implementação`, mas com worktree ou branch da issue (passo 4) → seção 9 (o `implementar` anterior parou no meio).
    - Sem nada disso → seção 6 (o especialista lê os comentários, inclusive as respostas do Lucas).
 3. Exceto quando o destino é a seção 6, rode a segurança `entrada` (seção 7; podem ter entrado comentários novos) **antes de qualquer disparo do executor**, inclusive o `corrigir` que recria a worktree. `aprovado` → passo 4 e depois o destino do passo 2 (não a seção 8); `bloqueado` → seção 14.
 4. **Worktree.** Todo destino que não seja a seção 6 nem a 13 precisa dela. Nunca dispare `implementar` com worktree ou branch existentes: o `worktree add -b` falha. Cada comando abaixo numa chamada Bash própria:
