@@ -24,6 +24,7 @@ A base **não tem crafting** nem sistemas diferenciados ainda. Ela existe para p
 - Um mapa do mundo (visão geral) e regiões jogáveis em tiles.
 - Três regiões na base: **níveis 1–10**, **10–20** e **20–30**.
 - Cada região tem uma cidade ou ponto seguro (renascimento, NPCs de missão).
+- Premissa, continente e tom (decidido em 2026-12-01): "A Coroa Partida", no continente de Valdren, com tom sério. Regiões e cidades: Campos de Tharn (Vila de Tharn, 1–10), Bosque de Ysmer (Posto Ardun, 10–20) e Ruínas de Caldris (Forte Kessra, 20–30). Detalhes em `docs/design/2026-12-01-mundo-e-historia.md`.
 
 ## Classes
 
