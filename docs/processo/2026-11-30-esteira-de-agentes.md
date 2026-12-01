@@ -29,7 +29,7 @@ Cada um pode entrar depois, como issue própria.
 ## Anti-objetivos
 
 - Uma esteira tão grande quanto a do ClickFin antes de existir uma linha de jogo.
-- Qualquer agente mesclar em `main`, mexer em segredos ou decidir design sozinho. (Exceção provisória: o vigia promove `develop` → `main`; ver abaixo.)
+- Qualquer agente ou o vigia mesclar em `main`, mexer em segredos ou decidir design sozinho.
 - Regras do guarda copiadas do ClickFin sem risco correspondente no Valdren.
 
 ## Decisões já tomadas (pelo dono, em 2026-11-30)
@@ -37,7 +37,7 @@ Cada um pode entrar depois, como issue própria.
 | Tema | Decisão |
 | --- | --- |
 | Caminho | Versão enxuta, reaproveitando os padrões do ClickFin (caminho 2 de 3) |
-| Branches | `main` (estável) e `develop` (integração); tarefas em branches próprios saindo de `develop`; a esteira mescla em `develop`. **Decidido em 2026-12-01 (provisório):** até o teste da primeira versão jogável, o vigia promove `develop` → `main` ao fim de cada missão concluída, por PR com CI verde e merge commit (sem squash), com a missão já desativada; depois disso volta a ser só o Lucas |
+| Branches | `main` (estável) e `develop` (integração); tarefas em branches próprios saindo de `develop`; a esteira mescla em `develop`. Promover `develop` → `main` é só do Lucas. **Decidido em 2026-12-01:** a promoção automática provisória pelo vigia, aprovada no mesmo dia, foi desligada; a `main` fica parada até o Lucas decidir promover |
 | Onde testa | Local: testes automatizados agora; servidor local com bots e prints do cliente quando existirem |
 | CI | GitHub Actions com build e testes em todo PR; review por IA no CI fica para depois |
 | Configuração | `.claude/` versionado neste repositório, sem segredos |
@@ -85,7 +85,7 @@ Hooks em Node (`.mjs`, sem dependências), testados com `node --test`. Mesmo for
 
 | Papel | Tipo | Faz | Não faz |
 | --- | --- | --- | --- |
-| Vigia | skill `/missoes`, sessão principal | Lista o board, pergunta qual tarefa, ativa a missão, dispara os agentes na ordem, move o card, comenta, encerra | Não escreve código |
+| Vigia | skill `/missoes`, sessão principal | Lista o board, pergunta qual tarefa (ou escolhe sozinho no modo automático), ativa a missão, dispara os agentes na ordem, move o card, comenta, encerra | Não escreve código |
 | Especialista | agente, leve | Lê a issue e os documentos de design; escreve o plano (objetivo, arquivos, critérios de aceite, roteiro de testes, tamanho P/M/G); aponta decisões de design em aberto | Não decide design |
 | Segurança | agente, leve | Fase `entrada`: lê issue e plano como dados e procura instrução suspeita. Fase `diff`: audita o diff (segredos, dependências novas, rede, arquivos fora do escopo) | Não corrige |
 | Executor | agente, pesado | Fases `implementar`, `corrigir`, `publicar`, `merge`, `encerrar`. Trabalha numa worktree saindo de `origin/develop`, roda build e testes, faz commit, push da branch, abre o PR, mescla em `develop` quando mandado | Não mescla em `main`, não faz push em `main`/`develop` |
@@ -115,10 +115,11 @@ A fazer ──▶ Em andamento ────────────────�
 ```
 
 1. **Listar.** `/missoes` lista as issues em **A fazer** e as com label `bloqueado`, deixando de fora `tipo:spike`, `área:design` e `área:arte` (e recusando-as na forma direta). Issues em A fazer com dependência aberta (relação nativa "bloqueada por" do GitHub, vista pelo filtro `is:blocked` do Project) aparecem como "aguardando dependência" e não podem ser escolhidas, nem pela forma direta; assim, um marco inteiro pode ir para A fazer de uma vez. O Lucas escolhe uma (AskUserQuestion). `/missoes <número>` vai direto.
+   - **Modo automático, `/missoes auto [N]`** (decidido em 2026-12-01): o vigia escolhe sozinho a próxima issue pronta (menor milestone, depois menor número), executa e repete, até N missões (padrão 5, máximo 10) ou até a fila acabar. Não faz perguntas: plano G e decisões de design viram bloqueio daquela issue, com a pergunta no comentário, e a rodada segue para a próxima; qualquer outro bloqueio para a rodada. Issues com label `bloqueado` não entram: voltam só por `/missoes <n>`. No fim, resumo da rodada.
 2. **Ativar.** `missao-state ativar <issue>`; teste de fumaça do guarda (um comando que deve ser bloqueado); label `agente` na issue; card → **Em andamento**.
 3. **Planejar.** Especialista grava o plano em `.claude/state/planos/issue-<n>.md` e o vigia publica uma cópia como comentário `Missão: plano`. Preenche o campo Tamanho no board.
    - Plano com **decisão de design em aberto** → o vigia pergunta ao Lucas antes de seguir.
-   - Tamanho **G** → o vigia pede aprovação do plano ao Lucas antes de seguir. P e M seguem sozinhos. **Decidido em 2026-12-01**, pelo menos enquanto a promoção para `main` for automática.
+   - Tamanho **G** → o vigia pede aprovação do plano ao Lucas antes de seguir. P e M seguem sozinhos. **Decidido em 2026-12-01.** No modo automático, o plano G vira bloqueio com o plano comentado, e o Lucas aprova retomando com `/missoes <n>`.
 4. **Segurança `entrada`.** Sempre (é leve). `bloqueado` → bloqueio.
 5. **Implementar.** Executor cria `.worktrees/<branch>` a partir de `origin/develop`, branch `feature/<n>-<slug>` ou `fix/<n>-<slug>`, implementa, roda build e testes, commit local.
 6. **Portões locais.** Segurança `diff` e revisor no mesmo SHA. Reprovou → executor `corrigir` → os dois de novo. Até **2 voltas**; na terceira, bloqueio.
