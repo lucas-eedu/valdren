@@ -1,12 +1,29 @@
 # Valdren
 
-MMORPG 2D em pixel art, original, com visão de cima e mundo em tiles. Referências de sistemas: MU Online, Lineage 2, Perfect World, Karos Online e Ravendawn.
+MMORPG 2D em pixel art, original, com visão de cima e mundo em tiles.
 
-Projeto em fase de concepção: ainda não há código.
+Referências de sistemas: MU Online, Lineage 2, Perfect World, Karos Online e Ravendawn. Nada desses jogos é copiado (nomes, arte, mapas, itens, textos).
+
+## Fase atual
+
+Concepção: ainda não há código de jogo. A base técnica está começando: a stack, o kanban e a esteira de agentes estão decididos (os três portões fechados).
+
+## Stack decidida
+
+- Cliente: Godot 4 com C#.
+- Servidor: .NET (C#).
+- Código compartilhado: biblioteca C# usada pelo cliente e pelo servidor.
+- Banco: PostgreSQL.
+
+Launcher em .NET (Avalonia + Velopack): **proposta**.
+
+## Documentos
 
 | Documento | Conteúdo |
 | --- | --- |
 | [Próximos passos](docs/proximos-passos.md) | Decisões tomadas, portões antes do código, questões em aberto |
 | [Design da base](docs/design/2026-11-30-base-do-jogo.md) | Níveis 1–30, classes, equipamento, combate, missões |
-| [Como construir](docs/tecnico/2026-11-30-como-construir.md) | Alternativas técnicas e recomendação |
-| [Kanban e agentes](docs/pesquisa/2026-11-30-kanban-e-agentes.md) | Pesquisa de ferramentas para o board e a esteira de agentes |
+| [Como construir](docs/tecnico/2026-11-30-como-construir.md) | Alternativas técnicas e stack escolhida |
+| [Kanban](docs/processo/2026-11-30-kanban.md) | Board, colunas, labels e convenções |
+| [Esteira de agentes](docs/processo/2026-11-30-esteira-de-agentes.md) | Fluxo dos agentes da issue ao PR |
+| [Kanban e agentes](docs/pesquisa/2026-11-30-kanban-e-agentes.md) | Pesquisa de ferramentas para o board e a esteira |

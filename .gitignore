@@ -24,3 +24,18 @@ coverage/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Esteira de agentes
+.claude/state/
+.claude/settings.local.json
+.worktrees/
+.superpowers/
+
+# .NET
+bin/
+obj/
+
+# Godot
+.godot/
+client/export/
+*.translation

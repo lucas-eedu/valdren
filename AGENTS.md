@@ -4,14 +4,15 @@ Valdren é um MMORPG 2D em pixel art, original, com visão de cima. Referências
 
 ## Estado atual
 
-Fase de concepção. **Ainda não há código.** Antes de qualquer código, os portões listados em `docs/proximos-passos.md` precisam estar fechados: escolha da stack, kanban definido e esteira de agentes configurada.
+Fase de concepção, com os três portões de `docs/proximos-passos.md` fechados (stack, kanban e esteira). Código entra pela esteira `/missoes` (ver `docs/processo/2026-11-30-esteira-de-agentes.md`): issue em **A fazer** no board, PR mesclado em `develop` e, provisoriamente, promovido para `main` pelo vigia. Mudanças em `.claude/` e `.github/workflows/` são feitas pelo dono fora de missão.
 
 ## Leitura obrigatória antes de qualquer tarefa
 
 1. `docs/proximos-passos.md`: o que está decidido, o que falta e a ordem.
 2. `docs/design/2026-11-30-base-do-jogo.md`: o design da base (níveis 1–30).
 3. `docs/tecnico/2026-11-30-como-construir.md`: alternativas técnicas e recomendação.
-4. `docs/pesquisa/`: pesquisas de apoio (ferramentas de kanban e agentes).
+4. `docs/processo/`: como o trabalho é organizado (kanban).
+5. `docs/pesquisa/`: pesquisas de apoio (ferramentas de kanban e agentes).
 
 ## Regras de trabalho
 

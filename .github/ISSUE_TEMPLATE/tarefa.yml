@@ -1,0 +1,33 @@
+name: Tarefa
+description: Trabalho técnico ou de conteúdo com escopo definido
+title: "[Tarefa] "
+labels: ["tipo:tarefa"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      description: Escolha a área e aplique o rótulo correspondente (área:...) depois de criar a issue.
+      options:
+        - cliente
+        - servidor
+        - conteúdo
+        - arte
+        - infra
+        - design
+    validations:
+      required: true
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: O que precisa ser feito e por quê.
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Critérios de aceite
+      description: Lista de itens verificáveis (- [ ] ...). A esteira lê este campo.
+    validations:
+      required: true

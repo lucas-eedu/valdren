@@ -1,0 +1,29 @@
+; Arquivo de configuração do projeto Godot.
+; Feito à mão; o editor pode reordenar e completar as chaves ao abrir.
+
+config_version=5
+
+[application]
+
+config/name="Valdren"
+run/main_scene="res://Main.tscn"
+config/features=PackedStringArray("4.7", "C#")
+
+[display]
+
+; A resolução base de pixel art ainda não foi decidida: depende do tamanho
+; do tile, que continua em aberto (questão 5 de docs/proximos-passos.md).
+; Por isso fica o tamanho de viewport padrão do Godot.
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+
+[dotnet]
+
+project/assembly_name="Valdren.Client"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true

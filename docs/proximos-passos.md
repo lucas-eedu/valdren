@@ -1,6 +1,6 @@
 # Valdren — próximos passos e questões em aberto
 
-Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa sobre o projeto.
+Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa sobre o projeto.
 
 ## Onde estamos
 
@@ -8,6 +8,8 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 - Design da base aprovado em conversa: `docs/design/2026-11-30-base-do-jogo.md`.
 - Stack escolhida (caminho A): `docs/tecnico/2026-11-30-como-construir.md`.
 - Pesquisa de kanban e agentes feita: `docs/pesquisa/2026-11-30-kanban-e-agentes.md`.
+- Base técnica em `develop` (2026-12-01): solução .NET (servidor com ciclo fixo, biblioteca compartilhada, testes), cliente Godot 4 C# e CI de build e testes. Ainda sem rede, banco nem regras de jogo.
+- Kanban criado no GitHub Projects: `docs/processo/2026-11-30-kanban.md`.
 
 ## Decisões já tomadas
 
@@ -24,53 +26,34 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 | Classes planejadas | DK, Arqueiro, Mago, Healer, SK, Assassino, Mago das sombras |
 | Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |
 | Stack | Godot 4 com C# no cliente, servidor .NET (C#), biblioteca C# compartilhada, PostgreSQL. Lucas já trabalha com .NET/C# |
+| Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
+| Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch) |
 | Nome | Valdren |
+| Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
+| GitHub | Plano Free, sem proteção de branch por enquanto (decidido em 2026-12-01); o guarda da esteira é a única barreira e tem limites documentados. Rever antes do lançamento: a proteção em repositório privado exige GitHub Pro (US$ 4/mês) |
 
 ## Portões antes de escrever código
 
-Nenhum código de jogo começa antes destes três itens estarem fechados. Situação: 1 fechado; 2 e 3 em aberto.
+Nenhum código de jogo começa antes destes três itens estarem fechados. Situação: os três fechados (2026-12-01).
 
 ### 1. Escolher a stack — **fechado em 2026-11-30**
 
 Caminho A: Godot 4 com C# no cliente, servidor .NET (C#), biblioteca compartilhada, PostgreSQL. Launcher proposto em .NET (Avalonia + Velopack), ver `docs/tecnico/2026-11-30-como-construir.md`.
 
-### 2. Definir onde fica o kanban
+### 2. Definir onde fica o kanban — **fechado em 2026-11-30**
 
-Ver `docs/pesquisa/2026-11-30-kanban-e-agentes.md`. Recomendação: **GitHub Projects + Issues** na conta `lucas-eedu`.
-- É grátis e fica junto do código e dos PRs.
-- É o mesmo modelo do ClickFin, que a esteira já sabe operar via GitHub MCP.
+GitHub Projects "Valdren" na conta `lucas-eedu`, ligado ao repositório. Colunas: Ideias → A fazer → Em andamento → Em revisão → Testes → Concluído. Labels `área:*` (cliente, servidor, conteúdo, arte, infra, design) e `tipo:*` (feature, bug, spike, tarefa); campo Tamanho (P/M/G). Detalhes e convenções: `docs/processo/2026-11-30-kanban.md`.
 
-A definir:
-- colunas por etapa, por exemplo: Ideias → A fazer → Em andamento → Em revisão → Testes → Concluído;
-- labels por área: cliente, servidor, conteúdo, arte, infra, design;
-- tipos de issue.
+### 3. Configurar a esteira de agentes autônomos — **fechado em 2026-12-01**
 
-### 3. Configurar a esteira de agentes autônomos
-
-Mesmo modelo da esteira `/missoes` do ClickFin, **sem o painel visual em pixel art**:
-
-| Papel | O que faz |
-| --- | --- |
-| Vigia (skill) | Lista as tarefas do board; você escolhe uma; ele dispara os agentes na ordem |
-| Especialista | Entende a issue, escreve o plano, os critérios de aceite e o roteiro de testes; classifica o tamanho da tarefa |
-| Segurança | Lê a entrada como dados e audita o diff antes do push |
-| Executor | Implementa numa worktree a partir do branch de integração, valida, abre o PR |
-| Revisor | Revisa o diff antes do push e registra a revisão no PR |
-| Testador | Roda o roteiro de testes (automatizados, partida local com bots, prints do cliente) |
-| Guarda (hook) | Bloqueia ações fora do escopo da missão: push direto em branch protegido, merge sem gate, etc. |
-
-Adaptações que o Valdren precisa decidir:
-- **Modelo de branches:** recomendo `main` (estável) e `develop` (integração), com tarefas em branches próprios. O equivalente ao "merge em sandbox" do ClickFin seria o merge em `develop`.
-- **Onde o testador testa:** não existe ambiente de sandbox ainda. Proposta: testes automatizados mais um servidor local com bots simulados; ambiente de teste online quando houver servidor para os amigos.
-- **Gate no CI (proposta da pesquisa):** review e security-review automáticos em cada PR via GitHub Actions, como segundo par de olhos independente.
-- **Onde vive a configuração da esteira:** em `.claude/` deste repositório, versionado, ou numa pasta local fora do Git, como no ClickFin.
+Esteira `/missoes` versionada em `.claude/`: vigia (skill), especialista, segurança, executor, revisor e testador (agentes), estado da missão e guarda (hook com 197 testes). Branches `main` (estável) e `develop` (integração); a esteira mescla em `develop` e, provisoriamente (até o teste da primeira versão jogável), também promove `develop` para `main` ao fim de cada missão. Testes locais; CI só com build e testes. Aceita só issues de código (`tipo:feature`, `tipo:bug`, `tipo:tarefa`); a esteira não altera `.claude/` nem `.github/workflows/`. Ensaio de ponta a ponta: issue #1 (README) mesclada pelo PR #2. Detalhes: `docs/processo/2026-11-30-esteira-de-agentes.md`.
 
 ## Questões em aberto (design)
 
 Por ordem de impacto:
 
 1. **Modelo de monetização:** compra única, free-to-play com loja de cosméticos, assinatura ou premium opcional. Afeta economia, itens e infraestrutura.
-2. **Distribuição:** só launcher próprio pelo site, ou também Steam (que passa a cuidar das atualizações de quem compra lá).
+2. **Distribuição:** só launcher próprio pelo site, ou também Steam (que passa a cuidar das atualizações de quem compra lá). Custos da Steam em `docs/pesquisa/2026-11-30-custos-steam.md`.
 3. **Mundo e história:** nome do continente, das três regiões e das cidades; fio da história das missões.
 4. **Números de balanceamento:** curva de experiência, atributos por classe e nível, dano das skills, quantidade de missões por região.
 5. **Arte:** pacotes com licença comercial no protótipo, ou artista desde o início; tamanho do tile (32×32 proposto).
@@ -83,8 +66,8 @@ Por ordem de impacto:
 ## Ordem sugerida
 
 1. ~~Escolher a stack (portão 1).~~ Feito: caminho A.
-2. Definir o kanban (portão 2).
-3. Configurar a esteira de agentes (portão 3), com um plano próprio.
+2. ~~Definir o kanban (portão 2).~~ Feito: GitHub Projects.
+3. ~~Configurar a esteira de agentes (portão 3).~~ Feito: `/missoes`.
 4. Responder às questões 1 a 3 acima.
 5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board.
 6. A esteira começa a executar as tarefas.
