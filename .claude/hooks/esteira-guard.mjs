@@ -210,6 +210,10 @@ export function decidir(evento, missao, ctx) {
   }
   if (FERRAMENTAS_ESCRITA.has(ferramenta)) return decidirEscrita(entrada, evento, ctx);
   if (ferramenta === 'Bash') return decidirBash(entrada, evento, missao, ctx);
+  if (typeof ferramenta === 'string' && ferramenta.startsWith('mcp__') && !ferramenta.startsWith('mcp__github__')
+    && ferramenta.toLowerCase().includes('github')) {
+    return bloqueio(`servidor GitHub sem regra na missão (${ferramenta}).`);
+  }
   if (typeof ferramenta === 'string' && ferramenta.startsWith('mcp__github__')) {
     return decidirGithub(ferramenta.slice('mcp__github__'.length), entrada, missao);
   }
@@ -220,45 +224,49 @@ export function decidir(evento, missao, ctx) {
 
 const DONO_REPO = 'lucas-eedu';
 const NOME_REPO = 'valdren';
-const LEITURA_GITHUB = new Set(['actions_get', 'actions_list', 'projects_list', 'projects_get']);
+const LEITURA_GITHUB = new Set(['issue_read', 'pull_request_read', 'actions_get', 'actions_list', 'projects_list', 'projects_get']);
 const ESCRITA_GITHUB = new Set(['issue_write', 'add_issue_comment', 'update_issue_comment', 'sub_issue_write',
   'pull_request_review_write', 'add_comment_to_pending_review', 'add_reply_to_pull_request_comment',
   'update_pull_request_branch', 'create_pull_request', 'update_pull_request']);
 
 const igualSemCaixa = (a, b) => typeof a === 'string' && a.toLowerCase() === b;
 const repoDaMissao = (e) => igualSemCaixa(e.owner, DONO_REPO) && igualSemCaixa(e.repo, NOME_REPO);
-const ehNumero = (v, n) => (typeof v === 'number' || typeof v === 'string') && String(v).trim() === String(n);
+// Inteiro positivo: número inteiro > 0 ou texto só de dígitos; qualquer outra forma vira NaN.
+const inteiroPositivo = (v) => {
+  const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\d+$/.test(v) ? Number(v) : NaN);
+  return Number.isInteger(n) && n > 0 ? n : NaN;
+};
+const METODOS_PROJETO = new Set(['add_project_item', 'update_project_item', 'delete_project_item']);
 
 function decidirGithub(metodo, entrada, missao) {
-  if (/^(get_|list_|search_)/.test(metodo) || metodo.endsWith('_read') || LEITURA_GITHUB.has(metodo)) return LIBERA;
-  const fora = (msg) => bloqueio(msg);
+  if (/^(get_|list_|search_)/.test(metodo) || LEITURA_GITHUB.has(metodo)) return LIBERA;
   if (ESCRITA_GITHUB.has(metodo)) {
-    if (!repoDaMissao(entrada)) return fora(`escrita no GitHub só em ${DONO_REPO}/${NOME_REPO} (${metodo}).`);
-    if (metodo === 'create_pull_request' && entrada.base !== 'develop') return fora('PR só com base develop.');
+    if (!repoDaMissao(entrada)) return bloqueio(`escrita no GitHub só em ${DONO_REPO}/${NOME_REPO} (${metodo}).`);
+    if (metodo === 'create_pull_request' && entrada.base !== 'develop') return bloqueio('PR só com base develop.');
     if (metodo === 'update_pull_request' && entrada.base !== undefined && entrada.base !== null
-      && entrada.base !== 'develop') return fora('PR só com base develop.');
+      && entrada.base !== 'develop') return bloqueio('PR só com base develop.');
     return LIBERA;
   }
   if (metodo === 'projects_write') {
-    if (entrada.method === 'create_project') return fora('a missão não cria projetos.');
-    if (!igualSemCaixa(entrada.owner, DONO_REPO) || !ehNumero(entrada.project_number, 1)) {
-      return fora(`projects_write só no projeto 1 de ${DONO_REPO}.`);
+    if (!METODOS_PROJETO.has(entrada.method)) return bloqueio('projects_write só para itens do projeto.');
+    if (!igualSemCaixa(entrada.owner, DONO_REPO) || inteiroPositivo(entrada.project_number) !== 1) {
+      return bloqueio(`projects_write só no projeto 1 de ${DONO_REPO}.`);
     }
     return LIBERA;
   }
   if (metodo === 'merge_pull_request') {
-    const numero = Number(entrada.pullNumber);
-    const registrado = Array.isArray(missao.prs) && missao.prs.some((p) => Number(p?.numero) === numero);
+    const numero = inteiroPositivo(entrada.pullNumber);
+    const registrado = Array.isArray(missao.prs) && missao.prs.some((p) => inteiroPositivo(p?.numero) === numero);
     const sha = missao.shaAprovado;
-    if (!repoDaMissao(entrada)) return fora(`merge só em ${DONO_REPO}/${NOME_REPO}.`);
-    if (!Number.isInteger(numero) || !registrado) return fora('merge só de PR registrado na missão.');
-    if (entrada.merge_method !== 'squash') return fora('merge só com merge_method squash.');
+    if (!repoDaMissao(entrada)) return bloqueio(`merge só em ${DONO_REPO}/${NOME_REPO}.`);
+    if (!Number.isInteger(numero) || !registrado) return bloqueio('merge só de PR registrado na missão.');
+    if (entrada.merge_method !== 'squash') return bloqueio('merge só com merge_method squash.');
     if (typeof sha !== 'string' || sha === '' || entrada.expectedHeadSha !== sha) {
-      return fora('merge exige expectedHeadSha igual ao SHA aprovado.');
+      return bloqueio('merge exige expectedHeadSha igual ao SHA aprovado.');
     }
     return LIBERA;
   }
-  return fora(`método do GitHub não permitido na missão (${metodo}).`);
+  return bloqueio(`método do GitHub não permitido na missão (${metodo}).`);
 }
 
 // ---------- Bash: análise do comando ----------

@@ -718,3 +718,25 @@ test('[github] métodos de escrita não listados e desconhecidos bloqueiam', () 
 test('[github] sem missão libera tudo', () => {
   assert.deepEqual(decidir(evento('mcp__github__push_files', REPO_OK, '/r/valdren'), null, ctxGh), LIBERA);
 });
+
+test('[github] rodada 1: leitura explícita, números estritos, projects_write, SHA, outro servidor', () => {
+  assert.equal(gh('mark_all_notifications_read', {}), true);
+  assert.equal(gh('issue_read', {}), false);
+  assert.equal(gh('pull_request_read', {}), false);
+  assert.equal(merge({ pullNumber: '7' }), false);
+  for (const v of ['0x7', [7], '', 7.5, -7, ' 7']) assert.equal(merge({ pullNumber: v }), true, String(v));
+  assert.equal(merge({}, { ...missaoGh, prs: [{ numero: '0x7', base: 'develop' }] }), true);
+  const p = { owner: 'lucas-eedu', method: 'update_project_item' };
+  assert.equal(gh('projects_write', { ...p, project_number: '1' }), false);
+  assert.equal(gh('projects_write', { ...p, project_number: [1] }), true);
+  assert.equal(gh('projects_write', { ...p, project_number: '' }), true);
+  for (const m of ['add_project_item', 'delete_project_item']) {
+    assert.equal(gh('projects_write', { ...p, method: m, project_number: 1 }), false, m);
+  }
+  assert.equal(gh('projects_write', { ...p, method: 'delete_project_view', project_number: 1 }), true);
+  assert.equal(gh('projects_write', { owner: 'lucas-eedu', project_number: 1 }), true);
+  assert.equal(merge({ expectedHeadSha: SHA.toUpperCase() }), true);
+  const ext = decidir(evento('mcp__plugin_x_github__create_pull_request', { ...REPO_OK, base: 'develop' }, '/r/valdren'), missaoGh, ctxGh);
+  assert.equal(ext.bloquear, true);
+  assert.equal(decidir(evento('mcp__plugin_x_github__create_pull_request', {}, '/r/valdren'), null, ctxGh).bloquear, false);
+});
