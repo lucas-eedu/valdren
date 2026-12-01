@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -113,4 +113,13 @@ test('CLI subcomando desconhecido sai com código 1 e stderr começando com "ERR
   const r = spawnSync(process.execPath, [script, 'xyz'], { encoding: 'utf8', env: process.env });
   assert.equal(r.status, 1);
   assert.ok(r.stderr.startsWith('ERRO '));
+});
+
+test('CLI funciona chamada por symlink para o script', (t) => {
+  if (process.platform === 'win32') return t.skip('symlink exige privilégio no Windows');
+  const link = join(pasta, 'link.mjs');
+  symlinkSync(script, link);
+  const a = spawnSync(process.execPath, [link, 'ativar', '12'], { encoding: 'utf8', env: process.env });
+  assert.equal(a.status, 0);
+  assert.equal(ler().issue, 12);
 });

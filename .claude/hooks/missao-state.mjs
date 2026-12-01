@@ -1,5 +1,5 @@
 // Estado da missão da esteira: arquivo JSON com a missão ativa, mais uma CLI.
-import { readFileSync, writeFileSync, renameSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, mkdirSync, rmSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { totalmem } from 'node:os';
@@ -115,7 +115,19 @@ function executarCli([comando, arg]) {
   }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+function ehScriptPrincipal() {
+  try {
+    const normalizar = (c) => {
+      const real = realpathSync(c);
+      return process.platform === 'win32' ? real.toLowerCase() : real;
+    };
+    return normalizar(process.argv[1]) === normalizar(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (process.argv[1] && ehScriptPrincipal()) {
   try {
     const saida = executarCli(process.argv.slice(2));
     console.log(JSON.stringify(saida));
