@@ -919,6 +919,9 @@ function regraGit(args, estado) {
   const { i, dirs, desconhecido, arvoreTrocada } = globais;
   const sub = args[i];
   const resto = args.slice(i + 1);
+  if (typeof sub === 'string' && /^credential(-|$)/i.test(sub)) {
+    return bloqueio(`a missão não lê credenciais do git (git ${sub}).`);
+  }
   if (typeof sub === 'string' && /[$`*?[{]/.test(sub)) {
     return bloqueio(`subcomando do git com expansão, glob ou chaves (${sub}); escreva o nome literal.`);
   }
@@ -934,6 +937,11 @@ function regraGit(args, estado) {
     }
     case 'send-pack': case 'http-push':
       return bloqueio(MOTIVO_PUSH);
+    case 'difftool':
+      if (resto.some((a) => /^--ex/.test(a) || /^-[A-Za-z]*x/.test(a))) {
+        return bloqueio('git difftool --extcmd/-x executa um programa; não é usado na missão.');
+      }
+      return null;
     case 'rebase':
       if (resto.some((a) => /^-[A-Za-z]*x/.test(a) || /^--ex/.test(a))) {
         return bloqueio('git rebase -x/--exec executa comandos; não é usado na missão.');
@@ -1154,6 +1162,26 @@ function regraBusca(exe, limpas, indice, estado) {
   };
 }
 
+// ---------- Bash: programas proibidos ----------
+
+const EXECUTORES_STRING = new Set(['tmux', 'screen', 'ssh']);
+// Clientes de rede: o token sai ou a API REST faz merge/push sem passar pelo MCP.
+const CLIENTES_REDE = new Set(['curl', 'wget', 'nc', 'ncat', 'netcat', 'socat', 'telnet', 'http', 'https', 'httpie', 'xh',
+  'aria2c', 'ftp', 'sftp', 'scp']);
+
+function regraProgramaProibido(nome, depois) {
+  if (EXECUTORES_STRING.has(nome)) return bloqueio(`${nome} executa comandos em outro shell; não é usado na missão.`);
+  if (CLIENTES_REDE.has(nome)) return bloqueio(`a missão não usa clientes de rede (${nome}); GitHub só pelo MCP.`);
+  if (nome === 'security') return bloqueio('a missão não lê o chaveiro do sistema (security).');
+  if (nome.startsWith('git-credential')) return bloqueio(`a missão não lê credenciais do git (${nome}).`);
+  // rsync com máquina remota (`host:caminho`, `user@host:x`, `rsync://`); local continua permitido.
+  if (nome === 'rsync' && depois.some((a) => !ehOpcao(a) && (/^rsync:\/\//i.test(a) || /^[^/\\]+:/.test(a))
+    && !/^[a-zA-Z]:[\\/]/.test(a))) {
+    return bloqueio('a missão não usa rsync com máquina remota.');
+  }
+  return null;
+}
+
 function regraMissaoState(exe, args, palavras, estado) {
   if (!estado.agente) return null;
   if (palavras.some((p) => /missao\.json/i.test(p))) return bloqueio(MOTIVO_VIGIA);
@@ -1270,12 +1298,11 @@ function avaliarComando(palavras, estado, nivel) {
   if (['export', 'declare', 'typeset', 'readonly', 'local'].includes(exe) && args.some((a) => /[$`]/.test(a))) {
     return bloqueio(`a missão não define variável com nome ou valor calculado em tempo de execução (${exe}).`);
   }
-  // Executores de string que a missão não usa.
+  // Programas que a missão não usa, em qualquer posição: executores de string, rede e credenciais.
   for (let k = 0; k < limpas.length; k++) {
-    const nome = nomeExecutavel(limpas[k]);
-    if (!padroes.has(k) && ['tmux', 'screen', 'ssh'].includes(nome)) {
-      return bloqueio(`${nome} executa comandos em outro shell; não é usado na missão.`);
-    }
+    if (padroes.has(k)) continue;
+    const r = regraProgramaProibido(nomeExecutavel(limpas[k]), limpas.slice(k + 1));
+    if (r) return r;
   }
   // Programas que o git executa: diff externo, pager, ssh, askpass e editor.
   const progGit = palavras.find((p, k) => !padroesOrigem.has(k)

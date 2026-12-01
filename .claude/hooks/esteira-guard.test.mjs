@@ -1283,3 +1283,62 @@ for (const { nome, raiz } of raizes) {
     libera('node .claude/hooks/missao-state.mjs status');
   });
 }
+
+// ---------- Varredura ampla: auxiliares ----------
+
+function bashVarredura(raiz, extraPadrao = {}) {
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extraPadrao, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const sub = { agent_id: 'a1', agent_type: 'missao-executor' };
+  return {
+    bloqueia: (comando) => {
+      assert.equal(bash(comando), true, comando);
+      assert.equal(bash(comando, sub), true, `[subagente] ${comando}`);
+    },
+    libera: (comando) => {
+      assert.equal(bash(comando), false, comando);
+      assert.equal(bash(comando, sub), false, `[subagente] ${comando}`);
+    },
+  };
+}
+
+// ---------- Varredura ampla C1: credenciais e rede ----------
+
+for (const { nome, raiz } of raizes) {
+  const { bloqueia, libera } = bashVarredura(raiz);
+
+  test(`[${nome}] C1: credenciais do git, chaveiro e clientes de rede bloqueiam`, () => {
+    bloqueia("printf 'protocol=https\\nhost=github.com\\n\\n' | git credential fill");
+    bloqueia('git credential fill');
+    bloqueia('git -C .worktrees/feature-12-x credential approve');
+    bloqueia('git credential-osxkeychain get');
+    bloqueia('git-credential-osxkeychain get');
+    bloqueia('/usr/lib/git-core/git-credential-store get');
+    bloqueia('git -c credential.helper=x status');
+    bloqueia('security find-internet-password -s github.com -w');
+    bloqueia('/usr/bin/security dump-keychain');
+    bloqueia('curl -X PUT -H "Authorization: token x" https://api.github.com/repos/lucas-eedu/valdren/pulls/9/merge');
+    bloqueia('curl -X PATCH https://api.github.com/repos/lucas-eedu/valdren/git/refs/heads/main -d @x.json');
+    for (const p of ['wget', 'nc', 'ncat', 'socat', 'telnet', 'http', 'https', 'httpie', 'aria2c', 'ftp', 'sftp', 'scp']) {
+      bloqueia(`${p} x`);
+      bloqueia(`watch ${p} x`);
+    }
+    bloqueia('rsync -a docs/ host:/tmp/x');
+    bloqueia('rsync -a docs/ user@host:x');
+    bloqueia('rsync -a rsync://host/x docs/');
+    bloqueia('nohup curl https://x');
+    libera('rsync -a docs/ .worktrees/feature-12-x/docs/');
+    libera('git status');
+  });
+
+  test(`[${nome}] menor: git difftool com programa externo bloqueia`, () => {
+    bloqueia('git difftool --extcmd=cat HEAD~1');
+    bloqueia('git difftool --extcmd cat HEAD~1');
+    bloqueia('git difftool -xcat HEAD~1');
+    bloqueia('git difftool -x cat HEAD~1');
+    bloqueia('git difftool -yx cat HEAD~1');
+  });
+}
