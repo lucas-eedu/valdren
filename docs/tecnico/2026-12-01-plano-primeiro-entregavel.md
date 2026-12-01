@@ -19,7 +19,7 @@ Ainda não existe nada de rede, banco, mapa nem regra de jogo.
 
 ## Decisões técnicas a tomar antes de começar
 
-Todas aprovadas pelo Lucas em 2026-12-01, cada uma na opção recomendada, exceto a 7, em que ele escolheu o EF Core. As de número 1 a 4 mudam como o jogo se sente ou o que o jogador vê; as de 5 a 9 são técnicas.
+Todas aprovadas pelo Lucas em 2026-12-01, cada uma na opção recomendada, exceto a 7, em que ele escolheu o EF Core. A 8 foi revista no mesmo dia: o YATI deu lugar ao leitor próprio. As de número 1 a 4 mudam como o jogo se sente ou o que o jogador vê; as de 5 a 9 são técnicas.
 
 ### 1. Movimento: por tile ou livre
 
@@ -56,7 +56,7 @@ Recomendo **MemoryPack** (MIT), um serializador binário com gerador de código 
 
 ### 8. Mapas
 
-**Tiled** como fonte de cada zona (já previsto), em `.tmj` (JSON), com camadas fixas: chão, decoração, colisão, saídas, pontos de monstro e de NPC. O servidor lê colisão, saídas e pontos direto do JSON. O cliente importa o mesmo arquivo pelo complemento **YATI** do Godot, para os dois lados nunca discordarem do mapa. Antes de adotar, confirmar a licença (MIT, pelo que consta) e se ele funciona no Godot 4.7; se não funcionar, o cliente lê o `.tmj` com um importador próprio pequeno, já que o formato é JSON.
+**Tiled** como fonte de cada zona (já previsto), em `.tmj` (JSON), com camadas fixas: chão, decoração, colisão, saídas, pontos de monstro e de NPC. Um **leitor próprio** de `.tmj` na biblioteca compartilhada é usado pelos dois lados: o servidor tira dele colisão, saídas e pontos, e o cliente monta a zona num `TileMapLayer` em tempo de execução. Um só parser garante que servidor e cliente nunca discordem do mapa, não há complemento de terceiros para manter a cada versão do Godot, e a esteira faz o trabalho sem passo manual. O custo é não ver o mapa dentro do editor do Godot, o que não pesa porque os mapas são editados no Tiled. A alternativa considerada, o complemento YATI, foi descartada em 2026-12-01 por esses motivos.
 
 ### 9. Dados do jogo
 
@@ -109,7 +109,7 @@ Cada marco lista as tarefas que viram issues. Tamanho: P (até meio dia), M (um 
 | # | Tarefa | Área | Tamanho |
 | --- | --- | --- | --- |
 | 1.1 | Leitura de zona `.tmj` no servidor: colisão, saídas e pontos | servidor | M |
-| 1.2 | Complemento YATI no cliente e carregamento da zona pelo mesmo arquivo | cliente | M |
+| 1.2 | Cliente monta a zona a partir do `.tmj` com o leitor da biblioteca compartilhada | cliente | M |
 | 1.3 | Troca de zona pelas saídas, com bloqueio em combate e tela de carregamento | servidor | M |
 | 1.4 | Área de interesse por setores | servidor | M |
 | 1.5 | Câmera que segue o jogador e minimapa básico (terreno, saídas, você, grupo) | cliente | M |
@@ -215,6 +215,8 @@ Os marcos 0 a 3 são em sequência. Do 4 ao 7 dá para alternar conforme o que o
 
 Somando as tarefas, são cerca de **45 issues**. Primeiro entram no board só as do marco 0 e do marco 1, para não encher o board de coisa que vai mudar.
 
+Cada marco é um milestone no GitHub ("Marco 0", "Marco 1", ...). As dependências entre tarefas ficam registradas como relação nativa "bloqueada por" entre issues, e o vigia pula a issue que ainda tem bloqueio aberto. Assim, um marco inteiro pode ir para A fazer de uma vez.
+
 ## Riscos
 
 - **Arte em camadas (5.3)** é a tarefa mais arriscada do cliente: o formato dos sprites (tamanho, quadros, direções) tem de ser fechado antes da arte final, ou a arte é refeita.
@@ -236,7 +238,7 @@ Todas decididas pelo Lucas em 2026-12-01.
 | 5. TCP com `System.IO.Pipelines` | **Decidido** |
 | 6. MemoryPack nas mensagens | **Decidido** |
 | 7. EF Core com Npgsql e migrações do EF Core | **Decidido** |
-| 8. Tiled (`.tmj`) + YATI no cliente (com a checagem de licença e versão) | **Decidido** |
+| 8. Tiled (`.tmj`) com leitor próprio na biblioteca compartilhada, usado pelo servidor e pelo cliente (YATI descartado) | **Decidido** |
 | 9. Data-driven: dados em JSON tipado e validado em `data/`, comportamento em C# | **Decidido** |
 | Marcos 0 a 9 e a lista de tarefas | **Decidido** |
 | Criar no board só as issues dos marcos 0 e 1 | **Decidido** |
