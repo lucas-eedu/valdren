@@ -80,7 +80,7 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - `cd` é tratado de forma conservadora (todos os diretórios possíveis valem); por isso
 //   `cd .worktrees/x && git reset --hard` bloqueia: use `git -C <worktree>` ou o cwd da ferramenta.
 // - Conteúdo de `.claude/` trazido por git de outra branch (checkout de branch, merge, rebase, plumbing).
-// - Escrita por programas não listados (`patch`, `git apply`, `rsync`, `tar -x`, editores) não tem o destino verificado.
+// - Escrita por programas não listados (`patch`, `git apply`, `cpio`, editores) não tem o destino verificado.
 const PREFIXO = 'Bloqueado pela esteira: ';
 const SUFIXO = 'Barreira da missão: não contorne nem desative; devolva `RESULTADO: bloqueado` citando esta mensagem.';
 
