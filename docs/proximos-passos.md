@@ -27,7 +27,7 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |
 | Stack | Godot 4 com C# no cliente, servidor .NET (C#), biblioteca C# compartilhada, PostgreSQL. Lucas já trabalha com .NET/C# |
 | Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
-| Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch) |
+| Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch); `main` só pelo Lucas; modo automático `/missoes auto [N]` (decidido em 2026-12-01) |
 | Nome | Valdren |
 | Mundo e história | Premissa "A Coroa Partida": o reino de Valdren caiu na Noite das Cinzas e o jogador é um Desbravador que reconquista o norte; o continente se chama Valdren; tom sério. Regiões e cidades: Campos de Tharn (Vila de Tharn), Bosque de Ysmer (Posto Ardun), Ruínas de Caldris (Forte Kessra). Decidido em 2026-12-01: `docs/design/2026-12-01-mundo-e-historia.md` |
 | Mapa | Zonas interligadas (mecânica inspirada no Albion Online): cada região é um conjunto de zonas de 160×160 tiles de 32 px, até 60 jogadores por zona, com saídas nas bordas e mais de um caminho entre zonas. Decidido em 2026-12-01 |
@@ -52,7 +52,7 @@ GitHub Projects "Valdren" na conta `lucas-eedu`, ligado ao repositório. Colunas
 
 ### 3. Configurar a esteira de agentes autônomos — **fechado em 2026-12-01**
 
-Esteira `/missoes` versionada em `.claude/`: vigia (skill), especialista, segurança, executor, revisor e testador (agentes), estado da missão e guarda (hook com 197 testes). Branches `main` (estável) e `develop` (integração); a esteira mescla em `develop` e, provisoriamente (até o teste da primeira versão jogável), também promove `develop` para `main` ao fim de cada missão. Testes locais; CI só com build e testes. Aceita só issues de código (`tipo:feature`, `tipo:bug`, `tipo:tarefa`); a esteira não altera `.claude/` nem `.github/workflows/`. Ensaio de ponta a ponta: issue #1 (README) mesclada pelo PR #2. Detalhes: `docs/processo/2026-11-30-esteira-de-agentes.md`.
+Esteira `/missoes` versionada em `.claude/`: vigia (skill), especialista, segurança, executor, revisor e testador (agentes), estado da missão e guarda (hook com 197 testes). Branches `main` (estável) e `develop` (integração); a esteira mescla em `develop`; promover para `main` é só do Lucas (a promoção automática provisória foi desligada em 2026-12-01). Modo automático `/missoes auto [N]` desde 2026-12-01. Testes locais; CI só com build e testes. Aceita só issues de código (`tipo:feature`, `tipo:bug`, `tipo:tarefa`); a esteira não altera `.claude/` nem `.github/workflows/`. Ensaio de ponta a ponta: issue #1 (README) mesclada pelo PR #2. Detalhes: `docs/processo/2026-11-30-esteira-de-agentes.md`.
 
 ## Questões em aberto (design)
 
