@@ -8,6 +8,7 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 - Design da base aprovado em conversa: `docs/design/2026-11-30-base-do-jogo.md`.
 - Stack escolhida (caminho A): `docs/tecnico/2026-11-30-como-construir.md`.
 - Pesquisa de kanban e agentes feita: `docs/pesquisa/2026-11-30-kanban-e-agentes.md`.
+- Kanban criado no GitHub Projects: `docs/processo/2026-11-30-kanban.md`.
 
 ## Decisões já tomadas
 
@@ -24,26 +25,20 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 | Classes planejadas | DK, Arqueiro, Mago, Healer, SK, Assassino, Mago das sombras |
 | Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |
 | Stack | Godot 4 com C# no cliente, servidor .NET (C#), biblioteca C# compartilhada, PostgreSQL. Lucas já trabalha com .NET/C# |
+| Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
 | Nome | Valdren |
 
 ## Portões antes de escrever código
 
-Nenhum código de jogo começa antes destes três itens estarem fechados. Situação: 1 fechado; 2 e 3 em aberto.
+Nenhum código de jogo começa antes destes três itens estarem fechados. Situação: 1 e 2 fechados; 3 em aberto.
 
 ### 1. Escolher a stack — **fechado em 2026-11-30**
 
 Caminho A: Godot 4 com C# no cliente, servidor .NET (C#), biblioteca compartilhada, PostgreSQL. Launcher proposto em .NET (Avalonia + Velopack), ver `docs/tecnico/2026-11-30-como-construir.md`.
 
-### 2. Definir onde fica o kanban
+### 2. Definir onde fica o kanban — **fechado em 2026-11-30**
 
-Ver `docs/pesquisa/2026-11-30-kanban-e-agentes.md`. Recomendação: **GitHub Projects + Issues** na conta `lucas-eedu`.
-- É grátis e fica junto do código e dos PRs.
-- É o mesmo modelo do ClickFin, que a esteira já sabe operar via GitHub MCP.
-
-A definir:
-- colunas por etapa, por exemplo: Ideias → A fazer → Em andamento → Em revisão → Testes → Concluído;
-- labels por área: cliente, servidor, conteúdo, arte, infra, design;
-- tipos de issue.
+GitHub Projects "Valdren" na conta `lucas-eedu`, ligado ao repositório. Colunas: Ideias → A fazer → Em andamento → Em revisão → Testes → Concluído. Labels `área:*` (cliente, servidor, conteúdo, arte, infra, design) e `tipo:*` (feature, bug, spike, tarefa); campo Tamanho (P/M/G). Detalhes e convenções: `docs/processo/2026-11-30-kanban.md`.
 
 ### 3. Configurar a esteira de agentes autônomos
 
@@ -70,7 +65,7 @@ Adaptações que o Valdren precisa decidir:
 Por ordem de impacto:
 
 1. **Modelo de monetização:** compra única, free-to-play com loja de cosméticos, assinatura ou premium opcional. Afeta economia, itens e infraestrutura.
-2. **Distribuição:** só launcher próprio pelo site, ou também Steam (que passa a cuidar das atualizações de quem compra lá).
+2. **Distribuição:** só launcher próprio pelo site, ou também Steam (que passa a cuidar das atualizações de quem compra lá). Custos da Steam em `docs/pesquisa/2026-11-30-custos-steam.md`.
 3. **Mundo e história:** nome do continente, das três regiões e das cidades; fio da história das missões.
 4. **Números de balanceamento:** curva de experiência, atributos por classe e nível, dano das skills, quantidade de missões por região.
 5. **Arte:** pacotes com licença comercial no protótipo, ou artista desde o início; tamanho do tile (32×32 proposto).
@@ -83,7 +78,7 @@ Por ordem de impacto:
 ## Ordem sugerida
 
 1. ~~Escolher a stack (portão 1).~~ Feito: caminho A.
-2. Definir o kanban (portão 2).
+2. ~~Definir o kanban (portão 2).~~ Feito: GitHub Projects.
 3. Configurar a esteira de agentes (portão 3), com um plano próprio.
 4. Responder às questões 1 a 3 acima.
 5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board.

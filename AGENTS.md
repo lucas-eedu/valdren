@@ -11,7 +11,8 @@ Fase de concepção. **Ainda não há código.** Antes de qualquer código, os p
 1. `docs/proximos-passos.md`: o que está decidido, o que falta e a ordem.
 2. `docs/design/2026-11-30-base-do-jogo.md`: o design da base (níveis 1–30).
 3. `docs/tecnico/2026-11-30-como-construir.md`: alternativas técnicas e recomendação.
-4. `docs/pesquisa/`: pesquisas de apoio (ferramentas de kanban e agentes).
+4. `docs/processo/`: como o trabalho é organizado (kanban).
+5. `docs/pesquisa/`: pesquisas de apoio (ferramentas de kanban e agentes).
 
 ## Regras de trabalho
 
