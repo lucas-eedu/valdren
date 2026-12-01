@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,7 @@ import {
   ehSegredo,
   ehProtegido,
   decidir,
+  segmentar,
 } from './esteira-guard.mjs';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'esteira-guard.mjs');
@@ -95,7 +96,7 @@ for (const { nome, raiz, sep } of raizes) {
     assert.equal(dec('Write', { file_path: 'src/a.cs' }).bloquear, false);
   });
 
-  test(`[${nome}] Bash, MCP github e ferramentas não tratadas liberam`, () => {
+  test(`[${nome}] Bash comum, MCP github e ferramentas não tratadas liberam`, () => {
     assert.deepEqual(dec('Bash', { command: 'ls' }), LIBERA);
     assert.deepEqual(dec('mcp__github__get_me', {}), LIBERA);
     assert.deepEqual(dec('WebSearch', { query: 'x' }), LIBERA);
@@ -252,4 +253,216 @@ test('Grep e Glob: expansão de chaves, sem falsos positivos, e path fora da rai
   assert.equal(d('Glob', { pattern: '**/*.cs' }), false);
   assert.equal(d('Grep', { pattern: 'x', path: '/Users/x/.ssh' }), true);
   assert.equal(d('Glob', { pattern: '*', path: '/tmp' }), true);
+});
+
+// ---------- Tarefa 4: regras do Bash ----------
+
+test('Grep/Glob: path com ~ bloqueia', () => {
+  const d = (f, e) => decidir(evento(f, e, '/r/valdren'), missao, { raiz: '/r/valdren' }).bloquear;
+  assert.equal(d('Grep', { pattern: 'x', path: '~/.ssh' }), true);
+  assert.equal(d('Glob', { pattern: '*', path: '~' }), true);
+});
+
+test('Grep/Glob: expansão de chaves truncada falha fechada', () => {
+  const d = (f, e) => decidir(evento(f, e, '/r/valdren'), missao, { raiz: '/r/valdren' }).bloquear;
+  assert.equal(d('Grep', { pattern: 'x', glob: `*{.cs,.key}{${','.repeat(64)}}` }), true);
+  assert.equal(d('Grep', { pattern: 'x', glob: '{a}{a}{a}{a}{a}{a}{a}{a}*.{pem,x}' }), true);
+  assert.equal(d('Glob', { pattern: '{a}{a}{a}{a}{a}{a}{a}{a}*.{pem,x}' }), true);
+});
+
+test('segmentar: operadores, aspas, barra invertida, redirecionamentos e substituições', () => {
+  assert.equal(segmentar('a && b | c; d').length, 4);
+  assert.deepEqual(segmentar('echo "a && b"'), [['echo', 'a && b']]);
+  assert.deepEqual(segmentar("echo 'x;y' a\\ b"), [['echo', 'x;y', 'a b']]);
+  assert.deepEqual(segmentar('a || b & c\nd'), [['a'], ['b'], ['c'], ['d']]);
+  assert.deepEqual(segmentar('echo x>.env'), [['echo', 'x', '>', '.env']]);
+  assert.deepEqual(segmentar('echo x >> a 2> b 2>&1'), [['echo', 'x', '>>', 'a', '2>', 'b', '2>&1']]);
+  const s = segmentar('echo $(gh auth token) `ls -a`');
+  assert.ok(s.some((c) => c[0] === 'gh' && c[1] === 'auth'));
+  assert.ok(s.some((c) => c[0] === 'ls' && c[1] === '-a'));
+  assert.ok(segmentar('echo "v=$(cat .env)"').some((c) => c[0] === 'cat' && c[1] === '.env'));
+  assert.deepEqual(segmentar("echo 'a $(gh) b'"), [['echo', 'a $(gh) b']]);
+  assert.deepEqual(segmentar('echo a # gh pr list'), [['echo', 'a']]);
+  assert.deepEqual(segmentar('(cd x && ls)'), [['cd', 'x'], ['ls']]);
+});
+
+test('segmentar: heredoc é dado, não comando', () => {
+  const s = segmentar("git commit -m \"$(cat <<'EOF'\nIt's gh pr list\nEOF\n)\" && git log");
+  assert.ok(!s.some((c) => c[0] === 'gh'));
+  assert.ok(s.some((c) => c[0] === 'git' && c[1] === 'log'));
+  assert.ok(s.some((c) => c[0] === 'cat'));
+  const t = segmentar('cat <<EOF > a.txt\n$(gh auth token)\nEOF');
+  assert.ok(t.some((c) => c[0] === 'gh'));
+});
+
+const missao12 = { ...missao, issue: 12 };
+
+for (const { nome, raiz, sep } of raizes) {
+  const c = (rel) => caminho(raiz, sep, rel);
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando, extra) => assert.equal(bash(comando, extra), true, comando);
+  const libera = (comando, extra) => assert.equal(bash(comando, extra), false, comando);
+
+  test(`[${nome}] Bash sem missão libera tudo`, () => {
+    const r = decidir({ tool_name: 'Bash', tool_input: { command: 'gh pr list; git push --force origin main' }, cwd: raiz }, null, { raiz });
+    assert.deepEqual(r, LIBERA);
+  });
+
+  test(`[${nome}] Bash: gh bloqueia`, () => {
+    bloqueia('gh pr list');
+    bloqueia('/usr/local/bin/gh.exe api x');
+    bloqueia('echo $(gh auth token)');
+    bloqueia('FOO=1 gh api x');
+    bloqueia('env -i gh api x');
+    bloqueia('bash -c "gh pr list"');
+    const r = decidir({ tool_name: 'Bash', tool_input: { command: 'gh pr list' }, cwd: raiz }, missao12, { raiz });
+    assert.ok(r.motivo.includes('o CLI gh não é usado na missão; GitHub só pelo MCP'));
+    assert.ok(r.motivo.startsWith('Bloqueado pela esteira: '));
+    assert.ok(r.motivo.endsWith(FRASE));
+  });
+
+  test(`[${nome}] Bash: segredos bloqueiam`, () => {
+    bloqueia('cat .env');
+    bloqueia('echo x > .env');
+    bloqueia('cp a credenciais/b');
+    bloqueia('cat ~/.ssh/id_rsa');
+    bloqueia('cat *.{pem,x}');
+    bloqueia('node a.mjs --arquivo=.env');
+    libera('cat src/env.cs');
+  });
+
+  test(`[${nome}] Bash: escrita em .claude/ e .github/workflows bloqueia`, () => {
+    bloqueia('echo x > .claude/hooks/a.mjs');
+    bloqueia('tee .github/workflows/ci.yml');
+    bloqueia('sed -i s/a/b/ .claude/agents/x.md');
+    bloqueia('sed -i.bak s/a/b/ .claude/agents/x.md');
+    bloqueia('cp x .claude/settings.json');
+    bloqueia('mv .claude/hooks/esteira-guard.mjs /tmp/x');
+    bloqueia('rm .claude/hooks/esteira-guard.mjs');
+    bloqueia(`echo x > ${c('.claude/hooks/a.mjs')}`.replace(/\\/g, '\\\\'));
+    bloqueia('cd .claude/hooks && echo x > a.mjs');
+    bloqueia('cd .claude; echo x > hooks/a.mjs');
+    bloqueia('echo x | tee -a .claude/hooks/a.mjs');
+    bloqueia('git checkout develop -- .claude/hooks/esteira-guard.mjs');
+    libera('echo x > .claude/state/a.json');
+    libera('cat .claude/hooks/esteira-guard.mjs');
+    libera('cp .claude/agents/x.md /tmp/x.md');
+    libera('echo x > src/a.cs 2>&1');
+  });
+
+  test(`[${nome}] Bash: o arquivo de estado da missão e o .git/config são protegidos`, () => {
+    bloqueia('rm .claude/state/missao.json');
+    bloqueia('echo {} > .claude/state/missao.json');
+    bloqueia('echo "[alias]" >> .git/config');
+    bloqueia('rm -rf .claude/state/*');
+    bloqueia('rm -rf .claude/state');
+    assert.equal(dec12Write(raiz, c('.claude/state/missao.json')), true);
+  });
+
+  test(`[${nome}] Bash: rm recursivo e forçado`, () => {
+    libera('rm -rf .worktrees/feature-12-x');
+    libera('rm -rf .claude/state/planos');
+    bloqueia('rm -rf src');
+    bloqueia('rm -fr /');
+    bloqueia('rm -r -f ..');
+    bloqueia('rm --recursive --force src');
+    bloqueia('rm -rf .worktrees');
+    bloqueia('rm -rf .worktrees/$X/../../src');
+    bloqueia('rm -rf .worktrees/{a,../../src}');
+    libera('rm -rf .worktrees/{a,b}');
+    bloqueia('cd .worktrees/feature-12-x && rm -rf build');
+    bloqueia('cd $X && rm -rf a');
+    libera('rm a.txt');
+    libera('rm -r src/tmp');
+  });
+
+  test(`[${nome}] Bash: git push só da branch da missão`, () => {
+    libera('git push -u origin feature/12-movimento');
+    libera('git push origin fix/12-x');
+    libera('git push --set-upstream origin feature/12-a-b');
+    for (const cmd of [
+      'git push',
+      'git push origin develop',
+      'git push origin HEAD:develop',
+      'git push origin feature/12-x:main',
+      'git push origin +feature/12-x',
+      'git push --force origin feature/12-x',
+      'git push -f origin feature/12-x',
+      'git push --force-with-lease origin feature/12-x',
+      'git push origin feature/13-x',
+      'git push origin feature/120-x',
+      'git push upstream feature/12-x',
+      'git push --all',
+      'git push --mirror origin',
+      'git push --tags origin feature/12-x',
+      'git push --delete origin feature/12-x',
+      'git push origin feature/12-x feature/12-y',
+      'git push origin :feature/12-x',
+      'git push origin Feature/12-X',
+      'git -C ../outro push origin feature/12-x:develop',
+      'git -c alias.p=push p',
+      'git config alias.p push',
+      'git config --global alias.p "push origin HEAD:develop"',
+      'git config remote.origin.push refs/heads/feature/12-x:refs/heads/develop',
+      'git -c remote.origin.push=x push origin feature/12-x',
+      'GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=alias.p GIT_CONFIG_VALUE_0=push git p',
+      'git remote set-url origin x',
+      'cd .worktrees/feature-12-x && git push origin HEAD:develop',
+      'bash -c "git push origin develop"',
+    ]) bloqueia(cmd);
+    const r = decidir({ tool_name: 'Bash', tool_input: { command: 'git push' }, cwd: raiz }, missao12, { raiz });
+    assert.ok(r.motivo.includes('push só da branch da missão: git push -u origin <feature|fix>/<issue>-<slug>'));
+    libera('git -C .worktrees/feature-12-x push -u origin feature/12-x');
+    libera('git status && git log --oneline -3');
+    libera('git config user.name');
+    libera('git remote -v');
+  });
+
+  test(`[${nome}] Bash: git reset --hard e git clean -f só em worktree`, () => {
+    libera('git reset --hard', { cwd: c('.worktrees/feature-12-x') });
+    bloqueia('git reset --hard');
+    bloqueia('git reset --hard', { cwd: c('.worktrees') });
+    libera('git -C .worktrees/feature-12-x reset --hard origin/feature/12-x');
+    libera('git reset --soft HEAD~1');
+    bloqueia('git clean -fdx');
+    libera('git clean -fd', { cwd: c('.worktrees/feature-12-x') });
+  });
+
+  test(`[${nome}] Bash: só o vigia controla a missão`, () => {
+    bloqueia('node .claude/hooks/missao-state.mjs desativar', { agent_id: 'a1' });
+    bloqueia('node .claude/hooks/missao-state.mjs ativar 13', { agent_id: 'a1' });
+    bloqueia('node .claude/hooks/missao-state.mjs aprovar-sha abc', { agent_id: 'a1' });
+    bloqueia(`node --no-warnings ${c('.claude/hooks/missao-state.mjs').replace(/\\/g, '/')} desativar`, { agent_id: 'a1' });
+    bloqueia('node -e "import(\'./.claude/hooks/missao-state.mjs\').then((m) => m.desativar())"', { agent_id: 'a1' });
+    libera('node .claude/hooks/missao-state.mjs desativar');
+    libera('node .claude/hooks/missao-state.mjs desativar', { agent_id: '' });
+    libera('node .claude/hooks/missao-state.mjs status', { agent_id: 'a1' });
+  });
+}
+
+function dec12Write(raiz, arquivo) {
+  return decidir({ tool_name: 'Write', tool_input: { file_path: arquivo }, cwd: raiz }, { ...missao, issue: 12 }, { raiz }).bloquear;
+}
+
+test('Bash: globs são expandidos contra o disco nos destinos de escrita e remoção', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'guarda-raiz-'));
+  try {
+    for (const rel of ['.claude/hooks/a.mjs', '.claude/state/missao.json', 'src/a.o', '.worktrees/feature-12-x/f']) {
+      const alvo = join(raiz, ...rel.split('/'));
+      mkdirSync(dirname(alvo), { recursive: true });
+      writeFileSync(alvo, '');
+    }
+    const bash = (comando) => decidir({ tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz }, { ...missao, issue: 12 }, { raiz }).bloquear;
+    assert.equal(bash('rm .c*/hooks/*'), true);
+    assert.equal(bash('rm .claude/state/*'), true);
+    assert.equal(bash('mv .claude/st?te /tmp/x'), true);
+    assert.equal(bash('rm src/*.o'), false);
+    assert.equal(bash('rm -rf .worktrees/*'), false);
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
 });

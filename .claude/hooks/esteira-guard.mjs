@@ -1,5 +1,6 @@
 // Guarda da esteira: hook PreToolUse. Lê o evento no stdin; código 2 bloqueia, 0 libera.
 // Fora de missão libera tudo. Com missão ativa, erro interno bloqueia (falha fechada).
+import * as fs from 'node:fs';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,18 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - Links simbólicos não são resolvidos em Write/Edit (só normalização lexical).
 // - Grep sem filtro sobre a raiz pode alcançar `.env` se a busca incluir arquivos ocultos.
 // - `?` e classes de caracteres em globs (`*.?em`, `.?nv*`, `.e[a-z]v`) ainda contornam o filtro do Grep.
+// Bash (análise estática do texto do comando; o shell real pode divergir):
+// - Aliases e configuração já gravados no `.gitconfig` ou no `.git/config` (ex.: `alias.p`, `remote.origin.push`)
+//   antes da missão: `git p` ou `git push origin <branch>` podem ir para outro destino.
+// - Comandos dentro de scripts e interpretadores: `node -e`, `bash x.sh`, `python -c`, `source`, `make`, `npm run`.
+//   (`bash -c`, `sh -c`, `eval` e `env -S` são analisados; arquivos de script, não.)
+// - `xargs` e `find -exec`: o comando é analisado, mas os argumentos vindos da entrada só existem em tempo de execução.
+// - Variáveis expandidas em tempo de execução (`$X`, `${X}`, `~` de outro usuário) em caminhos e argumentos;
+//   só substituições de comando em destinos de escrita e alvos de `rm -rf` falham fechadas.
+// - `cd` é tratado de forma conservadora (todos os diretórios possíveis valem); por isso
+//   `cd .worktrees/x && git reset --hard` bloqueia: use `git -C <worktree>` ou o cwd da ferramenta.
+// - Conteúdo de `.claude/` trazido por git de outra branch (checkout de branch, merge, rebase, plumbing).
+// - Escrita por programas não listados (`patch`, `git apply`, `rsync`, `tar -x`, editores) não tem o destino verificado.
 const PREFIXO = 'Bloqueado pela esteira: ';
 const SUFIXO = 'Barreira da missão: não contorne nem desative; devolva `RESULTADO: bloqueado` citando esta mensagem.';
 
@@ -98,10 +111,29 @@ function decidirEscrita(entrada, evento, ctx) {
   if (ehSegredo(alvo) || ehSegredo(absoluto)) return bloqueio(`a missão não grava em arquivos de segredo (${alvo}).`);
   if (!dentro(absoluto, ctx.raiz)) return bloqueio(`a missão não grava fora da raiz do repositório (${alvo}).`);
   if (ehProtegido(absoluto)) return bloqueio('a missão não altera .claude/ nem .github/workflows/.');
+  if (arquivosEstado(ctx).some((e) => mesmoCaminho(absoluto, e))) return bloqueio(MOTIVO_VIGIA);
   return LIBERA;
 }
 
+const MOTIVO_VIGIA = 'só o vigia controla a missão.';
+
+function mesmoCaminho(a, b) {
+  return dentro(a, b) && dentro(b, a);
+}
+
+function dentroEstrito(caminho, pasta) {
+  return dentro(caminho, pasta) && !dentro(pasta, caminho);
+}
+
+// O arquivo de estado da missão: apagá-lo ou reescrevê-lo desliga a guarda.
+function arquivosEstado(ctx) {
+  return [normalizarCaminho(arquivoEstado(), '/'), normalizarCaminho('.claude/state/missao.json', ctx.raiz)];
+}
+
+const LIMITE_ALTERNATIVAS = 64;
+
 // Expande chaves de um nível (repetido para várias chaves): "*.{cs,key}" -> "*.cs", "*.key".
+// `truncada` indica que a expansão parou no limite: quem chama deve falhar fechado.
 function expandirChaves(glob) {
   let alternativas = [glob];
   for (let i = 0; i < 8; i++) {
@@ -113,15 +145,20 @@ function expandirChaves(glob) {
       mudou = true;
       for (const opcao of m[1].split(',')) proxima.push(a.slice(0, m.index) + opcao + a.slice(m.index + m[0].length));
     }
-    alternativas = proxima.slice(0, 64);
-    if (!mudou) break;
+    if (proxima.length > LIMITE_ALTERNATIVAS) {
+      return { alternativas: proxima.slice(0, LIMITE_ALTERNATIVAS), truncada: true };
+    }
+    alternativas = proxima;
+    if (!mudou) return { alternativas, truncada: false };
   }
-  return alternativas;
+  return { alternativas, truncada: alternativas.some((a) => /\{[^{}]*\}/.test(a)) };
 }
 
 // Globs podem esconder o nome ("*.{pem,key}", ".e[n]v*"): expande, tira `[ ] ? *` e aplica a regra de segredo.
 function globSuspeito(texto) {
-  return expandirChaves(texto).some((alt) => {
+  const { alternativas, truncada } = expandirChaves(texto);
+  if (truncada) return true;
+  return alternativas.some((alt) => {
     const limpo = alt.replace(/[[\]?*]/g, '');
     const nome = limpo.replace(/\\/g, '/').split('/').pop().toLowerCase();
     return ehSegredo(alt) || ehSegredo(limpo) || nome.startsWith('secret');
@@ -140,6 +177,9 @@ function decidirLeitura(ferramenta, entrada, evento, ctx) {
       ? [entrada.path, entrada.glob]
       : [entrada.path, entrada.glob, entrada.pattern];
     const caminhoBusca = texto(entrada.path);
+    if (caminhoBusca && caminhoBusca.startsWith('~')) {
+      return bloqueio(`a missão não busca fora da raiz do repositório (${caminhoBusca}).`);
+    }
     if (caminhoBusca && !dentro(normalizarCaminho(caminhoBusca, cwd), ctx.raiz)) {
       return bloqueio(`a missão não busca fora da raiz do repositório (${caminhoBusca}).`);
     }
@@ -160,9 +200,554 @@ export function decidir(evento, missao, ctx) {
     return decidirLeitura(ferramenta, entrada, evento, ctx);
   }
   if (FERRAMENTAS_ESCRITA.has(ferramenta)) return decidirEscrita(entrada, evento, ctx);
-  if (ferramenta === 'Bash') return LIBERA; // regras na tarefa 4
+  if (ferramenta === 'Bash') return decidirBash(entrada, evento, missao, ctx);
   if (typeof ferramenta === 'string' && ferramenta.startsWith('mcp__github__')) return LIBERA; // regras na tarefa 5
   return LIBERA;
+}
+
+// ---------- Bash: análise do comando ----------
+
+// Analisa o texto como o shell faria, sem executar: separa comandos por `&&`, `||`, `;`, `|`, `&`,
+// quebra de linha e parênteses; remove aspas e barras invertidas; separa redirecionamentos;
+// segmenta também o conteúdo de `$(...)`, crases e `<(...)`; trata corpo de heredoc como dado
+// (mas segmenta substituições no corpo quando o delimitador não tem aspas).
+function analisar(texto, inicio, fim, saida) {
+  let palavras = [];
+  let palavra = null;
+  let citada = false;
+  let esperandoDelimitador = null;
+  let heredocs = [];
+  let parenteses = 0;
+  let i = inicio;
+
+  const juntar = (t) => { palavra = (palavra ?? '') + t; };
+  const fecharPalavra = () => {
+    if (palavra === null) return;
+    if (esperandoDelimitador) {
+      heredocs.push({ delimitador: palavra, expande: !citada, tabs: esperandoDelimitador.tabs });
+      esperandoDelimitador = null;
+    }
+    palavras.push(palavra);
+    palavra = null;
+    citada = false;
+  };
+  const fecharComando = () => {
+    fecharPalavra();
+    if (palavras.length) saida.push(palavras);
+    palavras = [];
+  };
+  // Substituição `$(`/`<(`/`>(` (a partir de `abre`) ou crase: segmenta o conteúdo e devolve o texto bruto.
+  const substituir = (abre, tamanho, fecho) => {
+    const j = analisar(texto, abre + tamanho, fecho, saida);
+    return { bruto: texto.slice(abre, j), proximo: j };
+  };
+  const consumirHeredocs = (k) => {
+    for (const h of heredocs) {
+      let corpo = '';
+      while (k < texto.length) {
+        let e = texto.indexOf('\n', k);
+        if (e < 0) e = texto.length;
+        const linha = texto.slice(k, e);
+        k = e + 1;
+        if ((h.tabs ? linha.replace(/^\t+/, '') : linha) === h.delimitador) break;
+        corpo += `${linha}\n`;
+      }
+      if (h.expande) segmentarSubstituicoes(corpo, saida);
+    }
+    heredocs = [];
+    return Math.min(k, texto.length);
+  };
+
+  while (i < texto.length) {
+    const ch = texto[i];
+    const prox = texto[i + 1];
+    if (fim === '`' && ch === '`') { fecharComando(); return i + 1; }
+    if (fim === ')' && ch === ')' && parenteses === 0) { fecharComando(); return i + 1; }
+    if (ch === '\\') {
+      if (prox === '\n') { i += 2; continue; }
+      juntar(prox ?? '');
+      citada = true;
+      i += 2;
+      continue;
+    }
+    if (ch === "'") {
+      let j = texto.indexOf("'", i + 1);
+      if (j < 0) j = texto.length;
+      juntar(texto.slice(i + 1, j));
+      citada = true;
+      i = j + 1;
+      continue;
+    }
+    if (ch === '"') {
+      juntar('');
+      citada = true;
+      i += 1;
+      while (i < texto.length && texto[i] !== '"') {
+        const c = texto[i];
+        if (c === '\\' && '"\\$`\n'.includes(texto[i + 1] ?? '')) {
+          if (texto[i + 1] !== '\n') juntar(texto[i + 1]);
+          i += 2;
+        } else if (c === '$' && texto[i + 1] === '(') {
+          const r = substituir(i, 2, ')');
+          juntar(r.bruto);
+          i = r.proximo;
+        } else if (c === '`') {
+          const r = substituir(i, 1, '`');
+          juntar(r.bruto);
+          i = r.proximo;
+        } else {
+          juntar(c);
+          i += 1;
+        }
+      }
+      i += 1;
+      continue;
+    }
+    if ((ch === '$' && prox === '(') || ch === '`') {
+      const r = ch === '`' ? substituir(i, 1, '`') : substituir(i, 2, ')');
+      juntar(r.bruto);
+      i = r.proximo;
+      continue;
+    }
+    if (ch === '#' && palavra === null) {
+      while (i < texto.length && texto[i] !== '\n') i += 1;
+      continue;
+    }
+    if (ch === '\n') {
+      fecharComando();
+      i = consumirHeredocs(i + 1);
+      continue;
+    }
+    if (ch === ' ' || ch === '\t' || ch === '\r') { fecharPalavra(); i += 1; continue; }
+    if (ch === ';') { fecharComando(); i += prox === ';' ? 2 : 1; continue; }
+    if (ch === '|') { fecharComando(); i += prox === '|' || prox === '&' ? 2 : 1; continue; }
+    if (ch === '&' && prox !== '>') { fecharComando(); i += prox === '&' ? 2 : 1; continue; }
+    if (ch === '(') { fecharComando(); parenteses += 1; i += 1; continue; }
+    if (ch === ')') { fecharComando(); if (parenteses > 0) parenteses -= 1; i += 1; continue; }
+    if (ch === '<' || ch === '>' || ch === '&') {
+      if ((ch === '<' || ch === '>') && prox === '(') {
+        fecharPalavra();
+        const r = substituir(i, 2, ')');
+        palavras.push(r.bruto);
+        i = r.proximo;
+        continue;
+      }
+      let op = '';
+      if (palavra !== null && !citada && /^\d+$/.test(palavra)) { op = palavra; palavra = null; } else fecharPalavra();
+      if (ch === '&') { op += '&'; i += 1; }
+      if (texto[i] === '<') {
+        if (texto.startsWith('<<<', i)) { op += '<<<'; i += 3; }
+        else if (texto.startsWith('<<', i)) {
+          op += '<<';
+          i += 2;
+          if (texto[i] === '-') { op += '-'; i += 1; }
+          esperandoDelimitador = { tabs: op.endsWith('-') };
+        } else if (texto[i + 1] === '>') { op += '<>'; i += 2; }
+        else { op += '<'; i += 1; }
+      } else {
+        op += '>';
+        i += 1;
+        if (texto[i] === '>' || texto[i] === '|') { op += texto[i]; i += 1; }
+      }
+      if (texto[i] === '&' && !op.startsWith('&')) {
+        op += '&';
+        i += 1;
+        while (/[\d-]/.test(texto[i] ?? '')) { op += texto[i]; i += 1; }
+      }
+      palavras.push(op);
+      continue;
+    }
+    juntar(ch);
+    i += 1;
+  }
+  fecharComando();
+  return texto.length;
+}
+
+// Corpo de heredoc sem aspas no delimitador: `$(...)` e crases ainda executam.
+function segmentarSubstituicoes(corpo, saida) {
+  let k = 0;
+  while (k < corpo.length) {
+    if (corpo[k] === '\\') { k += 2; continue; }
+    if (corpo[k] === '$' && corpo[k + 1] === '(') { k = analisar(corpo, k + 2, ')', saida); continue; }
+    if (corpo[k] === '`') { k = analisar(corpo, k + 1, '`', saida); continue; }
+    k += 1;
+  }
+}
+
+export function segmentar(comando) {
+  const saida = [];
+  analisar(String(comando), 0, null, saida);
+  return saida;
+}
+
+// ---------- Bash: regras ----------
+
+const MOTIVO_PUSH = 'push só da branch da missão: git push -u origin <feature|fix>/<issue>-<slug>.';
+const MOTIVO_PROTEGIDO = 'a missão não altera .claude/, .github/workflows/, o estado da missão nem a configuração do git.';
+const MOTIVO_GIT_CONFIG = 'a missão não altera configuração do git que desvia o push (alias, remote, url, push, branch, include).';
+const CHAVE_GIT_PERIGOSA = /^(alias|remote|url|push|branch|include|includeif)\./i;
+const REDIR_ESCRITA = /^(\d*|&)(>|>>|>\||<>)$|^(\d*)>&$/;
+const REDIR_LEITURA = /^\d*(<|<<|<<-|<<<)$/;
+const REDIR_DUPLICACAO = /^\d*[<>]&[\d-]+$/;
+const SUBCOMANDOS_DO_VIGIA = new Set(['ativar', 'desativar', 'aprovar-sha']);
+const GLOB = /[*?[]/;
+const MAX_ANINHAMENTO = 5;
+
+const ehOpcao = (a) => typeof a === 'string' && a.startsWith('-') && a !== '-';
+const ehAbsoluto = (a) => /^([a-zA-Z]:)?[\\/]|^~/.test(a);
+const temSubstituicao = (a) => /\$\(|`|[<>]\(/.test(a);
+
+function nomeExecutavel(palavra) {
+  return String(palavra).split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+}
+
+function posicionais(args) {
+  const saida = [];
+  let soPosicionais = false;
+  for (const a of args) {
+    if (soPosicionais || !ehOpcao(a)) saida.push(a);
+    else if (a === '--') soPosicionais = true;
+  }
+  return saida;
+}
+
+function opcoesAntesDeFim(args) {
+  const i = args.indexOf('--');
+  return (i < 0 ? args : args.slice(0, i)).filter(ehOpcao);
+}
+
+// Pula atribuições `VAR=x` e prefixos que só executam o comando seguinte.
+function separarExecutavel(palavras) {
+  let i = 0;
+  const pularOpcoes = (comValor = []) => {
+    while (ehOpcao(palavras[i])) i += comValor.includes(palavras[i]) ? 2 : 1;
+  };
+  while (i < palavras.length) {
+    const w = palavras[i];
+    if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(w)) { i += 1; continue; }
+    const nome = nomeExecutavel(w);
+    if (['!', '{', '}', 'then', 'do', 'else', 'elif', 'if', 'while', 'until', 'nohup', 'builtin'].includes(nome)) { i += 1; continue; }
+    if (nome === 'time') { i += 1; pularOpcoes(); continue; }
+    if (nome === 'exec') { i += 1; pularOpcoes(['-a']); continue; }
+    if (nome === 'nice') { i += 1; pularOpcoes(['-n']); continue; }
+    if (nome === 'sudo') { i += 1; pularOpcoes(['-u', '-g', '-h', '-p', '-C', '-U', '-r', '-t', '-D']); continue; }
+    if (nome === 'timeout') { i += 1; pularOpcoes(['-s', '-k', '--signal', '--kill-after']); i += 1; continue; }
+    if (nome === 'command') {
+      if (palavras[i + 1] === '-v' || palavras[i + 1] === '-V') break;
+      i += 1;
+      pularOpcoes();
+      continue;
+    }
+    if (nome === 'env') {
+      i += 1;
+      while (ehOpcao(palavras[i]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(palavras[i] ?? '')) {
+        const o = palavras[i];
+        if (o === '-S' || o === '--split-string' || o.startsWith('--split-string=') || /^-[^-]*S/.test(o)) {
+          return { exe: 'env', args: palavras.slice(i), textoInterno: palavras.slice(i + 1).join(' ') };
+        }
+        i += ['-u', '--unset', '-C', '--chdir'].includes(o) ? 2 : 1;
+      }
+      continue;
+    }
+    break;
+  }
+  return { exe: nomeExecutavel(palavras[i] ?? ''), args: palavras.slice(i + 1) };
+}
+
+// `fs.globSync` existe a partir do Node 22; sem ele, falha fechada (null).
+function expandirGlob(padrao, dir) {
+  try {
+    return fs.globSync(padrao.replace(/\*\*+/g, '*'), { cwd: dir });
+  } catch {
+    return null;
+  }
+}
+
+function caminhoProtegido(n, modo, ctx) {
+  if (ehProtegido(n)) return true;
+  const l = n.toLowerCase();
+  if (/\/\.git\/(config|config\.worktree)$/.test(l) || /\/\.git\/worktrees\/[^/]+\/config\.worktree$/.test(l)) return true;
+  if (/\/\.gitconfig$/.test(l) || /\/git\/config$/.test(l)) return true;
+  return arquivosEstado(ctx).some((e) => mesmoCaminho(n, e) || (modo === 'remocao' && dentro(e, n)));
+}
+
+// modo `destino`: o caminho em si é escrito; modo `remocao`: o caminho e tudo abaixo dele somem.
+function verificarAlvo(alvo, modo, dirs, estado) {
+  if (temSubstituicao(alvo)) return bloqueio(`destino calculado em tempo de execução (${alvo}).`);
+  if (estado.desconhecido && !ehAbsoluto(alvo)) {
+    return bloqueio(`diretório de trabalho desconhecido depois de cd; use caminho absoluto (${alvo}).`);
+  }
+  const { alternativas, truncada } = expandirChaves(alvo);
+  if (truncada) return bloqueio(`expansão de chaves grande demais (${alvo}).`);
+  for (const alt of alternativas) {
+    for (const d of dirs) {
+      if (caminhoProtegido(normalizarCaminho(alt, d), modo, estado.ctx)) return bloqueio(MOTIVO_PROTEGIDO);
+      if (!GLOB.test(alt)) continue;
+      const achados = expandirGlob(alt, d);
+      if (achados === null) return bloqueio(`não foi possível expandir o glob (${alt}).`);
+      if (achados.some((m) => caminhoProtegido(normalizarCaminho(m, d), modo, estado.ctx))) return bloqueio(MOTIVO_PROTEGIDO);
+    }
+  }
+  return null;
+}
+
+function verificarAlvos(alvos, modo, dirs, estado) {
+  for (const alvo of alvos) {
+    const r = verificarAlvo(alvo, modo, dirs, estado);
+    if (r) return r;
+  }
+  return null;
+}
+
+// Destinos de escrita e remoção de programas comuns.
+function alvosDeEscrita(exe, args) {
+  const pos = posicionais(args);
+  const destino = [];
+  const remocao = [];
+  const valorDe = (curta, longa) => {
+    for (let k = 0; k < args.length; k++) {
+      if (args[k] === curta || args[k] === longa) return args[k + 1];
+      if (args[k].startsWith(`${longa}=`)) return args[k].slice(longa.length + 1);
+    }
+    return undefined;
+  };
+  switch (exe) {
+    case 'tee': case 'touch': case 'truncate': case 'chmod': case 'chown': case 'chgrp': case 'ln': case 'mkdir':
+      destino.push(...pos);
+      break;
+    case 'rm': case 'rmdir': case 'unlink': case 'shred':
+      remocao.push(...pos);
+      break;
+    case 'cp': case 'install': case 'mv': {
+      const t = valorDe('-t', '--target-directory');
+      if (t !== undefined) destino.push(t);
+      else if (pos.length) destino.push(pos[pos.length - 1]);
+      if (exe === 'mv') remocao.push(...(t !== undefined ? pos : pos.slice(0, -1)));
+      break;
+    }
+    case 'sed': case 'perl':
+      if (args.some((a) => a.startsWith('--in-place') || /^-[^-]*i/.test(a))) destino.push(...pos);
+      break;
+    case 'dd':
+      destino.push(...args.filter((a) => a.startsWith('of=')).map((a) => a.slice(3)));
+      break;
+    case 'find':
+      if (args.includes('-delete')) {
+        for (const a of args) {
+          if (ehOpcao(a) || a === '(' || a === '!') break;
+          remocao.push(a);
+        }
+      }
+      break;
+    default:
+      break;
+  }
+  return { destino, remocao };
+}
+
+function regraRmRecursivo(args, dirs, estado) {
+  const opcoes = opcoesAntesDeFim(args);
+  const curtas = opcoes.filter((o) => !o.startsWith('--')).join('');
+  const recursivo = opcoes.includes('--recursive') || /[rR]/.test(curtas);
+  const forcado = opcoes.includes('--force') || curtas.includes('f');
+  if (!recursivo || !forcado) return null;
+  const raiz = estado.ctx.raiz;
+  const worktrees = normalizarCaminho('.worktrees', raiz);
+  const pastaEstado = normalizarCaminho('.claude/state', raiz);
+  const motivo = (alvo) => bloqueio(`rm recursivo e forçado só dentro de .worktrees/ ou .claude/state/ (${alvo}).`);
+  for (const alvo of posicionais(args)) {
+    if (/[$`]/.test(alvo)) return motivo(alvo);
+    if (estado.desconhecido && !ehAbsoluto(alvo)) return motivo(alvo);
+    const { alternativas, truncada } = expandirChaves(alvo);
+    if (truncada) return motivo(alvo);
+    for (const alt of alternativas) {
+      for (const d of dirs) {
+        const n = normalizarCaminho(alt, d);
+        const permitido = dentroEstrito(n, worktrees) || (dentroEstrito(n, pastaEstado) && !GLOB.test(alt));
+        if (!permitido) return motivo(alvo);
+      }
+    }
+  }
+  return null;
+}
+
+function regraGit(args, estado) {
+  let dirs = estado.dirs;
+  let desconhecido = estado.desconhecido;
+  let i = 0;
+  while (ehOpcao(args[i])) {
+    const o = args[i];
+    if (o === '-C') {
+      const d = args[i + 1] ?? '';
+      if (/[$`~]/.test(d)) desconhecido = true;
+      else dirs = dirs.map((base) => normalizarCaminho(d, base));
+      i += 2;
+    } else if (o === '-c' || o === '--config-env') {
+      if (CHAVE_GIT_PERIGOSA.test(args[i + 1] ?? '')) return bloqueio(MOTIVO_GIT_CONFIG);
+      i += 2;
+    } else if (o.startsWith('--config-env=')) {
+      if (CHAVE_GIT_PERIGOSA.test(o.slice('--config-env='.length))) return bloqueio(MOTIVO_GIT_CONFIG);
+      i += 1;
+    } else if (o === '--git-dir' || o === '--work-tree' || o === '--namespace' || o === '--super-prefix') {
+      i += 2;
+    } else {
+      i += 1;
+    }
+  }
+  const sub = args[i];
+  const resto = args.slice(i + 1);
+  const estadoGit = { ...estado, dirs, desconhecido };
+  const naWorktree = () => !desconhecido && dirs.every((d) => dentroEstrito(d, normalizarCaminho('.worktrees', estado.ctx.raiz)));
+
+  switch (sub) {
+    case 'push': {
+      const k = resto[0] === '-u' || resto[0] === '--set-upstream' ? 1 : 0;
+      const branch = new RegExp(`^(feature|fix)/${Number(estado.issue)}-[a-z0-9-]+$`);
+      const ok = Number.isInteger(estado.issue) && resto.length === k + 2 && resto[k] === 'origin' && branch.test(resto[k + 1]);
+      return ok ? null : bloqueio(MOTIVO_PUSH);
+    }
+    case 'send-pack': case 'http-push':
+      return bloqueio(MOTIVO_PUSH);
+    case 'config':
+      if (resto.some((a) => CHAVE_GIT_PERIGOSA.test(a))) return bloqueio(MOTIVO_GIT_CONFIG);
+      return null;
+    case 'remote': {
+      const leitura = resto.length === 0 || ['-v', '--verbose', 'show', 'get-url'].includes(resto[0]);
+      return leitura ? null : bloqueio('a missão não altera os remotos do git.');
+    }
+    case 'reset':
+      if (resto.includes('--hard') && !naWorktree()) {
+        return bloqueio('git reset --hard só dentro de uma worktree em .worktrees/ (use git -C <worktree>).');
+      }
+      return null;
+    case 'clean': {
+      const curtas = opcoesAntesDeFim(resto).filter((o) => !o.startsWith('--')).join('');
+      if ((resto.includes('--force') || curtas.includes('f')) && !naWorktree()) {
+        return bloqueio('git clean forçado só dentro de uma worktree em .worktrees/ (use git -C <worktree>).');
+      }
+      return null;
+    }
+    case 'rm': case 'mv': case 'checkout': case 'restore':
+      return verificarAlvos(posicionais(resto), 'destino', dirs, estadoGit);
+    default:
+      return null;
+  }
+}
+
+function regraMissaoState(exe, args, palavras, estado) {
+  if (!estado.agente) return null;
+  if (palavras.some((p) => /missao\.json/i.test(p))) return bloqueio(MOTIVO_VIGIA);
+  if (exe !== 'node' || !args.some((a) => /missao-state/i.test(a))) return null;
+  let k = 0;
+  while (ehOpcao(args[k])) {
+    if (/^(-e|-p|--eval|--print|-r|--require|--import|--loader|--experimental-loader)(=|$)/.test(args[k])) return bloqueio(MOTIVO_VIGIA);
+    k += 1;
+  }
+  const script = String(args[k] ?? '').replace(/\\/g, '/');
+  if (!/missao-state\.mjs$/i.test(script) || SUBCOMANDOS_DO_VIGIA.has(args[k + 1])) return bloqueio(MOTIVO_VIGIA);
+  return null;
+}
+
+function avaliarComando(palavras, estado, nivel) {
+  for (const p of palavras) {
+    const depoisDoIgual = p.includes('=') ? p.slice(p.indexOf('=') + 1) : null;
+    const comoGlob = GLOB.test(p) || /\{.*\}/.test(p);
+    if (ehSegredo(p) || (depoisDoIgual && ehSegredo(depoisDoIgual)) || (comoGlob && !/\s/.test(p) && globSuspeito(p))) {
+      return bloqueio(`a missão não lê nem grava arquivos de segredo (${p}).`);
+    }
+    if (/^GIT_CONFIG(_[A-Za-z0-9_]*)?=/.test(p)) return bloqueio(MOTIVO_GIT_CONFIG);
+  }
+
+  // Redirecionamentos: o alvo de escrita é verificado; os demais saem da lista de argumentos.
+  const limpas = [];
+  const redirecionados = [];
+  for (let k = 0; k < palavras.length; k++) {
+    const w = palavras[k];
+    if (REDIR_ESCRITA.test(w)) { if (k + 1 < palavras.length) redirecionados.push(palavras[k + 1]); k += 1; }
+    else if (REDIR_LEITURA.test(w)) k += 1;
+    else if (!REDIR_DUPLICACAO.test(w)) limpas.push(w);
+  }
+  const r0 = verificarAlvos(redirecionados, 'destino', estado.dirs, estado);
+  if (r0) return r0;
+
+  const { exe, args, textoInterno } = separarExecutavel(limpas);
+  if (textoInterno !== undefined) return avaliarTexto(textoInterno, estado, nivel + 1);
+  if (exe === 'gh') return bloqueio('o CLI gh não é usado na missão; GitHub só pelo MCP.');
+
+  if (['bash', 'sh', 'zsh', 'dash', 'ksh'].includes(exe)) {
+    if (opcoesAntesDeFim(args).some((o) => !o.startsWith('--') && o.includes('c'))) {
+      const script = posicionais(args)[0];
+      if (script !== undefined) return avaliarTexto(script, estado, nivel + 1);
+    }
+  }
+  if (exe === 'eval') return avaliarTexto(args.join(' '), estado, nivel + 1);
+  if (exe === 'xargs') {
+    let k = 0;
+    while (ehOpcao(args[k])) k += /^-[InLPdEsa]$/.test(args[k]) ? 2 : 1;
+    if (k < args.length) {
+      const r = avaliarComando(args.slice(k), estado, nivel + 1);
+      if (r.bloquear) return r;
+    }
+  }
+  if (exe === 'find') {
+    for (let k = 0; k < args.length; k++) {
+      if (!['-exec', '-execdir', '-ok', '-okdir'].includes(args[k])) continue;
+      let f = k + 1;
+      while (f < args.length && args[f] !== ';' && args[f] !== '+') f += 1;
+      const r = avaliarComando(args.slice(k + 1, f), estado, nivel + 1);
+      if (r.bloquear) return r;
+      k = f;
+    }
+  }
+
+  // cd: tratamento conservador; todos os diretórios possíveis continuam valendo.
+  if (exe === 'cd' || exe === 'pushd') {
+    const alvo = posicionais(args)[0];
+    if (alvo === undefined || /[$`~]/.test(alvo) || alvo === '-') {
+      if (alvo !== '-') estado.desconhecido = true;
+    } else {
+      estado.dirs = [...new Set([...estado.dirs, ...estado.dirs.map((d) => normalizarCaminho(alvo, d))])];
+    }
+    return LIBERA;
+  }
+
+  const { destino, remocao } = alvosDeEscrita(exe, args);
+  const r1 = verificarAlvos(destino, 'destino', estado.dirs, estado)
+    ?? verificarAlvos(remocao, 'remocao', estado.dirs, estado);
+  if (r1) return r1;
+  if (exe === 'rm') {
+    const r = regraRmRecursivo(args, estado.dirs, estado);
+    if (r) return r;
+  }
+  if (exe === 'git') {
+    const r = regraGit(args, estado);
+    if (r) return r;
+  }
+  return regraMissaoState(exe, args, palavras, estado) ?? LIBERA;
+}
+
+function avaliarTexto(texto, estado, nivel) {
+  if (nivel > MAX_ANINHAMENTO) return bloqueio('comando aninhado demais para a análise.');
+  for (const palavras of segmentar(texto)) {
+    const r = avaliarComando(palavras, estado, nivel);
+    if (r.bloquear) return r;
+  }
+  return LIBERA;
+}
+
+function decidirBash(entrada, evento, missao, ctx) {
+  const comando = entrada.command;
+  if (typeof comando !== 'string' || comando === '') return LIBERA;
+  const cwd = normalizarCaminho(evento.cwd ?? ctx.raiz, ctx.raiz);
+  const estado = {
+    ctx,
+    issue: missao.issue,
+    agente: typeof evento.agent_id === 'string' && evento.agent_id !== '',
+    dirs: [cwd],
+    desconhecido: false,
+  };
+  return avaliarTexto(comando, estado, 0);
 }
 
 // ---------- Entrada do hook ----------
