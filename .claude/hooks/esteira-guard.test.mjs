@@ -1663,3 +1663,29 @@ for (const { nome, raiz } of raizes) {
     libera('echo $((1 + 2))');
   });
 }
+
+// ---------- Ajuste (falso positivo): pathspec com glob em git ls-files ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] git ls-files: pathspec com glob só lista nomes`, () => {
+    libera("git -C .worktrees/feature-12-x ls-files '*bin/*' '*obj/*'");
+    libera("git ls-files '*bin/*'");
+    libera('git -C .worktrees/feature-12-x ls-files client/*');
+    // Nome literal de segredo e opções que leem arquivo seguem a regra.
+    bloqueia('git ls-files .env');
+    bloqueia('git ls-files -X .e*');
+    bloqueia('git ls-files --exclude-from .e*');
+    // Outros comandos com o mesmo glob continuam barrados.
+    bloqueia("cat '*bin/*'");
+    bloqueia('git show HEAD:.env');
+    bloqueia("git -C .worktrees/feature-12-x diff -- '*bin/*' && cat src/*");
+  });
+}
