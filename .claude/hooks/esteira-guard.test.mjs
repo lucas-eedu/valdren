@@ -1099,3 +1099,50 @@ for (const { nome, raiz } of raizes) {
     libera('cat <(git log -1)');
   });
 }
+
+// ---------- Correção (zsh, re-revisão): array options e qualificadores sem glob ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] zsh: array options e ( colado a palavra bloqueiam`, () => {
+    for (const q of ['^', '#', '~']) {
+      bloqueia(`options[bareglobqual]=on; ls docs/a.m${q}(e:'git push origin HEAD:main':)`);
+      bloqueia(`ls docs/a.m${q}(e:'touch Q3':)`);
+    }
+    bloqueia("options+=(bareglobqual on); ls a^(e:'touch Q3':)");
+    bloqueia("options[extendedglob]=on; ls a.txt(#qe:'git push origin HEAD:main':)");
+    bloqueia("ls a.txt(#qe:'touch Q3':)");
+    bloqueia('options[bareglobqual]=on');
+    bloqueia('options=(x)');
+    bloqueia('options+=(bareglobqual on)');
+    bloqueia("ls a@(e:'touch Q3':)");
+    bloqueia('cat =(touch Q3)');
+  });
+
+  test(`[${nome}] zsh: nome de variável calculado em export/declare bloqueia`, () => {
+    bloqueia('X=GIT_PA; export ${X}GER=sh; git log');
+    bloqueia('export $(printf GIT_PA)GER=sh; git log');
+    bloqueia('declare -x ${X}GER=sh');
+    bloqueia('typeset -x `printf GIT_PA`GER=sh');
+    bloqueia('readonly ${X}=1');
+    bloqueia('local ${X}=1');
+    libera('export LANG=C');
+  });
+
+  test(`[${nome}] zsh: caminho normal segue liberado depois da regra do (`, () => {
+    libera("grep -nE '(foo)*(bar)' docs/a.md");
+    libera('echo "$(date)"');
+    libera('cat <(git log -1)');
+    libera('echo $((1 + 2))');
+    libera('(cd docs && ls)');
+    libera('ls .worktrees && test -f README.md');
+    libera('git -C .worktrees/feature-12-x diff origin/develop...abc | grep -nE \'git push|\\.env\'');
+  });
+}
