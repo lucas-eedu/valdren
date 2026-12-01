@@ -8,6 +8,7 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 - Design da base aprovado em conversa: `docs/design/2026-11-30-base-do-jogo.md`.
 - Stack escolhida (caminho A): `docs/tecnico/2026-11-30-como-construir.md`.
 - Pesquisa de kanban e agentes feita: `docs/pesquisa/2026-11-30-kanban-e-agentes.md`.
+- Base técnica em `develop` (2026-12-01): solução .NET (servidor com ciclo fixo, biblioteca compartilhada, testes), cliente Godot 4 C# e CI de build e testes. Ainda sem rede, banco nem regras de jogo.
 - Kanban criado no GitHub Projects: `docs/processo/2026-11-30-kanban.md`.
 
 ## Decisões já tomadas
@@ -59,6 +60,8 @@ Por ordem de impacto:
 8. **Nomes finais das classes:** "DK" e "SK" são nomes de trabalho.
 9. **Assinatura de código:** conta Apple Developer (macOS) e certificado de assinatura no Windows, necessários antes do lançamento público.
 10. **Registros:** domínios (`playvaldren.com`, `valdren.gg`) e busca de marca no INPI e no USPTO antes de lançar.
+11. **Convenção de código (proposta, aplicada na base):** identificadores em inglês; comentários, textos, commits e PRs em português — a mesma regra do ClickFin. Confirmar ou trocar.
+12. **Proteção de branch (recomendação):** o guarda da esteira analisa texto e tem limites documentados; a barreira real contra merge ou push em `main`/`develop` por fora (por exemplo, pela API do GitHub com o token da máquina) é a proteção de branch, que em repositório privado exige GitHub Pro (US$ 4/mês).
 
 ## Ordem sugerida
 
