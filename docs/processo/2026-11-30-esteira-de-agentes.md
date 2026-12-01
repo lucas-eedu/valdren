@@ -114,7 +114,7 @@ A fazer ──▶ Em andamento ────────────────�
            → segurança(diff) + revisor
 ```
 
-1. **Listar.** `/missoes` lista as issues em **A fazer** e as com label `bloqueado`, deixando de fora `tipo:spike`, `área:design` e `área:arte` (e recusando-as na forma direta). O Lucas escolhe uma (AskUserQuestion). `/missoes <número>` vai direto.
+1. **Listar.** `/missoes` lista as issues em **A fazer** e as com label `bloqueado`, deixando de fora `tipo:spike`, `área:design` e `área:arte` (e recusando-as na forma direta). Issues em A fazer com dependência aberta (relação nativa "bloqueada por" do GitHub, vista pelo filtro `is:blocked` do Project) aparecem como "aguardando dependência" e não podem ser escolhidas, nem pela forma direta; assim, um marco inteiro pode ir para A fazer de uma vez. O Lucas escolhe uma (AskUserQuestion). `/missoes <número>` vai direto.
 2. **Ativar.** `missao-state ativar <issue>`; teste de fumaça do guarda (um comando que deve ser bloqueado); label `agente` na issue; card → **Em andamento**.
 3. **Planejar.** Especialista grava o plano em `.claude/state/planos/issue-<n>.md` e o vigia publica uma cópia como comentário `Missão: plano`. Preenche o campo Tamanho no board.
    - Plano com **decisão de design em aberto** → o vigia pergunta ao Lucas antes de seguir.

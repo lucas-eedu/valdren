@@ -52,17 +52,29 @@ Para o Tamanho: `"updated_field": { "name": "Tamanho", "value": "P" }` (ou `M`, 
 
 ## Como listar
 
-`mcp__github__projects_list`, método `list_project_items`, `owner: lucas-eedu`, `project_number: 1`, `field_names: ["Status", "Tamanho"]`, paginando até `hasNextPage=false` com a mesma query. Duas consultas, cada uma à parte:
+`mcp__github__projects_list`, método `list_project_items`, `owner: lucas-eedu`, `project_number: 1`, `field_names: ["Status", "Tamanho"]`, paginando até `hasNextPage=false` com a mesma query. Três consultas, cada uma à parte:
+
+1. Prontas em A fazer (sem dependência aberta):
 
 ```
-is:issue is:open status:"A fazer" -label:"tipo:spike" -label:"área:design" -label:"área:arte"
+is:issue is:open status:"A fazer" -is:blocked -label:"tipo:spike" -label:"área:design" -label:"área:arte"
 ```
+
+2. Bloqueadas pela esteira (label `bloqueado`, para retomada):
 
 ```
 is:issue is:open label:bloqueado -label:"tipo:spike" -label:"área:design" -label:"área:arte"
 ```
 
-Confira as labels de cada item na resposta e descarte de novo `tipo:spike`, `área:design` e `área:arte` (o filtro negativo pode falhar com acento). Junte as duas listas sem repetir issue.
+3. Aguardando dependência (em A fazer, mas com issue "bloqueada por" ainda aberta). Só informativa: **não** entram na escolha.
+
+```
+is:issue is:open status:"A fazer" is:blocked -label:"tipo:spike" -label:"área:design" -label:"área:arte"
+```
+
+Confira as labels de cada item na resposta e descarte de novo `tipo:spike`, `área:design` e `área:arte` (o filtro negativo pode falhar com acento). Junte as listas 1 e 2 sem repetir issue; a lista 3 fica à parte.
+
+Não confunda as duas formas de bloqueio: a label `bloqueado` é da esteira (missão que parou e espera o Lucas); `is:blocked` é a dependência nativa do GitHub entre issues ("bloqueada por" outra issue aberta), registrada no planejamento dos marcos. O MCP não lê as dependências de uma issue; o filtro `is:blocked` do Project é o único jeito de vê-las.
 
 ## Comentários
 

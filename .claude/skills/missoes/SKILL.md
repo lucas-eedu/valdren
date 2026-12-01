@@ -24,7 +24,7 @@ Argumento recebido: `$ARGUMENTS`.
 
 - Vazio → listar e escolher (seção 4).
 - `encerrar` → seção 17.
-- Número (`^#?\d+$`) → forma direta (aceite `#12`, mas use só os dígitos daqui em diante, inclusive no `ativar`): seção 4 sem a tabela e sem a pergunta (digitar o número conta como a escolha do Lucas). Faça o passo 4.1, leia o card no board (passo 4.2, sem o filtro de coluna) e aceite só se: a issue é aberta, de `lucas-eedu/valdren`, sem `tipo:spike`, `área:design` nem `área:arte`, e está em **A fazer** ou tem a label `bloqueado` (esta vai para a retomada, seção 16). Senão, diga o motivo e pare, sem ativar.
+- Número (`^#?\d+$`) → forma direta (aceite `#12`, mas use só os dígitos daqui em diante, inclusive no `ativar`): seção 4 sem a tabela e sem a pergunta (digitar o número conta como a escolha do Lucas). Faça o passo 4.1, leia o card no board (passo 4.2, sem o filtro de coluna) e aceite só se: a issue é aberta, de `lucas-eedu/valdren`, sem `tipo:spike`, `área:design` nem `área:arte`, e está em **A fazer** sem dependência aberta (não aparece na consulta 3 de `references/board.md`) ou tem a label `bloqueado` (esta vai para a retomada, seção 16). Senão, diga o motivo e pare, sem ativar; para a dependência, o motivo é "a issue #<n> depende de outra ainda aberta (veja 'Bloqueada por' na issue)".
 - Qualquer outra coisa → diga os formatos aceitos (`/missoes`, `/missoes <número da issue>`, `/missoes encerrar`) e pare.
 
 ## 2. Regras fixas
@@ -57,9 +57,9 @@ Argumento recebido: `$ARGUMENTS`.
 ## 4. Listar e escolher
 
 1. `missao-state.mjs status`. Missão ativa → mostre a issue e o PR registrado, sugira `/missoes encerrar` e pare.
-2. Liste pelo MCP como em `references/board.md` ("Como listar"): issues em **A fazer** e, à parte, as com label `bloqueado`, excluindo `tipo:spike`, `área:design` e `área:arte`.
-3. Nenhuma issue nas duas listas → diga "Nenhuma tarefa em A fazer nem bloqueada." e pare, sem ativar nada.
-4. Mostre uma tabela numerada: nº, `#issue`, título, coluna, labels, Tamanho (se houver). Pergunte qual fazer por AskUserQuestion (opções: os primeiros cards; os outros pelo número em "Outro") e espere. Nada é ativado antes da escolha. Card com `bloqueado` → retomada (seção 16) depois da ativação.
+2. Liste pelo MCP como em `references/board.md` ("Como listar"): issues em **A fazer** sem dependência aberta e, à parte, as com label `bloqueado`, excluindo `tipo:spike`, `área:design` e `área:arte`. Liste também as de A fazer que aguardam dependência (consulta 3), só para informar.
+3. Nenhuma issue nas duas primeiras listas → diga "Nenhuma tarefa pronta em A fazer nem bloqueada." e, se a consulta 3 trouxe issues, liste-as como "aguardando dependência" (`#issue` e título). Pare, sem ativar nada.
+4. Mostre uma tabela numerada: nº, `#issue`, título, coluna, labels, Tamanho (se houver). Abaixo dela, sem número, as que aguardam dependência (`#issue` e título), que não podem ser escolhidas. Pergunte qual fazer por AskUserQuestion (opções: os primeiros cards; os outros pelo número em "Outro") e espere. Nada é ativado antes da escolha. Card com `bloqueado` → retomada (seção 16) depois da ativação.
 
 ## 5. Ativar
 
