@@ -1,6 +1,6 @@
 # Esteira de agentes do Valdren (`/missoes`)
 
-Data: 2026-11-30. Portão 3 de `docs/proximos-passos.md`. Situação: **proposta**, aguardando aprovação do dono. As decisões da tabela abaixo já foram tomadas por ele.
+Data: 2026-11-30. Portão 3 de `docs/proximos-passos.md`. Situação: **decidido e implementado** (aprovado pelo dono em 2026-11-30; ensaio de ponta a ponta em 2026-12-01: issue #1, PR #2). Plano de implementação: `docs/processo/2026-11-30-plano-esteira.md`.
 
 ## Por que existe
 

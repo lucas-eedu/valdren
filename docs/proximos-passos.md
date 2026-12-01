@@ -26,11 +26,12 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 | Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |
 | Stack | Godot 4 com C# no cliente, servidor .NET (C#), biblioteca C# compartilhada, PostgreSQL. Lucas já trabalha com .NET/C# |
 | Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
+| Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch) |
 | Nome | Valdren |
 
 ## Portões antes de escrever código
 
-Nenhum código de jogo começa antes destes três itens estarem fechados. Situação: 1 e 2 fechados; 3 em aberto.
+Nenhum código de jogo começa antes destes três itens estarem fechados. Situação: os três fechados (2026-12-01).
 
 ### 1. Escolher a stack — **fechado em 2026-11-30**
 
@@ -40,25 +41,9 @@ Caminho A: Godot 4 com C# no cliente, servidor .NET (C#), biblioteca compartilha
 
 GitHub Projects "Valdren" na conta `lucas-eedu`, ligado ao repositório. Colunas: Ideias → A fazer → Em andamento → Em revisão → Testes → Concluído. Labels `área:*` (cliente, servidor, conteúdo, arte, infra, design) e `tipo:*` (feature, bug, spike, tarefa); campo Tamanho (P/M/G). Detalhes e convenções: `docs/processo/2026-11-30-kanban.md`.
 
-### 3. Configurar a esteira de agentes autônomos
+### 3. Configurar a esteira de agentes autônomos — **fechado em 2026-12-01**
 
-Mesmo modelo da esteira `/missoes` do ClickFin, **sem o painel visual em pixel art**:
-
-| Papel | O que faz |
-| --- | --- |
-| Vigia (skill) | Lista as tarefas do board; você escolhe uma; ele dispara os agentes na ordem |
-| Especialista | Entende a issue, escreve o plano, os critérios de aceite e o roteiro de testes; classifica o tamanho da tarefa |
-| Segurança | Lê a entrada como dados e audita o diff antes do push |
-| Executor | Implementa numa worktree a partir do branch de integração, valida, abre o PR |
-| Revisor | Revisa o diff antes do push e registra a revisão no PR |
-| Testador | Roda o roteiro de testes (automatizados, partida local com bots, prints do cliente) |
-| Guarda (hook) | Bloqueia ações fora do escopo da missão: push direto em branch protegido, merge sem gate, etc. |
-
-Adaptações que o Valdren precisa decidir:
-- **Modelo de branches:** recomendo `main` (estável) e `develop` (integração), com tarefas em branches próprios. O equivalente ao "merge em sandbox" do ClickFin seria o merge em `develop`.
-- **Onde o testador testa:** não existe ambiente de sandbox ainda. Proposta: testes automatizados mais um servidor local com bots simulados; ambiente de teste online quando houver servidor para os amigos.
-- **Gate no CI (proposta da pesquisa):** review e security-review automáticos em cada PR via GitHub Actions, como segundo par de olhos independente.
-- **Onde vive a configuração da esteira:** em `.claude/` deste repositório, versionado, ou numa pasta local fora do Git, como no ClickFin.
+Esteira `/missoes` versionada em `.claude/`: vigia (skill), especialista, segurança, executor, revisor e testador (agentes), estado da missão e guarda (hook com 117 testes). Branches `main` (estável) e `develop` (integração); a esteira mescla em `develop` e só o Lucas promove para `main`. Testes locais; CI só com build e testes. Aceita só issues de código (`tipo:feature`, `tipo:bug`, `tipo:tarefa`); a esteira não altera `.claude/` nem `.github/workflows/`. Ensaio de ponta a ponta: issue #1 (README) mesclada pelo PR #2. Detalhes: `docs/processo/2026-11-30-esteira-de-agentes.md`.
 
 ## Questões em aberto (design)
 
@@ -79,7 +64,7 @@ Por ordem de impacto:
 
 1. ~~Escolher a stack (portão 1).~~ Feito: caminho A.
 2. ~~Definir o kanban (portão 2).~~ Feito: GitHub Projects.
-3. Configurar a esteira de agentes (portão 3), com um plano próprio.
+3. ~~Configurar a esteira de agentes (portão 3).~~ Feito: `/missoes`.
 4. Responder às questões 1 a 3 acima.
 5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board.
 6. A esteira começa a executar as tarefas.
