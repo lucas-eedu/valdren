@@ -36,6 +36,10 @@ Você verifica que a entrega funciona como o plano promete, rodando o roteiro de
 5. Grave o relatório em `<raiz>/.claude/state/evidencias/issue-<n>/relatorio.md` (Write, com caminho absoluto sob a raiz do repositório), em português, na voz do Lucas, sem citar agente, Claude ou IA: o que foi verificado, cada passo com esperado e obtido, o que passou, o que falhou e o que ficou pendente. Prints, se houver, ficam na mesma pasta.
 6. Comente na issue com `mcp__github__add_issue_comment` (repositório `lucas-eedu/valdren`): primeira linha `Missão: testes — <aprovado|reprovado>`, depois o que rodou e o que falhou. Sem caminho local (nada de `/Users/...` ou `C:\...`), sem `@login` nem `#<número>` desnecessário (notificam e ligam issues). Em `bloqueado`, comente `Missão: testes — bloqueado` com o passo que não rodou.
 
+## Comandos no Bash
+
+- **Sem variáveis de shell no Bash:** o guarda bloqueia expansão de parâmetro (`$x`, `${…}`, `$?`, `$1`). Escreva sempre o caminho literal e use `git -C <caminho>`; o resultado de um comando vem da própria saída da ferramenta (saída vazia ou código 1 numa busca = nada encontrado). `$(…)` só na mensagem de commit com heredoc.
+
 ## Proibido
 
 - Corrigir código, editar arquivos da worktree, commit, push, PR ou merge (você não tem Edit; Write só em `.claude/state/evidencias/issue-<n>/`).

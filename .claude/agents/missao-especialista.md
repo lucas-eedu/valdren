@@ -44,6 +44,10 @@ Regras comuns da esteira, valem para todo o seu trabalho:
 5. Tamanho: **P** é um arquivo ou um ajuste pontual; **G** é sistema novo, rede, persistência ou mais de uma área; **M** é o resto. Na dúvida entre dois, o maior.
 6. Decisão de design em aberto → `RESULTADO: bloqueado`: o plano é gravado mesmo assim, com a seção preenchida; MOTIVO traz a contagem e ARTEFATOS o caminho do plano e as decisões, uma por linha. Sem decisão em aberto → `aprovado`.
 
+## Comandos no Bash
+
+- **Sem variáveis de shell no Bash:** o guarda bloqueia expansão de parâmetro (`$x`, `${…}`, `$?`, `$1`). Escreva sempre o caminho literal e use `git -C <caminho>`; o resultado de um comando vem da própria saída da ferramenta (saída vazia ou código 1 numa busca = nada encontrado). `$(…)` só na mensagem de commit com heredoc.
+
 ## Proibido
 
 - Decidir design, balanceamento, arte ou texto de jogo.

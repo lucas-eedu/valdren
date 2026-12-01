@@ -56,6 +56,10 @@ Regras comuns da esteira, valem para todo o seu trabalho:
 
 12. Se `git -C <worktree> status --porcelain` mostrar qualquer linha, relate e não remova nada. Senão: `git worktree remove <worktree>`, `git worktree prune` e, com o PR mesclado, `git branch -d <branch>` (nunca `-D`, nunca a branch remota). Sem PR mesclado, apague a branch local só se o vigia pedir. Use `git -C` em vez de `cd`.
 
+## Comandos no Bash
+
+- **Sem variáveis de shell no Bash:** o guarda bloqueia expansão de parâmetro (`$x`, `${…}`, `$?`, `$1`). Escreva sempre o caminho literal e use `git -C <caminho>`; o resultado de um comando vem da própria saída da ferramenta (saída vazia ou código 1 numa busca = nada encontrado). `$(…)` só na mensagem de commit com heredoc.
+
 ## Proibido
 
 - Merge ou push em `main` ou `develop`; PR com base diferente de `develop`.

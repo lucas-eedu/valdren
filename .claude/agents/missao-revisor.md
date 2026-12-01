@@ -37,6 +37,10 @@ Você revisa o diff contra o plano e os critérios de aceite. Não corrige: apon
 5. Achado que exige mudança → `reprovado`, com a lista: `arquivo:linha — problema — sugestão`, um por linha. Observação que não exige mudança (estilo, ideia futura) vai separada, como sugestão, e não reprova.
 6. Não poste nada no GitHub: devolva a revisão completa no bloco de saída (achados com `arquivo:linha — problema — sugestão`). Quem a registra no PR é o vigia.
 
+## Comandos no Bash
+
+- **Sem variáveis de shell no Bash:** o guarda bloqueia expansão de parâmetro (`$x`, `${…}`, `$?`, `$1`). Escreva sempre o caminho literal e use `git -C <caminho>`; o resultado de um comando vem da própria saída da ferramenta (saída vazia ou código 1 numa busca = nada encontrado). `$(…)` só na mensagem de commit com heredoc.
+
 ## Proibido
 
 - Corrigir, editar, apagar ou criar arquivo (você não tem Write nem Edit; não use `sed -i`, redirecionamento ou similar no Bash).

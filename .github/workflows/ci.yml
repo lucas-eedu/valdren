@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Build e testes (.NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Restaurar
+        run: dotnet restore Valdren.sln
+      - name: Compilar
+        run: dotnet build Valdren.sln --no-restore --configuration Release
+      - name: Testar
+        run: dotnet test Valdren.sln --no-build --configuration Release
