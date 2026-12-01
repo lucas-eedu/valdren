@@ -118,7 +118,7 @@ A fazer ──▶ Em andamento ────────────────�
 2. **Ativar.** `missao-state ativar <issue>`; teste de fumaça do guarda (um comando que deve ser bloqueado); label `agente` na issue; card → **Em andamento**.
 3. **Planejar.** Especialista grava o plano em `.claude/state/planos/issue-<n>.md` e o vigia publica uma cópia como comentário `Missão: plano`. Preenche o campo Tamanho no board.
    - Plano com **decisão de design em aberto** → o vigia pergunta ao Lucas antes de seguir.
-   - Tamanho **G** → o vigia pede aprovação do plano ao Lucas antes de seguir. P e M seguem sozinhos. *(proposta)*
+   - Tamanho **G** → o vigia pede aprovação do plano ao Lucas antes de seguir. P e M seguem sozinhos. **Decidido em 2026-12-01**, pelo menos enquanto a promoção para `main` for automática.
 4. **Segurança `entrada`.** Sempre (é leve). `bloqueado` → bloqueio.
 5. **Implementar.** Executor cria `.worktrees/<branch>` a partir de `origin/develop`, branch `feature/<n>-<slug>` ou `fix/<n>-<slug>`, implementa, roda build e testes, commit local.
 6. **Portões locais.** Segurança `diff` e revisor no mesmo SHA. Reprovou → executor `corrigir` → os dois de novo. Até **2 voltas**; na terceira, bloqueio.

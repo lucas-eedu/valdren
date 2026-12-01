@@ -30,6 +30,7 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch) |
 | Nome | Valdren |
 | Monetização | Compra única do jogo, com loja de cosméticos; nada que dê vantagem em combate ou progressão (sem *pay-to-win*). Decidido em 2026-12-01 |
+| Distribuição | Launcher próprio nos testes fechados; Steam no lançamento. Decidido em 2026-12-01 |
 | Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
 | GitHub | Plano Free, sem proteção de branch por enquanto (decidido em 2026-12-01); o guarda da esteira é a única barreira e tem limites documentados. Rever antes do lançamento: a proteção em repositório privado exige GitHub Pro (US$ 4/mês) |
 
@@ -54,7 +55,7 @@ Esteira `/missoes` versionada em `.claude/`: vigia (skill), especialista, segura
 Por ordem de impacto:
 
 1. ~~**Modelo de monetização.**~~ Decidido em 2026-12-01: compra única com loja de cosméticos (ver tabela acima).
-2. **Distribuição:** só launcher próprio pelo site, ou também Steam (que passa a cuidar das atualizações de quem compra lá). Custos da Steam em `docs/pesquisa/2026-11-30-custos-steam.md`.
+2. ~~**Distribuição.**~~ Decidido em 2026-12-01: launcher próprio nos testes fechados, Steam no lançamento (ver tabela acima).
 3. **Mundo e história:** nome do continente, das três regiões e das cidades; fio da história das missões.
 4. **Números de balanceamento:** curva de experiência, atributos por classe e nível, dano das skills, quantidade de missões por região.
 5. **Arte:** pacotes com licença comercial no protótipo, ou artista desde o início; tamanho do tile (32×32 proposto).
@@ -69,6 +70,6 @@ Por ordem de impacto:
 1. ~~Escolher a stack (portão 1).~~ Feito: caminho A.
 2. ~~Definir o kanban (portão 2).~~ Feito: GitHub Projects.
 3. ~~Configurar a esteira de agentes (portão 3).~~ Feito: `/missoes`.
-4. Responder às questões 2 e 3 acima (a 1 já foi decidida).
+4. Responder à questão 3 acima (mundo e história), quando o Lucas passar a trabalhar no Windows. As questões 1 e 2 já foram decididas.
 5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board.
 6. A esteira começa a executar as tarefas.
