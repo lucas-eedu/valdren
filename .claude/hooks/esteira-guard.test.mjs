@@ -952,3 +952,34 @@ for (const { nome, raiz, sep } of raizes) {
     bloqueia("grep $'\\x2eenv' docs/a.md");
   });
 }
+
+// ---------- Correção (revisão): GREP_OPTIONS e rg --hostname-bin ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] busca: GREP_OPTIONS e ambiente antes da busca não viram dado`, () => {
+    bloqueia("GREP_OPTIONS='-e TOKEN' grep .env docs/a.md");
+    bloqueia("GREP_OPTIONS='-e TOKEN' /usr/bin/grep .env docs/a.md");
+    bloqueia("GREP_OPTIONS='-e TOKEN' command grep .env docs/a.md");
+    bloqueia("export GREP_OPTIONS='-e TOKEN'; grep .env docs/a.md");
+    bloqueia('export GREP_OPTIONS=-eTOKEN && grep .env docs/a.md');
+    bloqueia("env GREP_OPTIONS='-e TOKEN' grep .env docs/a.md");
+    bloqueia('export GREP_OPTIONS');
+    bloqueia("LC_ALL=C grep '\\.env' docs/a.md");
+    bloqueia("env grep '\\.env' docs/a.md");
+    libera("LC_ALL=C grep 'TOKEN' docs/a.md");
+    libera("command grep '\\.env' docs/a.md");
+  });
+
+  test(`[${nome}] busca: rg --hostname-bin bloqueia`, () => {
+    bloqueia('rg --hostname-bin x y docs');
+    bloqueia('rg --hostname-bin=x y docs');
+  });
+}

@@ -28,7 +28,10 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - Na busca, opções que recebem valor são reconhecidas só pelas listas da guarda; uma opção com valor
 //   desconhecida faz o valor virar o padrão e o padrão virar caminho (falha fechada). Opções que executam
 //   programas (`rg --pre`, `git grep -O`, `ugrep --filter/--pager/--view`) bloqueiam; configuração já
-//   gravada (`RIPGREP_CONFIG_PATH` no ambiente, `core.pager` do git) não é vista.
+//   gravada (`RIPGREP_CONFIG_PATH` ou `GREP_OPTIONS` já exportados no ambiente, `core.pager` do git) não é vista;
+//   qualquer palavra com `GREP_OPTIONS` bloqueia, e atribuição/`env`/`export` antes da busca desliga o padrão como dado.
+// - O `grep` da sessão do Claude Code é uma função do shell que roda o ugrep com `--hidden`: a busca recursiva
+//   numa subpasta encontra arquivos ocultos, como `.env`, também no `grep` comum (a guarda vê o texto `grep`).
 // Bash (análise estática do texto do comando; o shell real pode divergir):
 // - Aliases e configuração já gravados no `.gitconfig` ou no `.git/config` (ex.: `alias.p`, `remote.origin.push`)
 //   antes da missão: `git p` ou `git push origin <branch>` podem ir para outro destino.
@@ -940,7 +943,7 @@ const BUSCADORES = {
     longas: ['--regexp', '--file', '--glob', '--iglob', '--type', '--type-not', '--type-add', '--type-clear',
       '--max-count', '--after-context', '--before-context', '--context', '--threads', '--max-columns', '--replace',
       '--encoding', '--max-depth', '--max-filesize', '--ignore-file', '--sort', '--sortr', '--pre-glob', '--engine'],
-    proibidas: ['--pre'],
+    proibidas: ['--pre', '--hostname-bin'],
     semPadrao: (args) => args.includes('--files') || args.includes('--type-list'),
     recursivo: () => true,
   },
@@ -1060,6 +1063,11 @@ function regraBusca(exe, limpas, indice, estado) {
   if (exe === 'rg' && limpas.slice(0, indice).some((p) => /^RIPGREP_CONFIG_PATH=/.test(p))) {
     return { dados: vazio, bloqueio: bloqueio('a missão não troca a configuração do rg (RIPGREP_CONFIG_PATH).') };
   }
+  // Atribuição de ambiente, `env` ou `export` antes do executável (ex.: `GREP_OPTIONS='-e x' grep .env a`)
+  // podem mudar o papel dos argumentos: sem padrão como dado, vale a regra de segredo em todas as palavras.
+  if (limpas.slice(0, indice).some((p) => /^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(p) || ['env', 'export'].includes(nomeExecutavel(p)))) {
+    return null;
+  }
   const args = limpas.slice(inicio);
   const r = classificarBusca(espec, args);
   if (r.bloqueio) return { dados: vazio, bloqueio: r.bloqueio };
@@ -1113,6 +1121,10 @@ function avaliarComando(palavras, estado, nivel) {
       return bloqueio(`a missão não lê nem grava arquivos de segredo (${p}).`);
     }
     if (/^GIT_CONFIG(_[A-Za-z0-9_]*)?=/.test(p)) return bloqueio(MOTIVO_GIT_CONFIG);
+  }
+  // GREP_OPTIONS (grep BSD) injeta opções, como `-e x`, e transforma o padrão em arquivo lido.
+  if (palavras.some((p) => p.includes('GREP_OPTIONS'))) {
+    return bloqueio('a missão não usa GREP_OPTIONS (muda o papel dos argumentos do grep).');
   }
 
   const r0 = verificarAlvos(redirecionados, 'destino', estado.dirs, estado);
