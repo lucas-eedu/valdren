@@ -80,6 +80,9 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - `cd` é tratado de forma conservadora (todos os diretórios possíveis valem); por isso
 //   `cd .worktrees/x && git reset --hard` bloqueia: use `git -C <worktree>` ou o cwd da ferramenta.
 // - Conteúdo de `.claude/` trazido por git de outra branch (checkout de branch, merge, rebase, plumbing).
+// - Índice do git: `<rev>:<caminho>`/`:<n>:<caminho>` de segredo ou do estado bloqueia; `git add` só numa worktree e
+//   nunca com -f; ler o índice (`diff --cached`, `grep --cached`, `show :…`) só numa worktree. Um `.env` já
+//   rastreado num commit continua legível por `git show <rev>` sem caminho (diff do commit inteiro).
 // - Escrita por programas não listados (`patch`, `git apply`, `cpio`, editores) não tem o destino verificado.
 const PREFIXO = 'Bloqueado pela esteira: ';
 const SUFIXO = 'Barreira da missão: não contorne nem desative; devolva `RESULTADO: bloqueado` citando esta mensagem.';
@@ -1030,6 +1033,34 @@ function regraGit(args, estado) {
   }
   const estadoGit = { ...estado, dirs, desconhecido };
   const naWorktree = () => !desconhecido && !arvoreTrocada && dirs.every((d) => dentroEstrito(d, normalizarCaminho('.worktrees', estado.ctx.raiz)));
+
+  // `<rev>:<caminho>` e `:<n>:<caminho>` leem do repositório ou do índice: o trecho depois do último `:`
+  // passa pela regra de segredo e do estado. Caminho com unidade do Windows (`C:\…`, `C:/…`) fica de fora;
+  // `x::$DATA` já cai em ehSegredo na palavra inteira.
+  for (let a of resto) {
+    if (typeof a !== 'string') continue;
+    if (ehOpcao(a)) {
+      if (!a.includes('=')) continue;
+      a = a.slice(a.indexOf('=') + 1);
+    }
+    if (!a.includes(':') || /^[a-zA-Z]:[\\/]/.test(a)) continue;
+    const trecho = a.slice(a.lastIndexOf(':') + 1);
+    if (trecho !== '' && (ehSegredo(trecho) || /(^|\/)\.claude\/state\/missao\.json$/i.test(trecho.replace(/\\/g, '/')))) {
+      return bloqueio(`a missão não lê segredo nem o estado pelo git (${a}).`);
+    }
+  }
+  // Índice: `git add` só numa worktree e nunca com -f/--force (o `.env` ignorado entraria no índice);
+  // ler o índice (`diff --cached/--staged`, `grep --cached`, `show :…`, `cat-file :…`) só numa worktree.
+  const opcoesSub = opcoesAntesDeFim(resto);
+  if (sub === 'add') {
+    if (opcoesSub.some((o) => o === '--force' || /^-[A-Za-z]*f/.test(o) || (o.startsWith('--fo') && '--force'.startsWith(o)))) {
+      return bloqueio('git add -f/--force não é usado na missão (traria arquivos ignorados, como .env, para o índice).');
+    }
+    if (!naWorktree()) return bloqueio('git add só dentro de uma worktree em .worktrees/ (use git -C <worktree>).');
+  }
+  const leIndice = ((sub === 'diff' || sub === 'grep') && opcoesSub.some((o) => /^--(cached|staged)$/.test(o)))
+    || ((sub === 'show' || sub === 'cat-file') && resto.some((a) => typeof a === 'string' && a.startsWith(':')));
+  if (leIndice && !naWorktree()) return bloqueio('leitura do índice do git só dentro de uma worktree em .worktrees/.');
 
   switch (sub) {
     case 'push': {

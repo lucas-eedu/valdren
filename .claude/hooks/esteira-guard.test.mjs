@@ -1550,3 +1550,56 @@ for (const { nome, raiz, sep } of raizes) {
     }
   });
 }
+
+// ---------- Correção: segredo pelo índice do git ----------
+
+for (const { nome, raiz } of raizes) {
+  const { bloqueia, libera } = bashVarredura(raiz);
+
+  test(`[${nome}] índice do git: <rev>:<caminho> de segredo, add -f e leitura do índice fora da worktree bloqueiam`, () => {
+    bloqueia('git add -f -A');
+    bloqueia('git add --force --all');
+    bloqueia('git add -f .');
+    bloqueia('git add -fA');
+    bloqueia('git -C .worktrees/feature-12-x add -f .env');
+    bloqueia('git -C .worktrees/feature-12-x add -Af');
+    bloqueia('git add -A');
+    bloqueia('git add docs/a.md');
+    bloqueia('git add -f -A && git show :.env');
+    bloqueia('git show :.env');
+    bloqueia('git show :0:.env');
+    bloqueia('git cat-file -p :.env');
+    bloqueia('git -C .worktrees/feature-12-x show HEAD:.env');
+    bloqueia('git -C .worktrees/feature-12-x show origin/develop:config/.env.local');
+    bloqueia('git -C .worktrees/feature-12-x cat-file -p :0:secrets/a.json');
+    bloqueia('git -C .worktrees/feature-12-x show HEAD:.claude/state/missao.json');
+    bloqueia('git diff --cached');
+    bloqueia('git diff --staged');
+    bloqueia('git grep --cached TOKEN');
+    bloqueia('git show :docs/a.md');
+    bloqueia('git cat-file -p :docs/a.md');
+  });
+
+  test(`[${nome}] índice do git: caminho normal segue liberado`, () => {
+    libera('git -C .worktrees/feature-12-x add -A');
+    libera('git -C .worktrees/feature-12-x add src/a.cs');
+    libera('git -C .worktrees/feature-12-x diff --cached');
+    libera('git -C .worktrees/feature-12-x diff --staged --stat');
+    libera('git -C .worktrees/feature-12-x grep --cached -n TODO -- src');
+    libera('git -C .worktrees/feature-12-x show HEAD:src/a.cs');
+    libera('git -C .worktrees/feature-12-x show :src/a.cs');
+    libera('git show origin/develop:docs/proximos-passos.md');
+    libera('git diff origin/develop...HEAD');
+    libera('git -C .worktrees/feature-12-x push -u origin feature/12-x');
+    libera("git -C .worktrees/feature-12-x commit -m \"$(cat <<'EOF'\nCorrige x\nEOF\n)\"");
+  });
+}
+
+test('índice do git: regra de NTFS segue valendo', () => {
+  const raiz = 'C:\\r\\valdren';
+  const bash = (comando) => decidir({ tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz }, missao12, { raiz }).bloquear;
+  assert.equal(bash('cat .env::$DATA'), true);
+  assert.equal(bash("cat 'C:\\r\\valdren\\.env'"), true);
+  assert.equal(bash("cat 'C:\\r\\valdren\\docs\\a.md'"), false);
+  assert.equal(bash("git -C 'C:\\r\\valdren\\.worktrees\\feature-12-x' show HEAD:src/a.cs"), false);
+});
