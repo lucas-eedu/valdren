@@ -30,6 +30,8 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch) |
 | Nome | Valdren |
 | Mundo e história | Premissa "A Coroa Partida": o reino de Valdren caiu na Noite das Cinzas e o jogador é um Desbravador que reconquista o norte; o continente se chama Valdren; tom sério. Regiões e cidades: Campos de Tharn (Vila de Tharn), Bosque de Ysmer (Posto Ardun), Ruínas de Caldris (Forte Kessra). Decidido em 2026-12-01: `docs/design/2026-12-01-mundo-e-historia.md` |
+| Mapa | Zonas interligadas (mecânica inspirada no Albion Online): cada região é um conjunto de zonas de 160×160 tiles de 32 px, até 60 jogadores por zona, com saídas nas bordas e mais de um caminho entre zonas. Decidido em 2026-12-01 |
+| Região 1–10 (Campos de Tharn) | 6 zonas, NPCs, história em três atos, 12 missões principais, 12 secundárias e 5 repetíveis, 8 monstros e 2 chefes. Decidido em 2026-12-01: `docs/design/2026-12-01-regiao-campos-de-tharn.md` |
 | Monetização | Compra única do jogo, com loja de cosméticos; nada que dê vantagem em combate ou progressão (sem *pay-to-win*). Decidido em 2026-12-01 |
 | Distribuição | Launcher próprio nos testes fechados; Steam no lançamento. Decidido em 2026-12-01 |
 | Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
@@ -72,5 +74,5 @@ Por ordem de impacto:
 2. ~~Definir o kanban (portão 2).~~ Feito: GitHub Projects.
 3. ~~Configurar a esteira de agentes (portão 3).~~ Feito: `/missoes`.
 4. ~~Responder à questão 3 acima (mundo e história).~~ Feito em 2026-12-01: a Coroa Partida.
-5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board.
+5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board. Conteúdo da região decidido em 2026-12-01; falta o plano técnico e as issues.
 6. A esteira começa a executar as tarefas.
