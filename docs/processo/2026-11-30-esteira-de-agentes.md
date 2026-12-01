@@ -143,7 +143,7 @@ Só o vigia roda `ativar`, `desativar` e `aprovar-sha`; o guarda barra os subage
 
 ## Guarda (`esteira-guard.mjs`)
 
-Hook PreToolUse em `Bash|Read|Write|Edit|Grep|Glob|mcp__github__.*`. Fora de missão, não faz nada. Com missão ativa, bloqueia:
+Hook PreToolUse em `Bash|Read|Write|Edit|Grep|Glob|mcp__github__.*`. Fora de missão, não faz nada, exceto com subagente da esteira (`agent_type` `missao-*` no evento): sem missão válida (estado ausente, expirado ou ilegível), tudo dele é bloqueado com "missão inativa ou expirada". Com missão ativa, bloqueia:
 
 | Regra | Por quê |
 | --- | --- |
@@ -156,6 +156,8 @@ Hook PreToolUse em `Bash|Read|Write|Edit|Grep|Glob|mcp__github__.*`. Fora de mis
 | Write/Edit fora do repositório e das worktrees | Escopo |
 | Write/Edit (e escrita via Bash reconhecível) em `.claude/` (exceto `.claude/state/`) e `.github/workflows/`, inclusive dentro das worktrees | A esteira não altera a si mesma nem o CI |
 | Subagente rodando `ativar`, `desativar` ou `aprovar-sha` | Só o vigia controla a missão |
+| Apagar ou reescrever `.claude/state/missao.json` em qualquer caixa (`.claude/STATE/...`), por glob ou por link simbólico; `git stash -a`/`-u`; `git clean` fora da worktree ou com `-x`/`-X`; `clean.*` em `git -c` | Sem o estado, a guarda se desliga |
+| `ln` com alvo ou link em `.claude/`, `.git/` ou fora da raiz | Link mudaria o destino real das escritas |
 
 Por ser a única barreira (plano Free), as regras de git cobrem as formas comuns de push indireto: refspec (`HEAD:develop`, `:main`), `git -C <dir>`, `--all`, `--mirror`, `--tags` e push para outro remoto. Caminhos são reconhecidos nas formas do macOS e do Windows (`C:\...`, `/c/...`), porque o Claude Code no Windows roda o Bash pelo Git Bash.
 

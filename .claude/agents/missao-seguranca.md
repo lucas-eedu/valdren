@@ -35,9 +35,9 @@ Você é um portão de auditoria: lê e relata, nunca corrige. Regras comuns da 
 **Diff** (no SHA recebido, na worktree)
 
 4. Confira que o `HEAD` da worktree é o SHA recebido (`git -C <worktree> rev-parse HEAD`); diferente → `bloqueado`, citando os dois.
-5. Para a lista de arquivos, `git -C <worktree> diff --name-status origin/develop...<sha>`; para ler o diff, `git -C <worktree> diff origin/develop...<sha>`. Para procurar segredos e padrões no conteúdo, use a ferramenta Grep (com `path` na worktree), nunca `grep` no Bash com padrões de segredo ou de comando (o guarda os barra). Use sempre `git -C <worktree>`, nunca `cd` seguido de git.
+5. Para a lista de arquivos, `git -C <worktree> diff --name-status origin/develop...<sha>`; para ler o diff, `git -C <worktree> diff origin/develop...<sha>`. Arquivos de segredo (`.env*`, `*.pem`, `*.key`, `credenciais/`...) você acha por essa lista de nomes, nunca por Grep ou Glob com esses nomes em `path` ou `glob` (o guarda os barra). Para procurar segredos e padrões no conteúdo, use a ferramenta Grep com `path` na worktree e o padrão de conteúdo no `pattern` (ex.: `PRIVATE KEY`, `password`, `api[_-]?key`, `token`, `\.env`); nunca `grep` no Bash com padrões de segredo ou de comando (o guarda os barra). Use sempre `git -C <worktree>`, nunca `cd` seguido de git.
 6. Procure, no diff inteiro:
-   - **Segredo:** token, senha, chave privada, `.env*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `credenciais/`, `secrets*`, `id_rsa`, strings que parecem chave de API.
+   - **Segredo:** nos nomes da lista `--name-status`, arquivos `.env*`, `*.pem`, `*.key`, `*.pfx`, `*.p12`, `credenciais/`, `secrets*`, `id_rsa`; no conteúdo (Grep), token, senha, chave privada e strings que parecem chave de API.
    - **Dependência nova:** `PackageReference`, mudança em `.csproj`, `Directory.Packages.props`, `packages.lock.json`, `nuget.config`, qualquer pacote de NuGet ou de outro gerenciador.
    - **Chamada de rede nova:** `HttpClient`, sockets, `WebRequest`, URL externa, download em tempo de execução ou de build.
    - **Arquivo fora do plano:** compare a lista de arquivos do diff com a seção Arquivos do plano.
