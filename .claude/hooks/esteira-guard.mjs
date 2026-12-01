@@ -13,8 +13,11 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // Bash (análise estática do texto do comando; o shell real pode divergir):
 // - Aliases e configuração já gravados no `.gitconfig` ou no `.git/config` (ex.: `alias.p`, `remote.origin.push`)
 //   antes da missão: `git p` ou `git push origin <branch>` podem ir para outro destino.
-// - Comandos dentro de scripts e interpretadores: `node -e`, `bash x.sh`, `python -c`, `source`, `make`, `npm run`.
-//   (`bash -c`, `sh -c`, `eval` e `env -S` são analisados; arquivos de script, não.)
+// - Execução via scripts em arquivo (`bash x.sh`, `source`, `make`, `npm run`) e interpretadores com `-e`/`-c`
+//   (`node -e`, `python -c`, `perl -e`, `ruby -e`): o conteúdo não é analisado.
+//   (`bash -c`, `sh -c`, `eval` e `env -S` são analisados; shell lendo da entrada padrão bloqueia.)
+// - `remote.origin.push` (ou `url.*.pushInsteadOf`) já configurado antes da missão: o push na forma
+//   permitida `git push origin <branch>` usa esse mapeamento e pode atualizar outro ref.
 // - `xargs` e `find -exec`: o comando é analisado, mas os argumentos vindos da entrada só existem em tempo de execução.
 // - Variáveis expandidas em tempo de execução (`$X`, `${X}`, `~` de outro usuário) em caminhos e argumentos;
 //   só substituições de comando em destinos de escrita e alvos de `rm -rf` falham fechadas.
@@ -112,6 +115,7 @@ function decidirEscrita(entrada, evento, ctx) {
   if (!dentro(absoluto, ctx.raiz)) return bloqueio(`a missão não grava fora da raiz do repositório (${alvo}).`);
   if (ehProtegido(absoluto)) return bloqueio('a missão não altera .claude/ nem .github/workflows/.');
   if (arquivosEstado(ctx).some((e) => mesmoCaminho(absoluto, e))) return bloqueio(MOTIVO_VIGIA);
+  if (caminhoProtegido(absoluto, 'destino', ctx)) return bloqueio(MOTIVO_PROTEGIDO);
   return LIBERA;
 }
 
@@ -270,6 +274,18 @@ function analisar(texto, inicio, fim, saida) {
       i += 2;
       continue;
     }
+    if (ch === '$' && (prox === "'" || prox === '"')) {
+      if (prox === '"') { i += 1; continue; } // `$"…"`: o `$` some e as aspas duplas seguem
+      // `$'…'`: sem barra invertida, é igual a aspas simples; com escapes, mantém o texto bruto
+      // (com o `$'`) para que a regra falhe fechada.
+      let k = i + 2;
+      while (k < texto.length && texto[k] !== "'") k += texto[k] === '\\' ? 2 : 1;
+      const conteudo = texto.slice(i + 2, k);
+      juntar(conteudo.includes('\\') ? texto.slice(i, k + 1) : conteudo);
+      citada = true;
+      i = k + 1;
+      continue;
+    }
     if (ch === "'") {
       let j = texto.indexOf("'", i + 1);
       if (j < 0) j = texto.length;
@@ -383,6 +399,7 @@ export function segmentar(comando) {
 
 // ---------- Bash: regras ----------
 
+const MOTIVO_GH = 'o CLI gh não é usado na missão; GitHub só pelo MCP.';
 const MOTIVO_PUSH = 'push só da branch da missão: git push -u origin <feature|fix>/<issue>-<slug>.';
 const MOTIVO_PROTEGIDO = 'a missão não altera .claude/, .github/workflows/, o estado da missão nem a configuração do git.';
 const MOTIVO_GIT_CONFIG = 'a missão não altera configuração do git que desvia o push (alias, remote, url, push, branch, include).';
@@ -390,7 +407,11 @@ const CHAVE_GIT_PERIGOSA = /^(alias|remote|url|push|branch|include|includeif)\./
 const REDIR_ESCRITA = /^(\d*|&)(>|>>|>\||<>)$|^(\d*)>&$/;
 const REDIR_LEITURA = /^\d*(<|<<|<<-|<<<)$/;
 const REDIR_DUPLICACAO = /^\d*[<>]&[\d-]+$/;
-const SUBCOMANDOS_DO_VIGIA = new Set(['ativar', 'desativar', 'aprovar-sha']);
+const SUBCOMANDOS_DO_VIGIA = new Set(['ativar', 'desativar', 'aprovar-sha', 'registrar-pr']);
+const SUBCOMANDOS_GH = new Set(['pr', 'issue', 'api', 'auth', 'repo', 'run', 'workflow', 'release', 'gist', 'secret',
+  'variable', 'label', 'search', 'browse', 'codespace', 'extension', 'alias', 'config', 'ssh-key', 'gpg-key',
+  'project', 'ruleset', 'cache', 'attestation', 'status', 'org']);
+const SHELLS = ['bash', 'sh', 'zsh', 'dash', 'ksh'];
 const GLOB = /[*?[]/;
 const MAX_ANINHAMENTO = 5;
 
@@ -452,7 +473,7 @@ function separarExecutavel(palavras) {
     }
     break;
   }
-  return { exe: nomeExecutavel(palavras[i] ?? ''), args: palavras.slice(i + 1) };
+  return { exe: nomeExecutavel(palavras[i] ?? ''), args: palavras.slice(i + 1), indice: i };
 }
 
 // `fs.globSync` existe a partir do Node 22; sem ele, falha fechada (null).
@@ -467,7 +488,9 @@ function expandirGlob(padrao, dir) {
 function caminhoProtegido(n, modo, ctx) {
   if (ehProtegido(n)) return true;
   const l = n.toLowerCase();
-  if (/\/\.git\/(config|config\.worktree)$/.test(l) || /\/\.git\/worktrees\/[^/]+\/config\.worktree$/.test(l)) return true;
+  // Configuração e ganchos do git: desviam o push ou executam código no próximo commit.
+  if (/\/\.git\/(config|config\.worktree)$/.test(l) || /\/\.git\/hooks(\/|$)/.test(l)) return true;
+  if (/\/\.git\/worktrees\/[^/]+\/(config|config\.worktree)$/.test(l) || /\/\.git\/worktrees\/[^/]+\/hooks(\/|$)/.test(l)) return true;
   if (/\/\.gitconfig$/.test(l) || /\/git\/config$/.test(l)) return true;
   return arquivosEstado(ctx).some((e) => mesmoCaminho(n, e) || (modo === 'remocao' && dentro(e, n)));
 }
@@ -609,9 +632,15 @@ function regraGit(args, estado) {
     }
     case 'send-pack': case 'http-push':
       return bloqueio(MOTIVO_PUSH);
-    case 'config':
-      if (resto.some((a) => CHAVE_GIT_PERIGOSA.test(a))) return bloqueio(MOTIVO_GIT_CONFIG);
+    case 'config': {
+      if (resto.some((a) => /^(-e|--edit|-f|--file)(=|$)/.test(a))) {
+        return bloqueio('a missão não edita arquivos de configuração do git (git config -e/-f).');
+      }
+      const leitura = resto.some((a) => /^(--get|--get-all|--get-regexp|--list|-l)$/.test(a))
+        || ['get', 'list'].includes(resto[0]);
+      if (!leitura && resto.some((a) => CHAVE_GIT_PERIGOSA.test(a))) return bloqueio(MOTIVO_GIT_CONFIG);
       return null;
+    }
     case 'remote': {
       const leitura = resto.length === 0 || ['-v', '--verbose', 'show', 'get-url'].includes(resto[0]);
       return leitura ? null : bloqueio('a missão não altera os remotos do git.');
@@ -671,15 +700,41 @@ function avaliarComando(palavras, estado, nivel) {
   const r0 = verificarAlvos(redirecionados, 'destino', estado.dirs, estado);
   if (r0) return r0;
 
-  const { exe, args, textoInterno } = separarExecutavel(limpas);
+  if (palavras.some((p) => p.includes("$'"))) return bloqueio("aspas $'…' com escapes não são analisadas.");
+  const { exe, args, textoInterno, indice } = separarExecutavel(limpas);
   if (textoInterno !== undefined) return avaliarTexto(textoInterno, estado, nivel + 1);
-  if (exe === 'gh') return bloqueio('o CLI gh não é usado na missão; GitHub só pelo MCP.');
+  const bruto = limpas[indice] ?? '';
+  if (bruto.startsWith('$') || bruto.startsWith('`')) {
+    return bloqueio(`executável calculado em tempo de execução (${bruto}).`);
+  }
+  if (exe === 'gh') return bloqueio(MOTIVO_GH);
 
-  if (['bash', 'sh', 'zsh', 'dash', 'ksh'].includes(exe)) {
-    if (opcoesAntesDeFim(args).some((o) => !o.startsWith('--') && o.includes('c'))) {
-      const script = posicionais(args)[0];
+  if (SHELLS.includes(exe)) {
+    const opcoes = opcoesAntesDeFim(args).filter((o) => !o.startsWith('--'));
+    const script = posicionais(args)[0];
+    if (opcoes.some((o) => o.includes('c'))) {
       if (script !== undefined) return avaliarTexto(script, estado, nivel + 1);
+      return bloqueio(`${exe} -c sem comando.`);
     }
+    if (script === undefined || opcoes.some((o) => o.includes('s'))) {
+      return bloqueio(`${exe} lendo comandos da entrada padrão não é analisado.`);
+    }
+  }
+
+  // Prefixos não listados (watch, setsid, stdbuf...): falha fechada procurando git/gh em qualquer posição.
+  let temGit = exe === 'git';
+  for (let k = 0; k < limpas.length; k++) {
+    if (k === indice) continue;
+    const nome = nomeExecutavel(limpas[k]);
+    if (nome === 'gh' && SUBCOMANDOS_GH.has(limpas[k + 1])) return bloqueio(MOTIVO_GH);
+    if (nome === 'git') {
+      temGit = true;
+      const r = regraGit(limpas.slice(k + 1), estado);
+      if (r) return r;
+    }
+  }
+  if (temGit && palavras.some((p) => /^(GIT_EDITOR|EDITOR|VISUAL)=/.test(p))) {
+    return bloqueio('a missão não troca o editor do git (GIT_EDITOR, EDITOR, VISUAL).');
   }
   if (exe === 'eval') return avaliarTexto(args.join(' '), estado, nivel + 1);
   if (exe === 'xargs') {

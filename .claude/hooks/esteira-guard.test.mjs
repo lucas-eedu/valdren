@@ -466,3 +466,82 @@ test('Bash: globs são expandidos contra o disco nos destinos de escrita e remo�
     rmSync(raiz, { recursive: true, force: true });
   }
 });
+
+// ---------- Tarefa 4, correção (rodada 1) ----------
+
+for (const { nome, raiz, sep } of raizes) {
+  const c = (rel) => caminho(raiz, sep, rel);
+  const dec = (ferramenta, entrada) => decidir(evento(ferramenta, entrada, raiz), missao12, { raiz }).bloquear;
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando, extra) => assert.equal(bash(comando, extra), true, comando);
+  const libera = (comando, extra) => assert.equal(bash(comando, extra), false, comando);
+
+  test(`[${nome}] Write/Edit em .git/config e .git/hooks bloqueiam`, () => {
+    assert.equal(dec('Edit', { file_path: c('.git/config') }), true);
+    assert.equal(dec('Write', { file_path: c('.git/hooks/pre-commit') }), true);
+    assert.equal(dec('Write', { file_path: c('.git/worktrees/feature-12-x/config.worktree') }), true);
+    assert.equal(dec('Write', { file_path: c('.git/worktrees/feature-12-x/hooks/pre-push') }), true);
+    assert.equal(dec('Write', { file_path: c('src/a.cs') }), false);
+    bloqueia('echo x > .git/hooks/pre-commit');
+    bloqueia('cp x .git/hooks/pre-push');
+  });
+
+  test(`[${nome}] aspas $'…' e $"…" não escondem o comando`, () => {
+    bloqueia("$'git' push origin develop");
+    bloqueia('$"git" push origin HEAD:develop');
+    bloqueia("$'gh' pr list");
+    bloqueia("cat $'.env'");
+    bloqueia("echo x > $'.claude/hooks/a.mjs'");
+    bloqueia("cat $'\\x2eenv'");
+    bloqueia('$X push origin develop');
+    bloqueia('$(echo git) push origin develop');
+    libera("echo $'a b'");
+  });
+
+  test(`[${nome}] prefixos desconhecidos não escondem git nem gh`, () => {
+    bloqueia('watch -n 999 git push origin develop');
+    bloqueia('setsid git push origin develop');
+    bloqueia('stdbuf -o0 git push origin develop');
+    bloqueia('caffeinate -i git push origin develop');
+    bloqueia('setsid gh pr list');
+    libera('echo git');
+    libera('grep git x');
+    libera('setsid git push -u origin feature/12-x');
+  });
+
+  test(`[${nome}] subagente não registra PR; renovar e status liberam`, () => {
+    bloqueia('node .claude/hooks/missao-state.mjs registrar-pr 5', { agent_id: 'a1' });
+    libera('node .claude/hooks/missao-state.mjs renovar', { agent_id: 'a1' });
+    libera('node .claude/hooks/missao-state.mjs status', { agent_id: 'a1' });
+    libera('node .claude/hooks/missao-state.mjs registrar-pr 5');
+  });
+
+  test(`[${nome}] shell lendo da entrada padrão bloqueia`, () => {
+    bloqueia('echo "git push origin develop" | bash');
+    bloqueia('bash <<< "git push origin develop"');
+    bloqueia('sh -s');
+    bloqueia('zsh');
+    libera('bash scripts/build.sh');
+    libera('bash -c "echo oi"');
+  });
+
+  test(`[${nome}] git config: edição bloqueia, leitura libera`, () => {
+    bloqueia('git config -e');
+    bloqueia('git config --edit');
+    bloqueia('git config -f .git/config user.name x');
+    bloqueia('git config --file=x a.b c');
+    bloqueia('GIT_EDITOR=vim git commit');
+    bloqueia('EDITOR=x git rebase -i HEAD~2');
+    bloqueia('VISUAL=x git config --edit');
+    libera('git config --get remote.origin.url');
+    libera('git config --get-all remote.origin.push');
+    libera('git config --list');
+    libera('git config -l');
+    libera('git config user.email');
+    bloqueia('git config remote.origin.push x');
+  });
+}
