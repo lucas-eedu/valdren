@@ -25,6 +25,15 @@ Registro das bibliotecas e pacotes de terceiros usados no código: NuGet, comple
 | xunit.runner.visualstudio | 3.1.4 | `tests/Valdren.Tests` | Apache-2.0 | 2026-12-01 | nuspec do NuGet |
 | Godot.NET.Sdk | 4.7.2 | `client/` (SDK do Godot com C#) | MIT | 2026-12-01 | nuspec do NuGet |
 
+### Já vem no framework (sem pacote nem registro)
+
+APIs que fazem parte do framework alvo e não precisam de `PackageReference`. A esteira consulta esta lista antes de tratar algo como dependência. Quem confirma e acrescenta é o Lucas, ou uma sessão normal, fora da esteira, olhando o pacote de referência do SDK (`dotnet/packs/Microsoft.NETCore.App.Ref/<versão>/ref/<tfm>/`).
+
+| API | `net10.0` (servidor, testes) | `net8.0` (Shared, cliente) | Conferido em |
+| --- | --- | --- | --- |
+| `System.IO.Pipelines` | sim | **não** (seria pacote) | 2026-12-01, no `Microsoft.NETCore.App.Ref` 10.0.15 e 8.0.34 |
+| `System.Text.Json` | sim | sim | 2026-12-01, no `Microsoft.NETCore.App.Ref` 10.0.15 e 8.0.34 |
+
 ### Próximas dependências previstas no plano técnico
 
 Ainda sem registro. Precisam entrar na tabela acima antes da issue que as usa ir para A fazer:
