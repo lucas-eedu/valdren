@@ -262,17 +262,28 @@ function globParaRegex(glob) {
 // O alvo (normalizado; pode ser glob) atinge o estado da missão?
 // `remocao`: o alvo e tudo abaixo dele somem; um glob que possa casar a pasta de estado ou o arquivo
 // de estado bloqueia; glob dentro da pasta de estado só passa em planos/ ou evidencias/.
+// Pastas de estado (lexical e real), em minúsculas: a do arquivo configurado e `<raiz>/.claude/state`.
+function pastasEstado(ctx) {
+  const lexical = normalizarCaminho('.claude/state', ctx.raiz);
+  const lista = [...arquivosEstado(ctx).map(pastaDe), lexical, caminhoReal(lexical) ?? lexical];
+  return [...new Set(lista.map((e) => e.toLowerCase()))];
+}
+
 function tocaEstado(n, modo, ctx) {
   const estados = arquivosEstado(ctx);
   if (!GLOB.test(n)) {
-    return estados.some((e) => mesmoCaminho(n, e) || (modo === 'remocao' && dentroSemCaixa(e, n)));
+    if (estados.some((e) => mesmoCaminho(n, e) || (modo === 'remocao' && dentroSemCaixa(e, n)))) return true;
+    // A pasta de estado, um ancestral dela, ou qualquer caminho dentro dela fora de planos/ e evidencias/
+    // (cópia recursiva, rsync, tar -C e unzip -d sobre ela forjam o estado).
+    return pastasEstado(ctx).some((pasta) => dentroSemCaixa(pasta, n)
+      || (dentroSemCaixa(n, pasta) && !['planos', 'evidencias'].some((s) => dentroSemCaixa(n, `${pasta}/${s}`))));
   }
   const re = globParaRegex(n.toLowerCase());
   for (const e of estados) {
-    // O arquivo de estado e suas pastas acima (todas, na remoção; a pasta de estado, sempre).
+    // O arquivo de estado e todas as pastas acima dele.
     const candidatos = [e];
     for (let p = pastaDe(e); ; p = pastaDe(p)) {
-      if (modo === 'remocao' || p === pastaDe(e)) candidatos.push(p);
+      candidatos.push(p);
       if (pastaDe(p) === p) break;
     }
     if (candidatos.some((c) => re.test(c))) return true;
@@ -749,9 +760,22 @@ function expandirGlob(padrao, dir) {
   }
 }
 
+// Nomes de metadados do git que, numa worktree, viram um repositório falso (`--git-dir=<wt>/g`).
+const METADADOS_GIT = new Set(['config', 'commondir', 'gitdir', 'head']);
+const PASTAS_CODIGO = new Set(['src', 'tests', 'client', 'docs']);
+
 function caminhoProtegido(n, modo, ctx) {
   if (ehProtegido(n)) return true;
   const l = n.toLowerCase();
+  // Qualquer segmento `.git` (arquivo gitdir da worktree, pasta do repositório, worktrees/, commondir...).
+  if (/(^|\/)\.git(\/|$)/.test(l)) return true;
+  const worktrees = normalizarCaminho('.worktrees', ctx.raiz).toLowerCase();
+  if (dentroEstrito(l, worktrees)) {
+    const partes = l.slice(worktrees.length + 1).split('/');
+    const resto = partes.slice(1);
+    if (resto.length >= 1 && METADADOS_GIT.has(resto[resto.length - 1])
+      && !(resto.length >= 2 && PASTAS_CODIGO.has(resto[0]))) return true;
+  }
   // Configuração e ganchos do git: desviam o push ou executam código no próximo commit.
   if (/\/\.git\/(config|config\.worktree)$/.test(l) || /\/\.git\/hooks(\/|$)/.test(l)) return true;
   if (/\/\.git\/worktrees\/[^/]+\/(config|config\.worktree)$/.test(l) || /\/\.git\/worktrees\/[^/]+\/hooks(\/|$)/.test(l)) return true;
@@ -769,8 +793,15 @@ function verificarAlvo(alvo, modo, dirs, estado) {
   if (truncada) return bloqueio(`expansão de chaves grande demais (${alvo}).`);
   for (const alt of alternativas) {
     for (const d of dirs) {
-      if (caminhoProtegido(normalizarCaminho(alt, d), modo, estado.ctx)) return bloqueio(MOTIVO_PROTEGIDO);
-      if (!GLOB.test(alt)) continue;
+      const n = normalizarCaminho(alt, d);
+      if (caminhoProtegido(n, modo, estado.ctx)) return bloqueio(MOTIVO_PROTEGIDO);
+      if (!GLOB.test(alt)) {
+        // Pelo caminho real também (link para .claude/state, .git...).
+        const real = caminhoReal(n);
+        if (real === null) return bloqueio(`link simbólico quebrado ou em laço no caminho (${alvo}).`);
+        if (real !== n && caminhoProtegido(real, modo, estado.ctx)) return bloqueio(MOTIVO_PROTEGIDO);
+        continue;
+      }
       const achados = expandirGlob(alt, d);
       if (achados === null) return bloqueio(`não foi possível expandir o glob (${alt}).`);
       if (achados.some((m) => caminhoProtegido(normalizarCaminho(m, d), modo, estado.ctx))) return bloqueio(MOTIVO_PROTEGIDO);
@@ -819,6 +850,32 @@ function alvosDeEscrita(exe, args) {
     case 'dd':
       destino.push(...args.filter((a) => a.startsWith('of=')).map((a) => a.slice(3)));
       break;
+    case 'rsync': case 'ditto':
+      if (pos.length) destino.push(pos[pos.length - 1]);
+      break;
+    case 'tar': {
+      // Extração: o destino é cada `-C`/`--directory` ou, sem eles, o diretório de trabalho.
+      const extrai = args.some((a) => a === '--extract' || a === '--get' || /^-[A-Za-z]*x/.test(a))
+        || /^[A-Za-z]*x[A-Za-z]*$/.test(args[0] ?? '');
+      if (!extrai) break;
+      const dirs = [];
+      args.forEach((a, k) => {
+        if (a === '-C' || a === '--directory') dirs.push(args[k + 1]);
+        else if (a.startsWith('--directory=')) dirs.push(a.slice(12));
+        else if (/^-C./.test(a)) dirs.push(a.slice(2));
+      });
+      destino.push(...(dirs.filter((d) => typeof d === 'string').length ? dirs.filter((d) => typeof d === 'string') : ['.']));
+      break;
+    }
+    case 'unzip': {
+      const dirs = [];
+      args.forEach((a, k) => {
+        if (a === '-d') dirs.push(args[k + 1]);
+        else if (/^-d./.test(a)) dirs.push(a.slice(2));
+      });
+      destino.push(...(dirs.filter((d) => typeof d === 'string').length ? dirs.filter((d) => typeof d === 'string') : ['.']));
+      break;
+    }
     case 'find':
       if (args.includes('-delete')) {
         for (const a of args) {
@@ -930,6 +987,14 @@ function regraGit(args, estado) {
 
   switch (sub) {
     case 'push': {
+      // Repositório e árvore só os da raiz ou de uma worktree: sem --git-dir/--work-tree e com o diretório
+      // (cwd ou -C) na raiz ou dentro de .worktrees/<x>.
+      const raizN = normalizarCaminho(estado.ctx.raiz, '/');
+      const worktreesN = normalizarCaminho('.worktrees', raizN);
+      if (arvoreTrocada || desconhecido
+        || !dirs.every((d) => mesmoCaminho(d, raizN) || dentroEstrito(d, worktreesN))) {
+        return bloqueio(`${MOTIVO_PUSH} Sem --git-dir/--work-tree e com o diretório na raiz ou numa worktree.`);
+      }
       const k = resto[0] === '-u' || resto[0] === '--set-upstream' ? 1 : 0;
       const branch = new RegExp(`^(feature|fix)/${Number(estado.issue)}-[a-z0-9-]+$`);
       const ok = Number.isInteger(estado.issue) && resto.length === k + 2 && resto[k] === 'origin' && branch.test(resto[k + 1]);
@@ -1306,7 +1371,7 @@ function avaliarComando(palavras, estado, nivel) {
   }
   // Programas que o git executa: diff externo, pager, ssh, askpass e editor.
   const progGit = palavras.find((p, k) => !padroesOrigem.has(k)
-    && /^(GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|GIT_SSH_COMMAND|GIT_SSH|GIT_ASKPASS|GIT_EDITOR)(\+?=|$)/.test(p));
+    && /^(GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|GIT_SSH_COMMAND|GIT_SSH|GIT_ASKPASS|GIT_EDITOR|GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE)(\+?=|$)/.test(p));
   if (progGit) return bloqueio(`a missão não troca programas executados pelo git (${progGit.split('=')[0]}).`);
   if (temGit && palavras.some((p) => /^(GIT_EDITOR|EDITOR|VISUAL)=/.test(p))) {
     return bloqueio('a missão não troca o editor do git (GIT_EDITOR, EDITOR, VISUAL).');

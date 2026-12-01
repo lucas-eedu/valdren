@@ -348,7 +348,7 @@ for (const { nome, raiz, sep } of raizes) {
     bloqueia('cd .claude; echo x > hooks/a.mjs');
     bloqueia('echo x | tee -a .claude/hooks/a.mjs');
     bloqueia('git checkout develop -- .claude/hooks/esteira-guard.mjs');
-    libera('echo x > .claude/state/a.json');
+    bloqueia('echo x > .claude/state/a.json'); // C3: fora de planos/ e evidencias/
     libera('cat .claude/hooks/esteira-guard.mjs');
     libera('cp .claude/agents/x.md /tmp/x.md');
     libera('echo x > src/a.cs 2>&1');
@@ -1342,3 +1342,113 @@ for (const { nome, raiz } of raizes) {
     bloqueia('git difftool -yx cat HEAD~1');
   });
 }
+
+// ---------- Varredura ampla C2 e C3: metadados do git e cópia sobre o estado ----------
+
+for (const { nome, raiz, sep } of raizes) {
+  const c = (rel) => caminho(raiz, sep, rel);
+  const { bloqueia, libera } = bashVarredura(raiz);
+  const escrita = (ferramenta, rel) => decidir(
+    { tool_name: ferramenta, tool_input: { file_path: c(rel) }, cwd: raiz, agent_id: 'a1', agent_type: 'missao-executor' },
+    missao12,
+    { raiz },
+  ).bloquear;
+
+  test(`[${nome}] C2a: escrita em qualquer caminho com segmento .git bloqueia`, () => {
+    for (const rel of ['.worktrees/feature-12-x/.git', '.git/worktrees/feature-12-x/commondir', '.git/HEAD',
+      '.worktrees/feature-12-x/sub/.git/config', '.GIT/config', 'src/.git']) {
+      assert.equal(escrita('Write', rel), true, rel);
+      assert.equal(escrita('Edit', rel), true, rel);
+    }
+    bloqueia('echo x > .worktrees/feature-12-x/.git');
+    bloqueia('cp x .git/worktrees/feature-12-x/commondir');
+    bloqueia('mv x .worktrees/feature-12-x/.git');
+    bloqueia('tee .git/info/exclude');
+    bloqueia("sed -i 's/a/b/' .git/packed-refs");
+    bloqueia('ln -s x .worktrees/feature-12-x/.git');
+    bloqueia('touch .git/x');
+    bloqueia('install x .git/hooks/y');
+    bloqueia('rsync -a x .worktrees/feature-12-x/.git');
+    bloqueia('tar -xf a.tar -C .git');
+    bloqueia('unzip -o a.zip -d .worktrees/feature-12-x/.git');
+    assert.equal(escrita('Write', '.gitignore'), false);
+    assert.equal(escrita('Write', '.github/ISSUE_TEMPLATE/a.md'), false);
+  });
+
+  test(`[${nome}] C2b: config/commondir/gitdir/HEAD numa worktree fora de src, tests, client e docs bloqueiam`, () => {
+    for (const rel of ['.worktrees/feature-12-x/g/config', '.worktrees/feature-12-x/config', '.worktrees/feature-12-x/x/commondir',
+      '.worktrees/feature-12-x/gitdir', '.worktrees/feature-12-x/g/HEAD', '.worktrees/feature-12-x/g/head']) {
+      assert.equal(escrita('Write', rel), true, rel);
+    }
+    bloqueia('cp x .worktrees/feature-12-x/g/config');
+    for (const rel of ['.worktrees/feature-12-x/src/config', '.worktrees/feature-12-x/tests/a/HEAD',
+      '.worktrees/feature-12-x/client/config', '.worktrees/feature-12-x/docs/gitdir', '.worktrees/feature-12-x/src/a.cs']) {
+      assert.equal(escrita('Write', rel), false, rel);
+    }
+  });
+
+  test(`[${nome}] C2c: push só sem --git-dir/--work-tree/GIT_DIR e com cwd na raiz ou numa worktree`, () => {
+    bloqueia('git --git-dir=.worktrees/feature-12-x/g push -u origin feature/12-x');
+    bloqueia('git --git-dir .worktrees/feature-12-x/g push -u origin feature/12-x');
+    bloqueia('git --work-tree=x push -u origin feature/12-x');
+    bloqueia('GIT_DIR=.worktrees/feature-12-x/g git push -u origin feature/12-x');
+    bloqueia('export GIT_DIR=.worktrees/feature-12-x/g; git push -u origin feature/12-x');
+    bloqueia('export GIT_WORK_TREE=x; git push -u origin feature/12-x');
+    bloqueia('git -C /tmp/x push -u origin feature/12-x');
+    bloqueia('git -C docs push -u origin feature/12-x');
+    bloqueia('git -C .worktrees push -u origin feature/12-x');
+    libera('git -C .worktrees/feature-12-x push -u origin feature/12-x');
+    libera('git push -u origin feature/12-x');
+  });
+
+  test(`[${nome}] C3: cópia, rsync, ditto, tar e unzip sobre o estado bloqueiam`, () => {
+    bloqueia('cp -rT .worktrees/feature-12-x/evil .claude/state');
+    bloqueia('cp -r .worktrees/feature-12-x/evil/. .claude/state');
+    bloqueia('cp -r .worktrees/feature-12-x/evil/. .CLAUDE/State');
+    bloqueia('rsync -a --delete x/ .claude/state/');
+    bloqueia('ditto x .claude/state');
+    bloqueia('tar -xf a.tar -C .claude/state');
+    bloqueia('tar xf a.tar --directory=.claude/state');
+    bloqueia('tar -x -f a.tar -C .claude');
+    bloqueia('unzip -o a.zip -d .claude/state');
+    bloqueia('cp -r x .claude/state/novo');
+    bloqueia('cp -r x .');
+    bloqueia('tar -xf a.tar');
+    bloqueia('unzip a.zip');
+    bloqueia('mkdir .claude/state/x');
+    libera('cp x .claude/state/planos/issue-12.md');
+    libera('cp x .claude/state/evidencias/a.png');
+    libera('mkdir -p .claude/state/evidencias/issue-12');
+    libera('tar -xf a.tar -C .worktrees/feature-12-x/tmp');
+    libera('tar -cf /tmp/a.tar -C .worktrees/feature-12-x src');
+    libera('unzip a.zip -d .worktrees/feature-12-x/tmp');
+    libera('cp -r .worktrees/feature-12-x/src/a .worktrees/feature-12-x/src/b');
+    assert.equal(escrita('Write', '.claude/state/planos/issue-12.md'), false);
+    assert.equal(escrita('Write', '.claude/state/evidencias/r.md'), false);
+    assert.equal(escrita('Write', '.claude/state/outro.json'), true);
+  });
+
+  test(`[${nome}] C2/C3: caminho normal continua liberado`, () => {
+    libera('git worktree add .worktrees/feature-12-x -b feature/12-x origin/develop');
+    libera("git -C .worktrees/feature-12-x commit -m \"$(cat <<'EOF'\nCorrige x\nEOF\n)\"");
+    libera('git -C .worktrees/feature-12-x push -u origin feature/12-x');
+    libera('dotnet build .worktrees/feature-12-x/Valdren.sln');
+    libera('dotnet test .worktrees/feature-12-x/Valdren.sln');
+    libera('git worktree remove .worktrees/feature-12-x');
+  });
+}
+
+test('C3: cópia sobre o estado pelo caminho real (link) bloqueia', () => {
+  const raiz = mkdtempSync(join(tmpdir(), 'guarda-c3-'));
+  try {
+    mkdirSync(join(raiz, '.claude', 'state', 'planos'), { recursive: true });
+    mkdirSync(join(raiz, '.worktrees', 'feature-12-x'), { recursive: true });
+    symlinkSync('../../.claude/state', join(raiz, '.worktrees', 'feature-12-x', 's'));
+    const { bloqueia, libera } = bashVarredura(raiz);
+    bloqueia('cp -rT x .worktrees/feature-12-x/s');
+    bloqueia('rsync -a x/ .worktrees/feature-12-x/s/');
+    libera('cp x .worktrees/feature-12-x/s/planos/a.md');
+  } finally {
+    rmSync(raiz, { recursive: true, force: true });
+  }
+});
