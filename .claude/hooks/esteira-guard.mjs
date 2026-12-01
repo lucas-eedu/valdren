@@ -43,8 +43,14 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - `remote.origin.push` (ou `url.*.pushInsteadOf`) já configurado antes da missão: o push na forma
 //   permitida `git push origin <branch>` usa esse mapeamento e pode atualizar outro ref.
 // - `xargs` e `find -exec`: o comando é analisado, mas os argumentos vindos da entrada só existem em tempo de execução.
-// - Variáveis expandidas em tempo de execução (`$X`, `${X}`, `~` de outro usuário) em caminhos e argumentos;
-//   só substituições de comando em destinos de escrita e alvos de `rm -rf` falham fechadas.
+// - Expansão de parâmetro fora de aspas simples (`$x`, `${…}`, `$1`, `$?`...) falha fechada em qualquer nível
+//   no comando e no texto que um shell lê (`bash -c`, `eval`, `env -S`); na reavaliação genérica de palavras
+//   (prefixos desconhecidos como `watch`), onde as aspas simples já sumiram, não (lá valem as regras de
+//   executável e de subcomando abaixo);
+//   executável ou subcomando do git com `$`, crase, glob ou chaves bloqueia; glob que possa casar nome de
+//   segredo, o estado da missão ou `.claude/state` bloqueia (`cat src/*` bloqueia, `ls src/*.cs` passa).
+//   Continua sem verificação: `~` de outro usuário; glob sem ponto não é testado contra extensões
+//   (`conf*` pode casar `conf.pem`; `rm -rf .worktrees/feature-12-*` passa).
 // - Falhas fechadas aceitas (falsos positivos conhecidos): executável começando com `$` bloqueia
 //   (ex.: `"$HOME/.dotnet/dotnet" build`); toda palavra com espaço ou metacaractere de shell é
 //   reavaliada como comando (ex.: `echo "rm -rf src"`, `watch grep "git push" docs` bloqueiam), salvo a mensagem
@@ -312,6 +318,48 @@ function globSuspeito(texto) {
   });
 }
 
+// Um segmento de glob pode casar segredo? Nomes (`.env*`, `id_rsa*`, `credenciais`, `secrets*`) são testados
+// desde o início do segmento, com recheio curto (`*` casa `.env`). Extensões (`.pem`, `.key`, `.pfx`, `.p12`)
+// só quando o segmento tem ponto, com cada prefixo do trecho literal inicial (`x.p1?` testa `x.p12`;
+// `[a-z]*.pem` testa `a.pem`). Glob sem ponto não é tratado como extensão (`conf*` não testa `conf.pem`).
+const NOMES_SEGREDO = ['.env', '.env.local', 'id_rsa', 'id_rsa.pub', 'id_ed25519', 'id_ecdsa', 'credenciais', 'secrets',
+  'secrets.json'];
+const EXTENSOES_SEGREDO = ['.pem', '.key', '.pfx', '.p12'];
+function segmentoPodeCasarSegredo(seg) {
+  const re = globParaRegex(seg);
+  if (NOMES_SEGREDO.some((n) => re.test(n))) return true;
+  if (!seg.includes('.')) return false;
+  const literal = seg.slice(0, seg.search(/[*?[]/));
+  for (let k = 0; k <= literal.length; k++) {
+    for (const recheio of ['', 'a', '0', 'aa']) {
+      if (EXTENSOES_SEGREDO.some((e) => re.test(literal.slice(0, k) + recheio + e))) return true;
+    }
+  }
+  return false;
+}
+
+// Glob (`*`, `?`, `[`) que, como regex, possa casar um nome de segredo, o arquivo de estado da missão ou a
+// pasta `.claude/state`: falha fechada (`cat .e*`, `cat src/*`, `ls .claude/st?te`). `ls src/*.cs` passa.
+function globPodeCasarSegredo(palavra, estado) {
+  if (!GLOB.test(palavra) || /\s/.test(palavra)) return false;
+  const { alternativas, truncada } = expandirChaves(palavra);
+  if (truncada) return true;
+  const estados = arquivosEstado(estado.ctx);
+  for (const bruta of alternativas) {
+    for (const alt of [bruta, ...(bruta.includes('=') ? [bruta.slice(bruta.indexOf('=') + 1)] : [])]) {
+      if (!GLOB.test(alt)) continue;
+      for (const seg of alt.replace(/\\/g, '/').split('/')) {
+        if (GLOB.test(seg) && segmentoPodeCasarSegredo(seg)) return true;
+      }
+      for (const d of estado.dirs) {
+        const re = globParaRegex(normalizarCaminho(alt, d).toLowerCase());
+        if (estados.some((e) => re.test(e) || re.test(pastaDe(e)))) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function decidirLeitura(ferramenta, entrada, evento, ctx) {
   const cwd = evento.cwd ?? ctx.raiz;
   const texto = (v) => (typeof v === 'string' && v !== '' ? v : null);
@@ -428,6 +476,11 @@ function analisar(texto, inicio, fim, saida) {
   let i = inicio;
 
   const juntar = (t) => { palavra = (palavra ?? '') + t; };
+  // Expansão de parâmetro fora de aspas simples (`$x`, `${…}`, `$1`, `$?`, `$#`, `$@`, `$*`, `$$`; no zsh também
+  // `$=x`, `$^x`, `$+x`, `$~x`): o valor só existe em tempo de execução. `$(` e `$((` são substituições.
+  const marcarExpansao = (k) => {
+    if (/[A-Za-z_0-9{?#@*$!=^+~-]/.test(texto[k + 1] ?? '')) saida.expansao = true;
+  };
   const fecharPalavra = () => {
     if (palavra === null) return;
     if (esperandoDelimitador) {
@@ -515,6 +568,7 @@ function analisar(texto, inicio, fim, saida) {
           juntar(r.bruto);
           i = r.proximo;
         } else {
+          if (c === '$') marcarExpansao(i);
           juntar(c);
           i += 1;
         }
@@ -576,6 +630,7 @@ function analisar(texto, inicio, fim, saida) {
       palavras.push(op);
       continue;
     }
+    if (ch === '$') marcarExpansao(i);
     juntar(ch);
     i += 1;
   }
@@ -861,6 +916,9 @@ function regraGit(args, estado) {
   const { i, dirs, desconhecido, arvoreTrocada } = globais;
   const sub = args[i];
   const resto = args.slice(i + 1);
+  if (typeof sub === 'string' && /[$`*?[{]/.test(sub)) {
+    return bloqueio(`subcomando do git com expansão, glob ou chaves (${sub}); escreva o nome literal.`);
+  }
   const estadoGit = { ...estado, dirs, desconhecido };
   const naWorktree = () => !desconhecido && !arvoreTrocada && dirs.every((d) => dentroEstrito(d, normalizarCaminho('.worktrees', estado.ctx.raiz)));
 
@@ -1121,7 +1179,8 @@ function avaliarComando(palavras, estado, nivel) {
     const p = palavras[k];
     const depoisDoIgual = p.includes('=') ? p.slice(p.indexOf('=') + 1) : null;
     const comoGlob = GLOB.test(p) || /\{.*\}/.test(p);
-    if (ehSegredo(p) || (depoisDoIgual && ehSegredo(depoisDoIgual)) || (comoGlob && !/\s/.test(p) && globSuspeito(p))) {
+    if (ehSegredo(p) || (depoisDoIgual && ehSegredo(depoisDoIgual)) || (comoGlob && !/\s/.test(p) && globSuspeito(p))
+      || globPodeCasarSegredo(p, estado)) {
       return bloqueio(`a missão não lê nem grava arquivos de segredo (${p}).`);
     }
     if (/^GIT_CONFIG(_[A-Za-z0-9_]*)?=/.test(p)) return bloqueio(MOTIVO_GIT_CONFIG);
@@ -1139,6 +1198,10 @@ function avaliarComando(palavras, estado, nivel) {
   const bruto = limpas[indice] ?? '';
   if (bruto.startsWith('$') || bruto.startsWith('`')) {
     return bloqueio(`executável calculado em tempo de execução (${bruto}).`);
+  }
+  // Expansão, glob ou chaves no executável (ou no caminho dele) mudam o programa: `g?t`, `gi${x}`, `/usr/bin/g[i]t`.
+  if (bruto !== '[' && bruto !== '[[' && /[$`*?[{]/.test(bruto)) {
+    return bloqueio(`executável com expansão, glob ou chaves (${bruto}); escreva o nome literal.`);
   }
   if (exe === 'gh') return bloqueio(MOTIVO_GH);
   if (busca?.bloqueio) return busca.bloqueio;
@@ -1303,7 +1366,14 @@ function avaliarTexto(texto, estado, nivel, origem) {
   if (temQualificadorZsh(texto)) {
     return bloqueio('qualificador de glob ou `=(…)` do zsh executa código; não use `*(`, `?(`, `[…](` nem `=(` fora de aspas.');
   }
-  for (const palavras of segmentar(texto)) {
+  const segmentos = segmentar(texto);
+  // Na reavaliação genérica de uma palavra (`origem`), as aspas simples originais já sumiram (`echo '$x'`):
+  // vale só para texto que um shell de fato lê (`bash -c`, `eval`, `env -S`) e para o comando inteiro.
+  if (segmentos.expansao && origem === undefined) {
+    return bloqueio('expansão de parâmetro ($x, ${…}, $1, $?...) muda o comando em tempo de execução; '
+      + 'escreva o valor literal ou use aspas simples.');
+  }
+  for (const palavras of segmentos) {
     if (origem !== undefined && palavras.length === 1 && palavras[0] === origem) continue;
     const r = avaliarComando(palavras, estado, nivel);
     if (r.bloquear) return r;

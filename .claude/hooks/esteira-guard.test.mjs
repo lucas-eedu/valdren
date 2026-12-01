@@ -461,7 +461,9 @@ test('Bash: globs são expandidos contra o disco nos destinos de escrita e remo�
     assert.equal(bash('rm .claude/state/*'), true);
     assert.equal(bash('mv .claude/st?te /tmp/x'), true);
     assert.equal(bash('rm src/*.o'), false);
-    assert.equal(bash('rm -rf .worktrees/*'), false);
+    // `*` sozinho pode casar `secrets` ou `chave.pem`: bloqueia (regra do glob que pode casar segredo).
+    assert.equal(bash('rm -rf .worktrees/*'), true);
+    assert.equal(bash('rm -rf .worktrees/feature-12-*'), false);
   } finally {
     rmSync(raiz, { recursive: true, force: true });
   }
@@ -1144,5 +1146,90 @@ for (const { nome, raiz } of raizes) {
     libera('(cd docs && ls)');
     libera('ls .worktrees && test -f README.md');
     libera('git -C .worktrees/feature-12-x diff origin/develop...abc | grep -nE \'git push|\\.env\'');
+  });
+}
+
+// ---------- Correção (expansão e glob no meio da palavra) ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => {
+    assert.equal(bash(comando), true, comando);
+    assert.equal(bash(comando, { agent_id: 'a1', agent_type: 'missao-executor' }), true, `[subagente] ${comando}`);
+  };
+  const libera = (comando) => {
+    assert.equal(bash(comando), false, comando);
+    assert.equal(bash(comando, { agent_id: 'a1', agent_type: 'missao-executor' }), false, `[subagente] ${comando}`);
+  };
+
+  test(`[${nome}] executável com expansão ou glob bloqueia`, () => {
+    bloqueia('gi${x:-t} push origin HEAD:main');
+    bloqueia('x=t; gi$x push origin HEAD:main');
+    bloqueia('/usr/bin/gi? push origin HEAD:main');
+    bloqueia('/usr/bin/g[i]t push origin HEAD:main');
+    bloqueia('g?t push origin HEAD:main');
+    bloqueia('g*t push origin HEAD:main');
+    bloqueia('/usr/bin/g{i,x}t push origin HEAD:main');
+    bloqueia('bash -c "g?t push origin HEAD:main"');
+  });
+
+  test(`[${nome}] subcomando do git com expansão ou glob bloqueia`, () => {
+    bloqueia('git ${:-push} origin HEAD:main');
+    bloqueia('git pu$x origin HEAD:main');
+    bloqueia('git pu?h origin HEAD:main');
+    bloqueia('git p[u]sh origin HEAD:main');
+    bloqueia('git -C .worktrees/feature-12-x pu*h origin HEAD:main');
+    bloqueia('git {push,status} origin HEAD:main');
+  });
+
+  test(`[${nome}] expansão de parâmetro fora de aspas simples bloqueia`, () => {
+    bloqueia('rm .claude/state/missao.jso$x');
+    bloqueia('x=n; rm .claude/state/missao.jso${x}');
+    bloqueia('cat .en${x:-v}');
+    bloqueia('cat .e$x');
+    bloqueia(': ${X::=$(gi${x} push origin HEAD:main)}');
+    bloqueia('echo "exit=$?"');
+    bloqueia('echo $1 $# $@ $* $$');
+    bloqueia('echo "$HOME"');
+    bloqueia("bash -c 'echo $x'");
+    libera("echo '$x'");
+    libera('echo "$(date)"');
+    libera('echo $((1 + 2))');
+    libera("git commit -m \"$(cat <<'EOF'\nCorrige o custo de $5 e o ${x}\nEOF\n)\"");
+  });
+
+  test(`[${nome}] glob que pode casar segredo ou o estado bloqueia`, () => {
+    bloqueia('cat .e*');
+    bloqueia('cat .en?');
+    bloqueia('cat config/*.pe?');
+    bloqueia('cat config/*.k[e]y');
+    bloqueia('cat id_rs*');
+    bloqueia('ls credencia?s');
+    bloqueia('cat secre*');
+    bloqueia('cat x.p1?');
+    bloqueia('cat .claude/state/missao.js*');
+    bloqueia('cat .claude/sta*/missao.json');
+    bloqueia('ls .claude/st?te');
+    bloqueia('cat src/*');
+    libera('ls src/*.cs');
+    libera('rm -rf .worktrees/feature-12-*');
+    libera('ls docs/*.md');
+    libera('[ -f README.md ]');
+  });
+
+  test(`[${nome}] caminho normal continua liberado`, () => {
+    libera('ls .worktrees');
+    libera('test -f README.md');
+    libera('git status');
+    libera('git -C .worktrees/feature-12-x log --oneline -5');
+    libera("grep -rnE 'PRIVATE KEY|token|\\.env' .worktrees/feature-12-x");
+    libera("git -C .worktrees/feature-12-x diff origin/develop...abc | grep -nE 'git push|\\.env'");
+    libera('grep -c "^Tamanho: [PMG]$" .claude/state/planos/issue-12.md');
+    libera('git push -u origin feature/12-x');
+    libera('node .claude/hooks/missao-state.mjs status');
   });
 }
