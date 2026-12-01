@@ -39,7 +39,7 @@ Regras comuns da esteira, valem para todo o seu trabalho:
 
 **Corrigir** (segurança, revisor, CI ou testador reprovou)
 
-6. Entradas: os achados e a worktree existente. Corrija só nela, rode de novo build e testes, faça novo commit local (mesmas regras do passo 5). Achado de segredo em commit: reescreva o commit local (`git commit --amend` ou squash local) enquanto não houver push, para o segredo sair do histórico; um commit que só o remove não basta. Sem push. Devolva o novo SHA. Worktree sumida na retomada: recrie em `.worktrees/<branch>` a partir da branch da missão (local ou `origin/<branch>`, nunca de `develop`) e devolva o SHA do `HEAD`.
+6. Entradas: os achados e a worktree existente. Corrija só nela, rode de novo build e testes, faça novo commit local (mesmas regras do passo 5). Achado de segredo em commit: reescreva o commit local (`git commit --amend` ou squash local) enquanto não houver push, para o segredo sair do histórico; um commit que só o remove não basta. Sem push. Devolva o novo SHA. Worktree sumida na retomada: recrie em `.worktrees/<branch>` a partir da branch da missão (local ou `origin/<branch>`, nunca de `develop`) e devolva o SHA do `HEAD`. Instrução de atualizar a worktree até o head do PR (retomada): `git -C <worktree> fetch origin` e `git -C <worktree> merge --ff-only origin/<branch>`; se não for avanço direto, `bloqueado`. Devolva o SHA do `HEAD`.
 
 **Publicar** (só se segurança e revisor deram `aprovado` neste mesmo SHA)
 
