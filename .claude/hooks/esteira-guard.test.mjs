@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -230,7 +230,8 @@ test('ehSegredo: chaves SSH privadas e .p12', () => {
   assert.equal(ehSegredo('/Users/x/.ssh/id_rsa'), true);
   assert.equal(ehSegredo('/Users/x/.ssh/id_ed25519'), true);
   assert.equal(ehSegredo('/Users/x/.ssh/id_ecdsa'), true);
-  assert.equal(ehSegredo('/Users/x/.ssh/id_rsa.pub'), false);
+  assert.equal(ehSegredo('/Users/x/.ssh/id_rsa.pub'), true); // C5: toda a pasta .ssh/ é segredo
+  assert.equal(ehSegredo('docs/id_rsa.pub'), false);
   assert.equal(ehSegredo('a/b.p12'), true);
 });
 
@@ -631,8 +632,8 @@ for (const { nome, raiz } of raizes) {
     libera('dotnet test --logger "console;verbosity=normal"');
     libera("git commit -m \"$(cat <<'EOF'\nCorrige o git push origin develop\nEOF\n)\"");
     libera('git commit -m "corrige git push"');
-    libera('cd "$(git rev-parse --show-toplevel)" && ls');
-    libera('echo "Build: $(git rev-parse HEAD)"');
+    bloqueia('cd "$(git rev-parse --show-toplevel)" && ls'); // C4a: substituição em argumento
+    bloqueia('echo "Build: $(git rev-parse HEAD)"'); // C4a: substituição em argumento
     libera('git log --format="%H %s" -3');
   });
 
@@ -1095,7 +1096,7 @@ for (const { nome, raiz } of raizes) {
     libera('ls src/*.cs');
     libera("grep -nE '(foo)*(bar)' docs/a.md");
     libera('grep -nE "a|b" docs/a.md');
-    libera('echo "$(date)"');
+    bloqueia('echo "$(date)"'); // C4a: substituição em argumento
     libera('git -C .worktrees/feature-12-x status');
     libera('git diff --stat');
     libera('cat <(git log -1)');
@@ -1140,7 +1141,7 @@ for (const { nome, raiz } of raizes) {
 
   test(`[${nome}] zsh: caminho normal segue liberado depois da regra do (`, () => {
     libera("grep -nE '(foo)*(bar)' docs/a.md");
-    libera('echo "$(date)"');
+    bloqueia('echo "$(date)"'); // C4a: substituição em argumento
     libera('cat <(git log -1)');
     libera('echo $((1 + 2))');
     libera('(cd docs && ls)');
@@ -1197,7 +1198,7 @@ for (const { nome, raiz } of raizes) {
     bloqueia('echo "$HOME"');
     bloqueia("bash -c 'echo $x'");
     bloqueia("echo '$x'"); // falso positivo aceito: a palavra é reavaliada sem as aspas
-    libera('echo "$(date)"');
+    bloqueia('echo "$(date)"'); // C4a: substituição em argumento
     libera('echo $((1 + 2))');
     libera("git commit -m \"$(cat <<'EOF'\nCorrige o custo de $5 e o ${x}\nEOF\n)\"");
   });
@@ -1452,3 +1453,100 @@ test('C3: cópia sobre o estado pelo caminho real (link) bloqueia', () => {
     rmSync(raiz, { recursive: true, force: true });
   }
 });
+
+// ---------- Varredura ampla C4: leitura por substituição e leitor recursivo da raiz ----------
+
+for (const { nome, raiz } of raizes) {
+  const { bloqueia, libera } = bashVarredura(raiz);
+
+  test(`[${nome}] C4a: substituição de comando em argumento bloqueia`, () => {
+    bloqueia('cat $(echo .en)v');
+    bloqueia('cat `echo .en`v');
+    bloqueia('cat $(ls -a | grep en)');
+    bloqueia('cat "$(echo .en)v"');
+    bloqueia('echo "$(date)"');
+    bloqueia('cat < $(echo .en)v');
+    bloqueia('watch cat $(echo .en)v');
+    libera("git commit -m \"$(cat <<'EOF'\nCorrige x\nEOF\n)\"");
+    libera("git -C .worktrees/feature-12-x commit -F \"$(echo /tmp/msg)\"");
+    libera('echo $((1 + 2))');
+    libera('cat <(git log -1)');
+    libera("grep -n \"$(cat docs/p.txt)\" docs/a.md");
+    bloqueia("grep -n \"$(printf x)\" docs/a.md"); // printf fora da lista de leitura: o padrão não é dado
+  });
+
+  test(`[${nome}] C4b: a raiz ou um ancestral como argumento bloqueia fora de git, ls, test, [, dotnet e busca`, () => {
+    bloqueia('tar -cf - . | strings');
+    bloqueia('zip -r - . | strings');
+    bloqueia('diff -r . /tmp/vazio');
+    bloqueia('find . -name x');
+    bloqueia('du -sh ..');
+    bloqueia('cp -r ../.. x');
+    bloqueia('cat ./');
+    bloqueia('tar -cf - docs/..');
+    bloqueia('watch tar -cf - .');
+    libera('ls .');
+    libera('ls -la');
+    libera('test -d .');
+    libera('[ -d . ]');
+    libera('git -C . status');
+    libera('git status .');
+    libera('dotnet build .');
+    libera('grep -n x .');
+    libera('tar -cf /tmp/a.tar docs');
+    libera('find docs -name x');
+    libera('du -sh .worktrees/feature-12-x');
+  });
+}
+
+// ---------- Varredura ampla C5: subagente fora da raiz e segredos ampliados ----------
+
+for (const { nome, raiz, sep } of raizes) {
+  const c = (rel) => caminho(raiz, sep, rel);
+  const sub = { agent_id: 'a1', agent_type: 'missao-testador' };
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const ler = (caminhoArquivo, extra = {}) => decidir(
+    { tool_name: 'Read', tool_input: { file_path: caminhoArquivo }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const home = homedir().replace(/\\/g, '/');
+
+  test(`[${nome}] C5: subagente não lê nem passa caminho fora da raiz, salvo a lista permitida`, () => {
+    for (const f of ['/etc/passwd', '/Users/other/x.txt', `${home}/notas.txt`, `${home}/.gitconfig`]) {
+      assert.equal(ler(f, sub), true, f);
+      assert.equal(ler(f), false, `[vigia] ${f}`);
+    }
+    for (const f of ['/tmp/x.log', '/private/tmp/x', '/usr/share/x', '/opt/homebrew/x', '/usr/local/share/dotnet/sdk/x',
+      '/Library/Developer/x', `${home}/.nuget/packages/x`, `${home}/.dotnet/x`, c('docs/x.md')]) {
+      assert.equal(ler(f, sub), false, f);
+    }
+    for (const cmd of ['cat /etc/passwd', 'ls /Users/other', 'cat ../../x', 'cat ~/notas.txt', 'cp /etc/hosts docs/x',
+      'git -C /Users/other log', 'cat < /etc/passwd', 'cd /Users/other', 'cat ~other/x', 'ls ~', 'node --require=/etc/x a.js']) {
+      assert.equal(bash(cmd, sub), true, cmd);
+    }
+    assert.equal(bash('cat /etc/hosts'), false, '[vigia] cat /etc/hosts');
+    for (const cmd of ['cat /tmp/x.log', 'echo x > /tmp/o', 'ls 2>/dev/null', '/usr/bin/grep -n x docs/a.md',
+      'ls ~/.nuget/packages', '/usr/local/share/dotnet/dotnet build .worktrees/feature-12-x/Valdren.sln',
+      'dotnet test .worktrees/feature-12-x/Valdren.sln', 'node .claude/hooks/missao-state.mjs status',
+      'git -C .worktrees/feature-12-x diff origin/develop...abc', 'echo hello', 'cat /dev/stdin']) {
+      assert.equal(bash(cmd, sub), false, cmd);
+    }
+  });
+
+  test(`[${nome}] C5: ehSegredo ampliado vale para todos`, () => {
+    for (const rel of ['credentials', 'aws/credentials', '.git-credentials', '.netrc', '.npmrc', '.pypirc', '.ssh/config',
+      '.ssh/known_hosts', 'x/.aws/config', '.config/gh/hosts.yml', '.docker/config.json', '.kube/config', '.ssh']) {
+      assert.equal(ehSegredo(rel), true, rel);
+      assert.equal(ler(c(rel)), true, `[vigia] ${rel}`);
+      assert.equal(bash(`cat ${rel}`), true, `[vigia] cat ${rel}`);
+    }
+    for (const rel of ['src/config.cs', 'docs/credenciais-guia.md', '.config/x', 'docker/config.json', 'kube/config']) {
+      assert.equal(ehSegredo(rel), false, rel);
+    }
+  });
+}

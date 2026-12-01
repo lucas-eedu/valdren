@@ -2,6 +2,7 @@
 // Fora de missão libera tudo. Com missão ativa, erro interno bloqueia (falha fechada).
 import * as fs from 'node:fs';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ler, arquivoEstado } from './missao-state.mjs';
@@ -38,7 +39,20 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - Aliases e configuração já gravados no `.gitconfig` ou no `.git/config` (ex.: `alias.p`, `remote.origin.push`)
 //   antes da missão: `git p` ou `git push origin <branch>` podem ir para outro destino.
 // - Execução via scripts em arquivo (`bash x.sh`, `source`, `make`, `npm run`) e interpretadores com `-e`/`-c`
-//   (`node -e`, `python -c`, `perl -e`, `ruby -e`): o conteúdo não é analisado.
+//   (`node -e`, `python -c`, `perl -e`, `ruby -e`, `osascript -e`): o conteúdo não é analisado; interpretadores
+//   também abrem rede (`python3 -m http.server`, `urllib`) sem passar pela lista de clientes de rede.
+// - O build roda código do diff antes da revisão de segurança `diff`: `dotnet build`/`dotnet test` executam
+//   alvos do MSBuild (`Exec`, `Directory.Build.props/targets`) e geradores do próprio branch.
+// - Clientes de rede (`curl`, `wget`, `nc`, `socat`, `scp`, `rsync host:`...), `security`, `git credential*`,
+//   `tmux`, `screen` e `ssh` bloqueiam em qualquer posição; programas de rede fora da lista, não.
+// - Escrita: segmento `.git` em qualquer lugar e `config`/`commondir`/`gitdir`/`HEAD` numa worktree (fora de
+//   src/, tests/, client/, docs/) bloqueiam; `.claude/state` (ela, ancestrais e o que não é planos/ ou
+//   evidencias/) bloqueia como destino, também pelo caminho real. Programas de escrita fora de
+//   `alvosDeEscrita` (`patch`, `git apply`, editores...) continuam sem destino verificado.
+// - Leitura: substituição de comando em argumento bloqueia (salvo a mensagem do git, o padrão de busca e
+//   heredoc); a raiz ou um ancestral como argumento só para git, ls, test, [, dotnet, cd e busca. Subagente
+//   `missao-*` não lê nem passa caminho fora da raiz, salvo /tmp, /dev/*, /usr, /bin, /opt/homebrew, o .NET
+//   e ~/.nuget; o vigia sim.
 //   (`bash -c`, `sh -c`, `eval` e `env -S` são analisados; shell lendo da entrada padrão bloqueia.)
 // - `remote.origin.push` (ou `url.*.pushInsteadOf`) já configurado antes da missão: o push na forma
 //   permitida `git push origin <branch>` usa esse mapeamento e pode atualizar outro ref.
@@ -136,7 +150,15 @@ export function ehSegredo(caminho) {
   if (/\.(pem|key|pfx|p12)$/.test(nome)) return true;
   if (nome === 'id_rsa' || nome === 'id_ed25519' || nome === 'id_ecdsa') return true;
   if (nome.startsWith('secrets')) return true;
-  return [...pastas, nome].some((p) => p === 'credenciais' || p === 'secrets');
+  // Credenciais de ferramentas: git, netrc, npm, pypi, ssh, aws, gh, docker e kubernetes.
+  if (nome === 'credentials' || nome.startsWith('credentials.')) return true;
+  if (['.git-credentials', '.netrc', '.npmrc', '.pypirc'].includes(nome)) return true;
+  const todas = [...pastas, nome];
+  if (todas.some((p) => p === '.ssh' || p === '.aws')) return true;
+  if (todas.some((p, i) => p === '.config' && todas[i + 1] === 'gh')) return true;
+  if (pastas[pastas.length - 1] === '.docker' && nome === 'config.json') return true;
+  if (pastas[pastas.length - 1] === '.kube' && nome === 'config') return true;
+  return todas.some((p) => p === 'credenciais' || p === 'secrets');
 }
 
 export function ehProtegido(caminhoNormalizado) {
@@ -374,12 +396,36 @@ function globPodeCasarSegredo(palavra, estado) {
   return false;
 }
 
+// Fora da raiz, um subagente da esteira só toca estes caminhos (temporários, dispositivos padrão,
+// programas do sistema e o SDK/pacotes do .NET).
+const HOME = homedir().replace(/\\/g, '/');
+const FORA_PERMITIDOS = ['/tmp', '/private/tmp', '/dev/null', '/dev/stdin', '/dev/stdout', '/dev/stderr', '/usr', '/bin',
+  '/opt/homebrew', '/usr/local/share/dotnet', '/Library/Developer', `${HOME}/.nuget`, `${HOME}/.dotnet`];
+
+// `~` e `~/x` viram a pasta do usuário; `~outro` não é resolvido (null: falha fechada).
+function expandirTil(palavra) {
+  if (!palavra.startsWith('~')) return palavra;
+  if (palavra === '~' || palavra.startsWith('~/')) return HOME + palavra.slice(1);
+  return null;
+}
+
+// Caminho absoluto normalizado dentro da raiz ou na lista permitida?
+function caminhoPermitidoSubagente(n, raiz) {
+  return dentro(n, normalizarCaminho(raiz, '/')) || FORA_PERMITIDOS.some((f) => dentro(n, normalizarCaminho(f, '/')));
+}
+
 function decidirLeitura(ferramenta, entrada, evento, ctx) {
   const cwd = evento.cwd ?? ctx.raiz;
   const texto = (v) => (typeof v === 'string' && v !== '' ? v : null);
   let achado;
   if (ferramenta === 'Read') {
     const f = texto(entrada.file_path);
+    if (f && daEsteira(evento)) {
+      const expandido = expandirTil(f);
+      if (expandido === null || !caminhoPermitidoSubagente(normalizarCaminho(expandido, cwd), ctx.raiz)) {
+        return bloqueio(`subagente da esteira não lê fora da raiz do repositório (${f}).`);
+      }
+    }
     if (f && (ehSegredo(f) || ehSegredo(normalizarCaminho(f, cwd)))) achado = f;
   } else {
     const candidatos = ferramenta === 'Grep'
@@ -1227,6 +1273,54 @@ function regraBusca(exe, limpas, indice, estado) {
   };
 }
 
+// ---------- Bash: raiz como argumento e caminhos fora da raiz ----------
+
+// C4b: a raiz (ou `.` resolvendo para ela, ou um ancestral) como argumento faz um leitor recursivo
+// (`tar -cf - .`, `zip -r`, `diff -r`, `find`) alcançar `.env`. Só estes programas a recebem; a busca tem
+// regra própria.
+const ACEITAM_RAIZ = new Set(['git', 'ls', 'test', '[', '[[', 'dotnet', 'cd', 'pushd']);
+function regraRaizComoArgumento(exe, limpas, indice, dados, padroes, estado) {
+  if (ACEITAM_RAIZ.has(exe) || Object.hasOwn(BUSCADORES, exe)) return null;
+  const raiz = normalizarCaminho(estado.ctx.raiz, '/');
+  for (let k = indice + 1; k < limpas.length; k++) {
+    if (dados.has(k) || padroes.has(k)) continue;
+    let w = limpas[k];
+    if (ehOpcao(w)) {
+      if (!w.includes('=')) continue;
+      w = w.slice(w.indexOf('=') + 1);
+    }
+    if (w === '' || /\s|[$`*?[{]|:\/\//.test(w)) continue;
+    const expandido = expandirTil(w);
+    if (expandido === null) continue;
+    for (const d of estado.dirs) {
+      if (dentro(raiz, normalizarCaminho(expandido, d))) {
+        return bloqueio(`a raiz do repositório (ou acima dela) como argumento de ${exe} alcança arquivos de segredo (${limpas[k]}); `
+          + 'aponte uma subpasta.');
+      }
+    }
+  }
+  return null;
+}
+
+// C5: subagente da esteira não passa caminho fora da raiz (salvo a lista permitida) em nenhuma palavra.
+function regraForaDaRaiz(palavras, estado) {
+  for (let w of palavras) {
+    if (typeof w !== 'string' || w === '' || /\s/.test(w) || /:\/\//.test(w)) continue;
+    if (ehOpcao(w)) {
+      if (!w.includes('=')) continue;
+      w = w.slice(w.indexOf('=') + 1);
+    }
+    const expandido = expandirTil(w);
+    if (expandido === null) return bloqueio(`subagente da esteira não usa caminho de outro usuário (${w}).`);
+    for (const d of estado.dirs) {
+      if (!caminhoPermitidoSubagente(normalizarCaminho(expandido, d), estado.ctx.raiz)) {
+        return bloqueio(`subagente da esteira não usa caminho fora da raiz do repositório (${w}).`);
+      }
+    }
+  }
+  return null;
+}
+
 // ---------- Bash: programas proibidos ----------
 
 const EXECUTORES_STRING = new Set(['tmux', 'screen', 'ssh']);
@@ -1266,10 +1360,11 @@ function avaliarComando(palavras, estado, nivel) {
   const limpas = [];
   const origem = []; // índice de cada palavra de `limpas` em `palavras`
   const redirecionados = [];
+  const lidos = []; // alvos de `<` (heredoc e here-string ficam de fora: são dado)
   for (let k = 0; k < palavras.length; k++) {
     const w = palavras[k];
     if (REDIR_ESCRITA.test(w)) { if (k + 1 < palavras.length) redirecionados.push(palavras[k + 1]); k += 1; }
-    else if (REDIR_LEITURA.test(w)) k += 1;
+    else if (REDIR_LEITURA.test(w)) { if (/^\d*<$/.test(w) && k + 1 < palavras.length) lidos.push(palavras[k + 1]); k += 1; }
     else if (!REDIR_DUPLICACAO.test(w)) { limpas.push(w); origem.push(k); }
   }
   const { exe, args, textoInterno, indice } = separarExecutavel(limpas);
@@ -1334,6 +1429,23 @@ function avaliarComando(palavras, estado, nivel) {
   const dados = new Set();
   if (exe === 'git') {
     limpas.forEach((w, k) => { if (['-m', '--message', '-F', '--file'].includes(w)) dados.add(k + 1); });
+  }
+  // C4a: substituição de comando (`$(…)`, crase) em argumento produz um caminho só em tempo de execução
+  // (`cat $(echo .en)v`). Ficam de fora a mensagem do git (`-m`/`-F`), o padrão de busca e `$((…))`.
+  for (let k = 0; k < limpas.length; k++) {
+    if (k === indice || dados.has(k) || padroes.has(k)) continue;
+    if (/\$\((?!\()|`/.test(limpas[k])) {
+      return bloqueio(`substituição de comando em argumento (${limpas[k]}); escreva o caminho literal.`);
+    }
+  }
+  for (const w of lidos) {
+    if (/\$\(|`/.test(w)) return bloqueio(`substituição de comando em redirecionamento (${w}).`);
+  }
+  const rRaiz = regraRaizComoArgumento(exe, limpas, indice, dados, padroes, estado);
+  if (rRaiz) return rRaiz;
+  if (estado.esteira) {
+    const rFora = regraForaDaRaiz([...limpas.filter((_, k) => !dados.has(k) && !padroes.has(k)), ...redirecionados, ...lidos], estado);
+    if (rFora) return rFora;
   }
   // Qualquer argumento pode ser reinterpretado por um shell (watch, setsid, ssh...): toda palavra com
   // espaço ou metacaractere é segmentada e avaliada (recursivo, com limite de profundidade). O padrão
@@ -1525,6 +1637,7 @@ function decidirBash(entrada, evento, missao, ctx) {
     dirs: [cwd],
     desconhecido: false,
     semPadraoDado: !comandoSoDeLeitura(comando),
+    esteira: daEsteira(evento),
   };
   return avaliarTexto(comando, estado, 0);
 }
