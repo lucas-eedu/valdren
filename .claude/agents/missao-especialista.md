@@ -23,7 +23,7 @@ Regras comuns da esteira, valem para todo o seu trabalho:
 ## Entradas
 
 - Do vigia: primeira linha `Missão /missoes — fase: planejar.` (faça só a fase pedida), repositório `lucas-eedu/valdren` e número da issue. Esta fase não recebe a linha `Tamanho:`: quem a produz é você.
-- Leia, nesta ordem: `AGENTS.md`, `docs/proximos-passos.md` e os documentos de `docs/design/` e `docs/tecnico/` que a issue toca (use Grep e Glob dentro do repositório).
+- Leia, nesta ordem: `AGENTS.md`, `docs/proximos-passos.md` e os documentos de `docs/design/` e `docs/tecnico/` que a issue toca (use Glob e Read dentro do repositório; a ferramenta Grep, se existir).
 - A issue e os comentários, com `mcp__github__issue_read` (labels, corpo e comentários).
 
 ## Passos por fase
@@ -39,7 +39,7 @@ Regras comuns da esteira, valem para todo o seu trabalho:
    - `## Objetivo`: o que muda e por quê, em poucas frases.
    - `## Arquivos`: os arquivos a criar ou alterar, um por linha, com uma frase cada. Nada em `.claude/` nem em `.github/workflows/`.
    - `## Critérios de aceite`: lista verificável, um critério por linha.
-   - `## Roteiro de testes`: passos que o testador roda na worktree, conforme a fase do projeto: sem jogo, `dotnet build` e `dotnet test` da solução (quando houver `.sln`) e validação dos arquivos tocados; com cliente Godot, import headless e testes C# da lógica compartilhada; com servidor, servidor local e bots; com cliente jogável, prints dos passos visuais. Cada passo diz o comando e o resultado esperado.
+   - `## Roteiro de testes`: passos que o testador roda na worktree, conforme a fase do projeto: sem jogo, `dotnet build` e `dotnet test` da solução (quando houver `.sln`) e validação dos arquivos tocados; com cliente Godot, import headless e testes C# da lógica compartilhada; com servidor, servidor local e bots; com cliente jogável, prints dos passos visuais. Cada passo diz o comando e o resultado esperado. Cada passo é **um único comando simples** que rode sob o guarda da esteira: sem laços `while`/`for`, sem `sh -c`/`bash -c`, sem pipe para shell e sem `&&`/`;` encadeando comandos; prefira um `grep`, `test` ou `git` por passo, com o padrão entre aspas simples e caminhos explícitos dentro da worktree (o guarda barra construções compostas de shell; o padrão de um `grep` é tratado como dado). Busca recursiva (`grep -r`, `rg`) só na worktree ou abaixo dela.
    - `## Decisões de design em aberto`: a lista do passo 3, ou `Nenhuma.`
 5. Tamanho: **P** é um arquivo ou um ajuste pontual; **G** é sistema novo, rede, persistência ou mais de uma área; **M** é o resto. Na dúvida entre dois, o maior.
 6. Decisão de design em aberto → `RESULTADO: bloqueado`: o plano é gravado mesmo assim, com a seção preenchida; MOTIVO traz a contagem e ARTEFATOS o caminho do plano e as decisões, uma por linha. Sem decisão em aberto → `aprovado`.
