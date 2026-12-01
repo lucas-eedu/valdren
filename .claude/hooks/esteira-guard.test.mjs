@@ -418,7 +418,7 @@ for (const { nome, raiz, sep } of raizes) {
     assert.ok(r.motivo.includes('push só da branch da missão: git push -u origin <feature|fix>/<issue>-<slug>'));
     libera('git -C .worktrees/feature-12-x push -u origin feature/12-x');
     libera('git status && git log --oneline -3');
-    libera('git config user.name');
+    bloqueia('git config user.name');
     libera('git remote -v');
   });
 
@@ -541,7 +541,65 @@ for (const { nome, raiz, sep } of raizes) {
     libera('git config --get-all remote.origin.push');
     libera('git config --list');
     libera('git config -l');
-    libera('git config user.email');
+    bloqueia('git config user.email x');
     bloqueia('git config remote.origin.push x');
+  });
+}
+
+// ---------- Tarefa 4, correção (rodada 2) ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando, extra) => assert.equal(bash(comando, extra), true, comando);
+  const libera = (comando, extra) => assert.equal(bash(comando, extra), false, comando);
+
+  test(`[${nome}] git config: só as formas de leitura exatas liberam`, () => {
+    bloqueia('git config remote.origin.push refs/heads/x:refs/heads/develop --get');
+    bloqueia('git config --get remote.origin.push refs/heads/x');
+    bloqueia('git config user.email x');
+    bloqueia('git config --unset user.email');
+    libera('git config --get remote.origin.url');
+    libera('git config --get-all remote.origin.push');
+    libera('git config --get-regexp ^remote');
+    libera('git config get user.name');
+    libera('git config --list');
+    libera('git config -l');
+    libera('git config --global --show-origin --list');
+    libera('git config --local --get user.name');
+  });
+
+  test(`[${nome}] comando escondido em string atrás de prefixo bloqueia`, () => {
+    bloqueia('setsid bash -c "git push origin develop"');
+    bloqueia('watch "git push origin develop"');
+    bloqueia('echo "git push origin develop" | setsid bash');
+    bloqueia('caffeinate sh -c "gh pr list"');
+    bloqueia('nohup setsid "gh api x"');
+    bloqueia('watch git log -m "x; git push origin develop"');
+  });
+
+  test(`[${nome}] mensagem de commit é dado, não comando`, () => {
+    libera('git commit -m "corrige git push"');
+    libera('git commit -m "git push origin develop quebrava"');
+    libera('git commit --message="git push origin develop"');
+    libera("git commit -m \"$(cat <<'EOF'\nCorrige o git push origin develop\n\ngh pr list não é usado\nEOF\n)\"");
+    libera('git commit -F /tmp/msg.txt');
+  });
+
+  test(`[${nome}] ganchos e chaves perigosas do git em -c e --config-env`, () => {
+    bloqueia('git -c core.hooksPath=/tmp/h commit -m x');
+    bloqueia('git config core.hooksPath /tmp/h');
+    bloqueia('git -c core.sshCommand=x fetch');
+    bloqueia('git -c filter.a.clean=x add .');
+    bloqueia('git -c credential.helper=x fetch');
+    bloqueia('git -c diff.external=x diff');
+    bloqueia('git -c sequence.editor=x rebase -i HEAD~1');
+    bloqueia('git --config-env=core.pager=X log');
+    bloqueia('git --config-env core.fsmonitor=X status');
+    libera('git -c user.name=x commit -m y');
+    libera('git -c color.ui=false log');
   });
 }

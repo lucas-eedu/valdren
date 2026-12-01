@@ -21,6 +21,10 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - `xargs` e `find -exec`: o comando é analisado, mas os argumentos vindos da entrada só existem em tempo de execução.
 // - Variáveis expandidas em tempo de execução (`$X`, `${X}`, `~` de outro usuário) em caminhos e argumentos;
 //   só substituições de comando em destinos de escrita e alvos de `rm -rf` falham fechadas.
+// - Falhas fechadas aceitas (falsos positivos conhecidos): executável começando com `$` bloqueia
+//   (ex.: `"$HOME/.dotnet/dotnet" build`); palavra que começa com `git `/`gh ` é avaliada como comando
+//   (ex.: `grep "git push" docs`), salvo argumento de `-m`/`--message`/`-F`/`--file` em comando com git;
+//   nome de shell em qualquer posição sem script bloqueia (ex.: `which bash`).
 // - `cd` é tratado de forma conservadora (todos os diretórios possíveis valem); por isso
 //   `cd .worktrees/x && git reset --hard` bloqueia: use `git -C <worktree>` ou o cwd da ferramenta.
 // - Conteúdo de `.claude/` trazido por git de outra branch (checkout de branch, merge, rebase, plumbing).
@@ -403,7 +407,10 @@ const MOTIVO_GH = 'o CLI gh não é usado na missão; GitHub só pelo MCP.';
 const MOTIVO_PUSH = 'push só da branch da missão: git push -u origin <feature|fix>/<issue>-<slug>.';
 const MOTIVO_PROTEGIDO = 'a missão não altera .claude/, .github/workflows/, o estado da missão nem a configuração do git.';
 const MOTIVO_GIT_CONFIG = 'a missão não altera configuração do git que desvia o push (alias, remote, url, push, branch, include).';
-const CHAVE_GIT_PERIGOSA = /^(alias|remote|url|push|branch|include|includeif)\./i;
+// Chaves que desviam o push ou executam programas (ganchos, editores, filtros, credenciais).
+const CHAVE_GIT_PERIGOSA = new RegExp('^((alias|remote|url|push|branch|include|includeif|filter|credential)\\.'
+  + '|(core\\.(hookspath|editor|pager|sshcommand|fsmonitor)|sequence\\.editor|diff\\.external)$)', 'i');
+const chaveGitPerigosa = (kv) => CHAVE_GIT_PERIGOSA.test(String(kv ?? '').split('=')[0]);
 const REDIR_ESCRITA = /^(\d*|&)(>|>>|>\||<>)$|^(\d*)>&$/;
 const REDIR_LEITURA = /^\d*(<|<<|<<-|<<<)$/;
 const REDIR_DUPLICACAO = /^\d*[<>]&[\d-]+$/;
@@ -607,10 +614,10 @@ function regraGit(args, estado) {
       else dirs = dirs.map((base) => normalizarCaminho(d, base));
       i += 2;
     } else if (o === '-c' || o === '--config-env') {
-      if (CHAVE_GIT_PERIGOSA.test(args[i + 1] ?? '')) return bloqueio(MOTIVO_GIT_CONFIG);
+      if (chaveGitPerigosa(args[i + 1])) return bloqueio(MOTIVO_GIT_CONFIG);
       i += 2;
     } else if (o.startsWith('--config-env=')) {
-      if (CHAVE_GIT_PERIGOSA.test(o.slice('--config-env='.length))) return bloqueio(MOTIVO_GIT_CONFIG);
+      if (chaveGitPerigosa(o.slice('--config-env='.length))) return bloqueio(MOTIVO_GIT_CONFIG);
       i += 1;
     } else if (o === '--git-dir' || o === '--work-tree' || o === '--namespace' || o === '--super-prefix') {
       i += 2;
@@ -633,13 +640,13 @@ function regraGit(args, estado) {
     case 'send-pack': case 'http-push':
       return bloqueio(MOTIVO_PUSH);
     case 'config': {
-      if (resto.some((a) => /^(-e|--edit|-f|--file)(=|$)/.test(a))) {
-        return bloqueio('a missão não edita arquivos de configuração do git (git config -e/-f).');
-      }
-      const leitura = resto.some((a) => /^(--get|--get-all|--get-regexp|--list|-l)$/.test(a))
-        || ['get', 'list'].includes(resto[0]);
-      if (!leitura && resto.some((a) => CHAVE_GIT_PERIGOSA.test(a))) return bloqueio(MOTIVO_GIT_CONFIG);
-      return null;
+      // Lista permitida: só leitura, nas formas exatas; qualquer outra forma pode gravar.
+      let k = 0;
+      while (['--global', '--local', '--show-origin'].includes(resto[k])) k += 1;
+      const acao = resto.slice(k);
+      const leitura = (acao.length === 1 && (acao[0] === '--list' || acao[0] === '-l'))
+        || (acao.length === 2 && ['--get', '--get-all', '--get-regexp', 'get'].includes(acao[0]) && !ehOpcao(acao[1]));
+      return leitura ? null : bloqueio('git config só para leitura: --get, --get-all, --get-regexp, get, --list ou -l.');
     }
     case 'remote': {
       const leitura = resto.length === 0 || ['-v', '--verbose', 'show', 'get-url'].includes(resto[0]);
@@ -709,29 +716,35 @@ function avaliarComando(palavras, estado, nivel) {
   }
   if (exe === 'gh') return bloqueio(MOTIVO_GH);
 
-  if (SHELLS.includes(exe)) {
-    const opcoes = opcoesAntesDeFim(args).filter((o) => !o.startsWith('--'));
-    const script = posicionais(args)[0];
-    if (opcoes.some((o) => o.includes('c'))) {
-      if (script !== undefined) return avaliarTexto(script, estado, nivel + 1);
-      return bloqueio(`${exe} -c sem comando.`);
-    }
-    if (script === undefined || opcoes.some((o) => o.includes('s'))) {
-      return bloqueio(`${exe} lendo comandos da entrada padrão não é analisado.`);
-    }
-  }
-
-  // Prefixos não listados (watch, setsid, stdbuf...): falha fechada procurando git/gh em qualquer posição.
-  let temGit = exe === 'git';
+  // Prefixos não listados (watch, setsid, stdbuf...): falha fechada procurando git, gh e shells
+  // em qualquer posição, e avaliando como comando toda palavra com `git `/`gh ` no início ou depois de separador.
+  let temGit = false;
   for (let k = 0; k < limpas.length; k++) {
-    if (k === indice) continue;
     const nome = nomeExecutavel(limpas[k]);
+    if (nome === 'git') temGit = true;
+    if (k === indice) continue;
     if (nome === 'gh' && SUBCOMANDOS_GH.has(limpas[k + 1])) return bloqueio(MOTIVO_GH);
     if (nome === 'git') {
-      temGit = true;
       const r = regraGit(limpas.slice(k + 1), estado);
       if (r) return r;
     }
+  }
+  for (let k = 0; k < limpas.length; k++) {
+    if (!SHELLS.includes(nomeExecutavel(limpas[k]))) continue;
+    const r = regraShell(nomeExecutavel(limpas[k]), limpas.slice(k + 1), estado, nivel);
+    if (r) return r;
+  }
+  // Mensagem de commit/tag/merge (`-m`, `--message`, `-F`, `--file`) é dado, mas só quando o próprio
+  // executável é o git (sem shell no meio; `watch git … -m "…"` junta tudo num `sh -c`).
+  const dados = new Set();
+  if (exe === 'git') {
+    limpas.forEach((w, k) => { if (['-m', '--message', '-F', '--file'].includes(w)) dados.add(k + 1); });
+  }
+  for (let k = 0; k < limpas.length; k++) {
+    const t = limpas[k].trim();
+    if (dados.has(k) || !/(^|[;&|\n(`]\s*)(git|gh)\s/.test(t)) continue;
+    const r = avaliarTexto(t, estado, nivel + 1);
+    if (r.bloquear) return r;
   }
   if (temGit && palavras.some((p) => /^(GIT_EDITOR|EDITOR|VISUAL)=/.test(p))) {
     return bloqueio('a missão não troca o editor do git (GIT_EDITOR, EDITOR, VISUAL).');
@@ -780,6 +793,22 @@ function avaliarComando(palavras, estado, nivel) {
     if (r) return r;
   }
   return regraMissaoState(exe, args, palavras, estado) ?? LIBERA;
+}
+
+// Shell em qualquer posição: com `-c <string>`, a string é avaliada; sem `-c` e sem arquivo de script,
+// lê da entrada padrão e bloqueia.
+function regraShell(nome, args, estado, nivel) {
+  const opcoes = opcoesAntesDeFim(args).filter((o) => !o.startsWith('--'));
+  const script = posicionais(args)[0];
+  if (opcoes.some((o) => o.includes('c'))) {
+    if (script === undefined) return bloqueio(`${nome} -c sem comando.`);
+    const r = avaliarTexto(script, estado, nivel + 1);
+    return r.bloquear ? r : null;
+  }
+  if (script === undefined || opcoes.some((o) => o.includes('s'))) {
+    return bloqueio(`${nome} lendo comandos da entrada padrão não é analisado.`);
+  }
+  return null;
 }
 
 function avaliarTexto(texto, estado, nivel) {
