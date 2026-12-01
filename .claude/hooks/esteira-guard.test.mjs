@@ -640,3 +640,81 @@ for (const { nome, raiz } of raizes) {
     bloqueia(cmd);
   });
 }
+
+// ---------- GitHub MCP ----------
+
+const SHA = 'a'.repeat(40);
+const missaoGh = { ...missao, prs: [{ numero: 7, base: 'develop' }], shaAprovado: SHA };
+const ctxGh = { raiz: '/r/valdren' };
+const REPO_OK = { owner: 'lucas-eedu', repo: 'valdren' };
+const gh = (metodo, entrada, m = missaoGh) =>
+  decidir(evento(`mcp__github__${metodo}`, entrada, '/r/valdren'), m, ctxGh).bloquear;
+const merge = (extra, m = missaoGh) =>
+  gh('merge_pull_request', { ...REPO_OK, pullNumber: 7, merge_method: 'squash', expectedHeadSha: SHA, ...extra }, m);
+
+test('[github] leitura libera em qualquer repositório', () => {
+  const outro = { owner: 'outro', repo: 'x' };
+  for (const m of ['issue_read', 'list_issues', 'search_code', 'projects_list', 'projects_get', 'actions_get',
+    'actions_list', 'pull_request_read', 'get_file_contents']) {
+    assert.equal(gh(m, outro), false, m);
+  }
+});
+
+test('[github] escrita só em lucas-eedu/valdren, sem diferenciar maiúsculas', () => {
+  assert.equal(gh('add_issue_comment', REPO_OK), false);
+  assert.equal(gh('add_issue_comment', { owner: 'lucas-eedu', repo: 'clickfin' }), true);
+  assert.equal(gh('add_issue_comment', { owner: 'Lucas-EEDU', repo: 'Valdren' }), false);
+  assert.equal(gh('add_issue_comment', { repo: 'valdren' }), true);
+  assert.equal(gh('add_issue_comment', { owner: 'lucas-eedu' }), true);
+  assert.equal(gh('add_issue_comment', {}), true);
+  for (const m of ['issue_write', 'update_issue_comment', 'sub_issue_write', 'pull_request_review_write',
+    'add_comment_to_pending_review', 'add_reply_to_pull_request_comment', 'update_pull_request_branch']) {
+    assert.equal(gh(m, REPO_OK), false, m);
+    assert.equal(gh(m, { owner: 'x', repo: 'valdren' }), true, m);
+  }
+});
+
+test('[github] create_pull_request e update_pull_request exigem base develop', () => {
+  assert.equal(gh('create_pull_request', { ...REPO_OK, base: 'develop' }), false);
+  assert.equal(gh('create_pull_request', { ...REPO_OK, base: 'main' }), true);
+  assert.equal(gh('create_pull_request', REPO_OK), true);
+  assert.equal(gh('update_pull_request', REPO_OK), false);
+  assert.equal(gh('update_pull_request', { ...REPO_OK, base: 'develop' }), false);
+  assert.equal(gh('update_pull_request', { ...REPO_OK, base: 'main' }), true);
+  assert.equal(gh('update_pull_request', { owner: 'x', repo: 'valdren' }), true);
+});
+
+test('[github] merge_pull_request: só com PR registrado, squash e SHA aprovado', () => {
+  assert.equal(merge({}), false);
+  assert.equal(merge({ expectedHeadSha: undefined }), true);
+  assert.equal(merge({ expectedHeadSha: 'b'.repeat(40) }), true);
+  assert.equal(merge({ pullNumber: 8 }), true);
+  assert.equal(merge({ merge_method: 'merge' }), true);
+  assert.equal(merge({ merge_method: 'rebase' }), true);
+  assert.equal(merge({}, { ...missaoGh, shaAprovado: null }), true);
+  assert.equal(merge({ expectedHeadSha: null }, { ...missaoGh, shaAprovado: null }), true);
+  assert.equal(merge({ repo: 'clickfin' }), true);
+  assert.equal(merge({ owner: 'outro' }), true);
+  assert.equal(merge({ owner: 'Lucas-EEDU', repo: 'Valdren' }), false);
+});
+
+test('[github] projects_write', () => {
+  const p = { owner: 'lucas-eedu', project_number: 1 };
+  assert.equal(gh('projects_write', { ...p, method: 'create_project' }), true);
+  assert.equal(gh('projects_write', { ...p, method: 'update_project_item' }), false);
+  assert.equal(gh('projects_write', { method: 'update_project_item', owner: 'lucas-eedu' }), true);
+  assert.equal(gh('projects_write', { ...p, method: 'update_project_item', project_number: 2 }), true);
+  assert.equal(gh('projects_write', { ...p, method: 'update_project_item', owner: 'outro' }), true);
+  assert.equal(gh('projects_write', { method: 'update_project_item', project_number: 1 }), true);
+});
+
+test('[github] métodos de escrita não listados e desconhecidos bloqueiam', () => {
+  for (const m of ['push_files', 'create_branch', 'create_or_update_file', 'delete_file', 'create_repository',
+    'fork_repository', 'actions_run_trigger', 'metodo_novo_qualquer']) {
+    assert.equal(gh(m, REPO_OK), true, m);
+  }
+});
+
+test('[github] sem missão libera tudo', () => {
+  assert.deepEqual(decidir(evento('mcp__github__push_files', REPO_OK, '/r/valdren'), null, ctxGh), LIBERA);
+});
