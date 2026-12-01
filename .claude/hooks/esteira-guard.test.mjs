@@ -983,3 +983,32 @@ for (const { nome, raiz } of raizes) {
     bloqueia('rg --hostname-bin=x y docs');
   });
 }
+
+// ---------- Correção (re-revisão): GREP_OPTIONS montado em tempo de execução ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] busca: ambiente alterado em qualquer segmento desliga o padrão como dado`, () => {
+    bloqueia('X=GREP_OPT; export ${X}IONS=-eTOKEN; /usr/bin/grep .env docs/a.md');
+    bloqueia('export $(printf GREP_OPT)IONS=-eTOKEN; /usr/bin/grep .env docs/a.md');
+    bloqueia('declare -x ${X}IONS=-eTOKEN; /usr/bin/grep .env docs/a.md');
+    bloqueia('typeset -x ${X}IONS=-eTOKEN; grep .env docs/a.md');
+    bloqueia('source docs/rc; grep .env docs/a.md');
+    bloqueia('. docs/rc; grep .env docs/a.md');
+    bloqueia('set -a; grep .env docs/a.md');
+    bloqueia("bash -c 'X=1' ; grep '\\.env' docs/a.md");
+    bloqueia("grep '\\.env' docs/a.md; readonly Y=1");
+    // Exemplos dos agentes, sem atribuição nem export: continuam liberados.
+    libera("grep -rnE 'PRIVATE KEY|password|api[_-]?key|token|\\.env' .worktrees/feature-12-x");
+    libera(`git -C .worktrees/feature-12-x diff origin/develop...${'a'.repeat(40)} | grep -nE 'PRIVATE KEY|\\.env|id_rsa'`);
+    libera("grep -nE '\\.env|id_rsa|PRIVATE KEY' .worktrees/feature-12-x/README.md");
+    libera("rg -n 'git push' docs");
+  });
+}

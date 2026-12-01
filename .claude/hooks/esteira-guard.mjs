@@ -1063,6 +1063,7 @@ function regraBusca(exe, limpas, indice, estado) {
   if (exe === 'rg' && limpas.slice(0, indice).some((p) => /^RIPGREP_CONFIG_PATH=/.test(p))) {
     return { dados: vazio, bloqueio: bloqueio('a missão não troca a configuração do rg (RIPGREP_CONFIG_PATH).') };
   }
+  if (estado.semPadraoDado) return null;
   // Atribuição de ambiente, `env` ou `export` antes do executável (ex.: `GREP_OPTIONS='-e x' grep .env a`)
   // podem mudar o papel dos argumentos: sem padrão como dado, vale a regra de segredo em todas as palavras.
   if (limpas.slice(0, indice).some((p) => /^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(p) || ['env', 'export'].includes(nomeExecutavel(p)))) {
@@ -1256,6 +1257,23 @@ function avaliarTexto(texto, estado, nivel, origem) {
   return LIBERA;
 }
 
+// O comando inteiro (todos os segmentos, inclusive textos que um shell reavaliaria) mexe no ambiente?
+// Atribuição, `env`, `export`, `declare`... podem montar `GREP_OPTIONS` em tempo de execução
+// (`export ${X}IONS=-e…`): nesse caso nenhum padrão de busca é tratado como dado.
+const MUDAM_AMBIENTE = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'set', 'source', '.', 'env']);
+const ATRIBUICAO = /^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=/;
+export function mudaAmbiente(texto, nivel = 0) {
+  if (nivel > MAX_ANINHAMENTO) return true;
+  for (const palavras of segmentar(texto)) {
+    if (palavras.some((p) => ATRIBUICAO.test(p) || nomeExecutavel(p) === 'env')) return true;
+    if (MUDAM_AMBIENTE.has(separarExecutavel(palavras).exe)) return true;
+    for (const p of palavras) {
+      if (/[\s;&|(){}<>$`]/.test(p) && p !== texto && mudaAmbiente(p, nivel + 1)) return true;
+    }
+  }
+  return false;
+}
+
 function decidirBash(entrada, evento, missao, ctx) {
   const comando = entrada.command;
   if (typeof comando !== 'string' || comando === '') return LIBERA;
@@ -1266,6 +1284,7 @@ function decidirBash(entrada, evento, missao, ctx) {
     agente: typeof evento.agent_id === 'string' && evento.agent_id !== '',
     dirs: [cwd],
     desconhecido: false,
+    semPadraoDado: mudaAmbiente(comando),
   };
   return avaliarTexto(comando, estado, 0);
 }
