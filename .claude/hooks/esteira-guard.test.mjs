@@ -1041,3 +1041,61 @@ for (const { nome, raiz } of raizes) {
     libera("git -C .worktrees/feature-12-x log --oneline | grep -c 'git push'");
   });
 }
+
+// ---------- Correção (zsh): qualificadores de glob, =(…), setopt e programas do git ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] zsh: qualificadores de glob e =(…) bloqueiam, com e sem setopt`, () => {
+    for (const pre of ['', 'setopt bareglobqual; ', 'setopt extendedglob; ', 'setopt equals; ']) {
+      bloqueia(`${pre}ls *(e:'git push origin HEAD:main':)`);
+      bloqueia(`${pre}ls *(e:'touch Q3':)`);
+      bloqueia(`${pre}ls *(#qe:'touch Q3':)`);
+      bloqueia(`${pre}ls src/?(e:'touch Q3':)`);
+      bloqueia(`${pre}ls x[ab](e:'touch Q3':)`);
+      bloqueia(`${pre}cat =(touch Q3)`);
+      bloqueia(`${pre}echo "$(ls *(e:'touch Q3':))"`);
+      bloqueia(`${pre}bash -c "ls *(e:'touch Q3':)"`);
+    }
+  });
+
+  test(`[${nome}] zsh: opções e módulos do shell bloqueiam`, () => {
+    bloqueia('setopt bareglobqual');
+    bloqueia('unsetopt nomatch');
+    bloqueia('emulate sh');
+    bloqueia('zmodload zsh/system');
+    bloqueia('set -o extendedglob');
+    bloqueia('set +o nomatch');
+    bloqueia('builtin setopt equals');
+    libera('set -e');
+  });
+
+  test(`[${nome}] git: programas executados pelo git não trocam, com e sem setopt`, () => {
+    for (const pre of ['', 'setopt bareglobqual; ']) {
+      for (const v of ['GIT_EXTERNAL_DIFF', 'GIT_PAGER', 'PAGER', 'GIT_SSH_COMMAND', 'GIT_SSH', 'GIT_ASKPASS', 'GIT_EDITOR']) {
+        bloqueia(`${pre}${v}=x git diff`);
+        bloqueia(`${pre}export ${v}=x; git diff`);
+        bloqueia(`${pre}env ${v}=x git diff`);
+      }
+    }
+  });
+
+  test(`[${nome}] zsh: caminho normal continua liberado`, () => {
+    libera('ls .worktrees');
+    libera('test -f README.md');
+    libera('ls src/*.cs');
+    libera("grep -nE '(foo)*(bar)' docs/a.md");
+    libera('grep -nE "a|b" docs/a.md');
+    libera('echo "$(date)"');
+    libera('git -C .worktrees/feature-12-x status');
+    libera('git diff --stat');
+    libera('cat <(git log -1)');
+  });
+}

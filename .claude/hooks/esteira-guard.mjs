@@ -51,6 +51,9 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 //   de commit (`-m`/`--message`/`-F`/`--file`) quando o executável é o próprio git e o padrão de uma busca
 //   executada diretamente (`grep "git push" docs` libera);
 //   nome de shell em qualquer posição sem script bloqueia (ex.: `which bash`).
+// - O Bash da sessão é zsh: qualificadores de glob (`*(e:…:)`, `*(#qe:…:)`) e `=(…)` executam código; a guarda
+//   falha fechada em palavra com glob seguida de `(` e em `=(` fora de aspas, e bloqueia `setopt`, `unsetopt`,
+//   `emulate`, `zmodload` e `set -o/+o`. Outras expansões próprias do zsh não são modeladas pelo analisador.
 // - `cd` é tratado de forma conservadora (todos os diretórios possíveis valem); por isso
 //   `cd .worktrees/x && git reset --hard` bloqueia: use `git -C <worktree>` ou o cwd da ferramenta.
 // - Conteúdo de `.claude/` trazido por git de outra branch (checkout de branch, merge, rebase, plumbing).
@@ -1176,6 +1179,21 @@ function avaliarComando(palavras, estado, nivel) {
   if (temGit && palavras.some((p) => /^(GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE|GIT_COMMON_DIR)=/.test(p))) {
     return bloqueio('a missão não troca o repositório nem a árvore do git por variável de ambiente.');
   }
+  // zsh: opções e módulos do shell mudam como a linha é interpretada (qualificadores de glob, `=(…)`...).
+  for (let k = 0; k < limpas.length; k++) {
+    if (padroes.has(k)) continue;
+    const nome = nomeExecutavel(limpas[k]);
+    if (['setopt', 'unsetopt', 'emulate', 'zmodload'].includes(nome)) {
+      return bloqueio(`a missão não muda opções nem módulos do shell (${nome}).`);
+    }
+    if (nome === 'set' && limpas.slice(k + 1).some((a) => /^[-+][A-Za-z]*o/.test(a))) {
+      return bloqueio('a missão não muda opções do shell (set -o/+o).');
+    }
+  }
+  // Programas que o git executa: diff externo, pager, ssh, askpass e editor.
+  const progGit = palavras.find((p, k) => !padroesOrigem.has(k)
+    && /^(GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|GIT_SSH_COMMAND|GIT_SSH|GIT_ASKPASS|GIT_EDITOR)(\+?=|$)/.test(p));
+  if (progGit) return bloqueio(`a missão não troca programas executados pelo git (${progGit.split('=')[0]}).`);
   if (temGit && palavras.some((p) => /^(GIT_EDITOR|EDITOR|VISUAL)=/.test(p))) {
     return bloqueio('a missão não troca o editor do git (GIT_EDITOR, EDITOR, VISUAL).');
   }
@@ -1247,8 +1265,50 @@ function regraShell(nome, args, estado, nivel) {
 
 // `origem`: a palavra que está sendo reavaliada; um comando que é só ela mesma não traz nada novo
 // (ex.: `"$(date)"`, cuja substituição já foi avaliada) e é pulado.
+// zsh: qualificador de glob (`*(e:'cmd':)`, `*(#qe:…:)`) e `=(…)` executam código sem parecer comando.
+// Fora de aspas, palavra com `*`, `?` ou `[` seguida de `(`, ou palavra que começa com `=(`: falha fechada.
+export function temQualificadorZsh(texto) {
+  let glob = false;
+  let inicio = true; // na primeira posição de uma palavra
+  for (let i = 0; i < texto.length; i++) {
+    const ch = texto[i];
+    if (ch === '\\') { i += 1; inicio = false; continue; }
+    if (ch === "'" || (ch === '$' && texto[i + 1] === "'")) {
+      if (ch === '$') i += 1;
+      let j = i + 1;
+      while (j < texto.length && texto[j] !== "'") j += ch === '$' && texto[j] === '\\' ? 2 : 1;
+      i = j;
+      inicio = false;
+      continue;
+    }
+    if (ch === '"') {
+      let j = i + 1;
+      while (j < texto.length && texto[j] !== '"') j += texto[j] === '\\' ? 2 : 1;
+      // Com `$(` ou crase dentro, o conteúdo tem partes sem aspas: segue a varredura (falha fechada).
+      if (/\$\(|`/.test(texto.slice(i + 1, j))) { inicio = false; continue; }
+      i = j;
+      inicio = false;
+      continue;
+    }
+    if (ch === '(') {
+      if (glob) return true;
+      glob = false;
+      inicio = true;
+      continue;
+    }
+    if (/[\s;&|)<>`]/.test(ch)) { glob = false; inicio = true; continue; }
+    if (ch === '=' && inicio && texto[i + 1] === '(') return true;
+    if (ch === '*' || ch === '?' || ch === '[') glob = true;
+    inicio = false;
+  }
+  return false;
+}
+
 function avaliarTexto(texto, estado, nivel, origem) {
   if (nivel > MAX_ANINHAMENTO) return bloqueio('comando aninhado demais para a análise.');
+  if (temQualificadorZsh(texto)) {
+    return bloqueio('qualificador de glob ou `=(…)` do zsh executa código; não use `*(`, `?(`, `[…](` nem `=(` fora de aspas.');
+  }
   for (const palavras of segmentar(texto)) {
     if (origem !== undefined && palavras.length === 1 && palavras[0] === origem) continue;
     const r = avaliarComando(palavras, estado, nivel);
