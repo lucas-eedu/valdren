@@ -58,8 +58,8 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 //   permitida `git push origin <branch>` usa esse mapeamento e pode atualizar outro ref.
 // - `xargs` e `find -exec`: o comando é analisado, mas os argumentos vindos da entrada só existem em tempo de execução.
 // - Expansão de parâmetro fora de aspas simples (`$x`, `${…}`, `$1`, `$?`...) falha fechada em qualquer nível
-//   no comando e em toda palavra reavaliada (é o texto que um shell interno expande; `echo '$x'` e
-//   `awk '{print $1}'` bloqueiam, falso positivo aceito);
+//   no comando e em toda palavra reavaliada (é o texto que um shell interno expande; `awk '{print $1}'`
+//   bloqueia, falso positivo aceito);
 //   executável ou subcomando do git com `$`, crase, glob ou chaves bloqueia; glob que possa casar nome de
 //   segredo, o estado da missão ou `.claude/state` bloqueia (`cat src/*` bloqueia, `ls src/*.cs` passa).
 //   Executores de string: `bash/sh/zsh -c`, `eval`, `env -S`, `xargs`, `find -exec` são analisados; `watch`,
@@ -70,13 +70,18 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 //   (`conf*` pode casar `conf.pem`; `rm -rf .worktrees/feature-12-*` passa).
 // - Falhas fechadas aceitas (falsos positivos conhecidos): executável começando com `$` bloqueia
 //   (ex.: `"$HOME/.dotnet/dotnet" build`); toda palavra com espaço ou metacaractere de shell é
-//   reavaliada como comando (ex.: `echo "rm -rf src"`, `watch grep "git push" docs` bloqueiam), salvo a mensagem
-//   de commit (`-m`/`--message`/`-F`/`--file`) quando o executável é o próprio git e o padrão de uma busca
-//   executada diretamente (`grep "git push" docs` libera);
+//   reavaliada como comando (ex.: `watch grep "git push" docs` bloqueia), salvo a mensagem
+//   de commit (`-m`/`--message`/`-F`/`--file`) quando o executável é o próprio git, o padrão de uma busca
+//   executada diretamente (`grep "git push" docs` libera) e os argumentos de `echo` literal como primeira
+//   palavra, que só imprime (`echo "rm -rf src"` libera; a regra de segredo segue valendo; `printf` não,
+//   porque o `%d` do zsh avalia aritmética);
 //   nome de shell em qualquer posição sem script bloqueia (ex.: `which bash`).
 // - O Bash da sessão é zsh: qualificadores de glob (`*(e:…:)`, `*(#qe:…:)`) e `=(…)` executam código; a guarda
 //   falha fechada em `(` colado a qualquer caractere que não seja espaço nem operador fora de aspas (só `$(`,
-//   `<(` e `>(` passam) e bloqueia `setopt`, `unsetopt`, `emulate`, `zmodload`, `set -o/+o` e o array `options`. Outras expansões próprias do zsh não são modeladas pelo analisador.
+//   `<(` e `>(` passam) e bloqueia `setopt`, `unsetopt`, `emulate`, `zmodload`, `alias`, `unalias`, `set -o/+o` e o array `options`. Corpo de heredoc fica fora dessa varredura (é dado; com delimitador sem aspas e `$(`/crase, é
+//   varrido; delimitador com aspas desbalanceadas ou `\` no fim bloqueia; `<<` em comentário não abre heredoc).
+//   `((…))`/`$((…))`/`$[…]` junto com `<<` bloqueia (deslocamento, não heredoc).
+//   Outras expansões próprias do zsh não são modeladas pelo analisador.
 // - `cd` é tratado de forma conservadora (todos os diretórios possíveis valem); por isso
 //   `cd .worktrees/x && git reset --hard` bloqueia: use `git -C <worktree>` ou o cwd da ferramenta.
 // - Conteúdo de `.claude/` trazido por git de outra branch (checkout de branch, merge, rebase, plumbing).
@@ -1420,6 +1425,13 @@ function avaliarComando(palavras, estado, nivel) {
     return bloqueio('a missão não usa GREP_OPTIONS (muda o papel dos argumentos do grep).');
   }
 
+  // `echo` literal como primeira palavra (sem prefixo, caminho nem atribuição) só imprime: os argumentos são
+  // texto, não comando (a regra de segredo acima e as substituições `$(…)`, já segmentadas, continuam
+  // valendo). `printf` fica de fora: no zsh, `%d` avalia o argumento como aritmética e pode executar código.
+  if (textoInterno === undefined && indice === 0 && limpas[0] === 'echo') {
+    for (let k = indice + 1; k < limpas.length; k++) padroes.add(k);
+  }
+
   const r0 = verificarAlvos(redirecionados, 'destino', estado.dirs, estado);
   if (r0) return r0;
 
@@ -1495,7 +1507,7 @@ function avaliarComando(palavras, estado, nivel) {
     if (padroes.has(k)) continue;
     if (/^options(\[|\+?=)/.test(limpas[k])) return bloqueio('a missão não muda opções do shell (array options).');
     const nome = nomeExecutavel(limpas[k]);
-    if (['setopt', 'unsetopt', 'emulate', 'zmodload'].includes(nome)) {
+    if (['setopt', 'unsetopt', 'emulate', 'zmodload', 'alias', 'unalias'].includes(nome)) {
       return bloqueio(`a missão não muda opções nem módulos do shell (${nome}).`);
     }
     if (nome === 'set' && limpas.slice(k + 1).some((a) => /^[-+][A-Za-z]*o/.test(a))) {
@@ -1590,10 +1602,54 @@ function regraShell(nome, args, estado, nivel) {
 // zsh: qualificador de glob (`*(e:'cmd':)`, `a(#qe:…:)`, `a^(…)`, `a~(…)`) e `=(…)` executam código sem parecer
 // comando. Fora de aspas, `(` colado a um caractere que não seja espaço nem operador falha fechado; só
 // `$(`, `<(` e `>(` são aceitos (o analisador os trata como substituição).
+// Corpo de heredoc é dado (o shell não aplica glob nele) e fica de fora; com delimitador sem aspas e `$(`
+// ou crase no corpo, o corpo também é varrido (falha fechada).
 export function temQualificadorZsh(texto) {
+  let pendentes = [];
   for (let i = 0; i < texto.length; i++) {
     const ch = texto[i];
     if (ch === '\\') { i += 1; continue; }
+    // Comentário (`#` no início de palavra) vai até o fim da linha: um `<<` nele não abre heredoc.
+    if (ch === '#' && (i === 0 || /[\s;&|()]/.test(texto[i - 1]))) {
+      const e = texto.indexOf('\n', i);
+      if (e < 0) break;
+      i = e - 1;
+      continue;
+    }
+    if (ch === '<' && texto[i + 1] === '<' && texto[i + 2] !== '<') {
+      let j = i + 2;
+      const tabs = texto[j] === '-';
+      if (tabs) j += 1;
+      while (texto[j] === ' ' || texto[j] === '\t') j += 1;
+      const ini = j;
+      while (j < texto.length && !/[\s;&|()<>]/.test(texto[j])) j += 1;
+      const bruto = texto.slice(ini, j);
+      const delimitador = bruto.replace(/["'\\]/g, '');
+      // Delimitador com aspas ou barra seguidas de espaço (`<<'E X'`, `<<E\ X`) não é modelado: falha fechada.
+      const impar = (c) => (bruto.split(c).length - 1) % 2 === 1;
+      if (delimitador === '' || /[$`]/.test(delimitador) || impar("'") || impar('"') || bruto.endsWith('\\')) return true;
+      pendentes.push({ delimitador, citado: bruto !== delimitador, tabs });
+      i = j - 1;
+      continue;
+    }
+    if (ch === '\n' && pendentes.length) {
+      let k = i + 1;
+      for (const h of pendentes) {
+        let corpo = '';
+        while (k < texto.length) {
+          let e = texto.indexOf('\n', k);
+          if (e < 0) e = texto.length;
+          const linha = texto.slice(k, e);
+          k = e + 1;
+          if ((h.tabs ? linha.replace(/^\t+/, '') : linha) === h.delimitador) break;
+          corpo += `${linha}\n`;
+        }
+        if (!h.citado && /\$\(|`/.test(corpo) && temQualificadorZsh(corpo)) return true;
+      }
+      pendentes = [];
+      i = k - 1;
+      continue;
+    }
     if (ch === "'" || (ch === '$' && texto[i + 1] === "'")) {
       if (ch === '$') i += 1;
       let j = i + 1;
@@ -1616,6 +1672,11 @@ export function temQualificadorZsh(texto) {
 
 function avaliarTexto(texto, estado, nivel, origem) {
   if (nivel > MAX_ANINHAMENTO) return bloqueio('comando aninhado demais para a análise.');
+  // Em `((…))`, `$((…))` e `$[…]`, `<<` é deslocamento de bits, não heredoc: o analisador trataria as linhas
+  // seguintes como corpo (dado) e elas executariam sem análise.
+  if (/\(\(|\$\[/.test(texto) && /<<(?!<)/.test(texto)) {
+    return bloqueio('aritmética `((…))` ou `$[…]` junto com `<<` não é analisada; separe os comandos.');
+  }
   if (temQualificadorZsh(texto)) {
     return bloqueio('qualificador de glob ou `=(…)` do zsh executa código; não use `*(`, `?(`, `[…](` nem `=(` fora de aspas.');
   }

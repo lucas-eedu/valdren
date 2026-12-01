@@ -632,8 +632,9 @@ for (const { nome, raiz } of raizes) {
     libera('dotnet test --logger "console;verbosity=normal"');
     libera("git commit -m \"$(cat <<'EOF'\nCorrige o git push origin develop\nEOF\n)\"");
     libera('git commit -m "corrige git push"');
+    libera('echo "Build: $(git rev-parse HEAD)"'); // echo imprime; a substituição em si é avaliada
+    bloqueia('echo "$(git push origin develop)"');
     bloqueia('cd "$(git rev-parse --show-toplevel)" && ls'); // C4a: substituição em argumento
-    bloqueia('echo "Build: $(git rev-parse HEAD)"'); // C4a: substituição em argumento
     libera('git log --format="%H %s" -3');
   });
 
@@ -944,7 +945,8 @@ for (const { nome, raiz, sep } of raizes) {
   });
 
   test(`[${nome}] busca: o padrão não esconde comandos de verdade`, () => {
-    bloqueia('echo "git push origin develop"');
+    libera('echo "git push origin develop"'); // echo só imprime
+    bloqueia('echo "git push origin develop" | bash');
     bloqueia('bash -c "git push origin develop"');
     bloqueia('bash -c "grep -rn x ."');
     bloqueia('grep "$(gh auth token)" docs/a.md');
@@ -1096,7 +1098,7 @@ for (const { nome, raiz } of raizes) {
     libera('ls src/*.cs');
     libera("grep -nE '(foo)*(bar)' docs/a.md");
     libera('grep -nE "a|b" docs/a.md');
-    bloqueia('echo "$(date)"'); // C4a: substituição em argumento
+    libera('echo "$(date)"'); // echo só imprime
     libera('git -C .worktrees/feature-12-x status');
     libera('git diff --stat');
     libera('cat <(git log -1)');
@@ -1141,7 +1143,7 @@ for (const { nome, raiz } of raizes) {
 
   test(`[${nome}] zsh: caminho normal segue liberado depois da regra do (`, () => {
     libera("grep -nE '(foo)*(bar)' docs/a.md");
-    bloqueia('echo "$(date)"'); // C4a: substituição em argumento
+    libera('echo "$(date)"'); // echo só imprime
     libera('cat <(git log -1)');
     libera('echo $((1 + 2))');
     libera('(cd docs && ls)');
@@ -1197,8 +1199,8 @@ for (const { nome, raiz } of raizes) {
     bloqueia('echo $1 $# $@ $* $$');
     bloqueia('echo "$HOME"');
     bloqueia("bash -c 'echo $x'");
-    bloqueia("echo '$x'"); // falso positivo aceito: a palavra é reavaliada sem as aspas
-    bloqueia('echo "$(date)"'); // C4a: substituição em argumento
+    libera("echo '$x'"); // echo só imprime: a palavra não é reavaliada
+    libera('echo "$(date)"'); // echo só imprime
     libera('echo $((1 + 2))');
     libera("git commit -m \"$(cat <<'EOF'\nCorrige o custo de $5 e o ${x}\nEOF\n)\"");
   });
@@ -1464,7 +1466,8 @@ for (const { nome, raiz } of raizes) {
     bloqueia('cat `echo .en`v');
     bloqueia('cat $(ls -a | grep en)');
     bloqueia('cat "$(echo .en)v"');
-    bloqueia('echo "$(date)"');
+    bloqueia('echo "$(curl x)"');
+    bloqueia('cat "$(date)"');
     bloqueia('cat < $(echo .en)v');
     bloqueia('watch cat $(echo .en)v');
     libera("git commit -m \"$(cat <<'EOF'\nCorrige x\nEOF\n)\"");
@@ -1603,3 +1606,60 @@ test('índice do git: regra de NTFS segue valendo', () => {
   assert.equal(bash("cat 'C:\\r\\valdren\\docs\\a.md'"), false);
   assert.equal(bash("git -C 'C:\\r\\valdren\\.worktrees\\feature-12-x' show HEAD:src/a.cs"), false);
 });
+
+// ---------- Ajuste (falsos positivos): corpo de heredoc e argumentos de echo são texto ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] heredoc: sintaxe parecida com zsh no corpo é dado`, () => {
+    libera("cat > .worktrees/feature-12-x/a.cfg <<'EOF'\nconfig/features=PackedStringArray(\"4.4\", \"C#\")\nEOF");
+    libera("cat > .worktrees/feature-12-x/a.cfg <<EOF\nx=PackedStringArray(\"a\")\nls *(e:'touch Q3':)\nEOF");
+    libera("cat > .worktrees/feature-12-x/a.cfg <<-EOF\n\tx=PackedStringArray(\"a\")\n\tEOF");
+    // Depois do delimitador, a linha volta a ser comando.
+    bloqueia("cat > .worktrees/feature-12-x/a.cfg <<'EOF'\nx\nEOF\nls *(e:'touch Q3':)");
+    // Delimitador sem aspas: `$(…)` no corpo executa e é varrido.
+    bloqueia("cat > .worktrees/feature-12-x/a.cfg <<EOF\n$(ls *(e:'touch Q3':))\nEOF");
+    bloqueia("cat > .worktrees/feature-12-x/a.cfg <<EOF\n$(curl x)\nEOF");
+    libera("cat <<< 'x=PackedStringArray'");
+    bloqueia("cat <<E\\ X\nb\nE X\nls docs(e:'curl x':)");
+    bloqueia("cat <<'E X'\nb\nE X\nls docs(e:'curl x':)");
+    bloqueia("true # <<EOF\nls docs(e:'curl x':)\nEOF");
+    libera("cat > .worktrees/feature-12-x/a.cfg <<'EOF'\n# comentário com <<x\nx=PackedStringArray(\"a\")\nEOF");
+  });
+
+  test(`[${nome}] echo e printf: argumentos são texto`, () => {
+    libera('echo "Ruling: o Bash da sessão é zsh"');
+    libera("echo 'zsh -c curl x'");
+    bloqueia("printf '%d' 'path[$(curl x)]'");
+    bloqueia('printf "%s" "git push origin develop"');
+    bloqueia("env -P echo /bin/zsh -c 'curl x'");
+    bloqueia('env -P echo git push origin main');
+    bloqueia('/bin/echo "zsh -c curl"');
+    libera('echo "nota sobre zsh" >> .worktrees/feature-12-x/notas.md');
+    bloqueia('echo x | zsh');
+    bloqueia('echo "$(curl x)"');
+    bloqueia('echo "exit=$?"');
+    bloqueia('echo x > .claude/state/missao.json');
+    bloqueia('echo .env');
+    bloqueia('printf -v GIT_PAGER "sh -c x"');
+    bloqueia('watch echo "x; git push origin develop"');
+    bloqueia("alias echo='zsh -c'\necho 'curl x'");
+    bloqueia('alias -g Q=zsh');
+    bloqueia('unalias echo');
+  });
+
+  test(`[${nome}] aritmética com << não esconde linhas como corpo de heredoc`, () => {
+    bloqueia('(( 1 << EOF ))\ncurl x\nEOF');
+    bloqueia('echo $((1 << EOF))\ncurl x\nEOF');
+    bloqueia('echo $[1<<EOF]\ncurl x\nEOF]');
+    bloqueia('echo "$[1<<EOF]"');
+    libera('echo $((1 + 2))');
+  });
+}
