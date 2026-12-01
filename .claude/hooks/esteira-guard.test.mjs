@@ -975,7 +975,7 @@ for (const { nome, raiz } of raizes) {
     bloqueia("LC_ALL=C grep '\\.env' docs/a.md");
     bloqueia("env grep '\\.env' docs/a.md");
     libera("LC_ALL=C grep 'TOKEN' docs/a.md");
-    libera("command grep '\\.env' docs/a.md");
+    bloqueia("command grep '\\.env' docs/a.md"); // `command` fica fora da lista de leitura
   });
 
   test(`[${nome}] busca: rg --hostname-bin bloqueia`, () => {
@@ -1010,5 +1010,34 @@ for (const { nome, raiz } of raizes) {
     libera(`git -C .worktrees/feature-12-x diff origin/develop...${'a'.repeat(40)} | grep -nE 'PRIVATE KEY|\\.env|id_rsa'`);
     libera("grep -nE '\\.env|id_rsa|PRIVATE KEY' .worktrees/feature-12-x/README.md");
     libera("rg -n 'git push' docs");
+  });
+}
+
+// ---------- Correção (re-revisão 2): padrão como dado só em comando feito de executáveis de leitura ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] busca: padrão como dado só com executáveis da lista de leitura`, () => {
+    bloqueia('eval export $(printf GREP_OPT)IONS=-eTOKEN; /usr/bin/grep .env docs/a.md');
+    bloqueia('for X in GREP_OPT; do eval export ${X}IONS=-eTOKEN; done; /usr/bin/grep .env docs/a.md');
+    bloqueia('read X <<< GREP_OPT; eval export ${X}IONS=x; grep .env docs/a.md');
+    bloqueia('setopt allexport; : ${(P)X::=-eTOKEN}; grep .env docs/a.md');
+    bloqueia('xargs export x; grep .env docs/a.md');
+    bloqueia('git config --get x; grep .env docs/a.md');
+    bloqueia("echo x | grep '\\.env' docs/a.md");
+    libera("grep -rnE 'PRIVATE KEY|token|\\.env' .worktrees/feature-12-x");
+    libera("git -C .worktrees/feature-12-x diff origin/develop...abc | grep -nE 'git push|\\.env'");
+    libera('grep -c x docs/a.md');
+    libera("rg -n 'bash -c' .worktrees/feature-12-x/src");
+    libera("cat docs/a.md | grep -n '\\.env' | sort | uniq -c | head -5");
+    libera("test -f docs/a.md && grep -q 'id_rsa' docs/a.md");
+    libera("git -C .worktrees/feature-12-x log --oneline | grep -c 'git push'");
   });
 }

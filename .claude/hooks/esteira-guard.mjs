@@ -29,7 +29,9 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 //   desconhecida faz o valor virar o padrão e o padrão virar caminho (falha fechada). Opções que executam
 //   programas (`rg --pre`, `git grep -O`, `ugrep --filter/--pager/--view`) bloqueiam; configuração já
 //   gravada (`RIPGREP_CONFIG_PATH` ou `GREP_OPTIONS` já exportados no ambiente, `core.pager` do git) não é vista;
-//   qualquer palavra com `GREP_OPTIONS` bloqueia, e atribuição/`env`/`export` antes da busca desliga o padrão como dado.
+//   qualquer palavra com `GREP_OPTIONS` bloqueia. O padrão só é dado quando o comando inteiro usa apenas
+//   executáveis de leitura (busca, `git grep/diff/log/show/status/rev-parse/ls-files`, `cat`, `head`, `tail`,
+//   `wc`, `sort`, `uniq`, `cut`, `tr`, `test`, `[`, `true`), sem atribuições nem controle do shell.
 // - O `grep` da sessão do Claude Code é uma função do shell que roda o ugrep com `--hidden`: a busca recursiva
 //   numa subpasta encontra arquivos ocultos, como `.env`, também no `grep` comum (a guarda vê o texto `grep`).
 // Bash (análise estática do texto do comando; o shell real pode divergir):
@@ -1063,12 +1065,10 @@ function regraBusca(exe, limpas, indice, estado) {
   if (exe === 'rg' && limpas.slice(0, indice).some((p) => /^RIPGREP_CONFIG_PATH=/.test(p))) {
     return { dados: vazio, bloqueio: bloqueio('a missão não troca a configuração do rg (RIPGREP_CONFIG_PATH).') };
   }
-  if (estado.semPadraoDado) return null;
-  // Atribuição de ambiente, `env` ou `export` antes do executável (ex.: `GREP_OPTIONS='-e x' grep .env a`)
-  // podem mudar o papel dos argumentos: sem padrão como dado, vale a regra de segredo em todas as palavras.
-  if (limpas.slice(0, indice).some((p) => /^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(p) || ['env', 'export'].includes(nomeExecutavel(p)))) {
-    return null;
-  }
+  // Comando com algo fora da lista de leitura, ou atribuição/`env`/`export` antes da busca: o padrão
+  // não é dado (vale a regra de segredo em todas as palavras); os caminhos continuam verificados.
+  const semDado = estado.semPadraoDado
+    || limpas.slice(0, indice).some((p) => /^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(p) || ['env', 'export'].includes(nomeExecutavel(p)));
   const args = limpas.slice(inicio);
   const r = classificarBusca(espec, args);
   if (r.bloqueio) return { dados: vazio, bloqueio: r.bloqueio };
@@ -1077,7 +1077,7 @@ function regraBusca(exe, limpas, indice, estado) {
   // Sem caminho: busca recursiva (e o git grep) varre o diretório de trabalho.
   if (r.caminhos.length === 0 && (recursivo || exe === 'git')) caminhos.push('.');
   return {
-    dados: new Set([...r.dados].map((j) => j + inicio)),
+    dados: semDado ? vazio : new Set([...r.dados].map((j) => j + inicio)),
     bloqueio: verificarCaminhosBusca(caminhos, recursivo, dirs, desconhecido, estado.ctx),
   };
 }
@@ -1257,22 +1257,28 @@ function avaliarTexto(texto, estado, nivel, origem) {
   return LIBERA;
 }
 
-// O comando inteiro (todos os segmentos, inclusive textos que um shell reavaliaria) mexe no ambiente?
-// Atribuição, `env`, `export`, `declare`... podem montar `GREP_OPTIONS` em tempo de execução
-// (`export ${X}IONS=-e…`): nesse caso nenhum padrão de busca é tratado como dado.
-const MUDAM_AMBIENTE = new Set(['export', 'declare', 'typeset', 'readonly', 'local', 'set', 'source', '.', 'env']);
-const ATRIBUICAO = /^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=/;
-export function mudaAmbiente(texto, nivel = 0) {
-  if (nivel > MAX_ANINHAMENTO) return true;
+// O padrão de busca só é dado quando o comando inteiro (todos os segmentos, inclusive o conteúdo de
+// substituições, que `segmentar` já separa) é feito só de executáveis desta lista, sem atribuições e sem
+// palavras de controle do shell. Qualquer outra coisa (`eval`, `export`, laços, `read`, `setopt`, `:`...)
+// pode montar `GREP_OPTIONS` ou mudar o papel dos argumentos: vale a regra de segredo em todas as palavras.
+const SO_LEITURA = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ugrep', 'cat', 'head', 'tail', 'wc', 'sort', 'uniq',
+  'cut', 'tr', 'test', '[', 'true', 'git']);
+const GIT_SO_LEITURA = new Set(['grep', 'diff', 'log', 'show', 'status', 'rev-parse', 'ls-files']);
+export function comandoSoDeLeitura(texto) {
   for (const palavras of segmentar(texto)) {
-    if (palavras.some((p) => ATRIBUICAO.test(p) || nomeExecutavel(p) === 'env')) return true;
-    if (MUDAM_AMBIENTE.has(separarExecutavel(palavras).exe)) return true;
-    for (const p of palavras) {
-      if (/[\s;&|(){}<>$`]/.test(p) && p !== texto && mudaAmbiente(p, nivel + 1)) return true;
+    const primeira = palavras[0] ?? '';
+    if (/^[$`]/.test(primeira) || ATRIBUICAO.test(primeira)) return false;
+    const exe = nomeExecutavel(primeira);
+    if (!SO_LEITURA.has(exe)) return false;
+    if (exe === 'git') {
+      const args = palavras.slice(1);
+      const g = opcoesGlobaisGit(args, { dirs: ['/'], desconhecido: false });
+      if (g.bloqueio || !GIT_SO_LEITURA.has(args[g.i])) return false;
     }
   }
-  return false;
+  return true;
 }
+const ATRIBUICAO = /^[A-Za-z_][A-Za-z0-9_]*(\[[^\]]*\])?\+?=/;
 
 function decidirBash(entrada, evento, missao, ctx) {
   const comando = entrada.command;
@@ -1284,7 +1290,7 @@ function decidirBash(entrada, evento, missao, ctx) {
     agente: typeof evento.agent_id === 'string' && evento.agent_id !== '',
     dirs: [cwd],
     desconhecido: false,
-    semPadraoDado: mudaAmbiente(comando),
+    semPadraoDado: !comandoSoDeLeitura(comando),
   };
   return avaliarTexto(comando, estado, 0);
 }
