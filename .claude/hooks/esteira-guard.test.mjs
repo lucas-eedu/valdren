@@ -1196,7 +1196,7 @@ for (const { nome, raiz } of raizes) {
     bloqueia('echo $1 $# $@ $* $$');
     bloqueia('echo "$HOME"');
     bloqueia("bash -c 'echo $x'");
-    libera("echo '$x'");
+    bloqueia("echo '$x'"); // falso positivo aceito: a palavra é reavaliada sem as aspas
     libera('echo "$(date)"');
     libera('echo $((1 + 2))');
     libera("git commit -m \"$(cat <<'EOF'\nCorrige o custo de $5 e o ${x}\nEOF\n)\"");
@@ -1230,6 +1230,56 @@ for (const { nome, raiz } of raizes) {
     libera("git -C .worktrees/feature-12-x diff origin/develop...abc | grep -nE 'git push|\\.env'");
     libera('grep -c "^Tamanho: [PMG]$" .claude/state/planos/issue-12.md');
     libera('git push -u origin feature/12-x');
+    libera('node .claude/hooks/missao-state.mjs status');
+  });
+}
+
+// ---------- Correção (executores de string) ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const sub = { agent_id: 'a1', agent_type: 'missao-executor' };
+  const bloqueia = (comando) => {
+    assert.equal(bash(comando), true, comando);
+    assert.equal(bash(comando, sub), true, `[subagente] ${comando}`);
+  };
+  const libera = (comando) => {
+    assert.equal(bash(comando), false, comando);
+    assert.equal(bash(comando, sub), false, `[subagente] ${comando}`);
+  };
+
+  test(`[${nome}] executores de string: expansão reavaliada e programas bloqueiam`, () => {
+    bloqueia("git -C .worktrees/feature-12-x rebase -x 'cat .en${x:-v}' HEAD~1");
+    bloqueia("git -C .worktrees/feature-12-x rebase --exec 'rm ../../.claude/state/missao.jso$x' HEAD~1");
+    bloqueia("git -C .worktrees/feature-12-x rebase -x 'make test' HEAD~1");
+    bloqueia("git -C .worktrees/feature-12-x rebase --exec='make test' HEAD~1");
+    bloqueia("git -C .worktrees/feature-12-x submodule foreach 'cat .en${x:-v}'");
+    bloqueia("git submodule foreach 'git status'");
+    bloqueia("tmux new -d 'cat .en${x:-v} > /tmp/o'");
+    bloqueia('tmux ls');
+    bloqueia("screen -dm 'ls'");
+    bloqueia("watch 'cat .en${x:-v}'");
+    bloqueia("watch -n1 'rm .claude/state/missao.jso${x}'");
+    bloqueia("watch 'echo $HOME'");
+    bloqueia("flock /tmp/l -c 'rm .claude/state/missao.jso${x}'");
+    bloqueia("ssh localhost 'cat .en${x:-v}'");
+    bloqueia('ssh localhost ls');
+  });
+
+  test(`[${nome}] executores de string: caminho normal continua liberado`, () => {
+    libera('git -C .worktrees/feature-12-x rebase origin/develop');
+    libera('git submodule status');
+    libera('ls .worktrees');
+    libera('test -f README.md');
+    libera('git status');
+    libera('git push -u origin feature/12-x');
+    libera("git commit -m \"$(cat <<'EOF'\nCorrige o custo de $5\nEOF\n)\"");
+    libera("grep -rnE 'PRIVATE KEY|token|\\.env' .worktrees/feature-12-x");
+    libera("git -C .worktrees/feature-12-x diff origin/develop...abc | grep -nE 'git push|\\.env'");
     libera('node .claude/hooks/missao-state.mjs status');
   });
 }

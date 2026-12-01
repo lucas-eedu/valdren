@@ -44,11 +44,14 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 //   permitida `git push origin <branch>` usa esse mapeamento e pode atualizar outro ref.
 // - `xargs` e `find -exec`: o comando é analisado, mas os argumentos vindos da entrada só existem em tempo de execução.
 // - Expansão de parâmetro fora de aspas simples (`$x`, `${…}`, `$1`, `$?`...) falha fechada em qualquer nível
-//   no comando e no texto que um shell lê (`bash -c`, `eval`, `env -S`); na reavaliação genérica de palavras
-//   (prefixos desconhecidos como `watch`), onde as aspas simples já sumiram, não (lá valem as regras de
-//   executável e de subcomando abaixo);
+//   no comando e em toda palavra reavaliada (é o texto que um shell interno expande; `echo '$x'` e
+//   `awk '{print $1}'` bloqueiam, falso positivo aceito);
 //   executável ou subcomando do git com `$`, crase, glob ou chaves bloqueia; glob que possa casar nome de
 //   segredo, o estado da missão ou `.claude/state` bloqueia (`cat src/*` bloqueia, `ls src/*.cs` passa).
+//   Executores de string: `bash/sh/zsh -c`, `eval`, `env -S`, `xargs`, `find -exec` são analisados; `watch`,
+//   `flock -c`, `setsid`, `nohup`, `timeout`... só pela reavaliação genérica de palavras; `git rebase -x/--exec`,
+//   `git submodule foreach`, `tmux`, `screen` e `ssh` bloqueiam. Não modelados: `=git` do zsh (expansão
+//   `equals`, ligada por padrão; com `noequals` vira texto) e outros programas que executam strings.
 //   Continua sem verificação: `~` de outro usuário; glob sem ponto não é testado contra extensões
 //   (`conf*` pode casar `conf.pem`; `rm -rf .worktrees/feature-12-*` passa).
 // - Falhas fechadas aceitas (falsos positivos conhecidos): executável começando com `$` bloqueia
@@ -931,6 +934,14 @@ function regraGit(args, estado) {
     }
     case 'send-pack': case 'http-push':
       return bloqueio(MOTIVO_PUSH);
+    case 'rebase':
+      if (resto.some((a) => /^-[A-Za-z]*x/.test(a) || /^--ex/.test(a))) {
+        return bloqueio('git rebase -x/--exec executa comandos; não é usado na missão.');
+      }
+      return null;
+    case 'submodule':
+      if (resto.includes('foreach')) return bloqueio('git submodule foreach executa comandos; não é usado na missão.');
+      return null;
     case 'config': {
       // Lista permitida: só leitura, nas formas exatas; qualquer outra forma pode gravar.
       let k = 0;
@@ -1259,6 +1270,13 @@ function avaliarComando(palavras, estado, nivel) {
   if (['export', 'declare', 'typeset', 'readonly', 'local'].includes(exe) && args.some((a) => /[$`]/.test(a))) {
     return bloqueio(`a missão não define variável com nome ou valor calculado em tempo de execução (${exe}).`);
   }
+  // Executores de string que a missão não usa.
+  for (let k = 0; k < limpas.length; k++) {
+    const nome = nomeExecutavel(limpas[k]);
+    if (!padroes.has(k) && ['tmux', 'screen', 'ssh'].includes(nome)) {
+      return bloqueio(`${nome} executa comandos em outro shell; não é usado na missão.`);
+    }
+  }
   // Programas que o git executa: diff externo, pager, ssh, askpass e editor.
   const progGit = palavras.find((p, k) => !padroesOrigem.has(k)
     && /^(GIT_EXTERNAL_DIFF|GIT_PAGER|PAGER|GIT_SSH_COMMAND|GIT_SSH|GIT_ASKPASS|GIT_EDITOR)(\+?=|$)/.test(p));
@@ -1367,9 +1385,9 @@ function avaliarTexto(texto, estado, nivel, origem) {
     return bloqueio('qualificador de glob ou `=(…)` do zsh executa código; não use `*(`, `?(`, `[…](` nem `=(` fora de aspas.');
   }
   const segmentos = segmentar(texto);
-  // Na reavaliação genérica de uma palavra (`origem`), as aspas simples originais já sumiram (`echo '$x'`):
-  // vale só para texto que um shell de fato lê (`bash -c`, `eval`, `env -S`) e para o comando inteiro.
-  if (segmentos.expansao && origem === undefined) {
+  // Vale também na reavaliação de palavra solta: é o texto que um shell interno (watch, flock -c, git rebase -x...)
+  // vai expandir. Falso positivo aceito: `echo '$x'`, `watch 'echo $HOME'`, `awk '{print $1}'`.
+  if (segmentos.expansao) {
     return bloqueio('expansão de parâmetro ($x, ${…}, $1, $?...) muda o comando em tempo de execução; '
       + 'escreva o valor literal ou use aspas simples.');
   }
