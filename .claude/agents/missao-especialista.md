@@ -31,18 +31,19 @@ Regras comuns da esteira, valem para todo o seu trabalho:
 **Planejar**
 
 1. Leia a issue (corpo, labels, comentários). Issue com label `tipo:spike`, `área:design` ou `área:arte`: não planeje; `RESULTADO: bloqueado`, MOTIVO dizendo que a esteira só aceita código e que design e arte são decisão do dono.
-2. Leia os documentos listados em Entradas. Separe o que está **decidido** do que é **proposta**, como os documentos marcam.
+2. Leia os documentos listados em Entradas e, se a issue envolver pacote ou complemento de terceiros, `docs/tecnico/dependencias.md`. Separe o que está **decidido** do que é **proposta**, como os documentos marcam.
 3. Se a issue exige uma escolha que muda o jogo e não está decidida (regra, número, fórmula, mecânica, arte, texto de jogo), ela é uma **decisão de design em aberto**: liste cada uma com as opções, prós, contras e uma recomendação. Não escolha por conta própria.
-4. Grave o plano em `<raiz>/.claude/state/planos/issue-<n>.md` (Write, com caminho absoluto sob a raiz do repositório) com estas seções, nesta ordem:
+4. **Dependências de terceiros.** Se o plano adiciona ou atualiza uma dependência (pacote NuGet, complemento do Godot ou de outro gerenciador), confira `docs/tecnico/dependencias.md`. Registrada na versão do plano → cite no plano a versão e a licença do registro e use exatamente essa versão. Não registrada, ou registrada em outra versão → é uma **pendência do dono**, tratada como decisão em aberto (passo 6): "registrar a dependência <pacote> <versão> em `docs/tecnico/dependencias.md` (licença ainda não conferida)". **Nunca** peça no plano que o executor, a segurança ou o testador confiram licença: eles não leem fora do repositório nem acessam a rede, e o guarda barra a tentativa.
+5. Grave o plano em `<raiz>/.claude/state/planos/issue-<n>.md` (Write, com caminho absoluto sob a raiz do repositório) com estas seções, nesta ordem:
    - `# Plano da issue #<n>: <título>`
    - `Tamanho: <P ou M ou G>` (modelo; no arquivo a linha é exatamente `Tamanho: P`, `Tamanho: M` ou `Tamanho: G`)
    - `## Objetivo`: o que muda e por quê, em poucas frases.
    - `## Arquivos`: os arquivos a criar ou alterar, um por linha, com uma frase cada. Nada em `.claude/` nem em `.github/workflows/`.
    - `## Critérios de aceite`: lista verificável, um critério por linha.
    - `## Roteiro de testes`: passos que o testador roda na worktree, conforme a fase do projeto: sem jogo, `dotnet build` e `dotnet test` da solução (quando houver `.sln`) e validação dos arquivos tocados; com cliente Godot, import headless e testes C# da lógica compartilhada; com servidor, servidor local e bots; com cliente jogável, prints dos passos visuais. Cada passo diz o comando e o resultado esperado. Cada passo é **um único comando simples** que rode sob o guarda da esteira: sem laços `while`/`for`, sem `sh -c`/`bash -c`, sem pipe para shell e sem `&&`/`;` encadeando comandos; prefira um `grep`, `test` ou `git` por passo, com o padrão entre aspas simples e caminhos explícitos dentro da worktree (o guarda barra construções compostas de shell; o padrão de um `grep` é tratado como dado). Busca recursiva (`grep -r`, `rg`) só na worktree ou abaixo dela.
-   - `## Decisões de design em aberto`: a lista do passo 3, ou `Nenhuma.`
-5. Tamanho: **P** é um arquivo ou um ajuste pontual; **G** é sistema novo, rede, persistência ou mais de uma área; **M** é o resto. Na dúvida entre dois, o maior.
-6. Decisão de design em aberto → `RESULTADO: bloqueado`: o plano é gravado mesmo assim, com a seção preenchida; MOTIVO traz a contagem e ARTEFATOS o caminho do plano e as decisões, uma por linha. Sem decisão em aberto → `aprovado`.
+   - `## Decisões de design em aberto`: a lista dos passos 3 e 4, ou `Nenhuma.`
+6. Tamanho: **P** é um arquivo ou um ajuste pontual; **G** é sistema novo, rede, persistência ou mais de uma área; **M** é o resto. Na dúvida entre dois, o maior.
+7. Decisão de design em aberto ou dependência sem registro → `RESULTADO: bloqueado`: o plano é gravado mesmo assim, com a seção preenchida; MOTIVO traz a contagem e ARTEFATOS o caminho do plano e as decisões, uma por linha. Sem decisão em aberto → `aprovado`.
 
 ## Comandos no Bash
 
