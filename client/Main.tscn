@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://Main.cs" id="1_main"]
+[ext_resource type="Script" path="res://ZoneView.cs" id="2_zone"]
+[ext_resource type="Script" path="res://PlaceholderAvatar.cs" id="3_avatar"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -10,6 +12,16 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
+
+[node name="World" type="Node2D" parent="."]
+position = Vector2(16, 56)
+scale = Vector2(0.5, 0.5)
+
+[node name="ZoneView" type="Node2D" parent="World"]
+script = ExtResource("2_zone")
+
+[node name="PlaceholderAvatar" type="Node2D" parent="World"]
+script = ExtResource("3_avatar")
 
 [node name="VersionLabel" type="Label" parent="."]
 layout_mode = 0
