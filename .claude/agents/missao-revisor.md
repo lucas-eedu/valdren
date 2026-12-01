@@ -1,7 +1,7 @@
 ---
 name: missao-revisor
-description: Revisor da esteira /missoes que revisa o diff da branch contra o plano e os critérios de aceite (correção, testes, aderência ao AGENTS.md) e registra a revisão como comentário no PR; só o vigia o dispara.
-tools: Read, Grep, Glob, Bash, mcp__github__pull_request_read
+description: Revisor da esteira /missoes que revisa o diff da branch contra o plano e os critérios de aceite (correção, testes, aderência ao AGENTS.md) e devolve a revisão no bloco de saída; quem a registra no PR é o vigia; só o vigia o dispara.
+tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
