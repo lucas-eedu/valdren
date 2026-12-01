@@ -1,0 +1,246 @@
+using System.Buffers;
+using System.Buffers.Binary;
+using Valdren.Shared;
+using Valdren.Shared.Messages;
+
+namespace Valdren.Tests;
+
+public class MessageCodecTests
+{
+    private static IMessage RoundTrip(IMessage message)
+    {
+        var buffer = new ReadOnlySequence<byte>(MessageCodec.Encode(message));
+
+        Assert.True(MessageCodec.TryDecode(ref buffer, out var decoded));
+        Assert.Equal(0, buffer.Length);
+        Assert.NotNull(decoded);
+        return decoded;
+    }
+
+    [Fact]
+    public void RoundTrip_ClientHello()
+    {
+        var original = new ClientHello(Protocol.Version, "Aldric");
+
+        var decoded = Assert.IsType<ClientHello>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Theory]
+    [InlineData(Direction.None)]
+    [InlineData(Direction.North)]
+    [InlineData(Direction.NorthEast)]
+    [InlineData(Direction.East)]
+    [InlineData(Direction.SouthEast)]
+    [InlineData(Direction.South)]
+    [InlineData(Direction.SouthWest)]
+    [InlineData(Direction.West)]
+    [InlineData(Direction.NorthWest)]
+    public void RoundTrip_MoveIntent(Direction direction)
+    {
+        var original = new MoveIntent(direction);
+
+        var decoded = Assert.IsType<MoveIntent>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_ServerWelcome()
+    {
+        var original = new ServerWelcome(42, 7);
+
+        var decoded = Assert.IsType<ServerWelcome>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_ServerReject()
+    {
+        var original = new ServerReject(RejectReason.VersionMismatch, "esperado 1");
+
+        var decoded = Assert.IsType<ServerReject>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_ServerReject_WithoutDetail()
+    {
+        var original = new ServerReject(RejectReason.InvalidName);
+
+        var decoded = Assert.IsType<ServerReject>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+        Assert.Null(decoded.Detail);
+    }
+
+    [Fact]
+    public void RoundTrip_EntitySpawned()
+    {
+        var original = new EntitySpawned(3, "Lobo", -5, 12);
+
+        var decoded = Assert.IsType<EntitySpawned>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_EntityMoved()
+    {
+        var original = new EntityMoved(3, 10, 11, 250);
+
+        var decoded = Assert.IsType<EntityMoved>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_EntityDespawned()
+    {
+        var original = new EntityDespawned(3);
+
+        var decoded = Assert.IsType<EntityDespawned>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void Encode_PrefixIsPayloadLengthLittleEndian()
+    {
+        var frame = MessageCodec.Encode(new ClientHello(Protocol.Version, "Aldric"));
+
+        var payloadLength = frame.Length - MessageCodec.HeaderLength;
+        Assert.True(payloadLength > 0);
+        Assert.Equal((uint)payloadLength, BinaryPrimitives.ReadUInt32LittleEndian(frame));
+        Assert.Equal((byte)(payloadLength & 0xFF), frame[0]);
+        Assert.Equal((byte)((payloadLength >> 8) & 0xFF), frame[1]);
+        Assert.Equal(0, frame[2]);
+        Assert.Equal(0, frame[3]);
+    }
+
+    [Fact]
+    public void TryDecode_PartialHeader_ReturnsFalseUntilRestArrives()
+    {
+        var frame = MessageCodec.Encode(new EntityDespawned(9));
+
+        var partial = new ReadOnlySequence<byte>(frame, 0, 2);
+        Assert.False(MessageCodec.TryDecode(ref partial, out var none));
+        Assert.Null(none);
+        Assert.Equal(2, partial.Length);
+
+        var full = new ReadOnlySequence<byte>(frame);
+        Assert.True(MessageCodec.TryDecode(ref full, out var message));
+        Assert.Equal(new EntityDespawned(9), message);
+    }
+
+    [Fact]
+    public void TryDecode_PartialPayload_ReturnsFalseUntilRestArrives()
+    {
+        var frame = MessageCodec.Encode(new EntitySpawned(1, "Aldric", 4, 5));
+
+        var partial = new ReadOnlySequence<byte>(frame, 0, frame.Length - 1);
+        Assert.False(MessageCodec.TryDecode(ref partial, out var none));
+        Assert.Null(none);
+        Assert.Equal(frame.Length - 1, partial.Length);
+
+        var full = new ReadOnlySequence<byte>(frame);
+        Assert.True(MessageCodec.TryDecode(ref full, out var message));
+        Assert.Equal(new EntitySpawned(1, "Aldric", 4, 5), message);
+    }
+
+    [Fact]
+    public void TryDecode_FrameSplitAcrossSegments_Decodes()
+    {
+        var frame = MessageCodec.Encode(new EntityMoved(2, 3, 4, 200));
+        var buffer = CreateSegmented(frame.AsMemory(0, 3), frame.AsMemory(3));
+
+        Assert.True(MessageCodec.TryDecode(ref buffer, out var message));
+        Assert.Equal(new EntityMoved(2, 3, 4, 200), message);
+        Assert.Equal(0, buffer.Length);
+    }
+
+    [Fact]
+    public void TryDecode_TwoFrames_ReturnsOneMessageAtATime()
+    {
+        var first = MessageCodec.Encode(new MoveIntent(Direction.East));
+        var second = MessageCodec.Encode(new ServerWelcome(5, 1));
+        var bytes = first.Concat(second).ToArray();
+        var buffer = new ReadOnlySequence<byte>(bytes);
+
+        Assert.True(MessageCodec.TryDecode(ref buffer, out var message1));
+        Assert.Equal(new MoveIntent(Direction.East), message1);
+        Assert.Equal(second.Length, buffer.Length);
+
+        Assert.True(MessageCodec.TryDecode(ref buffer, out var message2));
+        Assert.Equal(new ServerWelcome(5, 1), message2);
+        Assert.Equal(0, buffer.Length);
+
+        Assert.False(MessageCodec.TryDecode(ref buffer, out _));
+    }
+
+    [Fact]
+    public void TryDecode_FrameAboveLimit_Throws()
+    {
+        var bytes = new byte[MessageCodec.HeaderLength];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, Protocol.MaxFrameLength + 1);
+        var buffer = new ReadOnlySequence<byte>(bytes);
+
+        var ex = Assert.Throws<InvalidDataException>(() => MessageCodec.TryDecode(ref buffer, out _));
+        Assert.Contains("limite", ex.Message);
+    }
+
+    [Fact]
+    public void TryDecode_FrameAtLimit_IsNotRejectedByLength()
+    {
+        var bytes = new byte[MessageCodec.HeaderLength];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, Protocol.MaxFrameLength);
+        var buffer = new ReadOnlySequence<byte>(bytes);
+
+        // Tamanho no limite é aceito; sem o conteúdo, o quadro só está incompleto.
+        Assert.False(MessageCodec.TryDecode(ref buffer, out _));
+        Assert.Equal(MessageCodec.HeaderLength, buffer.Length);
+    }
+
+    [Fact]
+    public void TryDecode_InvalidPayload_ThrowsInvalidData()
+    {
+        // Tag de união que não existe no protocolo.
+        byte[] bytes = [1, 0, 0, 0, 250];
+        var buffer = new ReadOnlySequence<byte>(bytes);
+
+        Assert.Throws<InvalidDataException>(() => MessageCodec.TryDecode(ref buffer, out _));
+    }
+
+    [Fact]
+    public void Encode_MessageAboveLimit_Throws()
+    {
+        var hugeName = new string('a', Protocol.MaxFrameLength + 1);
+
+        var ex = Assert.Throws<InvalidDataException>(
+            () => MessageCodec.Encode(new EntitySpawned(1, hugeName, 0, 0)));
+        Assert.Contains("limite", ex.Message);
+    }
+
+    [Fact]
+    public void Encode_Null_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => MessageCodec.Encode(null!));
+    }
+
+    private static ReadOnlySequence<byte> CreateSegmented(ReadOnlyMemory<byte> first, ReadOnlyMemory<byte> second)
+    {
+        var start = new Segment(first);
+        var end = start.Append(second);
+        return new ReadOnlySequence<byte>(start, 0, end, end.Memory.Length);
+    }
+
+    private sealed class Segment : ReadOnlySequenceSegment<byte>
+    {
+        public Segment(ReadOnlyMemory<byte> memory)
+        {
+            Memory = memory;
+        }
+
+        public Segment Append(ReadOnlyMemory<byte> memory)
+        {
+            var next = new Segment(memory) { RunningIndex = RunningIndex + Memory.Length };
+            Next = next;
+            return next;
+        }
+    }
+}

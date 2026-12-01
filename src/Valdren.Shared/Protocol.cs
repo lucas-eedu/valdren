@@ -10,4 +10,10 @@ public static class Protocol
     /// clientes com versão diferente da do servidor.
     /// </summary>
     public const int Version = 1;
+
+    /// <summary>
+    /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),
+    /// sem contar os 4 bytes do prefixo de tamanho.
+    /// </summary>
+    public const int MaxFrameLength = 65536;
 }
