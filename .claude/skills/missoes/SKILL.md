@@ -1,6 +1,6 @@
 ---
 name: missoes
-description: Vigia da esteira de agentes do Valdren. Lista as issues em A fazer e as bloqueadas no Project "Valdren", e a issue escolhida percorre especialista, segurança, executor, revisor, CI e testador até o merge em develop, movendo o card e comentando cada etapa. Com "<número da issue>", vai direto a ela (ou retoma um card bloqueado); com "encerrar", encerra a missão ativa.
+description: Vigia da esteira de agentes do Valdren. Lista as issues em A fazer e as bloqueadas no Project "Valdren", e a issue escolhida percorre especialista, segurança, executor, revisor, CI e testador até o merge em develop, movendo o card e comentando cada etapa; com o merge feito, promove develop para main (provisório). Com "<número da issue>", vai direto a ela (ou retoma um card bloqueado); com "encerrar", encerra a missão ativa.
 argument-hint: "[encerrar | <número da issue>]"
 disable-model-invocation: true
 ---
@@ -16,7 +16,7 @@ Referências:
 - Desenho: `docs/processo/2026-11-30-esteira-de-agentes.md`. Regras do repositório: `AGENTS.md`.
 - `<raiz>` = raiz do repositório (`git rev-parse --show-toplevel`). Plano: `<raiz>/.claude/state/planos/issue-<n>.md`. Relatório de testes: `<raiz>/.claude/state/evidencias/issue-<n>/relatorio.md`.
 - CLI de estado: `node <raiz>/.claude/hooks/missao-state.mjs ativar <issue> | desativar | status | renovar | registrar-pr <numero> | aprovar-sha <sha40>`. `status` imprime `{"missao": <objeto|null>, "limitePesados": 1|2}`. Erro: linha `ERRO <mensagem>` no stderr e saída 1. A missão expira 2 h depois do último `renovar`. **Uma chamada Bash por subcomando**, sem `&&` nem `;`. No Bash, só comandos simples, sem aspas nem `$ | ; & ( ) { } < >` (o guarda barra), salvo o padrão de uma busca; para procurar texto em arquivo, use a ferramenta Grep, se existir; senão `grep` no Bash com o padrão entre aspas simples e caminhos explícitos dentro da raiz (o guarda trata o padrão como dado), e busca recursiva só em subpasta, nunca na raiz; para ler, a ferramenta Read.
-- Schemas do GitHub e da pergunta: ToolSearch `select:mcp__github__projects_list,mcp__github__projects_write,mcp__github__issue_read,mcp__github__issue_write,mcp__github__add_issue_comment,mcp__github__pull_request_read,mcp__github__list_pull_requests,AskUserQuestion`. Na dúvida sobre um parâmetro, confira o schema; não adivinhe.
+- Schemas do GitHub e da pergunta: ToolSearch `select:mcp__github__projects_list,mcp__github__projects_write,mcp__github__issue_read,mcp__github__issue_write,mcp__github__add_issue_comment,mcp__github__pull_request_read,mcp__github__list_pull_requests,mcp__github__create_pull_request,mcp__github__merge_pull_request,AskUserQuestion`. Na dúvida sobre um parâmetro, confira o schema; não adivinhe.
 
 ## 1. Despacho do argumento
 
@@ -150,7 +150,12 @@ Limite: **até 2 correções** na missão inteira, somando segurança, revisor, 
 1. Havendo worktree e missão ativa: executor, fase `encerrar` (seção 3; com `null`, pule e relate a worktree no resumo). Entradas: worktree, branch e se o PR foi mesclado. Worktree com mudanças não salvas → ela fica; relate no resumo.
 2. Tire a label `agente` (`issue_write`, mantendo as demais; `bloqueado` fica se a missão bloqueou).
 3. `missao-state.mjs desativar` numa chamada própria e `status` noutra para confirmar `null`.
-4. Resumo final ao Lucas, no terminal: issue, resultado (concluída, bloqueada ou interrompida), PR e SHA do merge, tamanho, voltas usadas, CI (verde ou sem checks), worktree que ficou (se ficou) e, em bloqueio, o motivo e como retomar.
+4. **Promoção para `main` (provisória).** Decisão do Lucas em 2026-12-01, válida até o teste da primeira versão jogável (depois volta a ser só dele). Só quando o PR da missão foi mesclado em `develop` nesta ativação, e só depois do passo 3 (missão desativada):
+   1. `mcp__github__list_pull_requests` com `base: main`, `head: lucas-eedu:develop`, `state: open`. Havendo um, use-o; senão, `mcp__github__create_pull_request` com `head: develop`, `base: main`, título `Promove develop para main` e corpo `Inclui <link do PR da missão> (#<issue>).` mais o rodapé de atribuição.
+   2. Leia o head SHA (`pull_request_read`, `get`) e espere o CI desse SHA como na seção 11, passos 1 a 3 (sem `renovar`: não há missão). Vermelho ou sem conclusão em 45 min → não mescle; relate no resumo.
+   3. Verde → `mcp__github__merge_pull_request` com `merge_method: merge` (nunca squash: `main` e `develop` precisam ter a mesma história) e `expectedHeadSha` igual ao head lido.
+   4. Qualquer falha aqui não bloqueia a issue (ela já está concluída): relate no resumo.
+5. Resumo final ao Lucas, no terminal: issue, resultado (concluída, bloqueada ou interrompida), PR e SHA do merge, tamanho, voltas usadas, CI (verde ou sem checks), promoção para `main` (PR e resultado), worktree que ficou (se ficou) e, em bloqueio, o motivo e como retomar.
 
 ## 16. Retomada (`/missoes <n>` de card bloqueado)
 

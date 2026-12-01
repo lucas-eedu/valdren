@@ -29,7 +29,7 @@ Cada um pode entrar depois, como issue própria.
 ## Anti-objetivos
 
 - Uma esteira tão grande quanto a do ClickFin antes de existir uma linha de jogo.
-- Qualquer agente mesclar em `main`, mexer em segredos ou decidir design sozinho.
+- Qualquer agente mesclar em `main`, mexer em segredos ou decidir design sozinho. (Exceção provisória: o vigia promove `develop` → `main`; ver abaixo.)
 - Regras do guarda copiadas do ClickFin sem risco correspondente no Valdren.
 
 ## Decisões já tomadas (pelo dono, em 2026-11-30)
@@ -37,7 +37,7 @@ Cada um pode entrar depois, como issue própria.
 | Tema | Decisão |
 | --- | --- |
 | Caminho | Versão enxuta, reaproveitando os padrões do ClickFin (caminho 2 de 3) |
-| Branches | `main` (estável) e `develop` (integração); tarefas em branches próprios saindo de `develop`; a esteira mescla em `develop`; só o Lucas promove `develop` → `main` |
+| Branches | `main` (estável) e `develop` (integração); tarefas em branches próprios saindo de `develop`; a esteira mescla em `develop`. **Decidido em 2026-12-01 (provisório):** até o teste da primeira versão jogável, o vigia promove `develop` → `main` ao fim de cada missão concluída, por PR com CI verde e merge commit (sem squash), com a missão já desativada; depois disso volta a ser só o Lucas |
 | Onde testa | Local: testes automatizados agora; servidor local com bots e prints do cliente quando existirem |
 | CI | GitHub Actions com build e testes em todo PR; review por IA no CI fica para depois |
 | Configuração | `.claude/` versionado neste repositório, sem segredos |
@@ -182,7 +182,7 @@ Workflow `.github/workflows/ci.yml` com build e testes em PRs para `develop` e `
 
 - Criar `develop` a partir de `main` e torná-la a branch padrão (PRs abrem contra ela).
 - Labels `agente` e `bloqueado` no repositório.
-- Proteção de branch: **não agora** (exige GitHub Pro em repositório privado, US$ 4/mês). Se o Lucas assinar, entra proteção em `main` e `develop` (sem push direto, CI obrigatório); aprovação de review obrigatória não, porque o PR sai pela conta dele.
+- Proteção de branch: **não agora**; decidido em 2026-12-01 ficar no GitHub Free (a proteção em repositório privado exige GitHub Pro, US$ 4/mês). Se o Lucas assinar, entra proteção em `main` e `develop` (sem push direto, CI obrigatório); aprovação de review obrigatória não, porque o PR sai pela conta dele.
 - Automações do Project pela interface: item adicionado → Ideias; PR mesclado → Concluído; issue fechada → Concluído.
 - Modelos de issue em `.github/ISSUE_TEMPLATE/` (feature, bug, spike), com campos de objetivo, critérios de aceite e labels já aplicadas.
 

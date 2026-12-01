@@ -1,6 +1,6 @@
 # Valdren — próximos passos e questões em aberto
 
-Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa sobre o projeto.
+Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa sobre o projeto.
 
 ## Onde estamos
 
@@ -29,6 +29,8 @@ Atualizado em 2026-11-30. Este é o ponto de partida de qualquer nova conversa s
 | Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
 | Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch) |
 | Nome | Valdren |
+| Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
+| GitHub | Plano Free, sem proteção de branch por enquanto (decidido em 2026-12-01); o guarda da esteira é a única barreira e tem limites documentados. Rever antes do lançamento: a proteção em repositório privado exige GitHub Pro (US$ 4/mês) |
 
 ## Portões antes de escrever código
 
@@ -44,7 +46,7 @@ GitHub Projects "Valdren" na conta `lucas-eedu`, ligado ao repositório. Colunas
 
 ### 3. Configurar a esteira de agentes autônomos — **fechado em 2026-12-01**
 
-Esteira `/missoes` versionada em `.claude/`: vigia (skill), especialista, segurança, executor, revisor e testador (agentes), estado da missão e guarda (hook com 117 testes). Branches `main` (estável) e `develop` (integração); a esteira mescla em `develop` e só o Lucas promove para `main`. Testes locais; CI só com build e testes. Aceita só issues de código (`tipo:feature`, `tipo:bug`, `tipo:tarefa`); a esteira não altera `.claude/` nem `.github/workflows/`. Ensaio de ponta a ponta: issue #1 (README) mesclada pelo PR #2. Detalhes: `docs/processo/2026-11-30-esteira-de-agentes.md`.
+Esteira `/missoes` versionada em `.claude/`: vigia (skill), especialista, segurança, executor, revisor e testador (agentes), estado da missão e guarda (hook com 197 testes). Branches `main` (estável) e `develop` (integração); a esteira mescla em `develop` e, provisoriamente (até o teste da primeira versão jogável), também promove `develop` para `main` ao fim de cada missão. Testes locais; CI só com build e testes. Aceita só issues de código (`tipo:feature`, `tipo:bug`, `tipo:tarefa`); a esteira não altera `.claude/` nem `.github/workflows/`. Ensaio de ponta a ponta: issue #1 (README) mesclada pelo PR #2. Detalhes: `docs/processo/2026-11-30-esteira-de-agentes.md`.
 
 ## Questões em aberto (design)
 
@@ -60,8 +62,6 @@ Por ordem de impacto:
 8. **Nomes finais das classes:** "DK" e "SK" são nomes de trabalho.
 9. **Assinatura de código:** conta Apple Developer (macOS) e certificado de assinatura no Windows, necessários antes do lançamento público.
 10. **Registros:** domínios (`playvaldren.com`, `valdren.gg`) e busca de marca no INPI e no USPTO antes de lançar.
-11. **Convenção de código (proposta, aplicada na base):** identificadores em inglês; comentários, textos, commits e PRs em português — a mesma regra do ClickFin. Confirmar ou trocar.
-12. **Proteção de branch (recomendação):** o guarda da esteira analisa texto e tem limites documentados; a barreira real contra merge ou push em `main`/`develop` por fora (por exemplo, pela API do GitHub com o token da máquina) é a proteção de branch, que em repositório privado exige GitHub Pro (US$ 4/mês).
 
 ## Ordem sugerida
 

@@ -4,7 +4,7 @@ Valdren é um MMORPG 2D em pixel art, original, com visão de cima. Referências
 
 ## Estado atual
 
-Fase de concepção, com os três portões de `docs/proximos-passos.md` fechados (stack, kanban e esteira). Código entra pela esteira `/missoes` (ver `docs/processo/2026-11-30-esteira-de-agentes.md`): issue em **A fazer** no board, PR mesclado em `develop`. Mudanças em `.claude/` e `.github/workflows/` são feitas pelo dono fora de missão.
+Fase de concepção, com os três portões de `docs/proximos-passos.md` fechados (stack, kanban e esteira). Código entra pela esteira `/missoes` (ver `docs/processo/2026-11-30-esteira-de-agentes.md`): issue em **A fazer** no board, PR mesclado em `develop` e, provisoriamente, promovido para `main` pelo vigia. Mudanças em `.claude/` e `.github/workflows/` são feitas pelo dono fora de missão.
 
 ## Leitura obrigatória antes de qualquer tarefa
 
