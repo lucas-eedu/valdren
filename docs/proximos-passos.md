@@ -29,6 +29,7 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
 | Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch) |
 | Nome | Valdren |
+| Monetização | Compra única do jogo, com loja de cosméticos; nada que dê vantagem em combate ou progressão (sem *pay-to-win*). Decidido em 2026-12-01 |
 | Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
 | GitHub | Plano Free, sem proteção de branch por enquanto (decidido em 2026-12-01); o guarda da esteira é a única barreira e tem limites documentados. Rever antes do lançamento: a proteção em repositório privado exige GitHub Pro (US$ 4/mês) |
 
@@ -52,7 +53,7 @@ Esteira `/missoes` versionada em `.claude/`: vigia (skill), especialista, segura
 
 Por ordem de impacto:
 
-1. **Modelo de monetização:** compra única, free-to-play com loja de cosméticos, assinatura ou premium opcional. Afeta economia, itens e infraestrutura.
+1. ~~**Modelo de monetização.**~~ Decidido em 2026-12-01: compra única com loja de cosméticos (ver tabela acima).
 2. **Distribuição:** só launcher próprio pelo site, ou também Steam (que passa a cuidar das atualizações de quem compra lá). Custos da Steam em `docs/pesquisa/2026-11-30-custos-steam.md`.
 3. **Mundo e história:** nome do continente, das três regiões e das cidades; fio da história das missões.
 4. **Números de balanceamento:** curva de experiência, atributos por classe e nível, dano das skills, quantidade de missões por região.
@@ -68,6 +69,6 @@ Por ordem de impacto:
 1. ~~Escolher a stack (portão 1).~~ Feito: caminho A.
 2. ~~Definir o kanban (portão 2).~~ Feito: GitHub Projects.
 3. ~~Configurar a esteira de agentes (portão 3).~~ Feito: `/missoes`.
-4. Responder às questões 1 a 3 acima.
+4. Responder às questões 2 e 3 acima (a 1 já foi decidida).
 5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board.
 6. A esteira começa a executar as tarefas.
