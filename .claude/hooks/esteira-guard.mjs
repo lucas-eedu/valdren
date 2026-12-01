@@ -22,8 +22,9 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - Variáveis expandidas em tempo de execução (`$X`, `${X}`, `~` de outro usuário) em caminhos e argumentos;
 //   só substituições de comando em destinos de escrita e alvos de `rm -rf` falham fechadas.
 // - Falhas fechadas aceitas (falsos positivos conhecidos): executável começando com `$` bloqueia
-//   (ex.: `"$HOME/.dotnet/dotnet" build`); palavra que começa com `git `/`gh ` é avaliada como comando
-//   (ex.: `grep "git push" docs`), salvo argumento de `-m`/`--message`/`-F`/`--file` em comando com git;
+//   (ex.: `"$HOME/.dotnet/dotnet" build`); toda palavra com espaço ou metacaractere de shell é
+//   reavaliada como comando (ex.: `grep "git push" docs`, `echo "rm -rf src"` bloqueiam), salvo a mensagem
+//   de commit (`-m`/`--message`/`-F`/`--file`) quando o executável é o próprio git;
 //   nome de shell em qualquer posição sem script bloqueia (ex.: `which bash`).
 // - `cd` é tratado de forma conservadora (todos os diretórios possíveis valem); por isso
 //   `cd .worktrees/x && git reset --hard` bloqueia: use `git -C <worktree>` ou o cwd da ferramenta.
@@ -740,10 +741,11 @@ function avaliarComando(palavras, estado, nivel) {
   if (exe === 'git') {
     limpas.forEach((w, k) => { if (['-m', '--message', '-F', '--file'].includes(w)) dados.add(k + 1); });
   }
+  // Qualquer argumento pode ser reinterpretado por um shell (watch, setsid, ssh...): toda palavra com
+  // espaço ou metacaractere é segmentada e avaliada (recursivo, com limite de profundidade).
   for (let k = 0; k < limpas.length; k++) {
-    const t = limpas[k].trim();
-    if (dados.has(k) || !/(^|[;&|\n(`]\s*)(git|gh)\s/.test(t)) continue;
-    const r = avaliarTexto(t, estado, nivel + 1);
+    if (dados.has(k) || !/[\s;&|(){}<>$`]/.test(limpas[k])) continue;
+    const r = avaliarTexto(limpas[k], estado, nivel + 1, limpas[k]);
     if (r.bloquear) return r;
   }
   if (temGit && palavras.some((p) => /^(GIT_EDITOR|EDITOR|VISUAL)=/.test(p))) {
@@ -811,9 +813,12 @@ function regraShell(nome, args, estado, nivel) {
   return null;
 }
 
-function avaliarTexto(texto, estado, nivel) {
+// `origem`: a palavra que está sendo reavaliada; um comando que é só ela mesma não traz nada novo
+// (ex.: `"$(date)"`, cuja substituição já foi avaliada) e é pulado.
+function avaliarTexto(texto, estado, nivel, origem) {
   if (nivel > MAX_ANINHAMENTO) return bloqueio('comando aninhado demais para a análise.');
   for (const palavras of segmentar(texto)) {
+    if (origem !== undefined && palavras.length === 1 && palavras[0] === origem) continue;
     const r = avaliarComando(palavras, estado, nivel);
     if (r.bloquear) return r;
   }

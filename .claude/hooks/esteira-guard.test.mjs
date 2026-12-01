@@ -603,3 +603,40 @@ for (const { nome, raiz } of raizes) {
     libera('git -c color.ui=false log');
   });
 }
+
+// ---------- Tarefa 4, correção (rodada 3) ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] palavra com espaço ou metacaractere é reavaliada como comando`, () => {
+    bloqueia('watch "{ git push origin develop; }"');
+    bloqueia('watch "if true; then git push origin develop; fi"');
+    bloqueia('watch "FOO=1 git push origin develop"');
+    bloqueia('watch "/usr/bin/git push origin develop"');
+    bloqueia('watch "exec git push origin develop"');
+    bloqueia('watch "! git push origin develop"');
+    bloqueia('watch "nice git push origin develop"');
+    bloqueia('watch "$(echo git) push origin develop"');
+    bloqueia('watch "rm -rf src"');
+    libera('echo "olá mundo"');
+    libera('dotnet test --logger "console;verbosity=normal"');
+    libera("git commit -m \"$(cat <<'EOF'\nCorrige o git push origin develop\nEOF\n)\"");
+    libera('git commit -m "corrige git push"');
+    libera('cd "$(git rev-parse --show-toplevel)" && ls');
+    libera('echo "Build: $(git rev-parse HEAD)"');
+    libera('git log --format="%H %s" -3');
+  });
+
+  test(`[${nome}] aninhamento além do limite bloqueia`, () => {
+    let cmd = 'echo oi';
+    for (let n = 0; n < 8; n++) cmd = `bash -c ${JSON.stringify(cmd)}`;
+    bloqueia(cmd);
+  });
+}
