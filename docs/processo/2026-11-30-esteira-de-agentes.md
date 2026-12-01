@@ -44,6 +44,7 @@ Cada um pode entrar depois, como issue própria.
 | Board | GitHub Projects "Valdren" (ver `docs/processo/2026-11-30-kanban.md`) |
 | A esteira mexe em si mesma? | **Não.** Durante a missão, o guarda bloqueia escrita em `.claude/` e `.github/workflows/`. Mudanças na esteira e no CI o Lucas faz numa sessão normal, fora de missão |
 | Issues aceitas | Só código: `tipo:feature`, `tipo:bug`, `tipo:tarefa`. O vigia recusa `tipo:spike`, `área:design` e `área:arte` (design é decisão do dono; arte exige licença registrada) |
+| Dependências de terceiros | **Decidido em 2026-12-01:** toda dependência nova (NuGet, complemento do Godot) é registrada em `docs/tecnico/dependencias.md`, com versão e licença conferidas, **antes** de a issue ir para A fazer, pelo Lucas ou por uma sessão normal. A esteira não confere licença, porque não lê fora do repositório nem acessa a rede. O especialista para a missão antes de implementar quando falta o registro, e a segurança reprova dependência sem registro. Origem: a #19 parou porque o plano pediu ao executor que conferisse a licença do MemoryPack |
 | GitHub | Plano Free por ora: sem proteção de branch no GitHub; o guarda é a única barreira contra push e merge indevidos |
 | Máquinas | Mac (M1, 8 GB) e Windows (Ryzen 7 5700X3D, 24 GB). Começa no Mac; muda para o Windows se ficar lento. Esteira e guarda funcionam nos dois |
 
