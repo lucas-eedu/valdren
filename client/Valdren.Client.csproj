@@ -1,0 +1,14 @@
+<Project Sdk="Godot.NET.Sdk/4.7.2">
+
+  <!-- Cliente do jogo em Godot 4 com C#. Usa a mesma biblioteca do servidor. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Valdren.Client</RootNamespace>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\src\Valdren.Shared\Valdren.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

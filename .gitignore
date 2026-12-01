@@ -34,3 +34,8 @@ coverage/
 # .NET
 bin/
 obj/
+
+# Godot
+.godot/
+client/export/
+*.translation
