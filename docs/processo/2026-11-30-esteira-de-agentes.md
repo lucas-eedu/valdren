@@ -186,6 +186,26 @@ Workflow `.github/workflows/ci.yml` com build e testes em PRs para `develop` e `
 - Automações do Project pela interface: item adicionado → Ideias; PR mesclado → Concluído; issue fechada → Concluído.
 - Modelos de issue em `.github/ISSUE_TEMPLATE/` (feature, bug, spike), com campos de objetivo, critérios de aceite e labels já aplicadas.
 
+## Configuração em cada máquina
+
+A esteira faz toda operação no GitHub pelo servidor MCP oficial (`mcp__github__*`). Ele fica no perfil do usuário (`~/.claude.json`), não no repositório, porque leva um token; por isso precisa ser instalado em cada máquina onde o `/missoes` roda.
+
+1. Login do `gh` com o escopo do Project: `gh auth refresh -h github.com -s project`. Escopos esperados em `gh auth status`: `repo`, `project`, `read:org`, `workflow`, `gist`.
+2. Instalar o MCP no escopo de usuário, reaproveitando o token do `gh` (no Git Bash; o token não é impresso):
+
+   ```
+   claude mcp add --transport http -s user github https://api.githubcopilot.com/mcp/ \
+     --header "Authorization: Bearer $(gh auth token)" \
+     --header "X-MCP-Toolsets: default,projects"
+   ```
+
+   O conjunto `projects` é obrigatório: o servidor não o liga por padrão, e sem ele o vigia não tem `projects_list` nem `projects_write` para ler e mover os cards.
+3. Conferir: `claude mcp list` deve mostrar `github ... ✔ Connected`; numa sessão nova, as ferramentas `mcp__github__projects_list` e `mcp__github__issue_read` devem aparecer.
+
+O token do `gh` vale para todos os repositórios da conta; dentro de missão, o guarda bloqueia escrita fora de `lucas-eedu/valdren`. Se o login do `gh` for trocado ou revogado, refaça o passo 2. Configurado no Windows em 2026-12-01.
+
+Opcional no Windows: ligar o Modo de Desenvolvedor, para os testes de link simbólico dos hooks rodarem em vez de serem pulados.
+
 ## Fica para quem construir
 
 - Texto exato da skill e dos agentes, seguindo o formato do ClickFin.
