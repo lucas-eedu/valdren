@@ -32,6 +32,7 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Mundo e história | Premissa "A Coroa Partida": o reino de Valdren caiu na Noite das Cinzas e o jogador é um Desbravador que reconquista o norte; o continente se chama Valdren; tom sério. Regiões e cidades: Campos de Tharn (Vila de Tharn), Bosque de Ysmer (Posto Ardun), Ruínas de Caldris (Forte Kessra). Decidido em 2026-12-01: `docs/design/2026-12-01-mundo-e-historia.md` |
 | Mapa | Zonas interligadas (mecânica inspirada no Albion Online): cada região é um conjunto de zonas de 160×160 tiles de 32 px, até 60 jogadores por zona, com saídas nas bordas e mais de um caminho entre zonas. Decidido em 2026-12-01 |
 | Região 1–10 (Campos de Tharn) | 6 zonas, NPCs, história em três atos, 12 missões principais, 12 secundárias e 5 repetíveis, 8 monstros e 2 chefes. Decidido em 2026-12-01: `docs/design/2026-12-01-regiao-campos-de-tharn.md` |
+| Plano técnico do primeiro entregável | Movimento por tile em 8 direções; TCP com `System.IO.Pipelines`; MemoryPack; EF Core com Npgsql; mapas no Tiled (`.tmj`); dados do jogo em JSON tipado em `data/` (data-driven); arte provisória com licença registrada; launcher depois do primeiro entregável. Marcos 0 a 9. Decidido em 2026-12-01: `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md` |
 | Monetização | Compra única do jogo, com loja de cosméticos; nada que dê vantagem em combate ou progressão (sem *pay-to-win*). Decidido em 2026-12-01 |
 | Distribuição | Launcher próprio nos testes fechados; Steam no lançamento. Decidido em 2026-12-01 |
 | Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
@@ -61,8 +62,8 @@ Por ordem de impacto:
 2. ~~**Distribuição.**~~ Decidido em 2026-12-01: launcher próprio nos testes fechados, Steam no lançamento (ver tabela acima).
 3. ~~**Mundo e história.**~~ Decidido em 2026-12-01 (ver tabela acima).
 4. **Números de balanceamento:** curva de experiência, atributos por classe e nível, dano das skills, quantidade de missões por região.
-5. **Arte:** pacotes com licença comercial no protótipo, ou artista desde o início; tamanho do tile (32×32 proposto).
-6. **Contas:** login próprio (e-mail e senha) ou via Steam/Google/Discord.
+5. **Arte:** pacotes com licença comercial ou artista para a arte final. Decidido em 2026-12-01: tile de 32×32 e arte provisória com licença registrada até o marco 8 do plano técnico, então a escolha da arte final não trava o código.
+6. **Contas:** decidido em 2026-12-01 para a base: login próprio com usuário e senha. Em aberto: e-mail, e o login pela Steam no lançamento.
 7. **Meta de escala inicial:** quantos jogadores simultâneos por mundo (proposta: 50–100 na base).
 8. **Nomes finais das classes:** "DK" e "SK" são nomes de trabalho.
 9. **Assinatura de código:** conta Apple Developer (macOS) e certificado de assinatura no Windows, necessários antes do lançamento público.
@@ -74,5 +75,5 @@ Por ordem de impacto:
 2. ~~Definir o kanban (portão 2).~~ Feito: GitHub Projects.
 3. ~~Configurar a esteira de agentes (portão 3).~~ Feito: `/missoes`.
 4. ~~Responder à questão 3 acima (mundo e história).~~ Feito em 2026-12-01: a Coroa Partida.
-5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board. Conteúdo da região decidido em 2026-12-01; falta o plano técnico e as issues.
+5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board. Conteúdo da região e plano técnico decididos em 2026-12-01; issues dos marcos 0 e 1 criadas no board.
 6. A esteira começa a executar as tarefas.
