@@ -863,3 +863,92 @@ test('final 2: script bloqueia subagente da esteira sem estado ou com estado exp
   assert.equal(rodar(null, { ...base, agent_type: 'general-purpose' }).status, 0);
   assert.equal(rodar(null, base).status, 0);
 });
+
+// ---------- Busca no Bash (grep, egrep, fgrep, rg, ugrep, git grep): o padrão é dado ----------
+
+for (const { nome, raiz, sep } of raizes) {
+  const c = (rel) => caminho(raiz, sep, rel);
+  const bash = (comando, extra = {}) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz, ...extra },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando, extra) => assert.equal(bash(comando, extra), true, comando);
+  const libera = (comando, extra) => assert.equal(bash(comando, extra), false, comando);
+
+  test(`[${nome}] busca: padrão de segredo ou de comando é dado`, () => {
+    libera("grep -nE '\\.env|id_rsa|PRIVATE KEY' .worktrees/feature-12-x/README.md");
+    libera("grep -n '\\.pem' .worktrees/feature-12-x/README.md");
+    libera("egrep -n 'secrets|api[_-]?key' docs/a.md");
+    libera("fgrep -n 'id_rsa' docs/a.md");
+    libera("rg -n 'git push' docs");
+    libera('grep -n "git push origin develop" docs/a.md');
+    libera("grep -e 'bash -c' -e 'gh pr list' .worktrees/feature-12-x/README.md");
+    libera("grep --regexp='rm -rf /' docs/a.md");
+    libera("grep -ne'\\.env' docs/a.md");
+    libera("grep -n -- '-rf .env' docs/a.md");
+    libera("git -C .worktrees/feature-12-x grep -nE 'secret.*=|\\.env' -- src");
+    libera("git grep -n 'git push' origin/develop -- docs");
+    libera('grep -c "^Tamanho: [PMG]$" .claude/state/planos/issue-12.md');
+  });
+
+  test(`[${nome}] busca recursiva: subpasta libera; raiz e acima bloqueiam`, () => {
+    libera('grep -rn token .worktrees/feature-12-x/src');
+    libera("grep -rnE 'TOKEN|\\.env' .worktrees/feature-12-x/");
+    libera('grep -Rn x docs tests src');
+    libera('grep -rn x .claude/state');
+    libera('rg -n x src');
+    libera('grep -rn TOKEN .', { cwd: c('.worktrees/feature-12-x') });
+    libera('rg TOKEN', { cwd: c('.worktrees/feature-12-x') });
+    libera('grep -n x .');
+    bloqueia('grep -rn TOKEN .');
+    bloqueia('grep -rn TOKEN');
+    bloqueia('grep -r -n TOKEN ./');
+    bloqueia('grep --recursive TOKEN .');
+    bloqueia('grep -d recurse TOKEN .');
+    bloqueia('grep -R TOKEN ..');
+    bloqueia('grep -rn TOKEN docs/..');
+    bloqueia(`grep -rn TOKEN ${raiz.replace(/\\/g, '/')}`);
+    bloqueia('rg TOKEN');
+    bloqueia('rg TOKEN .');
+    bloqueia('ugrep TOKEN .');
+    bloqueia('git grep --untracked TOKEN');
+    bloqueia('git grep --no-index TOKEN .');
+  });
+
+  test(`[${nome}] busca: caminhos de segredo, fora da raiz e calculados bloqueiam`, () => {
+    bloqueia('grep -n x .env');
+    bloqueia("grep -n '\\.env' .env.local");
+    bloqueia('grep -rn x .worktrees/feature-12-x/.env');
+    bloqueia('grep -f .env x.txt');
+    bloqueia('grep --file=.env x.txt');
+    bloqueia('grep -rn x /Users/other');
+    bloqueia('grep -n x /etc/hosts');
+    bloqueia('grep -n x ~/notas.txt');
+    bloqueia('grep -rn x $HOME/src');
+    bloqueia('grep -n x credenciais/a.txt');
+    bloqueia('rg -n x secrets');
+    bloqueia('git -C /Users/other grep x');
+  });
+
+  test(`[${nome}] busca: opções que executam programas bloqueiam`, () => {
+    bloqueia('rg --pre cat x docs');
+    bloqueia('rg --pre=cat x docs');
+    bloqueia('ugrep --filter=*:cat x docs');
+    bloqueia('git grep -O x');
+    bloqueia('git grep --open-files-in-pager=vim x');
+    bloqueia('RIPGREP_CONFIG_PATH=docs/rc rg x docs');
+  });
+
+  test(`[${nome}] busca: o padrão não esconde comandos de verdade`, () => {
+    bloqueia('echo "git push origin develop"');
+    bloqueia('bash -c "git push origin develop"');
+    bloqueia('bash -c "grep -rn x ."');
+    bloqueia('grep "$(gh auth token)" docs/a.md');
+    bloqueia("grep x docs/a.md | bash");
+    bloqueia("grep 'x' docs/a.md && git push origin develop");
+    bloqueia("watch grep 'git push origin develop' docs");
+    bloqueia("xargs grep '\\.env'");
+    bloqueia("grep $'\\x2eenv' docs/a.md");
+  });
+}

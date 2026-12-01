@@ -20,6 +20,15 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 // - Grep sem filtro sobre a raiz pode alcançar `.env` se a busca incluir arquivos ocultos; o `pattern`
 //   do Grep é regex de conteúdo e não é verificado (só `path` e `glob`).
 // - `?` e classes de caracteres em globs (`*.?em`, `.?nv*`, `.e[a-z]v`) ainda contornam o filtro do Grep.
+// - Busca no Bash (`grep`, `egrep`, `fgrep`, `rg`, `ugrep`, `git grep`) executada diretamente: o padrão é dado
+//   (não passa pela regra de segredo nem é reavaliado como comando); os caminhos precisam estar dentro da
+//   raiz, fora de segredo. Busca recursiva (`-r`/`-R`, `rg`, `ugrep`, `git grep --untracked/--no-index`) na
+//   raiz ou acima dela bloqueia; numa subpasta (`.worktrees/<x>/`, `docs/`, `src/`, `.claude/state/`...)
+//   libera e ainda pode alcançar um `.env` que esteja dentro dela (risco aceito, como no Grep).
+// - Na busca, opções que recebem valor são reconhecidas só pelas listas da guarda; uma opção com valor
+//   desconhecida faz o valor virar o padrão e o padrão virar caminho (falha fechada). Opções que executam
+//   programas (`rg --pre`, `git grep -O`, `ugrep --filter/--pager/--view`) bloqueiam; configuração já
+//   gravada (`RIPGREP_CONFIG_PATH` no ambiente, `core.pager` do git) não é vista.
 // Bash (análise estática do texto do comando; o shell real pode divergir):
 // - Aliases e configuração já gravados no `.gitconfig` ou no `.git/config` (ex.: `alias.p`, `remote.origin.push`)
 //   antes da missão: `git p` ou `git push origin <branch>` podem ir para outro destino.
@@ -33,8 +42,9 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 //   só substituições de comando em destinos de escrita e alvos de `rm -rf` falham fechadas.
 // - Falhas fechadas aceitas (falsos positivos conhecidos): executável começando com `$` bloqueia
 //   (ex.: `"$HOME/.dotnet/dotnet" build`); toda palavra com espaço ou metacaractere de shell é
-//   reavaliada como comando (ex.: `grep "git push" docs`, `echo "rm -rf src"` bloqueiam), salvo a mensagem
-//   de commit (`-m`/`--message`/`-F`/`--file`) quando o executável é o próprio git;
+//   reavaliada como comando (ex.: `echo "rm -rf src"`, `watch grep "git push" docs` bloqueiam), salvo a mensagem
+//   de commit (`-m`/`--message`/`-F`/`--file`) quando o executável é o próprio git e o padrão de uma busca
+//   executada diretamente (`grep "git push" docs` libera);
 //   nome de shell em qualquer posição sem script bloqueia (ex.: `which bash`).
 // - `cd` é tratado de forma conservadora (todos os diretórios possíveis valem); por isso
 //   `cd .worktrees/x && git reset --hard` bloqueia: use `git -C <worktree>` ou o cwd da ferramenta.
@@ -807,7 +817,8 @@ function regraLn(args, dirs, estado) {
   return null;
 }
 
-function regraGit(args, estado) {
+// Opções globais do git antes do subcomando: `-C` muda os diretórios; `-c` perigoso bloqueia.
+function opcoesGlobaisGit(args, estado) {
   let dirs = estado.dirs;
   let desconhecido = estado.desconhecido;
   let arvoreTrocada = false;
@@ -820,10 +831,10 @@ function regraGit(args, estado) {
       else dirs = dirs.map((base) => normalizarCaminho(d, base));
       i += 2;
     } else if (o === '-c' || o === '--config-env') {
-      if (chaveGitPerigosa(args[i + 1])) return bloqueio(MOTIVO_GIT_CONFIG);
+      if (chaveGitPerigosa(args[i + 1])) return { bloqueio: bloqueio(MOTIVO_GIT_CONFIG) };
       i += 2;
     } else if (o.startsWith('--config-env=')) {
-      if (chaveGitPerigosa(o.slice('--config-env='.length))) return bloqueio(MOTIVO_GIT_CONFIG);
+      if (chaveGitPerigosa(o.slice('--config-env='.length))) return { bloqueio: bloqueio(MOTIVO_GIT_CONFIG) };
       i += 1;
     } else if (o === '--git-dir' || o === '--work-tree' || o === '--namespace' || o === '--super-prefix') {
       if (o !== '--namespace' && o !== '--super-prefix') arvoreTrocada = true;
@@ -833,6 +844,13 @@ function regraGit(args, estado) {
       i += 1;
     }
   }
+  return { i, dirs, desconhecido, arvoreTrocada, bloqueio: null };
+}
+
+function regraGit(args, estado) {
+  const globais = opcoesGlobaisGit(args, estado);
+  if (globais.bloqueio) return globais.bloqueio;
+  const { i, dirs, desconhecido, arvoreTrocada } = globais;
   const sub = args[i];
   const resto = args.slice(i + 1);
   const estadoGit = { ...estado, dirs, desconhecido };
@@ -892,6 +910,169 @@ function regraGit(args, estado) {
   }
 }
 
+// ---------- Bash: busca (grep, egrep, fgrep, rg, ugrep, git grep) ----------
+
+// O padrão de busca é dado: não passa pela regra de segredo nem é reavaliado como comando. O padrão é
+// o valor de `-e`/`--regexp` ou, sem eles (e sem `-f`/`--file`), o primeiro argumento que não é opção.
+// Os demais argumentos que não são opção, e o arquivo de `-f`/`--file`, são caminhos: segredo, fora da
+// raiz ou calculado em tempo de execução bloqueiam. Busca recursiva na raiz ou acima dela bloqueia.
+// Só entram nas listas as opções com valor obrigatório em todas as versões (GNU, BSD): uma opção com
+// valor que fique de fora só faz o padrão de verdade ser tratado como caminho (falha fechada); o
+// contrário faria um caminho virar dado, por isso opções de valor opcional (`-C` do BSD, `--color`)
+// ficam de fora.
+const ESPEC_GREP = {
+  curtas: 'efmABdD',
+  longas: ['--regexp', '--file', '--max-count', '--after-context', '--before-context', '--include', '--exclude',
+    '--exclude-dir'],
+  proibidas: [],
+  // `-r`/`-R` em qualquer grupo de opções curtas, `--recursive`/`--dereference-recursive` (e abreviações)
+  // e `-d recurse`/`--directories=recurse`: falha fechada (um `r` dentro do grupo conta).
+  recursivo: (args, dados) => args.some((a, j) => !dados.has(j)
+    && (/^-[^-]*[rR]/.test(a) || /^--(rec|der)/.test(a) || /(^|=|^-d)recurse$/.test(a))),
+};
+const BUSCADORES = {
+  grep: ESPEC_GREP,
+  egrep: ESPEC_GREP,
+  fgrep: ESPEC_GREP,
+  // O rg busca recursivamente por padrão; `--pre` executa um programa em cada arquivo.
+  rg: {
+    curtas: 'efgtTmABCjMrEd',
+    longas: ['--regexp', '--file', '--glob', '--iglob', '--type', '--type-not', '--type-add', '--type-clear',
+      '--max-count', '--after-context', '--before-context', '--context', '--threads', '--max-columns', '--replace',
+      '--encoding', '--max-depth', '--max-filesize', '--ignore-file', '--sort', '--sortr', '--pre-glob', '--engine'],
+    proibidas: ['--pre'],
+    semPadrao: (args) => args.includes('--files') || args.includes('--type-list'),
+    recursivo: () => true,
+  },
+  // O ugrep busca recursivamente sem caminho; filtros, pager, visualizador e configuração executam ou gravam.
+  ugrep: {
+    ...ESPEC_GREP,
+    proibidas: ['--filter', '--pager', '--view', '--save-config', '--config'],
+    proibidasCurtas: 'Q',
+    recursivo: () => true,
+  },
+};
+// git grep: sempre recursivo, mas só em arquivos rastreados; `--untracked`, `--no-index` e
+// `--no-exclude-standard` (e abreviações) alcançam arquivos ignorados, como `.env`. `-O`/`--open-files-in-pager`
+// executa um programa.
+const ESPEC_GIT_GREP = {
+  curtas: 'efABCm',
+  longas: ['--max-depth', '--threads', '--context', '--after-context', '--before-context', '--max-count'],
+  proibidas: [],
+  proibidaLonga: (nome) => nome.startsWith('--op'),
+  proibidasCurtas: 'O',
+  recursivo: (args, dados) => args.some((a, j) => !dados.has(j) && /^--(un|no-in|no-ex)/.test(a)),
+};
+
+// Separa padrão (índices em `dados`), caminhos e arquivos de padrões (`-f`).
+function classificarBusca(espec, args) {
+  const dados = new Set();
+  const arquivos = [];
+  const pos = [];
+  let explicito = espec.semPadrao?.(args) ?? false;
+  let soPosicionais = false;
+  const proibida = (o) => ({ bloqueio: bloqueio(`opção de busca que executa programas ou grava configuração (${o}).`) });
+  for (let j = 0; j < args.length; j++) {
+    const a = args[j];
+    if (soPosicionais || !ehOpcao(a)) { pos.push(j); continue; }
+    if (a === '--') { soPosicionais = true; continue; }
+    if (a.startsWith('--')) {
+      const nome = a.split('=')[0];
+      if (espec.proibidas.includes(nome) || espec.proibidaLonga?.(nome)) return proibida(nome);
+      if (!espec.longas.includes(nome)) continue;
+      const igual = a.includes('=');
+      if (nome === '--regexp') { dados.add(igual ? j : j + 1); explicito = true; }
+      if (nome === '--file') { arquivos.push(igual ? a.slice(nome.length + 1) : args[j + 1]); explicito = true; }
+      if (!igual) j += 1;
+      continue;
+    }
+    for (let k = 1; k < a.length; k++) {
+      const ch = a[k];
+      if ((espec.proibidasCurtas ?? '').includes(ch)) return proibida(`-${ch}`);
+      if (!espec.curtas.includes(ch)) continue;
+      const resto = a.slice(k + 1);
+      if (ch === 'e') { dados.add(resto ? j : j + 1); explicito = true; }
+      if (ch === 'f') { arquivos.push(resto || args[j + 1]); explicito = true; }
+      if (!resto) j += 1;
+      break;
+    }
+  }
+  if (!explicito && pos.length) dados.add(pos.shift());
+  return {
+    dados,
+    caminhos: pos.map((j) => args[j]),
+    arquivos: arquivos.filter((v) => typeof v === 'string'),
+    bloqueio: null,
+  };
+}
+
+function verificarCaminhosBusca(caminhos, recursivo, dirs, desconhecido, ctx) {
+  const raiz = normalizarCaminho(ctx.raiz, '/');
+  for (const c of caminhos) {
+    if (/^~|[$`]/.test(c) || temSubstituicao(c)) return bloqueio(`caminho de busca calculado em tempo de execução (${c}).`);
+    if (desconhecido && !ehAbsoluto(c)) {
+      return bloqueio(`diretório de trabalho desconhecido depois de cd; use caminho absoluto (${c}).`);
+    }
+    const { alternativas, truncada } = expandirChaves(c);
+    if (truncada) return bloqueio(`expansão de chaves grande demais (${c}).`);
+    for (const alt of alternativas) {
+      for (const d of dirs) {
+        const alvos = [normalizarCaminho(alt, d)];
+        if (GLOB.test(alt)) {
+          const achados = expandirGlob(alt, d);
+          if (achados === null) return bloqueio(`não foi possível expandir o glob (${alt}).`);
+          alvos.push(...achados.map((m) => normalizarCaminho(m, d)));
+        }
+        for (const n of alvos) {
+          if (ehSegredo(n)) return bloqueio(`a missão não lê nem grava arquivos de segredo (${c}).`);
+          if (!dentro(n, raiz)) return bloqueio(`a missão não busca fora da raiz do repositório (${c}).`);
+          if (recursivo && dentro(raiz, n)) {
+            return bloqueio(`busca recursiva na raiz do repositório ou acima dela alcança arquivos de segredo; `
+              + `aponte uma subpasta (.worktrees/<x>/, docs/, src/, tests/, .claude/state/) (${c}).`);
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+// Busca executada diretamente (não por prefixo desconhecido como `watch`): devolve os índices do padrão
+// em `limpas` (`dados`) e o bloqueio, se houver; null quando o comando não é de busca.
+function regraBusca(exe, limpas, indice, estado) {
+  let espec;
+  let inicio;
+  let dirs = estado.dirs;
+  let desconhecido = estado.desconhecido;
+  if (exe === 'git') {
+    const g = opcoesGlobaisGit(limpas.slice(indice + 1), estado);
+    if (g.bloqueio || limpas[indice + 1 + g.i] !== 'grep') return null;
+    espec = ESPEC_GIT_GREP;
+    inicio = indice + 2 + g.i;
+    ({ dirs, desconhecido } = g);
+  } else if (Object.hasOwn(BUSCADORES, exe)) {
+    espec = BUSCADORES[exe];
+    inicio = indice + 1;
+  } else {
+    return null;
+  }
+  const vazio = new Set();
+  if (exe === 'rg' && limpas.slice(0, indice).some((p) => /^RIPGREP_CONFIG_PATH=/.test(p))) {
+    return { dados: vazio, bloqueio: bloqueio('a missão não troca a configuração do rg (RIPGREP_CONFIG_PATH).') };
+  }
+  const args = limpas.slice(inicio);
+  const r = classificarBusca(espec, args);
+  if (r.bloqueio) return { dados: vazio, bloqueio: r.bloqueio };
+  const recursivo = espec.recursivo(args, r.dados);
+  const caminhos = [...r.caminhos, ...r.arquivos];
+  // Sem caminho: busca recursiva (e o git grep) varre o diretório de trabalho.
+  if (r.caminhos.length === 0 && (recursivo || exe === 'git')) caminhos.push('.');
+  return {
+    dados: new Set([...r.dados].map((j) => j + inicio)),
+    bloqueio: verificarCaminhosBusca(caminhos, recursivo, dirs, desconhecido, estado.ctx),
+  };
+}
+
 function regraMissaoState(exe, args, palavras, estado) {
   if (!estado.agente) return null;
   if (palavras.some((p) => /missao\.json/i.test(p))) return bloqueio(MOTIVO_VIGIA);
@@ -907,7 +1088,25 @@ function regraMissaoState(exe, args, palavras, estado) {
 }
 
 function avaliarComando(palavras, estado, nivel) {
-  for (const p of palavras) {
+  // Redirecionamentos: o alvo de escrita é verificado; os demais saem da lista de argumentos.
+  const limpas = [];
+  const origem = []; // índice de cada palavra de `limpas` em `palavras`
+  const redirecionados = [];
+  for (let k = 0; k < palavras.length; k++) {
+    const w = palavras[k];
+    if (REDIR_ESCRITA.test(w)) { if (k + 1 < palavras.length) redirecionados.push(palavras[k + 1]); k += 1; }
+    else if (REDIR_LEITURA.test(w)) k += 1;
+    else if (!REDIR_DUPLICACAO.test(w)) { limpas.push(w); origem.push(k); }
+  }
+  const { exe, args, textoInterno, indice } = separarExecutavel(limpas);
+  // Busca (grep, rg, git grep...): o padrão é dado e fica fora das regras de palavra abaixo.
+  const busca = textoInterno === undefined ? regraBusca(exe, limpas, indice, estado) : null;
+  const padroes = busca?.dados ?? new Set();
+  const padroesOrigem = new Set([...padroes].map((j) => origem[j]));
+
+  for (let k = 0; k < palavras.length; k++) {
+    if (padroesOrigem.has(k)) continue;
+    const p = palavras[k];
     const depoisDoIgual = p.includes('=') ? p.slice(p.indexOf('=') + 1) : null;
     const comoGlob = GLOB.test(p) || /\{.*\}/.test(p);
     if (ehSegredo(p) || (depoisDoIgual && ehSegredo(depoisDoIgual)) || (comoGlob && !/\s/.test(p) && globSuspeito(p))) {
@@ -916,31 +1115,23 @@ function avaliarComando(palavras, estado, nivel) {
     if (/^GIT_CONFIG(_[A-Za-z0-9_]*)?=/.test(p)) return bloqueio(MOTIVO_GIT_CONFIG);
   }
 
-  // Redirecionamentos: o alvo de escrita é verificado; os demais saem da lista de argumentos.
-  const limpas = [];
-  const redirecionados = [];
-  for (let k = 0; k < palavras.length; k++) {
-    const w = palavras[k];
-    if (REDIR_ESCRITA.test(w)) { if (k + 1 < palavras.length) redirecionados.push(palavras[k + 1]); k += 1; }
-    else if (REDIR_LEITURA.test(w)) k += 1;
-    else if (!REDIR_DUPLICACAO.test(w)) limpas.push(w);
-  }
   const r0 = verificarAlvos(redirecionados, 'destino', estado.dirs, estado);
   if (r0) return r0;
 
   if (palavras.some((p) => p.includes("$'"))) return bloqueio("aspas $'…' com escapes não são analisadas.");
-  const { exe, args, textoInterno, indice } = separarExecutavel(limpas);
   if (textoInterno !== undefined) return avaliarTexto(textoInterno, estado, nivel + 1);
   const bruto = limpas[indice] ?? '';
   if (bruto.startsWith('$') || bruto.startsWith('`')) {
     return bloqueio(`executável calculado em tempo de execução (${bruto}).`);
   }
   if (exe === 'gh') return bloqueio(MOTIVO_GH);
+  if (busca?.bloqueio) return busca.bloqueio;
 
   // Prefixos não listados (watch, setsid, stdbuf...): falha fechada procurando git, gh e shells
   // em qualquer posição, e avaliando como comando toda palavra com `git `/`gh ` no início ou depois de separador.
   let temGit = false;
   for (let k = 0; k < limpas.length; k++) {
+    if (padroes.has(k)) continue;
     const nome = nomeExecutavel(limpas[k]);
     if (nome === 'git') temGit = true;
     if (k === indice) continue;
@@ -951,7 +1142,7 @@ function avaliarComando(palavras, estado, nivel) {
     }
   }
   for (let k = 0; k < limpas.length; k++) {
-    if (!SHELLS.includes(nomeExecutavel(limpas[k]))) continue;
+    if (padroes.has(k) || !SHELLS.includes(nomeExecutavel(limpas[k]))) continue;
     const r = regraShell(nomeExecutavel(limpas[k]), limpas.slice(k + 1), estado, nivel);
     if (r) return r;
   }
@@ -962,9 +1153,10 @@ function avaliarComando(palavras, estado, nivel) {
     limpas.forEach((w, k) => { if (['-m', '--message', '-F', '--file'].includes(w)) dados.add(k + 1); });
   }
   // Qualquer argumento pode ser reinterpretado por um shell (watch, setsid, ssh...): toda palavra com
-  // espaço ou metacaractere é segmentada e avaliada (recursivo, com limite de profundidade).
+  // espaço ou metacaractere é segmentada e avaliada (recursivo, com limite de profundidade). O padrão
+  // de uma busca executada diretamente é dado (substituições `$(...)` nele já foram segmentadas).
   for (let k = 0; k < limpas.length; k++) {
-    if (dados.has(k) || !/[\s;&|(){}<>$`]/.test(limpas[k])) continue;
+    if (dados.has(k) || padroes.has(k) || !/[\s;&|(){}<>$`]/.test(limpas[k])) continue;
     const r = avaliarTexto(limpas[k], estado, nivel + 1, limpas[k]);
     if (r.bloquear) return r;
   }
