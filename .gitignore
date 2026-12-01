@@ -1,5 +1,36 @@
+# Dependências
+node_modules/
+
+# Builds
+dist/
+build/
+*.tsbuildinfo
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Testes e cobertura
+coverage/
+
+# Sistema e editores
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Esteira de agentes
 .claude/state/
 .claude/settings.local.json
 .worktrees/
 .superpowers/
-.DS_Store
+
+# .NET
+bin/
+obj/
