@@ -29,7 +29,7 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
 | Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch) |
 | Nome | Valdren |
-| Mundo e história | Premissa "A Coroa Partida": o reino de Valdren caiu na Noite das Cinzas e o jogador é um Desbravador que reconquista o norte; o continente se chama Valdren; tom sério. Decidido em 2026-12-01. Nomes de regiões e cidades seguem como proposta: `docs/design/2026-12-01-mundo-e-historia.md` |
+| Mundo e história | Premissa "A Coroa Partida": o reino de Valdren caiu na Noite das Cinzas e o jogador é um Desbravador que reconquista o norte; o continente se chama Valdren; tom sério. Regiões e cidades: Campos de Tharn (Vila de Tharn), Bosque de Ysmer (Posto Ardun), Ruínas de Caldris (Forte Kessra). Decidido em 2026-12-01: `docs/design/2026-12-01-mundo-e-historia.md` |
 | Monetização | Compra única do jogo, com loja de cosméticos; nada que dê vantagem em combate ou progressão (sem *pay-to-win*). Decidido em 2026-12-01 |
 | Distribuição | Launcher próprio nos testes fechados; Steam no lançamento. Decidido em 2026-12-01 |
 | Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
@@ -57,7 +57,7 @@ Por ordem de impacto:
 
 1. ~~**Modelo de monetização.**~~ Decidido em 2026-12-01: compra única com loja de cosméticos (ver tabela acima).
 2. ~~**Distribuição.**~~ Decidido em 2026-12-01: launcher próprio nos testes fechados, Steam no lançamento (ver tabela acima).
-3. **Mundo e história:** premissa, continente e tom decididos em 2026-12-01 (ver tabela acima). Falta confirmar os nomes das regiões e das cidades. Proposta: Campos de Tharn, Bosque de Ysmer e Ruínas de Caldris; Vila de Tharn, Posto Ardun e Forte Kessra.
+3. ~~**Mundo e história.**~~ Decidido em 2026-12-01 (ver tabela acima).
 4. **Números de balanceamento:** curva de experiência, atributos por classe e nível, dano das skills, quantidade de missões por região.
 5. **Arte:** pacotes com licença comercial no protótipo, ou artista desde o início; tamanho do tile (32×32 proposto).
 6. **Contas:** login próprio (e-mail e senha) ou via Steam/Google/Discord.
@@ -71,6 +71,6 @@ Por ordem de impacto:
 1. ~~Escolher a stack (portão 1).~~ Feito: caminho A.
 2. ~~Definir o kanban (portão 2).~~ Feito: GitHub Projects.
 3. ~~Configurar a esteira de agentes (portão 3).~~ Feito: `/missoes`.
-4. ~~Responder à questão 3 acima (mundo e história).~~ Premissa decidida em 2026-12-01; faltam os nomes das regiões e das cidades.
+4. ~~Responder à questão 3 acima (mundo e história).~~ Feito em 2026-12-01: a Coroa Partida.
 5. Escrever o plano de implementação do primeiro entregável, a região dos níveis 1–10, e transformá-lo em issues no board.
 6. A esteira começa a executar as tarefas.

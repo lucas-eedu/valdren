@@ -1,6 +1,6 @@
 # Valdren — mundo e história (propostas)
 
-Data: 2026-12-01. Status: **decidido em 2026-12-01**: premissa A (A Coroa Partida), continente chamado Valdren, tom sério. Ainda **proposta**: os nomes das regiões e das cidades. Responde à questão em aberto 3 de `docs/proximos-passos.md`: nome do continente, das três regiões e das cidades, e o fio da história das missões da base (níveis 1–30).
+Data: 2026-12-01. Status: **decidido em 2026-12-01**: premissa A (A Coroa Partida), continente chamado Valdren, tom sério, nomes das regiões e das cidades da proposta A. As propostas B e C ficam registradas como alternativas descartadas. Responde à questão em aberto 3 de `docs/proximos-passos.md`: nome do continente, das três regiões e das cidades, e o fio da história das missões da base (níveis 1–30).
 
 ## O que a história precisa sustentar
 
@@ -137,6 +137,6 @@ Dá para misturar: usar a Coroa Partida e fazer da Noite das Cinzas uma Mancha q
 | Premissa | **Decidido (2026-12-01):** A, a Coroa Partida, sem mistura |
 | Nome do continente | **Decidido (2026-12-01):** Valdren, como o jogo |
 | Tom | **Decidido (2026-12-01):** sério |
-| Nomes das regiões e das cidades | **Proposta:** os da proposta A, com a busca acima feita |
+| Nomes das regiões e das cidades | **Decidido (2026-12-01):** os da proposta A (Campos de Tharn, Bosque de Ysmer, Ruínas de Caldris; Vila de Tharn, Posto Ardun, Forte Kessra) |
 
 Com a premissa decidida, o passo seguinte é detalhar a região 1–10: mapa em esboço, NPCs da cidade e a lista de missões. Isso vira o plano do primeiro entregável e as issues no board.
