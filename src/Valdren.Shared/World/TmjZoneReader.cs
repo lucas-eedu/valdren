@@ -1,0 +1,546 @@
+using System.Globalization;
+using System.Text.Json;
+
+namespace Valdren.Shared.World;
+
+/// <summary>
+/// Leitor próprio de zonas salvas pelo Tiled no formato <c>.tmj</c> (JSON), usado
+/// pelo servidor e pelo cliente. Transforma o mapa na grade da zona, na lista de
+/// saídas e na lista de pontos, e recusa com <see cref="ZoneFormatException"/>
+/// qualquer mapa fora do formato aceito (ver <c>docs/tecnico/formato-de-zona.md</c>).
+/// </summary>
+public static class TmjZoneReader
+{
+    /// <summary>Tamanho do tile, em pixels, na largura e na altura.</summary>
+    public const int TileSize = 32;
+
+    /// <summary>Nome da camada de tiles do chão.</summary>
+    public const string GroundLayer = "chao";
+
+    /// <summary>Nome da camada de tiles de decoração.</summary>
+    public const string DecorationLayer = "decoracao";
+
+    /// <summary>Nome da camada de tiles de colisão: tile diferente de zero bloqueia.</summary>
+    public const string CollisionLayer = "colisao";
+
+    /// <summary>Nome da camada de objetos com as saídas da zona.</summary>
+    public const string ExitsLayer = "saidas";
+
+    /// <summary>Nome da camada de objetos com os pontos da zona.</summary>
+    public const string PointsLayer = "pontos";
+
+    private const string TileLayerType = "tilelayer";
+    private const string ObjectGroupType = "objectgroup";
+    private const string CsvHint = "compressão/codificação não aceita; salve a camada como CSV no Tiled";
+
+    private static readonly string[] TileLayers = { GroundLayer, DecorationLayer, CollisionLayer };
+    private static readonly string[] ObjectLayers = { ExitsLayer, PointsLayer };
+
+    /// <summary>Lê o arquivo <c>.tmj</c> do caminho informado.</summary>
+    /// <param name="path">Caminho do arquivo; também vai nas mensagens de erro.</param>
+    /// <returns>A zona lida.</returns>
+    /// <exception cref="ZoneFormatException">O conteúdo está fora do formato aceito.</exception>
+    public static ZoneMap ReadFile(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+
+        var json = File.ReadAllText(path);
+        return Read(json, path);
+    }
+
+    /// <summary>Lê o texto JSON de um mapa <c>.tmj</c>.</summary>
+    /// <param name="json">Conteúdo do arquivo.</param>
+    /// <param name="sourceName">Nome do arquivo, citado nas mensagens de erro.</param>
+    /// <returns>A zona lida.</returns>
+    /// <exception cref="ZoneFormatException">O conteúdo está fora do formato aceito.</exception>
+    public static ZoneMap Read(string json, string sourceName)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        ArgumentNullException.ThrowIfNull(sourceName);
+
+        JsonDocument document;
+        try
+        {
+            document = JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new ZoneFormatException(sourceName, $"JSON inválido: {ex.Message}", ex);
+        }
+
+        using (document)
+        {
+            return new Parser(sourceName).ReadMap(document.RootElement);
+        }
+    }
+
+    private sealed class Parser
+    {
+        private readonly string _source;
+        private int _width;
+        private int _height;
+
+        public Parser(string source)
+        {
+            _source = source;
+        }
+
+        public ZoneMap ReadMap(JsonElement root)
+        {
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw Error("o conteúdo precisa ser um objeto JSON de mapa do Tiled.");
+            }
+
+            var orientation = RequireString(root, "orientation", "no mapa");
+            if (orientation != "orthogonal")
+            {
+                throw Error($"o campo 'orientation' do mapa é '{orientation}', mas o esperado é 'orthogonal'.");
+            }
+
+            var infinite = Require(root, "infinite", "no mapa");
+            if (infinite.ValueKind != JsonValueKind.False)
+            {
+                throw Error($"o campo 'infinite' do mapa é {Describe(infinite)}, mas o esperado é false (mapa finito).");
+            }
+
+            RequireTileSize(root, "tilewidth");
+            RequireTileSize(root, "tileheight");
+
+            _width = RequireInt(root, "width", "no mapa");
+            _height = RequireInt(root, "height", "no mapa");
+            if (_width <= 0 || _height <= 0)
+            {
+                throw Error($"o mapa tem {_width}×{_height} tiles, mas a largura e a altura precisam ser maiores que zero.");
+            }
+
+            var layers = FindLayers(root);
+
+            foreach (var name in TileLayers)
+            {
+                RequireType(layers, name, TileLayerType, "camada de tiles");
+            }
+
+            foreach (var name in ObjectLayers)
+            {
+                RequireType(layers, name, ObjectGroupType, "camada de objetos");
+            }
+
+            ReadTiles(layers[GroundLayer], GroundLayer);
+            ReadTiles(layers[DecorationLayer], DecorationLayer);
+            var collision = ReadTiles(layers[CollisionLayer], CollisionLayer);
+
+            var blocked = new bool[collision.Length];
+            for (var i = 0; i < collision.Length; i++)
+            {
+                blocked[i] = collision[i] != 0;
+            }
+
+            var grid = ZoneGrid.FromBlocked(_width, _height, blocked);
+            var exits = ReadExits(layers[ExitsLayer]);
+            var points = ReadPoints(layers[PointsLayer]);
+
+            return new ZoneMap(grid, exits, points);
+        }
+
+        private void RequireTileSize(JsonElement root, string field)
+        {
+            var value = Require(root, field, "no mapa");
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var size) || size != TileSize)
+            {
+                throw Error($"o campo '{field}' do mapa é {Describe(value)}, mas o esperado é {TileSize}.");
+            }
+        }
+
+        private Dictionary<string, JsonElement> FindLayers(JsonElement root)
+        {
+            var layers = Require(root, "layers", "no mapa");
+            if (layers.ValueKind != JsonValueKind.Array)
+            {
+                throw Error("o campo 'layers' do mapa precisa ser uma lista de camadas.");
+            }
+
+            var found = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            foreach (var layer in layers.EnumerateArray())
+            {
+                if (layer.ValueKind != JsonValueKind.Object
+                    || !layer.TryGetProperty("name", out var nameElement)
+                    || nameElement.ValueKind != JsonValueKind.String)
+                {
+                    continue;
+                }
+
+                var name = nameElement.GetString()!;
+                if (Array.IndexOf(TileLayers, name) < 0 && Array.IndexOf(ObjectLayers, name) < 0)
+                {
+                    continue;
+                }
+
+                if (found.ContainsKey(name))
+                {
+                    throw Error($"a camada '{name}' aparece mais de uma vez; cada camada precisa ter nome único.");
+                }
+
+                found[name] = layer;
+            }
+
+            return found;
+        }
+
+        private void RequireType(Dictionary<string, JsonElement> layers, string name, string type, string description)
+        {
+            if (!layers.TryGetValue(name, out var layer))
+            {
+                throw Error($"falta a camada '{name}' ({description}, tipo '{type}' no Tiled), no nível de cima das camadas.");
+            }
+
+            var actual = layer.TryGetProperty("type", out var typeElement) && typeElement.ValueKind == JsonValueKind.String
+                ? typeElement.GetString()
+                : null;
+            if (actual != type)
+            {
+                throw Error($"a camada '{name}' é do tipo '{actual ?? "(sem tipo)"}', mas o esperado é '{type}'.");
+            }
+        }
+
+        private uint[] ReadTiles(JsonElement layer, string name)
+        {
+            if (layer.TryGetProperty("encoding", out var encoding)
+                && !(encoding.ValueKind == JsonValueKind.String && encoding.GetString() == "csv"))
+            {
+                throw Error($"a camada '{name}' usa a codificação {Describe(encoding)}: {CsvHint}.");
+            }
+
+            if (layer.TryGetProperty("compression", out var compression)
+                && compression.ValueKind != JsonValueKind.Null
+                && !(compression.ValueKind == JsonValueKind.String && compression.GetString()!.Length == 0))
+            {
+                throw Error($"a camada '{name}' usa a compressão {Describe(compression)}: {CsvHint}.");
+            }
+
+            var data = Require(layer, "data", $"na camada '{name}'");
+            if (data.ValueKind != JsonValueKind.Array)
+            {
+                throw Error($"o campo 'data' da camada '{name}' não é uma lista de tiles: {CsvHint}.");
+            }
+
+            var layerWidth = RequireInt(layer, "width", $"na camada '{name}'");
+            var layerHeight = RequireInt(layer, "height", $"na camada '{name}'");
+            if (layerWidth != _width || layerHeight != _height)
+            {
+                throw Error($"a camada '{name}' tem {layerWidth}×{layerHeight} tiles, mas o mapa tem {_width}×{_height}.");
+            }
+
+            var expected = (long)_width * _height;
+            var count = data.GetArrayLength();
+            if (count != expected)
+            {
+                throw Error($"a camada '{name}' tem {count} tiles em 'data', mas o mapa {_width}×{_height} precisa de {expected}.");
+            }
+
+            var tiles = new uint[count];
+            var index = 0;
+            foreach (var tile in data.EnumerateArray())
+            {
+                if (tile.ValueKind != JsonValueKind.Number || !tile.TryGetUInt32(out var gid))
+                {
+                    throw Error($"o tile {index} da camada '{name}' é {Describe(tile)}, mas o esperado é um número inteiro não negativo.");
+                }
+
+                tiles[index++] = gid;
+            }
+
+            return tiles;
+        }
+
+        private List<ZoneExit> ReadExits(JsonElement layer)
+        {
+            var exits = new List<ZoneExit>();
+            foreach (var obj in RequireObjects(layer, ExitsLayer))
+            {
+                var label = Label(obj, ExitsLayer);
+
+                foreach (var flag in new[] { "point", "ellipse" })
+                {
+                    if (obj.TryGetProperty(flag, out var value) && value.ValueKind == JsonValueKind.True)
+                    {
+                        throw Error($"{label} é '{flag}', mas a saída precisa ser um retângulo.");
+                    }
+                }
+
+                foreach (var shape in new[] { "polygon", "polyline", "text", "gid" })
+                {
+                    if (obj.TryGetProperty(shape, out var value) && value.ValueKind != JsonValueKind.Null)
+                    {
+                        throw Error($"{label} tem '{shape}', mas a saída precisa ser um retângulo simples.");
+                    }
+                }
+
+                if (obj.TryGetProperty("rotation", out var rotation)
+                    && !(rotation.ValueKind == JsonValueKind.Number && rotation.GetDouble() == 0))
+                {
+                    throw Error($"{label} tem rotação {Describe(rotation)}, mas a saída não pode ser girada (rotação 0).");
+                }
+
+                var x = RequireTileMultiple(obj, "x", label);
+                var y = RequireTileMultiple(obj, "y", label);
+                var width = RequireTileMultiple(obj, "width", label);
+                var height = RequireTileMultiple(obj, "height", label);
+
+                if (width <= 0 || height <= 0)
+                {
+                    throw Error($"{label} tem {width}×{height} tiles, mas a largura e a altura precisam ser maiores que zero.");
+                }
+
+                if (x < 0 || y < 0 || (long)x + width > _width || (long)y + height > _height)
+                {
+                    throw Error($"{label} ocupa os tiles de ({x}, {y}) a ({x + width - 1}, {y + height - 1}), fora do mapa {_width}×{_height}.");
+                }
+
+                var properties = PropertiesOf(obj, label);
+                var zone = RequireStringProperty(properties, "destino_zona", label);
+                var destinationX = RequireIntProperty(properties, "destino_x", label);
+                var destinationY = RequireIntProperty(properties, "destino_y", label);
+
+                exits.Add(new ZoneExit(x, y, width, height, zone, destinationX, destinationY));
+            }
+
+            return exits;
+        }
+
+        private List<ZonePoint> ReadPoints(JsonElement layer)
+        {
+            var points = new List<ZonePoint>();
+            foreach (var obj in RequireObjects(layer, PointsLayer))
+            {
+                var label = Label(obj, PointsLayer);
+
+                if (!obj.TryGetProperty("point", out var isPoint) || isPoint.ValueKind != JsonValueKind.True)
+                {
+                    throw Error($"{label} não é um ponto; marque-o como ponto no Tiled (\"point\": true).");
+                }
+
+                var x = RequireNumber(obj, "x", label);
+                var y = RequireNumber(obj, "y", label);
+                if (x < 0 || y < 0 || x >= (double)_width * TileSize || y >= (double)_height * TileSize)
+                {
+                    throw Error($"{label} está em ({Format(x)}, {Format(y)}) px, fora do mapa {_width}×{_height}.");
+                }
+
+                var tileX = (int)Math.Floor(x / TileSize);
+                var tileY = (int)Math.Floor(y / TileSize);
+
+                var properties = PropertiesOf(obj, label);
+                var typeText = RequireStringProperty(properties, "tipo", label);
+                ZonePointType type = typeText switch
+                {
+                    "entrada" => ZonePointType.Entry,
+                    "renascimento" => ZonePointType.Respawn,
+                    "monstro" => ZonePointType.Monster,
+                    "npc" => ZonePointType.Npc,
+                    _ => throw Error($"{label} tem 'tipo' igual a '{typeText}', mas o esperado é 'entrada', 'renascimento', 'monstro' ou 'npc'."),
+                };
+
+                string? id;
+                if (type is ZonePointType.Monster or ZonePointType.Npc)
+                {
+                    id = RequireStringProperty(properties, "id", label);
+                }
+                else
+                {
+                    id = OptionalStringProperty(properties, "id", label);
+                }
+
+                points.Add(new ZonePoint(tileX, tileY, type, id));
+            }
+
+            return points;
+        }
+
+        private JsonElement.ArrayEnumerator RequireObjects(JsonElement layer, string name)
+        {
+            var objects = Require(layer, "objects", $"na camada '{name}'");
+            if (objects.ValueKind != JsonValueKind.Array)
+            {
+                throw Error($"o campo 'objects' da camada '{name}' precisa ser uma lista de objetos.");
+            }
+
+            foreach (var obj in objects.EnumerateArray())
+            {
+                if (obj.ValueKind != JsonValueKind.Object)
+                {
+                    throw Error($"a camada '{name}' tem um item que não é objeto: {Describe(obj)}.");
+                }
+            }
+
+            return objects.EnumerateArray();
+        }
+
+        private static string Label(JsonElement obj, string layer)
+        {
+            var name = obj.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+            var id = obj.TryGetProperty("id", out var i) && i.ValueKind == JsonValueKind.Number ? i.GetRawText() : "?";
+            return string.IsNullOrEmpty(name)
+                ? $"o objeto de id {id} da camada '{layer}'"
+                : $"o objeto '{name}' (id {id}) da camada '{layer}'";
+        }
+
+        private int RequireTileMultiple(JsonElement obj, string field, string label)
+        {
+            var value = RequireNumber(obj, field, label);
+            if (value % TileSize != 0 || Math.Abs(value) > int.MaxValue)
+            {
+                throw Error($"{label} tem '{field}' igual a {Format(value)} px, mas o esperado é um múltiplo de {TileSize} px.");
+            }
+
+            return (int)(value / TileSize);
+        }
+
+        private double RequireNumber(JsonElement obj, string field, string label)
+        {
+            var value = Require(obj, field, label);
+            if (value.ValueKind != JsonValueKind.Number)
+            {
+                throw Error($"{label} tem '{field}' igual a {Describe(value)}, mas o esperado é um número.");
+            }
+
+            var number = value.GetDouble();
+            if (double.IsNaN(number) || double.IsInfinity(number))
+            {
+                throw Error($"{label} tem '{field}' fora do intervalo aceito.");
+            }
+
+            return number;
+        }
+
+        private Dictionary<string, JsonElement> PropertiesOf(JsonElement obj, string label)
+        {
+            var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            if (!obj.TryGetProperty("properties", out var properties) || properties.ValueKind == JsonValueKind.Null)
+            {
+                return result;
+            }
+
+            if (properties.ValueKind != JsonValueKind.Array)
+            {
+                throw Error($"{label} tem 'properties' que não é uma lista de propriedades.");
+            }
+
+            foreach (var property in properties.EnumerateArray())
+            {
+                if (property.ValueKind != JsonValueKind.Object
+                    || !property.TryGetProperty("name", out var name)
+                    || name.ValueKind != JsonValueKind.String)
+                {
+                    throw Error($"{label} tem uma propriedade sem nome.");
+                }
+
+                result[name.GetString()!] = property;
+            }
+
+            return result;
+        }
+
+        private string RequireStringProperty(Dictionary<string, JsonElement> properties, string name, string label)
+        {
+            var value = OptionalStringProperty(properties, name, label);
+            if (value is null)
+            {
+                throw Error($"{label} não tem a propriedade '{name}' (texto não vazio, tipo 'string' no Tiled).");
+            }
+
+            return value;
+        }
+
+        private string? OptionalStringProperty(Dictionary<string, JsonElement> properties, string name, string label)
+        {
+            if (!properties.TryGetValue(name, out var property))
+            {
+                return null;
+            }
+
+            if (property.TryGetProperty("type", out var type)
+                && !(type.ValueKind == JsonValueKind.String && type.GetString() == "string"))
+            {
+                throw Error($"{label} tem a propriedade '{name}' do tipo {Describe(type)}, mas o esperado é 'string'.");
+            }
+
+            if (!property.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.String)
+            {
+                throw Error($"{label} tem a propriedade '{name}' sem um texto como valor.");
+            }
+
+            var text = value.GetString()!;
+            return text.Length == 0 ? null : text;
+        }
+
+        private int RequireIntProperty(Dictionary<string, JsonElement> properties, string name, string label)
+        {
+            if (!properties.TryGetValue(name, out var property))
+            {
+                throw Error($"{label} não tem a propriedade '{name}' (inteiro maior ou igual a zero, tipo 'int' no Tiled).");
+            }
+
+            if (!property.TryGetProperty("type", out var type)
+                || type.ValueKind != JsonValueKind.String
+                || type.GetString() != "int")
+            {
+                var actual = property.TryGetProperty("type", out var t) ? Describe(t) : "(sem tipo)";
+                throw Error($"{label} tem a propriedade '{name}' do tipo {actual}, mas o esperado é 'int'.");
+            }
+
+            if (!property.TryGetProperty("value", out var value)
+                || value.ValueKind != JsonValueKind.Number
+                || !value.TryGetInt32(out var number)
+                || number < 0)
+            {
+                var actual = property.TryGetProperty("value", out var v) ? Describe(v) : "(sem valor)";
+                throw Error($"{label} tem a propriedade '{name}' igual a {actual}, mas o esperado é um inteiro maior ou igual a zero.");
+            }
+
+            return number;
+        }
+
+        private JsonElement Require(JsonElement obj, string field, string where)
+        {
+            if (!obj.TryGetProperty(field, out var value))
+            {
+                throw Error($"falta o campo '{field}' {where}.");
+            }
+
+            return value;
+        }
+
+        private string RequireString(JsonElement obj, string field, string where)
+        {
+            var value = Require(obj, field, where);
+            if (value.ValueKind != JsonValueKind.String)
+            {
+                throw Error($"o campo '{field}' {where} é {Describe(value)}, mas o esperado é um texto.");
+            }
+
+            return value.GetString()!;
+        }
+
+        private int RequireInt(JsonElement obj, string field, string where)
+        {
+            var value = Require(obj, field, where);
+            if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number))
+            {
+                throw Error($"o campo '{field}' {where} é {Describe(value)}, mas o esperado é um número inteiro.");
+            }
+
+            return number;
+        }
+
+        private static string Describe(JsonElement value)
+        {
+            var raw = value.GetRawText();
+            return raw.Length > 40 ? raw[..40] + "…" : raw;
+        }
+
+        private static string Format(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+        private ZoneFormatException Error(string problem) => new(_source, problem);
+    }
+}
