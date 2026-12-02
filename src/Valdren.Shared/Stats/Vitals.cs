@@ -107,6 +107,21 @@ public sealed class Vitals
         return true;
     }
 
+    /// <summary>
+    /// Enche a vida e a mana até as máximas e zera os acumuladores da
+    /// regeneração (monstro que volta ao ponto ou reaparece).
+    /// </summary>
+    /// <returns>Se a vida ou a mana atual mudou.</returns>
+    public bool RestoreFull()
+    {
+        var changed = CurrentHp != MaxHp || CurrentMp != MaxMp;
+        CurrentHp = MaxHp;
+        CurrentMp = MaxMp;
+        HpRegenUnits = 0;
+        MpRegenUnits = 0;
+        return changed;
+    }
+
     /// <summary>Um pulso de regeneração de vida e mana.</summary>
     /// <param name="stats">Atributos atuais (só a regeneração é lida).</param>
     /// <param name="inCombat">Se o personagem está em combate (um quarto da regeneração).</param>

@@ -1,6 +1,14 @@
 {
   "provisorio": true,
   "monsters": [
-    { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo" }
+    {
+      "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo",
+      "basicAttack": "fisico",
+      "maxHp": 45, "maxHpPerLevel": 8, "physicalAttack": 11, "physicalAttackPerLevel": 3,
+      "magicAttack": 0, "magicAttackPerLevel": 0, "physicalDefense": 4, "physicalDefensePerLevel": 1,
+      "magicDefense": 3, "magicDefensePerLevel": 1, "attackIntervalMs": 1600, "attackRangeTiles": 1,
+      "stepDurationMs": 300, "perceptionRadiusTiles": 5, "chaseRadiusTiles": 12, "respawnMs": 45000,
+      "experience": 20, "experiencePerLevel": 5
+    }
   ]
 }

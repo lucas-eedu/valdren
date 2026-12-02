@@ -283,7 +283,7 @@ public class CombatTests
     {
         var zonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
         Assert.True(WorldLoader.TryLoadDirectory(
-            zonesDir, "vila-de-tharn", _clock, _sessions, null, TextWriter.Null, out var world, out var error), error);
+            zonesDir, "vila-de-tharn", _clock, _sessions, TestGameData.Real, null, TextWriter.Null, out var world, out var error), error);
         var vila = world.Zones["vila-de-tharn"];
         Assert.True(vila.IsSafe);
         Assert.False(world.Zones["pastos-do-moinho"].IsSafe);

@@ -159,6 +159,16 @@ public sealed class GameStep
         _gate.ExpireTimedOut();
         _world.Step();
 
+        // Dano de monstro: a vida mudou na mesma instância do personagem em
+        // jogo; o PlayerStatus sai no fim deste passo.
+        foreach (var sessionId in _world.DamagedSessions)
+        {
+            if (_online.TryGet(sessionId, out var damaged))
+            {
+                damaged.StatusChanged = true;
+            }
+        }
+
         // Troca de zona: salva já com a zona e o tile de chegada.
         foreach (var sessionId in _world.Transfers)
         {

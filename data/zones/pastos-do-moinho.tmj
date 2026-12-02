@@ -599,7 +599,242 @@
       "draworder": "topdown",
       "id": 5,
       "name": "pontos",
-      "objects": [],
+      "objects": [
+        {
+          "height": 0,
+          "id": 3,
+          "name": "coelhos_leste",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "coelho-de-chifre"
+            },
+            {
+              "name": "nivel",
+              "type": "int",
+              "value": 1
+            },
+            {
+              "name": "quantidade",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "monstro"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 3536,
+          "y": 4496
+        },
+        {
+          "height": 0,
+          "id": 4,
+          "name": "coelhos_oeste",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "coelho-de-chifre"
+            },
+            {
+              "name": "nivel",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "quantidade",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "monstro"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 976,
+          "y": 4432
+        },
+        {
+          "height": 0,
+          "id": 5,
+          "name": "javalis_oeste",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "javali-do-campo"
+            },
+            {
+              "name": "nivel",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "quantidade",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "monstro"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1296,
+          "y": 2736
+        },
+        {
+          "height": 0,
+          "id": 6,
+          "name": "javalis_moinho",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "javali-do-campo"
+            },
+            {
+              "name": "nivel",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "quantidade",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "monstro"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 4016,
+          "y": 2256
+        },
+        {
+          "height": 0,
+          "id": 7,
+          "name": "saqueadores_cerca",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "saqueador"
+            },
+            {
+              "name": "nivel",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "quantidade",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "monstro"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1936,
+          "y": 656
+        },
+        {
+          "height": 0,
+          "id": 8,
+          "name": "saqueadores_vau",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "saqueador"
+            },
+            {
+              "name": "nivel",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "quantidade",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "monstro"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 3536,
+          "y": 816
+        }
+      ],
       "opacity": 1,
       "type": "objectgroup",
       "visible": true,
@@ -608,7 +843,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 3,
+  "nextobjectid": 9,
   "orientation": "orthogonal",
   "properties": [
     {

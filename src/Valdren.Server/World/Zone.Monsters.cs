@@ -1,0 +1,617 @@
+using Valdren.Shared.Combat;
+using Valdren.Shared.Data;
+using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
+using Valdren.Shared.World;
+
+namespace Valdren.Server.World;
+
+/// <summary>
+/// Leitura do estado de um monstro de ponto, para testes e ferramentas.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="MonsterId">Id do monstro em <c>data/monsters.json</c>.</param>
+/// <param name="Level">Nível.</param>
+/// <param name="State">Estado da IA.</param>
+/// <param name="SpawnX">Coluna do ponto de origem.</param>
+/// <param name="SpawnY">Fileira do ponto de origem.</param>
+/// <param name="X">Coluna do tile ocupado.</param>
+/// <param name="Y">Fileira do tile ocupado.</param>
+/// <param name="TargetId">Jogador perseguido ou de quem foge; <c>null</c> sem alvo.</param>
+/// <param name="CurrentHp">Vida atual.</param>
+/// <param name="MaxHp">Vida máxima.</param>
+/// <param name="IsActive">Se algum jogador da zona vê o tile (só assim a IA roda).</param>
+public readonly record struct MonsterInfo(
+    int EntityId,
+    string MonsterId,
+    int Level,
+    MonsterState State,
+    int SpawnX,
+    int SpawnY,
+    int X,
+    int Y,
+    int? TargetId,
+    int CurrentHp,
+    int MaxHp,
+    bool IsActive);
+
+/// <summary>
+/// Monstros de ponto da zona: surgimento, IA (vagar, perceber, perseguir,
+/// fugir, voltar), ataque contra jogadores, morte e reaparecimento (ver
+/// <c>docs/tecnico/monstros.md</c>).
+/// </summary>
+public sealed partial class Zone
+{
+    private readonly List<MonsterSpawnPoint> _spawnPoints = [];
+    private readonly List<long> _damagedSessions = [];
+
+    /// <summary>
+    /// Sessões cujo jogador levou dano de monstro no último <see cref="Step"/>,
+    /// sem repetição, na ordem do primeiro golpe; a lista é refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> DamagedSessions => _damagedSessions;
+
+    /// <summary>Pontos de monstro da zona, na ordem do mapa.</summary>
+    public IReadOnlyList<MonsterSpawnPoint> SpawnPoints => _spawnPoints;
+
+    /// <summary>Ids dos monstros de ponto vivos na zona, na ordem das entidades.</summary>
+    public IReadOnlyList<int> MonsterIds => _entities.Where(e => e.Brain is not null).Select(e => e.Id).ToArray();
+
+    /// <summary>Lê o estado de um monstro de ponto.</summary>
+    /// <returns><c>false</c> se não há monstro de ponto vivo com esse id na zona.</returns>
+    public bool TryGetMonster(int entityId, out MonsterInfo info)
+    {
+        if (_byId.TryGetValue(entityId, out var entity) && entity.Brain is { } brain && entity.Vitals is { } vitals)
+        {
+            info = new MonsterInfo(
+                entity.Id,
+                brain.Point.Monster.Id,
+                entity.Level,
+                brain.State,
+                brain.Point.X,
+                brain.Point.Y,
+                entity.X,
+                entity.Y,
+                entity.TargetId,
+                vitals.CurrentHp,
+                vitals.MaxHp,
+                IsActive(entity));
+            return true;
+        }
+
+        info = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Resolve os pontos <c>monstro</c> do mapa contra os dados do jogo, sem
+    /// criar nada: confere dados presentes, zona não segura, id existente,
+    /// nível na faixa e tile livre fora de saída.
+    /// </summary>
+    /// <exception cref="ArgumentException">Algum ponto inválido; a mensagem cita a zona, o tile e o id.</exception>
+    private static List<MonsterSpawnPoint> ResolveMonsterPoints(string zoneId, ZoneMap map, GameData? gameData)
+    {
+        var resolved = new List<MonsterSpawnPoint>();
+        foreach (var point in map.Points)
+        {
+            if (point.Type != ZonePointType.Monster)
+            {
+                continue;
+            }
+
+            var where = $"O ponto de monstro '{point.Id}' no tile ({point.X}, {point.Y}) da zona '{zoneId}'";
+            if (gameData is null)
+            {
+                throw new ArgumentException(
+                    $"{where} precisa dos dados do jogo (data/monsters.json), que não foram passados.", nameof(gameData));
+            }
+
+            if (map.IsSafe)
+            {
+                throw new ArgumentException(
+                    $"{where} está numa zona segura; monstros não entram em zona segura.", nameof(map));
+            }
+
+            if (!gameData.TryGetMonster(point.Id, out var monster))
+            {
+                throw new ArgumentException(
+                    $"{where} usa um id que não existe em data/monsters.json.", nameof(map));
+            }
+
+            var level = point.Level ?? monster.MinLevel;
+            if (level < monster.MinLevel || level > monster.MaxLevel)
+            {
+                throw new ArgumentException(
+                    $"{where} tem nível {level}, fora da faixa do monstro ({monster.MinLevel} a {monster.MaxLevel}).",
+                    nameof(map));
+            }
+
+            if (map.Grid.IsBlocked(point.X, point.Y))
+            {
+                throw new ArgumentException($"{where} está num tile bloqueado.", nameof(map));
+            }
+
+            if (map.Exits.Any(e => IsInside(e, point.X, point.Y)))
+            {
+                throw new ArgumentException(
+                    $"{where} está dentro de uma saída; monstros não pisam em saída.", nameof(map));
+            }
+
+            resolved.Add(new MonsterSpawnPoint(point.X, point.Y, monster, level, point.Quantity, point.Radius));
+        }
+
+        return resolved;
+    }
+
+    private static bool IsInside(ZoneExit exit, int x, int y) =>
+        x >= exit.X && x < exit.X + exit.Width && y >= exit.Y && y < exit.Y + exit.Height;
+
+    /// <summary>Registra o ponto e faz surgir os monstros dele.</summary>
+    private void AddSpawnPoint(MonsterSpawnPoint point)
+    {
+        _spawnPoints.Add(point);
+        var now = _clock.Elapsed;
+        for (var i = 0; i < point.Quantity; i++)
+        {
+            SpawnMonster(point, now);
+        }
+    }
+
+    /// <summary>
+    /// Diz se o tile serve a um monstro: dentro da grade, livre e fora de
+    /// qualquer saída (ativa ou não). Monstros não usam saídas.
+    /// </summary>
+    private bool IsMonsterTile(int x, int y)
+    {
+        if (_grid.IsBlocked(x, y))
+        {
+            return false;
+        }
+
+        foreach (var exit in _exits)
+        {
+            if (IsInside(exit, x, y))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Um monstro novo (id novo do alocador) num tile sorteado do ponto, com
+    /// vida cheia, vagando; quem vê o tile recebe o <see cref="EntitySpawned"/>.
+    /// </summary>
+    private void SpawnMonster(MonsterSpawnPoint point, TimeSpan now)
+    {
+        if (!point.TryPickTile(IsMonsterTile, _behaviorRandom, out var tile))
+        {
+            // Não acontece: o próprio ponto é validado como livre e fora de saída.
+            return;
+        }
+
+        var stats = point.Monster.StatsAt(point.Level);
+        var entity = new Entity(_ids.Next(), sessionId: 0, hasSession: false, point.Monster.Name, EntityKind.Monster, point.Level, tile.X, tile.Y)
+        {
+            Stats = stats,
+            Vitals = Vitals.FromStats(stats),
+            Attack = point.Monster.BasicAttack,
+            Brain = new MonsterBrain(point) { NextWanderAt = now + MonsterAi.WanderPause(_aiOptions, _behaviorRandom) },
+        };
+        Register(entity);
+        point.AddMember(entity.Id);
+        AnnounceArrival(entity);
+    }
+
+    /// <summary>Fase 2 do passo: reaparecimentos vencidos (correm mesmo sem jogador).</summary>
+    private void ProcessRespawns(TimeSpan now)
+    {
+        foreach (var point in _spawnPoints)
+        {
+            var due = point.TakeDueRespawns(now);
+            for (var i = 0; i < due; i++)
+            {
+                SpawnMonster(point, now);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Monstro ativo: o tile dele está nos setores vizinhos de pelo menos um
+    /// jogador da zona (a mesma regra da área de interesse).
+    /// </summary>
+    private bool IsActive(Entity monster)
+    {
+        foreach (var other in _entities)
+        {
+            if (other.HasSession && Sees(other, monster.X, monster.Y))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Fase 3 do passo: IA dos monstros ativos que não estão no meio de um
+    /// passo, na ordem das entidades.
+    /// </summary>
+    private void RunMonsterAi(TimeSpan now)
+    {
+        foreach (var monster in _entities)
+        {
+            if (monster.Brain is not { } brain || now < monster.MoveEndsAt || !IsActive(monster))
+            {
+                continue;
+            }
+
+            switch (brain.State)
+            {
+                case MonsterState.Wander:
+                    WanderTick(monster, brain, now);
+                    break;
+                case MonsterState.Chase:
+                    ChaseTick(monster, brain, now);
+                    break;
+                case MonsterState.Flee:
+                    FleeTick(monster, brain, now);
+                    break;
+                case MonsterState.Return:
+                    ReturnTick(monster, brain, now);
+                    break;
+            }
+        }
+    }
+
+    private void WanderTick(Entity monster, MonsterBrain brain, TimeSpan now)
+    {
+        var data = brain.Point.Monster;
+        if (data.Behavior == MonsterBehavior.Aggressive && FindPerceived(monster, data.PerceptionRadiusTiles) is { } seen)
+        {
+            Provoke(monster, seen, now);
+            ChaseTick(monster, brain, now);
+            return;
+        }
+
+        if (now < brain.NextWanderAt)
+        {
+            return;
+        }
+
+        brain.NextWanderAt = now + MonsterAi.WanderPause(_aiOptions, _behaviorRandom);
+        var step = MonsterAi.ChooseWanderStep(
+            IsMonsterTile,
+            monster.X,
+            monster.Y,
+            brain.Point.X,
+            brain.Point.Y,
+            brain.Point.Radius + _aiOptions.WanderExtraRadiusTiles,
+            _behaviorRandom);
+        if (step is { } s)
+        {
+            MoveMonster(monster, s.Dx, s.Dy, now);
+        }
+    }
+
+    /// <summary>
+    /// Jogador vivo mais próximo (Chebyshev; empate pela ordem das entidades)
+    /// a no máximo o raio e com linha de visão; <c>null</c> se nenhum.
+    /// </summary>
+    private Entity? FindPerceived(Entity monster, int radius)
+    {
+        if (radius <= 0)
+        {
+            return null;
+        }
+
+        Entity? best = null;
+        var bestDistance = int.MaxValue;
+        foreach (var other in _entities)
+        {
+            if (!IsLivingPlayer(other))
+            {
+                continue;
+            }
+
+            var distance = TileDistance.Chebyshev(monster.X, monster.Y, other.X, other.Y);
+            if (distance > radius || distance >= bestDistance
+                || !LineOfSight.HasLineOfSight(_grid, monster.X, monster.Y, other.X, other.Y))
+            {
+                continue;
+            }
+
+            best = other;
+            bestDistance = distance;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// O monstro de ponto foi golpeado ou percebeu um jogador. Vagando: entra
+    /// em combate contra ele (passivo foge, defensivo e agressivo perseguem) e
+    /// os outros membros vivos do mesmo ponto que estão vagando entram junto,
+    /// mesmo inativos. Perseguindo ou fugindo: mantém o alvo. Voltando: nada.
+    /// </summary>
+    private void Provoke(Entity monster, Entity player, TimeSpan now)
+    {
+        var brain = monster.Brain!;
+        if (brain.State == MonsterState.Return)
+        {
+            return;
+        }
+
+        brain.LastAttackerId = player.Id;
+        if (brain.State != MonsterState.Wander)
+        {
+            return;
+        }
+
+        EnterCombat(monster, player, now);
+        foreach (var memberId in brain.Point.Members)
+        {
+            if (memberId != monster.Id
+                && _byId.TryGetValue(memberId, out var member)
+                && member.Brain is { State: MonsterState.Wander })
+            {
+                EnterCombat(member, player, now);
+            }
+        }
+    }
+
+    private static void EnterCombat(Entity monster, Entity player, TimeSpan now)
+    {
+        monster.Brain!.State = MonsterAi.ReactionOf(monster.Brain.Point.Monster.Behavior);
+        monster.TargetId = player.Id;
+        monster.LastCombatAt = now;
+    }
+
+    private void ChaseTick(Entity monster, MonsterBrain brain, TimeSpan now)
+    {
+        var data = brain.Point.Monster;
+        if (!TryGetLivingPlayer(monster.TargetId, out var target)
+            || TileDistance.Chebyshev(monster.X, monster.Y, brain.Point.X, brain.Point.Y) > data.ChaseRadiusTiles)
+        {
+            BeginReturn(monster, brain, now);
+            return;
+        }
+
+        if (CanHit(monster, target))
+        {
+            // No alcance e à vista: fica parado; o ataque sai na fase dos ataques.
+            return;
+        }
+
+        var path = TilePathfinder.FindPath(
+            _grid, monster.X, monster.Y, target.X, target.Y, IsMonsterTile, PathBox(brain), _aiOptions.PathMaxExpandedNodes);
+        if (path is not { Count: > 0 })
+        {
+            BeginReturn(monster, brain, now);
+            return;
+        }
+
+        MoveMonster(monster, path[0].X - monster.X, path[0].Y - monster.Y, now);
+    }
+
+    private void FleeTick(Entity monster, MonsterBrain brain, TimeSpan now)
+    {
+        if (!IsInCombat(monster, now) || !TryGetLivingPlayer(monster.TargetId, out var threat))
+        {
+            BeginReturn(monster, brain, now);
+            return;
+        }
+
+        var step = MonsterAi.ChooseFleeStep(
+            IsMonsterTile,
+            monster.X,
+            monster.Y,
+            threat.X,
+            threat.Y,
+            brain.Point.X,
+            brain.Point.Y,
+            brain.Point.Monster.ChaseRadiusTiles);
+        if (step is { } s)
+        {
+            MoveMonster(monster, s.Dx, s.Dy, now);
+        }
+    }
+
+    private void BeginReturn(Entity monster, MonsterBrain brain, TimeSpan now)
+    {
+        brain.State = MonsterState.Return;
+        monster.TargetId = null;
+        ReturnTick(monster, brain, now);
+    }
+
+    private void ReturnTick(Entity monster, MonsterBrain brain, TimeSpan now)
+    {
+        var point = brain.Point;
+        if (monster.X == point.X && monster.Y == point.Y)
+        {
+            ArriveHome(monster, brain, now);
+            return;
+        }
+
+        var path = TilePathfinder.FindPath(
+            _grid, monster.X, monster.Y, point.X, point.Y, IsMonsterTile, PathBox(brain), _aiOptions.PathMaxExpandedNodes);
+        if (path is not { Count: > 0 })
+        {
+            TeleportHome(monster, brain, now);
+            return;
+        }
+
+        MoveMonster(monster, path[0].X - monster.X, path[0].Y - monster.Y, now);
+    }
+
+    /// <summary>Chegou ao ponto: vida cheia, sem alvo, fora de combate, volta a vagar.</summary>
+    private void ArriveHome(Entity monster, MonsterBrain brain, TimeSpan now)
+    {
+        monster.Vitals?.RestoreFull();
+        monster.TargetId = null;
+        monster.LastCombatAt = null;
+        brain.LastAttackerId = null;
+        brain.State = MonsterState.Wander;
+        brain.NextWanderAt = now + MonsterAi.WanderPause(_aiOptions, _behaviorRandom);
+    }
+
+    /// <summary>
+    /// Sem caminho até o ponto (não deve acontecer nos mapas atuais): some de
+    /// onde está e reaparece no tile do ponto, com o mesmo id e vida cheia.
+    /// </summary>
+    private void TeleportHome(Entity monster, MonsterBrain brain, TimeSpan now)
+    {
+        var despawned = new EntityDespawned(monster.Id);
+        foreach (var other in _entities)
+        {
+            if (other.HasSession && Sees(other, monster.X, monster.Y))
+            {
+                Send(other, despawned);
+            }
+        }
+
+        monster.X = brain.Point.X;
+        monster.Y = brain.Point.Y;
+        monster.MoveEndsAt = now;
+        _sectors.Move(monster.Id, monster.X, monster.Y);
+        ArriveHome(monster, brain, now);
+
+        var spawned = SpawnedOf(monster);
+        foreach (var other in _entities)
+        {
+            if (other.HasSession && Sees(other, monster.X, monster.Y))
+            {
+                Send(other, spawned);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Um passo de monstro por tile em 8 direções, com a duração dele (diagonal
+    /// = passo × fator da diagonal, arredondado); as mensagens seguem o passo
+    /// do jogador (<see cref="SendStep"/>).
+    /// </summary>
+    private void MoveMonster(Entity monster, int dx, int dy, TimeSpan now)
+    {
+        var stepMs = monster.Brain!.Point.Monster.StepDurationMs;
+        var diagonal = dx != 0 && dy != 0;
+        var durationMs = diagonal ? (int)Math.Round(stepMs * _diagonalFactor) : stepMs;
+
+        var fromX = monster.X;
+        var fromY = monster.Y;
+        monster.X += dx;
+        monster.Y += dy;
+        monster.MoveEndsAt = now + TimeSpan.FromMilliseconds(durationMs);
+        var sectorChanged = _sectors.Move(monster.Id, monster.X, monster.Y);
+        SendStep(monster, fromX, fromY, new EntityMoved(monster.Id, monster.X, monster.Y, durationMs), sectorChanged);
+    }
+
+    private TileBounds PathBox(MonsterBrain brain) =>
+        TileBounds.Around(brain.Point.X, brain.Point.Y, brain.Point.Monster.ChaseRadiusTiles + _aiOptions.PathBoxMarginTiles);
+
+    /// <summary>Alvo no alcance do ataque do monstro (Chebyshev) e com linha de visão.</summary>
+    private bool CanHit(Entity monster, Entity target) =>
+        monster.Stats is { } stats
+        && TileDistance.Chebyshev(monster.X, monster.Y, target.X, target.Y) <= stats.AttackRangeTiles
+        && LineOfSight.HasLineOfSight(_grid, monster.X, monster.Y, target.X, target.Y);
+
+    private static bool IsLivingPlayer(Entity entity) =>
+        entity.HasSession && entity.Stats is not null && entity.Vitals is { IsDead: false };
+
+    private bool TryGetLivingPlayer(int? entityId, out Entity player)
+    {
+        if (entityId is { } id && _byId.TryGetValue(id, out var found) && IsLivingPlayer(found))
+        {
+            player = found;
+            return true;
+        }
+
+        player = null!;
+        return false;
+    }
+
+    /// <summary>
+    /// Fase 5 do passo: o ataque básico do monstro de ponto, se tudo vale:
+    /// está perseguindo e vivo, o alvo é um jogador vivo com perfil, o
+    /// intervalo passou, o alvo está no alcance (Chebyshev) e há linha de
+    /// visão. Dano pela mesma fórmula do jogador; o jogador entra em combate.
+    /// </summary>
+    private void TryMonsterAttack(Entity monster, TimeSpan now)
+    {
+        if (monster.Brain is not { State: MonsterState.Chase }
+            || monster.Stats is not { } stats
+            || monster.Vitals is not { IsDead: false }
+            || monster.Attack is not { } attackType
+            || now < monster.NextAttackAt
+            || !TryGetLivingPlayer(monster.TargetId, out var target)
+            || target.Stats is not { } targetStats
+            || target.Vitals is not { } targetVitals
+            || !CanHit(monster, target))
+        {
+            return;
+        }
+
+        var damage = DamageCalculator.Compute(attackType, stats, targetStats, _random);
+        targetVitals.TakeDamage(damage);
+        monster.NextAttackAt = now + TimeSpan.FromMilliseconds(stats.AttackIntervalMs);
+        monster.LastCombatAt = now;
+        target.LastCombatAt = now;
+
+        SendDamage(monster, target, new EntityDamaged(monster.Id, target.Id, damage, HpPermille(targetVitals)));
+        if (!_damagedSessions.Contains(target.SessionId))
+        {
+            _damagedSessions.Add(target.SessionId);
+        }
+    }
+
+    /// <summary>
+    /// Fase 6 do passo: monstro de ponto com vida 0 sai da zona e dos
+    /// setores, quem o via recebe o <see cref="EntityDespawned"/>, quem o
+    /// tinha como alvo fica sem alvo, e o reaparecimento fica marcado para
+    /// agora + <c>respawnMs</c>.
+    /// </summary>
+    private void RemoveDeadMonsters(TimeSpan now)
+    {
+        var dead = _entities.Where(e => e.Brain is not null && e.Vitals is { IsDead: true }).ToArray();
+        foreach (var monster in dead)
+        {
+            _entities.Remove(monster);
+            _byId.Remove(monster.Id);
+            _sectors.Remove(monster.Id);
+
+            var brain = monster.Brain!;
+            brain.State = MonsterState.Dead;
+            brain.Point.MemberDied(monster.Id, now + TimeSpan.FromMilliseconds(brain.Point.Monster.RespawnMs));
+
+            var despawned = new EntityDespawned(monster.Id);
+            foreach (var other in _entities)
+            {
+                if (other.TargetId == monster.Id)
+                {
+                    other.TargetId = null;
+                }
+
+                if (other.HasSession && Sees(other, monster.X, monster.Y))
+                {
+                    Send(other, despawned);
+                }
+            }
+        }
+    }
+
+    /// <summary>Estado da IA de um monstro de ponto.</summary>
+    private sealed class MonsterBrain(MonsterSpawnPoint point)
+    {
+        /// <summary>Ponto de origem.</summary>
+        public MonsterSpawnPoint Point { get; } = point;
+
+        public MonsterState State { get; set; } = MonsterState.Wander;
+
+        /// <summary>Instante do próximo passo de vagar.</summary>
+        public TimeSpan NextWanderAt { get; set; }
+
+        /// <summary>Quem o golpeou ou foi percebido por último.</summary>
+        public int? LastAttackerId { get; set; }
+    }
+}

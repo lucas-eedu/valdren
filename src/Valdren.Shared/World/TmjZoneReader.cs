@@ -36,6 +36,24 @@ public static class TmjZoneReader
     /// </summary>
     public const string SafeProperty = "segura";
 
+    /// <summary>
+    /// Propriedade dos pontos <c>monstro</c> com quantos monstros o ponto
+    /// mantém (tipo <c>int</c>, ≥ 1; ausente é 1).
+    /// </summary>
+    public const string QuantityProperty = "quantidade";
+
+    /// <summary>
+    /// Propriedade dos pontos <c>monstro</c> com o raio de surgimento, em
+    /// tiles (tipo <c>int</c>, ≥ 0; ausente é 0).
+    /// </summary>
+    public const string RadiusProperty = "raio";
+
+    /// <summary>
+    /// Propriedade dos pontos <c>monstro</c> com o nível dos monstros (tipo
+    /// <c>int</c>, ≥ 1; ausente é o menor nível da faixa do monstro).
+    /// </summary>
+    public const string LevelProperty = "nivel";
+
     private const string TileLayerType = "tilelayer";
     private const string ObjectGroupType = "objectgroup";
     private const string CsvHint = "compressão/codificação não aceita; salve a camada como CSV no Tiled";
@@ -438,7 +456,18 @@ public static class TmjZoneReader
                     id = OptionalStringProperty(properties, "id", label);
                 }
 
-                points.Add(new ZonePoint(tileX, tileY, type, id));
+                if (type == ZonePointType.Monster)
+                {
+                    // Só os pontos de monstro leem quantidade, raio e nível; nos outros, são ignorados.
+                    var quantity = OptionalIntProperty(properties, QuantityProperty, label, 1) ?? 1;
+                    var radius = OptionalIntProperty(properties, RadiusProperty, label, 0) ?? 0;
+                    var level = OptionalIntProperty(properties, LevelProperty, label, 1);
+                    points.Add(new ZonePoint(tileX, tileY, type, id, quantity, radius, level));
+                }
+                else
+                {
+                    points.Add(new ZonePoint(tileX, tileY, type, id));
+                }
             }
 
             return points;
@@ -559,6 +588,39 @@ public static class TmjZoneReader
 
             var text = value.GetString()!;
             return text.Length == 0 ? null : text;
+        }
+
+        /// <summary>
+        /// Propriedade inteira opcional (tipo <c>int</c> no Tiled) com valor
+        /// mínimo; ausente é <c>null</c>.
+        /// </summary>
+        private int? OptionalIntProperty(
+            Dictionary<string, JsonElement> properties, string name, string label, int minValue)
+        {
+            if (!properties.TryGetValue(name, out var property))
+            {
+                return null;
+            }
+
+            if (!property.TryGetProperty("type", out var type)
+                || type.ValueKind != JsonValueKind.String
+                || type.GetString() != "int")
+            {
+                var actual = property.TryGetProperty("type", out var t) ? Describe(t) : "(sem tipo)";
+                throw Error($"{label} tem a propriedade '{name}' do tipo {actual}, mas o esperado é 'int'.");
+            }
+
+            if (!property.TryGetProperty("value", out var value)
+                || value.ValueKind != JsonValueKind.Number
+                || !value.TryGetInt32(out var number)
+                || number < minValue)
+            {
+                var actual = property.TryGetProperty("value", out var v) ? Describe(v) : "(sem valor)";
+                throw Error(
+                    $"{label} tem a propriedade '{name}' igual a {actual}, mas o esperado é um inteiro maior ou igual a {minValue}.");
+            }
+
+            return number;
         }
 
         private int RequireIntProperty(Dictionary<string, JsonElement> properties, string name, string label)

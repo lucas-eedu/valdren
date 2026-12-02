@@ -23,6 +23,7 @@ public sealed class GameWorld
     private readonly List<Zone> _order = [];
     private readonly Dictionary<long, Zone> _sessionZone = new();
     private readonly List<long> _transfers = [];
+    private readonly List<long> _damaged = [];
     private readonly Zone _startZone;
 
     /// <summary>Cria o mundo e valida as saídas.</summary>
@@ -75,6 +76,13 @@ public sealed class GameWorld
     /// que trocaram; a lista é refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> Transfers => _transfers;
+
+    /// <summary>
+    /// Sessões cujo jogador levou dano de monstro no último <see cref="Step"/>,
+    /// juntadas das zonas (<see cref="Zone.DamagedSessions"/>) na ordem delas;
+    /// a lista é refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> DamagedSessions => _damaged;
 
     /// <summary>Diz se a sessão está em alguma zona.</summary>
     public bool HasSession(long sessionId) => _sessionZone.ContainsKey(sessionId);
@@ -187,9 +195,11 @@ public sealed class GameWorld
     public void Step()
     {
         _transfers.Clear();
+        _damaged.Clear();
         foreach (var zone in _order)
         {
             zone.Step();
+            _damaged.AddRange(zone.DamagedSessions);
         }
 
         foreach (var zone in _order)

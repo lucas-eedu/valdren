@@ -1,0 +1,116 @@
+# Monstros: surgimento e IA
+
+Data: 2026-12-02
+
+Status: regras técnicas da tarefa 3.4 (issue #54). Aplica o que está **decidido**: números de conteúdo em `data/`, comportamento em código, ligados pelo id (item 9 do plano técnico); faixas e comportamentos da tabela de monstros da região (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); servidor decide tudo e as regras ficam testáveis sem rede. Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-monstros.md`.
+
+Sem mudança de protocolo (versão 7) e sem migração de banco: nada de monstro é gravado.
+
+## Onde está o código
+
+| Parte | Arquivo |
+| --- | --- |
+| Números do monstro e cálculo por nível (`MonsterData.StatsAt`, `ExperienceAt`) | `src/Valdren.Shared/Data/MonsterData.cs` |
+| Pontos `monstro` do mapa (`ZonePoint.Quantity`, `Radius`, `Level`) | `src/Valdren.Shared/World/ZonePoint.cs`, `TmjZoneReader.cs` |
+| Busca de caminho (`TilePathfinder`, `TileBounds`) | `src/Valdren.Shared/World/TilePathfinder.cs` |
+| Vida cheia ao voltar (`Vitals.RestoreFull`) | `src/Valdren.Shared/Stats/Vitals.cs` |
+| Estados (`MonsterState`) | `src/Valdren.Server/World/MonsterState.cs` |
+| Valores de sistema da IA (`MonsterAiOptions`) | `src/Valdren.Server/World/MonsterAiOptions.cs` |
+| Ponto resolvido, membros e reaparecimentos (`MonsterSpawnPoint`) | `src/Valdren.Server/World/MonsterSpawnPoint.cs` |
+| Decisões puras: passo de vagar, de fuga, pausa, reação (`MonsterAi`) | `src/Valdren.Server/World/MonsterAi.cs` |
+| Surgimento, IA no ciclo, ataque, morte, reaparecimento | `src/Valdren.Server/World/Zone.Monsters.cs` (parte `partial` da `Zone`) |
+
+## Surgimento
+
+- Ao montar a zona (`Zone.FromMap`, chamado pelo `WorldLoader` com os dados do jogo), cada ponto `monstro` do mapa é resolvido contra `data/monsters.json` e vira um `MonsterSpawnPoint` (tile, monstro, nível, quantidade, raio). Id inexistente, nível fora da faixa, tile bloqueado ou dentro de saída, ponto em zona segura ou mapa com ponto `monstro` sem dados do jogo: `ArgumentException`, que o `WorldLoader` transforma em erro de carga (código de saída 3). Ver `docs/tecnico/formato-de-zona.md`.
+- Cada ponto faz surgir `quantidade` monstros. Cada um vai para um tile sorteado entre os tiles livres a no máximo `raio` (Chebyshev) do ponto, fora de qualquer saída; o próprio ponto conta. Monstros podem dividir o tile (entidades não se bloqueiam).
+- O monstro é uma entidade sem sessão, `Kind = Monster`, com o nome e o nível do ponto, os atributos de `MonsterData.StatsAt(nível)`, vida cheia e o `basicAttack` dos dados. Começa vagando. Quem vê o tile recebe `EntitySpawned`.
+- O sorteio do comportamento (tile de surgimento, passo e pausa de vagar) é um `ICombatRandom` próprio, separado do sorteio do dano, injetável nos testes.
+- `Zone.AddCreature` continua como na 3.3: criatura parada, sem IA, sem ataque e sem reaparecimento.
+
+## Ordem do passo da zona
+
+1. Movimento dos jogadores (e pedidos de troca de zona).
+2. Reaparecimentos vencidos.
+3. IA e movimento dos monstros **ativos**.
+4. Ataques dos jogadores.
+5. Ataques dos monstros.
+6. Mortes dos monstros.
+
+Dentro de cada fase, a ordem estável das entidades da zona.
+
+## Atividade por setor
+
+Monstro **ativo**: o tile dele está nos setores vizinhos (`SectorGrid.IsInRange`, a mesma regra da área de interesse, setores de 16×16) de pelo menos um jogador da zona. Monstro inativo não processa IA nem anda: fica parado onde estiver, inclusive no meio de uma volta, até um jogador chegar perto. O reaparecimento não é IA e corre mesmo sem jogador.
+
+## Estados e transições
+
+| Estado | O que faz | Sai para |
+| --- | --- | --- |
+| `Wander` (vagar) | Quando parado e a pausa venceu, dá um passo para um vizinho válido sorteado que o mantenha a no máximo `raio` + 3 tiles do ponto; fora desse raio, o passo vai em direção ao ponto. Depois sorteia a próxima pausa (2 a 5 s). O agressivo procura jogador a cada passo do ciclo. | `Chase` ao perceber (agressivo) ou ao ser golpeado (defensivo e agressivo); `Flee` ao ser golpeado (passivo). |
+| `Chase` (perseguir) | Com o alvo no alcance (`Chebyshev ≤ attackRangeTiles`) e à vista, fica parado e ataca. Senão, a cada fim de passo recalcula o caminho até o tile do alvo e anda um tile. | `Return` se o alvo saiu da zona, morreu ou não tem perfil; se o monstro passou de `chaseRadiusTiles` do ponto; ou se não há caminho. |
+| `Flee` (fugir, só o passivo) | A cada fim de passo, vai para o vizinho válido, a no máximo `chaseRadiusTiles` do ponto, que mais aumenta a distância de Chebyshev de quem o atacou (desempate: maior distância euclidiana ao quadrado, depois a ordem fixa das direções); se nenhum aumenta, fica parado. Nunca ataca. | `Return` quando deixa de estar em combate (5 s depois do último golpe recebido) ou o atacante saiu da zona ou morreu. |
+| `Return` (voltar) | Anda pelo caminho até o tile do ponto. **Ignora ataques**: os jogadores não conseguem atacá-lo (sem dano e sem `EntityDamaged`), ele não troca de alvo e não percebe ninguém. Ao chegar: vida cheia (`Vitals.RestoreFull`), sem alvo, fora de combate. | `Wander` ao chegar ao ponto. |
+| `Dead` (morto) | Fora da zona, esperando o reaparecimento. | Um monstro novo surge no ponto. |
+
+Passo válido: um tile em 8 direções, livre, **fora de qualquer saída** (monstros não usam saídas nem trocam de zona) e, na diagonal, sem cortar quina (os dois vizinhos ortogonais também válidos), a mesma regra do jogador.
+
+### Perceber (agressivo)
+
+Em `Wander`, o agressivo escolhe o jogador **vivo** (com perfil de combate e vida > 0) mais próximo (Chebyshev; empate pela ordem das entidades) a no máximo `perceptionRadiusTiles` e com linha de visão (`LineOfSight`). Achou: alvo = ele, estado `Chase`.
+
+### Ser golpeado
+
+Quando um jogador acerta um monstro de ponto vivo (no ataque do jogador da 3.3), o monstro registra o atacante. Em `Wander`: o passivo foge dele; o defensivo e o agressivo o perseguem. Em `Chase` ou `Flee`, mantém o alvo atual. Em `Return` o golpe não acontece.
+
+### Grupo
+
+Quando um monstro sai de `Wander` para `Chase` ou `Flee` (golpeado ou, no agressivo, ao perceber), os outros membros vivos do **mesmo ponto** que estão em `Wander` entram no mesmo combate contra o mesmo jogador (o passivo foge dele; o defensivo e o agressivo o perseguem), mesmo que estejam inativos naquele instante (eles só se movem quando ativos). Todos entram em combate (o tempo de combate conta para a fuga).
+
+## Movimento
+
+O monstro anda por tile em 8 direções, com a duração `stepDurationMs` dele no passo reto e `round(stepDurationMs × 1,4)` na diagonal (o fator da diagonal da zona). O tile novo é ocupado no início do passo, como o do jogador, e o próximo passo só começa depois que este termina. As mensagens seguem o passo do jogador: `EntityMoved` a quem vê o tile antes e depois; `EntitySpawned`/`EntityDespawned` a quem passa a ver ou deixa de ver, quando o passo muda de setor.
+
+## Busca de caminho (`TilePathfinder`)
+
+A* em 8 direções sobre o `ZoneGrid`, puro e determinístico:
+
+- mesmas regras do movimento: diagonal não corta quina;
+- custo 10 no passo reto e 14 na diagonal; heurística octil (`10 × max + 4 × min`), que nunca superestima;
+- tile passável: livre na grade, dentro da **caixa de busca** e aceito pelo **predicado extra** (o servidor barra os tiles de saída);
+- caixa de busca: só tiles a no máximo `chaseRadiusTiles + 2` (Chebyshev) do ponto do monstro; alvo fora da caixa não tem caminho;
+- limite de **1024 tiles expandidos** por busca (provisório): passou disso, devolve "sem caminho";
+- desempate: menor custo estimado total, depois menor heurística, depois a ordem de descoberta; os vizinhos são vistos sempre na ordem N, NE, L, SE, S, SO, O, NO;
+- devolve a lista de tiles até o destino (sem o de partida) ou `null` sem caminho.
+
+Na perseguição, o destino é o tile do alvo; o monstro anda um tile e, no fim do passo, confere de novo alcance e visão, parando ao entrar no alcance com visão. Na volta, o destino é o tile do ponto. Sem caminho até o ponto (não deve acontecer nos mapas atuais), o monstro some (`EntityDespawned`) e reaparece no tile do ponto com vida cheia (`EntitySpawned`), mantendo o id.
+
+## Ataque contra jogador
+
+Regras da 3.3, de monstro contra jogador (ver `docs/tecnico/combate.md`): zona não segura; monstro vivo em `Chase`; alvo é jogador vivo com perfil; `agora ≥ próximo ataque`; Chebyshev ≤ alcance; linha de visão. O dano usa `DamageCalculator` com o `basicAttack` do monstro e a defesa do mesmo tipo do jogador e sai do `Vitals` do jogador (a mesma instância do personagem em jogo). O próximo ataque fica para `agora + attackIntervalMs`; o monstro e o jogador entram em combate. O `EntityDamaged` vai a quem vê o tile do jogador e sempre ao próprio jogador.
+
+A zona guarda em `Zone.DamagedSessions` as sessões cujo jogador levou dano no passo; o `GameWorld` as junta e o `GameStep` marca o personagem como mudado, então o `PlayerStatus` sai no mesmo passo.
+
+Jogador com vida 0 não morre nesta tarefa (é da 3.5): deixa de ser percebido e atacado, os monstros que o tinham de alvo voltam ao ponto e a regeneração continua como hoje.
+
+## Morte e reaparecimento
+
+- Monstro de ponto que chega a vida 0 por ataque de jogador: depois do `EntityDamaged`, na fase das mortes do mesmo passo, sai da zona e dos setores; quem o via recebe `EntityDespawned` e quem o tinha como alvo fica sem alvo (como no `Leave`).
+- O reaparecimento fica marcado para `agora + respawnMs`. No primeiro passo em que o relógio chega a esse instante (nem um passo antes), um monstro novo (id novo do alocador) surge num tile sorteado do mesmo ponto, pela mesma regra do surgimento inicial, com vida cheia, vagando; quem vê o tile recebe `EntitySpawned`.
+
+## Leitura para testes
+
+- `Zone.MonsterIds`: ids dos monstros de ponto vivos, na ordem das entidades.
+- `Zone.TryGetMonster(id, out MonsterInfo)`: id do monstro nos dados, nível, estado, ponto de origem, tile, alvo, vida e se está ativo.
+- `Zone.SpawnPoints`: os pontos resolvidos, com os membros vivos e os reaparecimentos marcados.
+- `Zone.DamagedSessions` e `GameWorld.DamagedSessions`.
+
+Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSpawnTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
+
+## O que fica fora
+
+- Experiência, saque e morte do jogador (tarefa 3.5); a experiência por nível já está nos dados.
+- Habilidades de monstro, ataque à distância com projétil, monstros que usam saídas.
+- Ameaça ("aggro") por dano: o monstro persegue quem o provocou primeiro, sem trocar pelo que bate mais.
+- Distribuição final dos monstros nos mapas (tarefa 8.1e) e monstros das outras zonas.
+- Mostrar no cliente a IA (animações, barra de vida do monstro).

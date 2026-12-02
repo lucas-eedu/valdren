@@ -373,6 +373,100 @@ public class TmjZoneReaderTests
         Assert.Contains("'lobo'", ex.Message);
     }
 
+    /// <summary>Ponto <c>monstro</c> 'lobo' no tile (0, 0), com propriedades extras.</summary>
+    private static string MonsterPoint(string extraProperties = "", string type = "monstro") => $$"""
+        { "id": 3, "name": "lobo", "point": true, "x": 16, "y": 16,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "{{type}}" },
+            { "name": "id", "type": "string", "value": "lobo-cinzento" }
+            {{extraProperties}}
+          ] }
+        """;
+
+    [Fact]
+    public void Read_MonsterPoint_WithQuantityRadiusAndLevel()
+    {
+        var point = MonsterPoint("""
+            , { "name": "quantidade", "type": "int", "value": 3 },
+              { "name": "raio", "type": "int", "value": 2 },
+              { "name": "nivel", "type": "int", "value": 4 }
+            """);
+
+        var map = TmjZoneReader.Read(Map(points: point), Source);
+
+        Assert.Equal(
+            new ZonePoint(0, 0, ZonePointType.Monster, "lobo-cinzento", Quantity: 3, Radius: 2, Level: 4),
+            Assert.Single(map.Points));
+    }
+
+    [Fact]
+    public void Read_MonsterPoint_WithoutQuantityRadiusAndLevel_UsesDefaults()
+    {
+        var map = TmjZoneReader.Read(Map(points: MonsterPoint()), Source);
+
+        var point = Assert.Single(map.Points);
+        Assert.Equal((1, 0, (int?)null), (point.Quantity, point.Radius, point.Level));
+    }
+
+    [Fact]
+    public void Read_MinimumValues_AreAccepted()
+    {
+        var point = MonsterPoint("""
+            , { "name": "quantidade", "type": "int", "value": 1 },
+              { "name": "raio", "type": "int", "value": 0 },
+              { "name": "nivel", "type": "int", "value": 1 }
+            """);
+
+        var read = Assert.Single(TmjZoneReader.Read(Map(points: point), Source).Points);
+
+        Assert.Equal((1, 0, (int?)1), (read.Quantity, read.Radius, read.Level));
+    }
+
+    [Theory]
+    [InlineData("quantidade", "0", "maior ou igual a 1")]
+    [InlineData("quantidade", "-2", "maior ou igual a 1")]
+    [InlineData("raio", "-1", "maior ou igual a 0")]
+    [InlineData("nivel", "0", "maior ou igual a 1")]
+    [InlineData("nivel", "2.5", "maior ou igual a 1")]
+    [InlineData("nivel", "\"3\"", "maior ou igual a 1")]
+    public void Read_MonsterPointValueBelowMinimumOrNotInteger_IsRejected(string name, string value, string expected)
+    {
+        var point = MonsterPoint($$""", { "name": "{{name}}", "type": "int", "value": {{value}} }""");
+
+        var ex = Rejects(Map(points: point));
+
+        Assert.Contains($"'{name}'", ex.Message);
+        Assert.Contains("'lobo'", ex.Message);
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("quantidade", """ "type": "string", "value": "3" """, "do tipo \"string\"")]
+    [InlineData("raio", """ "type": "float", "value": 1.5 """, "do tipo \"float\"")]
+    [InlineData("nivel", """ "value": 2 """, "do tipo (sem tipo)")]
+    public void Read_MonsterPointPropertyWithWrongType_IsRejected(string name, string body, string expected)
+    {
+        var point = MonsterPoint($$""", { "name": "{{name}}", {{body}} }""");
+
+        var ex = Rejects(Map(points: point));
+
+        Assert.Contains($"'{name}'", ex.Message);
+        Assert.Contains(expected, ex.Message);
+        Assert.Contains("'int'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_QuantityRadiusAndLevel_AreIgnoredOnOtherPointTypes()
+    {
+        var point = MonsterPoint(
+            """, { "name": "quantidade", "type": "string", "value": "muitos" }, { "name": "nivel", "type": "int", "value": 0 }""",
+            type: "npc");
+
+        var read = Assert.Single(TmjZoneReader.Read(Map(points: point), Source).Points);
+
+        Assert.Equal(new ZonePoint(0, 0, ZonePointType.Npc, "lobo-cinzento"), read);
+    }
+
     [Fact]
     public void Read_UnknownPointType_IsRejected()
     {

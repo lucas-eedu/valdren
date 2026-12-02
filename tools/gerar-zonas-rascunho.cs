@@ -172,7 +172,20 @@ static class Draft
             Exit(2, "saida_norte", 78, 0, 4, 1, "vau-do-tharn", 79, 155, reserved: true),
         };
 
-        return map.ToJson(exits, new List<object>(), nextObjectId: 3);
+        // Pontos de monstro PROVISÓRIOS, só para o marco ser jogável (a distribuição
+        // final é da tarefa 8.1e). Todos ficam fora dos setores vizinhos da chegada
+        // da Vila, no tile (79, 155): colunas 48 a 95 com fileiras 128 a 159.
+        var points = new List<object>
+        {
+            MonsterPoint(3, "coelhos_leste", 110, 140, "coelho-de-chifre", quantity: 3, radius: 3, level: 1),
+            MonsterPoint(4, "coelhos_oeste", 30, 138, "coelho-de-chifre", quantity: 2, radius: 3, level: 2),
+            MonsterPoint(5, "javalis_oeste", 40, 85, "javali-do-campo", quantity: 2, radius: 3, level: 2),
+            MonsterPoint(6, "javalis_moinho", 125, 70, "javali-do-campo", quantity: 2, radius: 3, level: 3),
+            MonsterPoint(7, "saqueadores_cerca", 60, 20, "saqueador", quantity: 3, radius: 2, level: 2),
+            MonsterPoint(8, "saqueadores_vau", 110, 25, "saqueador", quantity: 2, radius: 2, level: 3),
+        };
+
+        return map.ToJson(exits, points, nextObjectId: 9);
     }
 
     public static Obj Property(string name, string type, object value) => new()
@@ -224,6 +237,40 @@ static class Draft
         ["x"] = tileX * Tile + Tile / 2,
         ["y"] = tileY * Tile + Tile / 2,
     };
+
+    /// <summary>
+    /// Ponto <c>monstro</c> com o id do monstro e as propriedades <c>nivel</c>,
+    /// <c>quantidade</c> (omitida quando é 1) e <c>raio</c> (omitido quando é 0),
+    /// em ordem alfabética, como o Tiled grava.
+    /// </summary>
+    private static Obj MonsterPoint(int id, string name, int tileX, int tileY, string monsterId, int quantity, int radius, int level)
+    {
+        var point = Point(id, name, tileX, tileY, "monstro");
+        var properties = new List<object>
+        {
+            Property("id", "string", monsterId),
+            Property("nivel", "int", level),
+        };
+        if (quantity != 1)
+        {
+            properties.Add(Property("quantidade", "int", quantity));
+        }
+
+        if (radius != 0)
+        {
+            properties.Add(Property("raio", "int", radius));
+        }
+
+        properties.Add(Property("tipo", "string", "monstro"));
+
+        var result = new Obj();
+        foreach (var pair in point)
+        {
+            result[pair.Key] = pair.Key == "properties" ? properties : pair.Value;
+        }
+
+        return result;
+    }
 
     /// <summary>PNG RGB 8 bits com os tiles de cor sólida lado a lado.</summary>
     public static byte[] TilesetPng()

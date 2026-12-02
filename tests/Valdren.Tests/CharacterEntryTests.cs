@@ -104,7 +104,7 @@ public class CharacterEntryTests
     {
         var zonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
         Assert.True(WorldLoader.TryLoadDirectory(
-            zonesDir, "vila-de-tharn", _clock, _sessions, null, TextWriter.Null, out var world, out var error), error);
+            zonesDir, "vila-de-tharn", _clock, _sessions, TestGameData.Real, null, TextWriter.Null, out var world, out var error), error);
 
         Assert.True(world.StartZone.TryGetEntry(out var x, out var y));
         Assert.True(world.StartZone.IsFreeTile(x, y));

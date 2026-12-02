@@ -177,5 +177,39 @@ public class VitalsTests
         Assert.True(new Vitals(100, 50, currentHp: 0).IsDead);
     }
 
+    [Fact]
+    public void RestoreFull_FillsHpAndMpAndResetsAccumulators()
+    {
+        var stats = new CharacterStats(100, 50, 0, 0, 0, 0, 1000, 1, 5, 5);
+        var vitals = new Vitals(100, 50, currentHp: 10, currentMp: 0);
+        vitals.ApplyRegenPulse(stats, inCombat: true);
+        Assert.NotEqual(0, vitals.HpRegenUnits);
+
+        Assert.True(vitals.RestoreFull());
+
+        Assert.Equal((100, 50), Current(vitals));
+        Assert.Equal((0, 0), (vitals.HpRegenUnits, vitals.MpRegenUnits));
+        Assert.False(vitals.IsDead);
+    }
+
+    [Fact]
+    public void RestoreFull_AlreadyFull_ReportsNoChange()
+    {
+        var vitals = new Vitals(100, 50);
+
+        Assert.False(vitals.RestoreFull());
+        Assert.Equal((100, 50), Current(vitals));
+    }
+
+    [Fact]
+    public void RestoreFull_FromZero_BringsBackToLife()
+    {
+        var vitals = new Vitals(30, 1, currentHp: 0);
+
+        vitals.RestoreFull();
+
+        Assert.Equal(30, vitals.CurrentHp);
+    }
+
     private static (int Hp, int Mp) Current(Vitals vitals) => (vitals.CurrentHp, vitals.CurrentMp);
 }
