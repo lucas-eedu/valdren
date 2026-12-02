@@ -51,7 +51,7 @@ public class CharacterEntryTests
         Assert.True(_other.TryGetEntity(1, out var entity));
         Assert.Equal((7, 3), (entity.X, entity.Y));
         Assert.Equal(
-            new IServerMessage[] { new ServerWelcome(1, "outra"), new EntitySpawned(1, "Ana", 7, 3) },
+            new IServerMessage[] { new ServerWelcome(1, "outra"), new EntitySpawned(1, "Ana", 7, 3), TestAppearance.Empty(1) },
             _sessions.SentTo(1));
     }
 

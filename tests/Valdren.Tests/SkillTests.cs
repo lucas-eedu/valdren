@@ -749,8 +749,9 @@ public class SkillTests
 
         var toBrann = _sessions.SentTo(2);
         var spawned = Array.FindIndex(toBrann, m => m is EntitySpawned s && s.EntityId == ana);
-        Assert.Equal(new EffectApplied(ana, "forca-teste", 0, false, 4000), toBrann[spawned + 1]);
-        Assert.Equal(new EffectApplied(ana, "forca-teste", 1, false, 4000), toBrann[spawned + 2]);
+        Assert.Equal(TestAppearance.Empty(ana), toBrann[spawned + 1]);
+        Assert.Equal(new EffectApplied(ana, "forca-teste", 0, false, 4000), toBrann[spawned + 2]);
+        Assert.Equal(new EffectApplied(ana, "forca-teste", 1, false, 4000), toBrann[spawned + 3]);
     }
 
     // Subida de nível

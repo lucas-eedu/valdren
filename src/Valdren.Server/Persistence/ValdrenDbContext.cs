@@ -6,7 +6,8 @@ namespace Valdren.Server.Persistence;
 /// <summary>
 /// Contexto do EF Core do banco do Valdren (PostgreSQL, provedor Npgsql).
 /// Tabelas: contas (<see cref="Accounts"/>), personagens (<see cref="Characters"/>)
-/// e os itens do inventário de cada personagem (<see cref="CharacterItems"/>).
+/// os itens do inventário de cada personagem (<see cref="CharacterItems"/>) e
+/// os itens equipados de cada personagem (<see cref="CharacterEquipment"/>).
 /// </summary>
 /// <remarks>
 /// Regras de uso (decisão 7 do plano do primeiro entregável):
@@ -35,6 +36,9 @@ public sealed class ValdrenDbContext : DbContext
 
     /// <summary>Itens do inventário dos personagens, um por espaço ocupado.</summary>
     public DbSet<CharacterItem> CharacterItems => Set<CharacterItem>();
+
+    /// <summary>Itens equipados dos personagens, um por espaço de equipamento ocupado.</summary>
+    public DbSet<CharacterEquipment> CharacterEquipment => Set<CharacterEquipment>();
 
     /// <summary>
     /// Tamanho máximo da coluna do id do item. PROVISÓRIO: igual ao
@@ -97,6 +101,16 @@ public sealed class ValdrenDbContext : DbContext
         characterItem.HasOne<Character>()
             .WithMany()
             .HasForeignKey(i => i.CharacterId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var characterEquipment = modelBuilder.Entity<CharacterEquipment>();
+        characterEquipment.HasKey(e => new { e.CharacterId, e.Slot });
+        characterEquipment.Property(e => e.ItemId).HasMaxLength(ItemIdMaxLength).IsRequired();
+
+        // O equipamento não existe sem o personagem: apagar o personagem apaga o equipamento.
+        characterEquipment.HasOne<Character>()
+            .WithMany()
+            .HasForeignKey(e => e.CharacterId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

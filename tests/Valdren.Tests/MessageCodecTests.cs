@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using Valdren.Shared;
+using Valdren.Shared.Data;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Tests;
@@ -98,6 +100,10 @@ public class MessageCodecTests
             (new MoveInventoryItem(0, 1), 12),
             (new InventoryState(30, []), 120),
             (new InventorySlotChanged(0, string.Empty, 0), 121),
+            (new EquipItem(0, EquipmentSlot.MainHand), 13),
+            (new UnequipItem(EquipmentSlot.Cloak), 14),
+            (new EntityAppearance(1, Equipment.EmptyAppearance()), 122),
+            (new EquipmentRejected(EquipmentRejectReason.InventoryFull), 123),
         ];
 
         foreach (var (message, tag) in expected)
@@ -143,6 +149,57 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_EquipmentMessages()
+    {
+        IMessage[] originals =
+        [
+            new EquipItem(0, EquipmentSlot.MainHand),
+            new EquipItem(29, EquipmentSlot.Cloak),
+            new EquipItem(-1, (EquipmentSlot)99),
+            new UnequipItem(EquipmentSlot.OffHand),
+            new EquipmentRejected(EquipmentRejectReason.Dead),
+            new EquipmentRejected(EquipmentRejectReason.OffHandBlocked),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void RoundTrip_EntityAppearance()
+    {
+        string[] slots = ["espada-de-desbravador", "escudo-de-tabuas", "", "gibao-de-tharn", "", "", "", ""];
+
+        var decoded = Assert.IsType<EntityAppearance>(RoundTrip(new EntityAppearance(7, slots)));
+        Assert.Equal(new EntityAppearance(7, slots.ToArray()), decoded);
+        Assert.Equal(slots, decoded.Slots);
+        Assert.Contains("gibao-de-tharn", decoded.ToString());
+        Assert.NotEqual(new EntityAppearance(7, Equipment.EmptyAppearance()), decoded);
+    }
+
+    [Fact]
+    public void EquipmentRejectReason_ValuesAreFixed()
+    {
+        Assert.Equal(
+            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            new[]
+            {
+                EquipmentRejectReason.None,
+                EquipmentRejectReason.InvalidSlot,
+                EquipmentRejectReason.EmptySource,
+                EquipmentRejectReason.NotEquipment,
+                EquipmentRejectReason.WrongSlot,
+                EquipmentRejectReason.WrongClass,
+                EquipmentRejectReason.LevelTooLow,
+                EquipmentRejectReason.OffHandBlocked,
+                EquipmentRejectReason.InventoryFull,
+                EquipmentRejectReason.Dead,
+            }.Select(r => (int)r));
     }
 
     [Fact]

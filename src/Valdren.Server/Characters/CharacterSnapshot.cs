@@ -20,6 +20,10 @@ namespace Valdren.Server.Characters;
 /// Espaços ocupados do inventário, em ordem de espaço: um array montado no
 /// ciclo (<see cref="Valdren.Shared.Items.Inventory.ToEntries"/>), nunca a lista viva do inventário.
 /// </param>
+/// <param name="Equipment">
+/// Espaços ocupados do equipamento, na ordem de espaço: um array montado no
+/// ciclo (<see cref="Valdren.Shared.Items.Equipment.ToEntries"/>).
+/// </param>
 public sealed record CharacterSnapshot(
     long CharacterId,
     string ZoneId,
@@ -30,9 +34,10 @@ public sealed record CharacterSnapshot(
     int CurrentHp,
     int CurrentMp,
     DateTimeOffset TakenAt,
-    IReadOnlyList<InventoryEntry> Inventory)
+    IReadOnlyList<InventoryEntry> Inventory,
+    IReadOnlyList<EquipmentEntry> Equipment)
 {
-    /// <summary>Igualdade pelo conteúdo, inclusive o das entradas do inventário (em ordem).</summary>
+    /// <summary>Igualdade pelo conteúdo, inclusive o das entradas do inventário e do equipamento (em ordem).</summary>
     public bool Equals(CharacterSnapshot? other) =>
         other is not null
         && CharacterId == other.CharacterId
@@ -44,7 +49,8 @@ public sealed record CharacterSnapshot(
         && CurrentHp == other.CurrentHp
         && CurrentMp == other.CurrentMp
         && TakenAt == other.TakenAt
-        && Inventory.SequenceEqual(other.Inventory);
+        && Inventory.SequenceEqual(other.Inventory)
+        && Equipment.SequenceEqual(other.Equipment);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -64,6 +70,11 @@ public sealed record CharacterSnapshot(
             hash.Add(entry);
         }
 
+        foreach (var entry in Equipment)
+        {
+            hash.Add(entry);
+        }
+
         return hash.ToHashCode();
     }
 
@@ -78,7 +89,8 @@ public sealed record CharacterSnapshot(
             .Append(", CurrentHp = ").Append(CurrentHp)
             .Append(", CurrentMp = ").Append(CurrentMp)
             .Append(", TakenAt = ").Append(TakenAt)
-            .Append(", Inventory = [").AppendJoin(", ", Inventory).Append(']');
+            .Append(", Inventory = [").AppendJoin(", ", Inventory).Append(']')
+            .Append(", Equipment = [").AppendJoin(", ", Equipment).Append(']');
         return true;
     }
 }

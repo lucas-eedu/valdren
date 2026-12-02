@@ -1,5 +1,7 @@
 using System.Text;
 using MemoryPack;
+using Valdren.Shared.Data;
+using Valdren.Shared.Items;
 
 namespace Valdren.Shared.Messages;
 
@@ -22,6 +24,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(10, typeof(UseSkill))]
 [MemoryPackUnion(11, typeof(UseSkillAtPoint))]
 [MemoryPackUnion(12, typeof(MoveInventoryItem))]
+[MemoryPackUnion(13, typeof(EquipItem))]
+[MemoryPackUnion(14, typeof(UnequipItem))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -44,6 +48,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(119, typeof(EffectRemoved))]
 [MemoryPackUnion(120, typeof(InventoryState))]
 [MemoryPackUnion(121, typeof(InventorySlotChanged))]
+[MemoryPackUnion(122, typeof(EntityAppearance))]
+[MemoryPackUnion(123, typeof(EquipmentRejected))]
 public partial interface IMessage
 {
 }
@@ -583,6 +589,72 @@ public sealed partial record InventoryState(int SlotCount, InventorySlotState[] 
 /// <param name="Quantity">Quantidade; 0 se o espaço ficou vazio.</param>
 [MemoryPackable]
 public sealed partial record InventorySlotChanged(int Slot, string ItemId, int Quantity) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para equipar o item de um espaço do inventário (ver
+/// <c>docs/tecnico/equipamento.md</c>). Sucesso: um
+/// <see cref="InventorySlotChanged"/> por espaço do inventário mudado, o
+/// <see cref="EntityAppearance"/> novo a quem vê o jogador (inclusive ele) e o
+/// <see cref="PlayerStatus"/> no fim do passo. Recusa: <see cref="EquipmentRejected"/>.
+/// </summary>
+/// <param name="InventorySlot">Espaço do inventário com o item (0 a 29).</param>
+/// <param name="Slot">Espaço de equipamento pedido (o <c>slot</c> do item).</param>
+[MemoryPackable]
+public sealed partial record EquipItem(int InventorySlot, EquipmentSlot Slot) : IClientMessage;
+
+/// <summary>
+/// Pedido do jogador para tirar o item de um espaço de equipamento; o item vai
+/// para o primeiro espaço vazio do inventário. Mesmas respostas de <see cref="EquipItem"/>.
+/// </summary>
+/// <param name="Slot">Espaço de equipamento.</param>
+[MemoryPackable]
+public sealed partial record UnequipItem(EquipmentSlot Slot) : IClientMessage;
+
+/// <summary>
+/// Aparência de um jogador: o id do item de cada espaço de equipamento.
+/// Enviado logo depois do <see cref="EntitySpawned"/> de cada jogador (nunca
+/// de criatura) e, a cada troca de equipamento, a quem vê o tile dele,
+/// inclusive o próprio jogador, que o usa como estado do seu equipamento.
+/// </summary>
+/// <param name="EntityId">Id da entidade do jogador.</param>
+/// <param name="Slots">8 ids, na ordem de <see cref="EquipmentSlot"/>; <c>""</c> no espaço vazio.</param>
+[MemoryPackable]
+public sealed partial record EntityAppearance(int EntityId, string[] Slots) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos espaços (em ordem).</summary>
+    public bool Equals(EntityAppearance? other) =>
+        other is not null
+        && EntityId == other.EntityId
+        && (Slots ?? []).SequenceEqual(other.Slots ?? [], StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(EntityId);
+        foreach (var slot in Slots ?? [])
+        {
+            hash.Add(slot, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("EntityId = ").Append(EntityId)
+            .Append(", Slots = [").AppendJoin(", ", Slots ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// O pedido de equipar ou desequipar foi recusado. Só quem pediu recebe; nada
+/// mudou (nem inventário, nem equipamento).
+/// </summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record EquipmentRejected(EquipmentRejectReason Reason) : IServerMessage;
 
 /// <summary>
 /// Estado do próprio personagem: nível, experiência, vida e mana e os demais

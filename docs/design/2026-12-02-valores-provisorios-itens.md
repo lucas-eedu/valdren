@@ -12,7 +12,7 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-11-30-base-do-jogo
 | --- | --- | --- |
 | Espaços do inventário | 30 (`Inventory.SlotCount`) | Fixado na issue como provisório. |
 | `ItemIdMaxLength` | 64 | Igual ao `ZoneIdMaxLength`; cobre os ids de item com folga. |
-| Atributos que um bônus pode mudar | `maxHp`, `maxMp`, `physicalAttack`, `magicAttack`, `physicalDefense`, `magicDefense` | São os atributos de combate que equipamento costuma dar. Intervalo, alcance e regeneração ficam de fora até a 5.2 somar os bônus; trocar depois é só acrescentar o nome na lista do carregador (`GameDataLoader.ItemBonusStatNames`). |
+| Atributos que um bônus pode mudar | `maxHp`, `maxMp`, `physicalAttack`, `magicAttack`, `physicalDefense`, `magicDefense` | São os atributos de combate que equipamento costuma dar. Intervalo, alcance e regeneração ficam de fora; a soma dos bônus entrou na 5.2 (ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`). Trocar depois é acrescentar o nome na lista do carregador (`GameDataLoader.ItemBonusStatNames`) e no `Equipment.TotalBonuses`. |
 
 ## Itens de exemplo
 

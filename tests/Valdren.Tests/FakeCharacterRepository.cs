@@ -14,6 +14,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
 {
     private readonly Dictionary<long, Character> _byId = new();
     private readonly Dictionary<long, InventoryEntry[]> _inventories = new();
+    private readonly Dictionary<long, EquipmentEntry[]> _equipment = new();
     private readonly object _lock = new();
     private long _nextId = 1;
     private int _savesRunning;
@@ -68,7 +69,12 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         }
     }
 
-    public Task<bool> TryAddAsync(Character character, CancellationToken cancellationToken)
+    /// <summary>Grava o personagem sem equipamento (atalho dos testes).</summary>
+    public Task<bool> TryAddAsync(Character character, CancellationToken cancellationToken) =>
+        TryAddAsync(character, [], cancellationToken);
+
+    public Task<bool> TryAddAsync(
+        Character character, IReadOnlyList<EquipmentEntry> equipment, CancellationToken cancellationToken)
     {
         lock (_lock)
         {
@@ -80,6 +86,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
 
             character.Id = _nextId++;
             _byId.Add(character.Id, Copy(character));
+            _equipment[character.Id] = equipment.ToArray();
             return Task.FromResult(true);
         }
     }
@@ -128,6 +135,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
                 character.CurrentMp = snapshot.CurrentMp;
                 character.LastSeenAt = snapshot.TakenAt;
                 _inventories[snapshot.CharacterId] = snapshot.Inventory.ToArray();
+                _equipment[snapshot.CharacterId] = snapshot.Equipment.ToArray();
                 return true;
             }
         }
@@ -167,6 +175,36 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         lock (_lock)
         {
             return _inventories.TryGetValue(characterId, out var saved) ? saved.ToArray() : [];
+        }
+    }
+
+    public Task<IReadOnlyList<EquipmentEntry>> LoadEquipmentAsync(long characterId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            IReadOnlyList<EquipmentEntry> entries = _equipment.TryGetValue(characterId, out var saved)
+                ? saved.OrderBy(e => e.Slot).ToArray()
+                : [];
+            return Task.FromResult(entries);
+        }
+    }
+
+    /// <summary>Troca o equipamento gravado do personagem (cópia), sem passar pela gravação.</summary>
+    public void SetEquipment(long characterId, params EquipmentEntry[] entries)
+    {
+        lock (_lock)
+        {
+            _equipment[characterId] = entries.ToArray();
+        }
+    }
+
+    /// <summary>Equipamento gravado do personagem (cópia); vazio se nunca gravado.</summary>
+    public IReadOnlyList<EquipmentEntry> EquipmentOf(long characterId)
+    {
+        lock (_lock)
+        {
+            return _equipment.TryGetValue(characterId, out var saved) ? saved.ToArray() : [];
         }
     }
 

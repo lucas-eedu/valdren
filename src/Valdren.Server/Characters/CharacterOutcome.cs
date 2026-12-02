@@ -30,6 +30,7 @@ public enum CharacterRequestKind
 /// <param name="CurrentHp">Vida salva; nulo (personagem anterior à coluna) entra cheio.</param>
 /// <param name="CurrentMp">Mana salva; nulo (personagem anterior à coluna) entra cheio.</param>
 /// <param name="Inventory">Espaços ocupados do inventário, já conferidos contra os dados; nulo = vazio.</param>
+/// <param name="Equipment">Espaços ocupados do equipamento, já conferidos contra os dados; nulo = nada equipado.</param>
 public sealed record LoadedCharacter(
     long Id,
     string Name,
@@ -41,7 +42,8 @@ public sealed record LoadedCharacter(
     int Y,
     int? CurrentHp = null,
     int? CurrentMp = null,
-    IReadOnlyList<InventoryEntry>? Inventory = null);
+    IReadOnlyList<InventoryEntry>? Inventory = null,
+    IReadOnlyList<EquipmentEntry>? Equipment = null);
 
 /// <summary>
 /// Resultado de um pedido de personagem, levado do serviço ao ciclo pela fila

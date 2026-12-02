@@ -22,7 +22,7 @@ public class ServerGameDataLoadingTests
         Assert.Equal(3, data.Monsters.Count);
         Assert.Equal(30, data.Levels.Count);
         Assert.Equal(12, data.Skills.Count);
-        Assert.Equal(9, data.Items.Count);
+        Assert.Equal(11, data.Items.Count);
         Assert.Equal(string.Empty, log.ToString());
     }
 

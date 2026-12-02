@@ -47,7 +47,12 @@ public static class GameDataLoader
     /// básico (<c>basicAttack</c>: <c>fisico</c> ou <c>magico</c>) e os 20
     /// campos inteiros dos atributos (valor no nível 1 e ganho por nível).
     /// Mínimos: vida, mana e alcance ≥ 1, intervalo do ataque ≥ 100 ms, os
-    /// demais (inclusive todos os ganhos por nível) ≥ 0.
+    /// demais (inclusive todos os ganhos por nível) ≥ 0. Opcional:
+    /// <c>startingEquipment</c>, lista de ids de <c>items.json</c> que o
+    /// personagem novo já nasce vestindo; validações extras (ver
+    /// <c>docs/tecnico/formato-de-dados.md</c>): cada item é
+    /// <c>equipamento</c>, permite a classe e exige o nível 1; no máximo um
+    /// item por espaço; nada na mão secundária com arma de duas mãos.
     /// </summary>
     public static DataFileSpec ClassesSpec { get; } = new(
         "classes",
@@ -56,6 +61,8 @@ public static class GameDataLoader
             new DataFieldSpec("role", DataFieldKind.Text),
             new DataFieldSpec("weapon", DataFieldKind.Text),
             new DataFieldSpec("basicAttack", DataFieldKind.Choice, AllowedValues: AttackTypeNames),
+            new DataFieldSpec(
+                StartingEquipmentField, DataFieldKind.ReferenceList, Required: false, ReferencedCollection: "items"),
             .. StatField("maxHp", 1),
             .. StatField("maxMp", 1),
             .. StatField("physicalAttack", 0),
@@ -374,6 +381,11 @@ public static class GameDataLoader
         if (collections.TryGetValue(ItemsSpec.Collection, out var itemItems))
         {
             ValidateItems(itemItems, errors);
+
+            if (collections.TryGetValue(ClassesSpec.Collection, out var startingClasses))
+            {
+                ValidateStartingEquipment(startingClasses, itemItems, errors);
+            }
         }
 
         if (errors.Count > 0)
@@ -389,7 +401,10 @@ public static class GameDataLoader
                 i.Text("weapon"),
                 ReadStats(i, string.Empty),
                 ReadStats(i, PerLevelSuffix),
-                (AttackType)IndexOf(AttackTypeNames, i.Text("basicAttack"))))
+                (AttackType)IndexOf(AttackTypeNames, i.Text("basicAttack")),
+                i.Values.TryGetValue(StartingEquipmentField, out var starting)
+                    ? starting.EnumerateArray().Select(e => e.GetString()!).ToArray()
+                    : null))
             : [];
         var monsters = collections.TryGetValue(MonstersSpec.Collection, out var monsterItems)
             ? monsterItems.Select(ReadMonster)
@@ -503,6 +518,115 @@ public static class GameDataLoader
             if (item.Values.TryGetValue(BonusesField, out var bonuses) && bonuses.ValueKind == JsonValueKind.Object)
             {
                 ValidateBonuses(file, item.Id, bonuses, errors);
+            }
+        }
+    }
+
+    private const string StartingEquipmentField = "startingEquipment";
+
+    /// <summary>
+    /// Validações do <c>startingEquipment</c> das classes depois das
+    /// referências: cada item é <c>equipamento</c>, tem a classe em
+    /// <c>allowedClasses</c> e exige o nível 1; no máximo um item por espaço;
+    /// nada na mão secundária quando a lista tem arma de duas mãos. Ids que
+    /// não existem em <c>items.json</c> já foram registrados como referência
+    /// e são pulados aqui; campos do item com erro próprio também.
+    /// </summary>
+    private static void ValidateStartingEquipment(
+        List<ParsedItem> classes, List<ParsedItem> items, List<DataError> errors)
+    {
+        var file = ClassesSpec.FileName;
+        var byId = items.ToDictionary(i => i.Id, StringComparer.Ordinal);
+        foreach (var cls in classes)
+        {
+            if (!cls.Values.TryGetValue(StartingEquipmentField, out var list) || list.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            var bySlot = new Dictionary<int, string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            string? twoHandedId = null;
+            string? offHandId = null;
+            string? offHandPath = null;
+            var index = 0;
+            foreach (var element in list.EnumerateArray())
+            {
+                var path = $"{StartingEquipmentField}[{index}]";
+                index++;
+                if (element.ValueKind != JsonValueKind.String
+                    || element.GetString() is not { } itemId
+                    || !seen.Add(itemId)
+                    || !byId.TryGetValue(itemId, out var item))
+                {
+                    // Id repetido já tem o erro da lista de referências.
+                    continue;
+                }
+
+                if (!TryChoice(item, "type", ItemTypeNames, out var typeIndex))
+                {
+                    continue;
+                }
+
+                if (typeIndex != (int)ItemType.Equipment)
+                {
+                    errors.Add(new DataError(file, cls.Id, path, $"item '{itemId}' não é equipamento"));
+                    continue;
+                }
+
+                if (item.Values.TryGetValue("allowedClasses", out var allowed)
+                    && allowed.ValueKind == JsonValueKind.Array
+                    && !allowed.EnumerateArray().Any(a =>
+                        a.ValueKind == JsonValueKind.String && string.Equals(a.GetString(), cls.Id, StringComparison.Ordinal)))
+                {
+                    errors.Add(new DataError(
+                        file, cls.Id, path, $"a classe '{cls.Id}' não está nas classes permitidas do item '{itemId}'"));
+                }
+
+                if (TryInteger(item, "requiredLevel", out var level) && level != StatCalculator.MinLevel)
+                {
+                    errors.Add(new DataError(
+                        file,
+                        cls.Id,
+                        path,
+                        $"item '{itemId}' exige o nível {level}; o equipamento inicial precisa ser do nível {StatCalculator.MinLevel}"));
+                }
+
+                if (!TryChoice(item, "slot", EquipmentSlotNames, out var slotIndex))
+                {
+                    continue;
+                }
+
+                if (bySlot.TryGetValue(slotIndex, out var other))
+                {
+                    errors.Add(new DataError(
+                        file,
+                        cls.Id,
+                        path,
+                        $"item '{itemId}' no espaço {EquipmentSlotNames[slotIndex]}, já ocupado por '{other}'"));
+                    continue;
+                }
+
+                bySlot[slotIndex] = itemId;
+                if (TryBoolean(item, "twoHanded", out var twoHanded) && twoHanded)
+                {
+                    twoHandedId = itemId;
+                }
+
+                if (slotIndex == (int)EquipmentSlot.OffHand)
+                {
+                    offHandId = itemId;
+                    offHandPath = path;
+                }
+            }
+
+            if (twoHandedId is not null && offHandId is not null)
+            {
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    offHandPath,
+                    $"item '{offHandId}' na {EquipmentSlotNames[(int)EquipmentSlot.OffHand]} com a arma de duas mãos '{twoHandedId}'"));
             }
         }
     }

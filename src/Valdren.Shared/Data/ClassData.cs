@@ -9,6 +9,10 @@ namespace Valdren.Shared.Data;
 /// atributos são provisórios (ver
 /// <c>docs/design/2026-12-02-valores-provisorios-atributos.md</c>).
 /// </summary>
+/// <remarks>
+/// A igualdade compara o conteúdo de <see cref="StartingEquipment"/> (em
+/// ordem), não a referência da lista: duas classes lidas do mesmo JSON são iguais.
+/// </remarks>
 /// <param name="Id">Id fixo, gravado no personagem (por exemplo <c>dk</c>).</param>
 /// <param name="Name">Nome de exibição.</param>
 /// <param name="Role">Papel no grupo.</param>
@@ -19,6 +23,11 @@ namespace Valdren.Shared.Data;
 /// Tipo do ataque básico (campo <c>basicAttack</c>: <c>fisico</c> ou
 /// <c>magico</c>); provisório. Padrão físico, para quem monta a classe à mão.
 /// </param>
+/// <param name="StartingEquipment">
+/// Ids dos itens que o personagem novo já nasce vestindo (campo
+/// <c>startingEquipment</c>, provisório); nulo é nenhum. Cada item vai no
+/// espaço do próprio <c>slot</c>.
+/// </param>
 public sealed record ClassData(
     string Id,
     string Name,
@@ -26,4 +35,37 @@ public sealed record ClassData(
     string Weapon,
     CharacterStats Level1,
     CharacterStats PerLevel,
-    AttackType BasicAttack = AttackType.Physical);
+    AttackType BasicAttack = AttackType.Physical,
+    IReadOnlyList<string>? StartingEquipment = null)
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o da lista do equipamento inicial.</summary>
+    public bool Equals(ClassData? other) =>
+        other is not null
+        && string.Equals(Id, other.Id, StringComparison.Ordinal)
+        && string.Equals(Name, other.Name, StringComparison.Ordinal)
+        && string.Equals(Role, other.Role, StringComparison.Ordinal)
+        && string.Equals(Weapon, other.Weapon, StringComparison.Ordinal)
+        && Level1 == other.Level1
+        && PerLevel == other.PerLevel
+        && BasicAttack == other.BasicAttack
+        && (StartingEquipment ?? []).SequenceEqual(other.StartingEquipment ?? [], StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Id, StringComparer.Ordinal);
+        hash.Add(Name, StringComparer.Ordinal);
+        hash.Add(Role, StringComparer.Ordinal);
+        hash.Add(Weapon, StringComparer.Ordinal);
+        hash.Add(Level1);
+        hash.Add(PerLevel);
+        hash.Add(BasicAttack);
+        foreach (var itemId in StartingEquipment ?? [])
+        {
+            hash.Add(itemId, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
+}

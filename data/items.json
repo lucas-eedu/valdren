@@ -74,6 +74,30 @@
       "bonuses": { "physicalDefense": 2, "maxHp": 10 }
     },
     {
+      "id": "calcas-de-lavrador",
+      "name": "Calças de Lavrador",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "perna",
+      "allowedClasses": ["dk", "arqueiro", "mago", "healer"],
+      "requiredLevel": 1,
+      "twoHanded": false,
+      "bonuses": { "physicalDefense": 1 }
+    },
+    {
+      "id": "botas-de-couro-cru",
+      "name": "Botas de Couro Cru",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "bota",
+      "allowedClasses": ["dk", "arqueiro", "mago", "healer"],
+      "requiredLevel": 1,
+      "twoHanded": false,
+      "bonuses": { "physicalDefense": 1 }
+    },
+    {
       "id": "capa-de-viagem",
       "name": "Capa de Viagem",
       "type": "equipamento",

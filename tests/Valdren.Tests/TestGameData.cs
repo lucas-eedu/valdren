@@ -21,4 +21,19 @@ public static class TestGameData
 
     /// <summary>Os dados reais do jogo.</summary>
     public static GameData Real => Loaded.Value;
+
+    /// <summary>
+    /// O texto de <c>classes.json</c> sem o campo <c>startingEquipment</c> em
+    /// nenhuma classe, para testes que trocam <c>items.json</c> por itens de teste.
+    /// </summary>
+    public static string ClassesWithoutStartingEquipment(string classesJson)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(classesJson)!.AsObject();
+        foreach (var cls in root["classes"]!.AsArray())
+        {
+            cls!.AsObject().Remove("startingEquipment");
+        }
+
+        return root.ToJsonString();
+    }
 }

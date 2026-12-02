@@ -4,6 +4,7 @@ using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
 using Valdren.Shared.Data;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.World;
 
@@ -242,7 +243,8 @@ public class ProgressionTests
         var toBrann = _sessions.SentTo(2);
         var spawned = Array.FindIndex(toBrann, m => m is EntitySpawned s && s.EntityId == ana);
         Assert.True(spawned >= 0);
-        Assert.Equal(new EntityDied(ana), toBrann[spawned + 1]);
+        Assert.Equal(TestAppearance.Empty(ana), toBrann[spawned + 1]);
+        Assert.Equal(new EntityDied(ana), toBrann[spawned + 2]);
     }
 
     // Mundo e passo do ciclo
@@ -312,9 +314,18 @@ public class ProgressionTests
         }
 
         /// <summary>Entra com o personagem (DK) criado na hora; devolve o id do personagem.</summary>
-        public long Enter(long id, string name, string zoneId = ProgressionTests.Field, int x = 21, int y = 10, int? hp = null, int level = 1)
+        public long Enter(
+            long id,
+            string name,
+            string zoneId = ProgressionTests.Field,
+            int x = 21,
+            int y = 10,
+            int? hp = null,
+            int level = 1,
+            IReadOnlyList<EquipmentEntry>? equipment = null)
         {
-            var characterId = _characters.Seed(_accounts.IdOf(name), name, zoneId, x, y, hp, null, level: level);
+            var characterId = _characters.Seed(
+                _accounts.IdOf(name), name, zoneId, x, y, hp, null, level: level, equipment: equipment);
             Assert.True(_commands.TryWrite(IncomingCommand.Connected(id)));
             Send(id, new ClientHello(Protocol.Version));
             Send(id, new LoginRequest(name, FakeAccountAuthenticator.GoodPassword));
@@ -397,12 +408,27 @@ public class ProgressionTests
         Assert.True(game.Field.TryGetEntity(1, out ana));
         Assert.Equal((2, 134, 134), (ana.Level, ana.CurrentHp!.Value, ana.MaxHp!.Value));
         Assert.Equal(
-            new CharacterSnapshot(anaId, Field, 21, 10, 2, 5, 134, 33, Now, []),
+            new CharacterSnapshot(anaId, Field, 21, 10, 2, 5, 134, 33, Now, [], []),
             Assert.Single(game.Saver.Submitted));
 
         // Quem passa a ver Ana depois recebe o nível novo.
         game.Enter(3, "Cael", x: 24, y: 10);
         Assert.Contains(new EntitySpawned(ana.EntityId, "Ana", 21, 10, EntityKind.Player, 2), SentTo(3));
+    }
+
+    [Fact]
+    public void Game_LevelUp_KeepsTheEquipmentBonuses()
+    {
+        var game = new Game(this, Javali(10));
+        game.Enter(1, "Ana", equipment: [new EquipmentEntry(EquipmentSlot.Chest, "gibao-de-tharn")]);
+        game.SetExperience(1, 145);
+        _sessions.Sends.Clear();
+
+        game.Send(1, new SelectTarget(game.Monster));
+        game.Run();
+
+        // DK nível 2 (vida 134, defesa física 13) mais o gibão (+10 de vida, +2 de defesa física).
+        Assert.Equal(new PlayerStatus(2, 5, 144, 144, 33, 33, 15, 3, 15, 8, 1500, 1, 23, 6), LastStatus(1));
     }
 
     [Fact]
@@ -450,7 +476,7 @@ public class ProgressionTests
         Assert.Contains(new ExperienceLost(15), SentTo(1));
         Assert.Equal((1, 85L, 0), (LastStatus(1).Level, LastStatus(1).Experience, LastStatus(1).CurrentHp));
         Assert.Equal(
-            new CharacterSnapshot(anaId, Field, 21, 10, 1, 85, 0, 30, Now, []),
+            new CharacterSnapshot(anaId, Field, 21, 10, 1, 85, 0, 30, Now, [], []),
             Assert.Single(game.Saver.Submitted));
         Assert.Equal(MonsterState.Return, game.Field.TryGetMonster(game.Monster, out var info) ? info.State : MonsterState.Dead);
     }
@@ -518,7 +544,7 @@ public class ProgressionTests
         Assert.Contains(new EntitySpawned(ana.EntityId, "Ana", 5, 5), SentTo(1));
         Assert.Contains(new EntityDespawned(ana.EntityId), SentTo(2));
         Assert.Equal((120, 30), (LastStatus(1).CurrentHp, LastStatus(1).CurrentMp));
-        Assert.Equal(new CharacterSnapshot(anaId, Town, 5, 5, 1, 0, 120, 30, Now, []), Assert.Single(game.Saver.Submitted));
+        Assert.Equal(new CharacterSnapshot(anaId, Town, 5, 5, 1, 0, 120, 30, Now, [], []), Assert.Single(game.Saver.Submitted));
     }
 
     [Fact]

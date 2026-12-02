@@ -48,7 +48,8 @@ public enum EquipmentSlot
 /// <summary>
 /// Bônus de atributo de um equipamento (campo <c>bonuses</c>; nomes no JSON
 /// em <see cref="GameDataLoader.ItemBonusStatNames"/>). Atributo ausente vale 0.
-/// Somar os bônus aos atributos fica para a tarefa 5.2.
+/// Os bônus dos itens equipados são somados aos atributos pelo
+/// <see cref="Valdren.Shared.Items.Equipment"/> (<c>TotalBonuses</c>).
 /// </summary>
 /// <param name="MaxHp">Vida máxima.</param>
 /// <param name="MaxMp">Mana máxima.</param>

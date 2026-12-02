@@ -88,7 +88,7 @@ public class ZoneChangeTests
         Assert.True(b.TryGetEntity(1, out var arrived));
         Assert.Equal(new ZoneEntityInfo(1, "Ana", 1, 2, Direction.None, false, false), arrived);
         Assert.Equal(
-            new IServerMessage[] { new ZoneChange("b", 1, 2), new EntitySpawned(1, "Ana", 1, 2) },
+            new IServerMessage[] { new ZoneChange("b", 1, 2), new EntitySpawned(1, "Ana", 1, 2), TestAppearance.Empty(1) },
             _sessions.SentTo(1));
         Assert.Equal(new IServerMessage[] { new EntityDespawned(1) }, _sessions.SentTo(2));
         Assert.DoesNotContain(_sessions.Sends, s => s.Message is ServerWelcome);
@@ -119,10 +119,13 @@ public class ZoneChangeTests
             {
                 new ZoneChange("b", 1, 2),
                 new EntitySpawned(1, "Ana", 1, 2),
+                TestAppearance.Empty(1),
                 new EntitySpawned(2, "Brann", 1, 2),
+                TestAppearance.Empty(2),
             },
             _sessions.SentTo(2));
-        Assert.Equal(new IServerMessage[] { new EntitySpawned(2, "Brann", 1, 2) }, _sessions.SentTo(1));
+        Assert.Equal(
+            new IServerMessage[] { new EntitySpawned(2, "Brann", 1, 2), TestAppearance.Empty(2) }, _sessions.SentTo(1));
     }
 
     [Fact]

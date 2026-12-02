@@ -57,6 +57,10 @@ public class ItemDataLoaderTests
     {
         var files = TestSkills.Files(File.ReadAllText(Path.Combine(TestGameData.DataDir, "skills.json")));
         files["items.json"] = itemsJson;
+
+        // As classes reais citam os itens reais no startingEquipment; com os
+        // itens de teste no lugar, o campo sai para não gerar referência quebrada.
+        files["classes.json"] = TestGameData.ClassesWithoutStartingEquipment(files["classes.json"]);
         return GameDataLoader.Load(files);
     }
 

@@ -46,22 +46,104 @@ public class CharacterServiceTests
         Assert.Equal(Now, character.LastSeenAt);
         Assert.Equal(TimeSpan.Zero, character.CreatedAt.Offset);
 
-        // Nasce cheio: vida e mana máximas do nível 1 do Arqueiro, gravadas explicitamente.
-        Assert.Equal((90, 40), (character.CurrentHp, character.CurrentMp));
+        // Nasce cheio: vida e mana máximas do nível 1 do Arqueiro com o
+        // equipamento inicial (gibão +10 de vida), gravadas explicitamente.
+        Assert.Equal((100, 40), (character.CurrentHp, character.CurrentMp));
     }
 
     [Theory]
-    [InlineData("dk", 120, 30)]
-    [InlineData("arqueiro", 90, 40)]
-    [InlineData("mago", 70, 80)]
-    [InlineData("healer", 85, 70)]
-    public async Task Create_NewCharacterIsBornWithFullHpAndMpOfItsClass(string classId, int hp, int mp)
+    [InlineData("dk", 130, 30)]
+    [InlineData("arqueiro", 100, 40)]
+    [InlineData("mago", 80, 80)]
+    [InlineData("healer", 95, 75)]
+    public async Task Create_NewCharacterIsBornWithFullHpAndMpOfItsClassAndStartingEquipment(string classId, int hp, int mp)
     {
         Assert.True((await _service.CreateAsync(7, "Aldric", classId)).Success);
 
         var character = Assert.Single(_repository.Characters);
         Assert.Equal((hp, mp), (character.CurrentHp, character.CurrentMp));
     }
+
+    [Theory]
+    [InlineData("dk", "espada-de-desbravador", "escudo-de-tabuas")]
+    [InlineData("arqueiro", "arco-de-freixo", null)]
+    [InlineData("mago", "cajado-de-aprendiz", null)]
+    [InlineData("healer", "cetro-do-templo", "escudo-de-tabuas")]
+    public async Task Create_NewCharacterIsBornWearingTheStartingEquipmentWithEmptyInventory(
+        string classId, string weapon, string? offHand)
+    {
+        Assert.True((await _service.CreateAsync(7, "Aldric", classId)).Success);
+
+        var id = Assert.Single(_repository.Characters).Id;
+        var expected = new List<EquipmentEntry> { new(EquipmentSlot.MainHand, weapon) };
+        if (offHand is not null)
+        {
+            expected.Add(new EquipmentEntry(EquipmentSlot.OffHand, offHand));
+        }
+
+        expected.Add(new EquipmentEntry(EquipmentSlot.Chest, "gibao-de-tharn"));
+        expected.Add(new EquipmentEntry(EquipmentSlot.Legs, "calcas-de-lavrador"));
+        expected.Add(new EquipmentEntry(EquipmentSlot.Boots, "botas-de-couro-cru"));
+        Assert.Equal(expected, _repository.EquipmentOf(id));
+        Assert.Empty(_repository.InventoryOf(id));
+    }
+
+    [Fact]
+    public async Task Create_ClassWithoutStartingEquipment_IsBornWithNothingEquipped()
+    {
+        var stats = new CharacterStats(50, 20, 1, 1, 1, 1, 1000, 1, 10, 10);
+        var data = new GameData([new ClassData("guerreiro", "Guerreiro", "Papel", "Arma", stats, CharacterStats.Zero)], []);
+        var service = new CharacterService(_repository, _saver, data, BirthZone, BirthX, BirthY, _log, () => Now);
+
+        Assert.True((await service.CreateAsync(7, "Aldric", "guerreiro")).Success);
+
+        var character = Assert.Single(_repository.Characters);
+        Assert.Empty(_repository.EquipmentOf(character.Id));
+        Assert.Equal((50, 20), (character.CurrentHp, character.CurrentMp));
+    }
+
+    [Fact]
+    public async Task Enter_LoadsTheSavedEquipment()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(
+            new EquipmentEntry[]
+            {
+                new(EquipmentSlot.MainHand, "espada-de-desbravador"),
+                new(EquipmentSlot.OffHand, "escudo-de-tabuas"),
+                new(EquipmentSlot.Chest, "gibao-de-tharn"),
+                new(EquipmentSlot.Legs, "calcas-de-lavrador"),
+                new(EquipmentSlot.Boots, "botas-de-couro-cru"),
+            },
+            outcome.Character!.Equipment);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidEquipment))]
+    public async Task Enter_InvalidSavedEquipment_IsUnknownAndLoggedWithoutDeletingAnything(EquipmentEntry[] equipment, string problem)
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetEquipment(id, equipment);
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.Unknown), outcome);
+        Assert.Contains($"Entrada recusada do personagem {id}: equipamento inválido: {problem}", _log.ToString());
+        Assert.Equal(equipment, _repository.EquipmentOf(id));
+    }
+
+    public static TheoryData<EquipmentEntry[], string> InvalidEquipment => new()
+    {
+        { [new EquipmentEntry(EquipmentSlot.Chest, "item-sumido")], "item 'item-sumido' no espaço torso não existe em items.json" },
+        { [new EquipmentEntry(EquipmentSlot.Chest, "pedra-com-marca")], "item 'pedra-com-marca' no espaço torso não é equipamento" },
+        { [new EquipmentEntry(EquipmentSlot.Helmet, "gibao-de-tharn")], "item 'gibao-de-tharn' no espaço elmo é do espaço torso" },
+        { [new EquipmentEntry((EquipmentSlot)8, "gibao-de-tharn")], "espaço 8 fora do intervalo 0 a 7" },
+    };
 
     [Theory]
     [InlineData(null)]
@@ -215,7 +297,7 @@ public class CharacterServiceTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _repository.BeforeSave = _ => release.Task;
 
-        _saver.Submit(new CharacterSnapshot(id, "pastos-do-moinho", 40, 41, 1, 0, 55, 12, Now, []));
+        _saver.Submit(new CharacterSnapshot(id, "pastos-do-moinho", 40, 41, 1, 0, 55, 12, Now, [], []));
         var entering = _service.EnterAsync(7, "Aldric");
         await Task.Delay(50);
         Assert.False(entering.IsCompleted);
@@ -259,7 +341,7 @@ public class CharacterServiceTests
         await _service.CreateAsync(7, "Aldric", "dk");
         var id = Assert.Single(_repository.Characters).Id;
         InventoryEntry[] inventory = [new(1, "pedra-com-marca", 7), new(4, "espada-de-desbravador", 1)];
-        _saver.Submit(new CharacterSnapshot(id, BirthZone, BirthX, BirthY, 1, 0, 120, 30, Now, inventory));
+        _saver.Submit(new CharacterSnapshot(id, BirthZone, BirthX, BirthY, 1, 0, 120, 30, Now, inventory, []));
 
         var outcome = await _service.EnterAsync(7, "Aldric");
 

@@ -91,7 +91,8 @@ public sealed class CharacterService
 
     /// <summary>
     /// Cria o personagem na conta, com nível 1 e experiência 0, no ponto de
-    /// nascimento. Recusas: <see cref="RejectReason.InvalidName"/>,
+    /// nascimento, vestindo o equipamento inicial da classe (vida e mana
+    /// cheias já com os bônus) e com o inventário vazio. Recusas: <see cref="RejectReason.InvalidName"/>,
     /// <see cref="RejectReason.InvalidClass"/>,
     /// <see cref="RejectReason.CharacterLimitReached"/> e
     /// <see cref="RejectReason.NameInUse"/> (nome de qualquer conta, sem
@@ -120,8 +121,18 @@ public sealed class CharacterService
                 return CharacterOutcome.Failed(kind, RejectReason.CharacterLimitReached);
             }
 
-            // Nasce cheio: vida e mana máximas do nível 1 da classe, gravadas explicitamente.
-            var stats = StatCalculator.Compute(cls, StartLevel);
+            // Equipamento inicial da classe, cada item no espaço do próprio slot.
+            // data/classes.json já foi validado na carga; dados montados à mão
+            // incoerentes recusam a criação com log, sem gravar nada.
+            if (!TryStartingEquipment(cls, out var startingEquipment, out var problem))
+            {
+                await _log.WriteLineAsync($"Criação recusada: equipamento inicial da classe '{cls.Id}' inválido: {problem}.");
+                return CharacterOutcome.Failed(kind, RejectReason.Unknown);
+            }
+
+            // Nasce cheio: vida e mana máximas do nível 1 da classe, já com os
+            // bônus do equipamento inicial, gravadas explicitamente.
+            var stats = StatCalculator.Compute(cls, StartLevel, [startingEquipment.TotalBonuses()]);
 
             var now = _utcNow();
             var character = new Character
@@ -141,7 +152,7 @@ public sealed class CharacterService
                 LastSeenAt = now,
             };
 
-            return await _repository.TryAddAsync(character, cancellationToken)
+            return await _repository.TryAddAsync(character, startingEquipment.ToEntries(), cancellationToken)
                 ? CharacterOutcome.Created()
                 : CharacterOutcome.Failed(kind, RejectReason.NameInUse);
         }
@@ -157,8 +168,8 @@ public sealed class CharacterService
     /// posição e o inventário, espera as gravações pendentes dele (sair e
     /// entrar logo em seguida nunca lê estado velho) e marca o último acesso.
     /// Nome fora das regras, inexistente ou de outra conta:
-    /// <see cref="RejectReason.CharacterNotFound"/>. Classe, nível ou
-    /// inventário salvo inválidos: <see cref="RejectReason.Unknown"/>, com log.
+    /// <see cref="RejectReason.CharacterNotFound"/>. Classe, nível,
+    /// inventário ou equipamento salvo inválidos: <see cref="RejectReason.Unknown"/>, com log.
     /// </summary>
     public async Task<CharacterOutcome> EnterAsync(long accountId, string? name, CancellationToken cancellationToken = default)
     {
@@ -205,6 +216,15 @@ public sealed class CharacterService
                 return CharacterOutcome.Failed(kind, RejectReason.Unknown);
             }
 
+            // Equipamento com a mesma regra do inventário.
+            var equipment = await _repository.LoadEquipmentAsync(fresh.Id, cancellationToken);
+            if (!Equipment.TryFromEntries(equipment, _gameData, out _, out var equipmentProblem))
+            {
+                await _log.WriteLineAsync(
+                    $"Entrada recusada do personagem {fresh.Id}: equipamento inválido: {equipmentProblem}.");
+                return CharacterOutcome.Failed(kind, RejectReason.Unknown);
+            }
+
             await _repository.MarkLastSeenAsync(fresh.Id, _utcNow(), cancellationToken);
 
             return CharacterOutcome.Entered(new LoadedCharacter(
@@ -218,13 +238,36 @@ public sealed class CharacterService
                 fresh.Y,
                 fresh.CurrentHp,
                 fresh.CurrentMp,
-                inventory.ToArray()));
+                inventory.ToArray(),
+                equipment.ToArray()));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {
             await LogFailureAsync("carregar personagem", ex);
             return CharacterOutcome.Failed(kind, RejectReason.Unknown);
         }
+    }
+
+    /// <summary>Monta o equipamento inicial da classe (<see cref="ClassData.StartingEquipment"/>).</summary>
+    private bool TryStartingEquipment(
+        ClassData cls,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Equipment? equipment,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? problem)
+    {
+        var entries = new List<EquipmentEntry>();
+        foreach (var itemId in cls.StartingEquipment ?? [])
+        {
+            if (!_gameData.TryGetItem(itemId, out var item) || item.Equipment is null)
+            {
+                equipment = null;
+                problem = $"item '{itemId}' não existe ou não é equipamento";
+                return false;
+            }
+
+            entries.Add(new EquipmentEntry(item.Equipment.Slot, item.Id));
+        }
+
+        return Equipment.TryFromEntries(entries, _gameData, out equipment, out problem);
     }
 
     private static bool IsDatabaseFailure(Exception ex) =>

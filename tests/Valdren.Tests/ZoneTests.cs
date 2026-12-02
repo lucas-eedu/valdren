@@ -48,7 +48,7 @@ public class ZoneTests
         Assert.True(zone.HasSession(10));
         Assert.Equal(new ZoneEntityInfo(1, "Ana", 2, 3, Direction.None, false), EntityOf(zone, 10));
         Assert.Equal(
-            new IServerMessage[] { new ServerWelcome(1, ZoneId), new EntitySpawned(1, "Ana", 2, 3) },
+            new IServerMessage[] { new ServerWelcome(1, ZoneId), new EntitySpawned(1, "Ana", 2, 3), TestAppearance.Empty(1) },
             _sessions.SentTo(10));
     }
 
@@ -67,10 +67,13 @@ public class ZoneTests
             {
                 new ServerWelcome(2, ZoneId),
                 new EntitySpawned(1, "Ana", 2, 2),
+                TestAppearance.Empty(1),
                 new EntitySpawned(2, "Brann", 2, 2),
+                TestAppearance.Empty(2),
             },
             _sessions.SentTo(20));
-        Assert.Equal(new IServerMessage[] { new EntitySpawned(2, "Brann", 2, 2) }, _sessions.SentTo(10));
+        Assert.Equal(
+            new IServerMessage[] { new EntitySpawned(2, "Brann", 2, 2), TestAppearance.Empty(2) }, _sessions.SentTo(10));
     }
 
     [Fact]

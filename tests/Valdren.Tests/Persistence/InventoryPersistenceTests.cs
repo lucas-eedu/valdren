@@ -57,12 +57,12 @@ public sealed class InventoryPersistenceTests
             CreatedAt = Now,
             LastSeenAt = Now,
         };
-        Assert.True(await new EfCharacterRepository(factory).TryAddAsync(character, CancellationToken.None));
+        Assert.True(await new EfCharacterRepository(factory).TryAddAsync(character, [], CancellationToken.None));
         return character.Id;
     }
 
     private static CharacterSnapshot Snapshot(long id, int level, int x, params InventoryEntry[] inventory) =>
-        new(id, "vila-de-tharn", x, 2, level, 0, 100, 20, Now, inventory);
+        new(id, "vila-de-tharn", x, 2, level, 0, 100, 20, Now, inventory, []);
 
     private static async Task<int> CountItemsAsync(IDbContextFactory<ValdrenDbContext> factory)
     {

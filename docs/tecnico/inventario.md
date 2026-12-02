@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: tarefa 5.1 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`. Aplica os itens 7 (banco fora do ciclo, EF Core) e 9 (dados em `data/`) do plano técnico, **decididos**. O tamanho do inventário e os itens de exemplo são **proposta provisória** (ver `docs/design/2026-12-02-valores-provisorios-itens.md`).
 
-Fica fora desta tarefa: equipar (5.2), telas (5.4), largar item no chão, comércio, drops e consumíveis.
+Fica fora desta tarefa: telas (5.4), largar item no chão, comércio, drops e consumíveis. Equipar e desequipar estão em `docs/tecnico/equipamento.md` (tarefa 5.2).
 
 ## Itens
 
@@ -24,7 +24,7 @@ Classe pura `Inventory` em `src/Valdren.Shared/Items/`, sem rede nem banco. No s
   - Destino com outro item, ou com o mesmo item não empilhável: troca os dois espaços. Trocar dois conteúdos iguais é aceito e não muda nenhum espaço.
 - **Carga e cópia:** `Inventory.TryFromEntries(entradas, gameData, …)` monta o inventário a partir das entradas salvas (`InventoryEntry(Slot, ItemId, Quantity)`) e recusa o conjunto inteiro no primeiro problema. As mensagens são: `item 'x' no espaço N não existe em items.json`, `espaço N fora do intervalo 0 a 29`, `espaço N repetido` e `quantidade Q do item 'x' no espaço N fora de 1 a M`. `ToEntries()` devolve só os espaços ocupados, em ordem de espaço.
 
-## Protocolo (versão 10)
+## Protocolo (desde a versão 10)
 
 | Mensagem | Tag | Sentido | Conteúdo |
 | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ Classe pura `Inventory` em `src/Valdren.Shared/Items/`, sem rede nem banco. No s
 
 ## Gravação
 
-A cópia de salvamento (`CharacterSnapshot`) leva o inventário inteiro, como array montado no ciclo. `EfCharacterRepository.SaveSnapshotAsync` grava tudo numa **única transação**:
+A cópia de salvamento (`CharacterSnapshot`) leva o inventário inteiro, como array montado no ciclo, e também o equipamento (ver `docs/tecnico/equipamento.md`), gravado na mesma transação. `EfCharacterRepository.SaveSnapshotAsync` grava tudo numa **única transação**:
 
 1. `BeginTransactionAsync`;
 2. `ExecuteUpdateAsync` do personagem; com 0 linhas (personagem inexistente), faz o rollback e devolve `false` sem criar nenhuma linha de item;

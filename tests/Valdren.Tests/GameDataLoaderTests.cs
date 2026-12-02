@@ -580,6 +580,80 @@ public class GameDataLoaderTests
         Assert.Equal(["fisico", "magico"], field.AllowedValues!);
     }
 
+    // Equipamento inicial (startingEquipment)
+
+    /// <summary>Itens de teste para o <c>startingEquipment</c>.</summary>
+    private const string StartingItems = """
+        {
+          "provisorio": true,
+          "items": [
+            { "id": "espada", "name": "Espada", "type": "equipamento", "stackable": false, "maxStack": 1, "slot": "mao_principal", "allowedClasses": ["dk"], "requiredLevel": 1, "twoHanded": false, "bonuses": { "physicalAttack": 2 } },
+            { "id": "montante", "name": "Montante", "type": "equipamento", "stackable": false, "maxStack": 1, "slot": "mao_principal", "allowedClasses": ["dk"], "requiredLevel": 1, "twoHanded": true, "bonuses": {} },
+            { "id": "escudo", "name": "Escudo", "type": "equipamento", "stackable": false, "maxStack": 1, "slot": "mao_secundaria", "allowedClasses": ["dk"], "requiredLevel": 1, "twoHanded": false, "bonuses": {} },
+            { "id": "cajado", "name": "Cajado", "type": "equipamento", "stackable": false, "maxStack": 1, "slot": "mao_principal", "allowedClasses": ["mago"], "requiredLevel": 1, "twoHanded": true, "bonuses": {} },
+            { "id": "gibao", "name": "Gibão", "type": "equipamento", "stackable": false, "maxStack": 1, "slot": "torso", "allowedClasses": ["dk", "mago"], "requiredLevel": 1, "twoHanded": false, "bonuses": {} },
+            { "id": "couraca", "name": "Couraça", "type": "equipamento", "stackable": false, "maxStack": 1, "slot": "torso", "allowedClasses": ["dk"], "requiredLevel": 1, "twoHanded": false, "bonuses": {} },
+            { "id": "elmo-alto", "name": "Elmo Alto", "type": "equipamento", "stackable": false, "maxStack": 1, "slot": "elmo", "allowedClasses": ["dk"], "requiredLevel": 3, "twoHanded": false, "bonuses": {} },
+            { "id": "pedra", "name": "Pedra", "type": "missao", "stackable": true, "maxStack": 5 }
+          ]
+        }
+        """;
+
+    /// <summary>Carga com o DK levando o <c>startingEquipment</c> dado (JSON cru) e os itens de teste.</summary>
+    private static GameDataLoadResult LoadStarting(string startingEquipment) =>
+        GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = $$"""
+                {
+                  "provisorio": true,
+                  "classes": [
+                    { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", "startingEquipment": {{startingEquipment}}, {{S}} },
+                    { "id": "mago", "name": "Mago", "role": "Magia", "weapon": "Cajado", {{S}} }
+                  ]
+                }
+                """,
+            ["monsters.json"] = ValidMonsters,
+            ["levels.json"] = ValidLevels,
+            ["skills.json"] = EmptySkills,
+            ["items.json"] = StartingItems,
+        });
+
+    [Fact]
+    public void ClassesSpec_HasStartingEquipmentAsOptionalItemList()
+    {
+        var field = Assert.Single(GameDataLoader.ClassesSpec.Fields, f => f.Name == "startingEquipment");
+
+        Assert.Equal(DataFieldKind.ReferenceList, field.Kind);
+        Assert.False(field.Required);
+        Assert.Equal("items", field.ReferencedCollection);
+    }
+
+    [Fact]
+    public void Load_StartingEquipment_IsReadInFileOrderAndOptional()
+    {
+        var result = LoadStarting("""["espada", "escudo", "gibao"]""");
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.True(result.Data.TryGetClass("dk", out var dk));
+        Assert.Equal(["espada", "escudo", "gibao"], dk.StartingEquipment!);
+        Assert.True(result.Data.TryGetClass("mago", out var mago));
+        Assert.Null(mago.StartingEquipment);
+    }
+
+    [Theory]
+    [InlineData("""["pedra"]""", "startingEquipment[0]: item 'pedra' não é equipamento")]
+    [InlineData("""["cajado"]""", "startingEquipment[0]: a classe 'dk' não está nas classes permitidas do item 'cajado'")]
+    [InlineData("""["elmo-alto"]""", "startingEquipment[0]: item 'elmo-alto' exige o nível 3; o equipamento inicial precisa ser do nível 1")]
+    [InlineData("""["gibao", "couraca"]""", "startingEquipment[1]: item 'couraca' no espaço torso, já ocupado por 'gibao'")]
+    [InlineData("""["escudo", "montante"]""", "startingEquipment[0]: item 'escudo' na mao_secundaria com a arma de duas mãos 'montante'")]
+    [InlineData("""["sumido"]""", "startingEquipment[0]: id 'sumido' não existe em items.json")]
+    [InlineData("""["espada", "espada"]""", "startingEquipment[1]: id 'espada' repetido")]
+    [InlineData("[]", "startingEquipment: lista vazia")]
+    public void Load_InvalidStartingEquipment_IsRefused(string startingEquipment, string message)
+    {
+        Assert.Equal($"classes.json: dk: {message}", SingleError(LoadStarting(startingEquipment)));
+    }
+
     [Fact]
     public void Load_MissingBasicAttack_IsRefused()
     {

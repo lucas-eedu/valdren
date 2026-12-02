@@ -10,9 +10,10 @@ namespace Valdren.Shared.Stats;
 /// PROVISÓRIO (ver <c>docs/design/2026-12-02-valores-provisorios-skills.md</c>):
 /// em <see cref="StatModifierMode.Value"/> o valor é somado; em
 /// <see cref="StatModifierMode.Percent"/> soma <c>base × valor / 100</c>,
-/// truncado em direção a zero, sempre sobre o atributo <b>base</b> (classe e
-/// nível, ou monstro no nível): dois efeitos em porcentagem não se
-/// multiplicam. Depois da soma valem os pisos de
+/// truncado em direção a zero, sempre sobre o atributo <b>base</b> (classe,
+/// nível e equipamento do jogador, ou monstro no nível; ver
+/// <c>docs/design/2026-12-02-valores-provisorios-equipamento.md</c>): dois
+/// efeitos em porcentagem não se multiplicam. Depois da soma valem os pisos de
 /// <see cref="StatCalculator.WithModifiers"/>; a duração do passo tem piso
 /// <see cref="MinStepDurationMs"/>.
 /// </remarks>

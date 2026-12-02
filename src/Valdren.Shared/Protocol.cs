@@ -35,8 +35,12 @@ public static class Protocol
     /// Versão 10: itens e inventário; entram <c>MoveInventoryItem</c> (tag 12),
     /// <c>InventoryState</c> (tag 120), enviado ao entrar no mundo logo depois
     /// do <c>PlayerStatus</c>, e <c>InventorySlotChanged</c> (tag 121).
+    /// Versão 11: equipamento; entram <c>EquipItem</c> (tag 13),
+    /// <c>UnequipItem</c> (tag 14), <c>EntityAppearance</c> (tag 122), enviado
+    /// logo depois do <c>EntitySpawned</c> de cada jogador e a cada troca de
+    /// equipamento, e <c>EquipmentRejected</c> (tag 123).
     /// </summary>
-    public const int Version = 10;
+    public const int Version = 11;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

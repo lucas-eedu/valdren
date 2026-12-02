@@ -123,6 +123,7 @@ public class GameStepTests
                 new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown),
                 new ServerWelcome(1, "zona-de-teste"),
                 new EntitySpawned(1, "Ana", 5, 4),
+                TestAppearance.Empty(1),
                 FullDkLevel1,
                 new InventoryState(30, []),
             },
@@ -286,7 +287,7 @@ public class GameStepTests
         Run();
 
         Assert.Equal(
-            new CharacterSnapshot(anaId, "zona-de-teste", 3, 3, 1, 0, 102, 20, Now, []),
+            new CharacterSnapshot(anaId, "zona-de-teste", 3, 3, 1, 0, 102, 20, Now, [], []),
             Assert.Single(_saver.Submitted));
     }
 
@@ -362,7 +363,9 @@ public class GameStepTests
 
         EnterGame(2, "Brann");
 
-        Assert.Equal(new IServerMessage[] { new EntitySpawned(2, "Brann", 3, 3) }, _sessions.SentTo(1));
+        Assert.Equal(
+            new IServerMessage[] { new EntitySpawned(2, "Brann", 3, 3), TestAppearance.Empty(2) },
+            _sessions.SentTo(1));
         Assert.Equal(2, _zone.Count);
     }
 
@@ -381,7 +384,7 @@ public class GameStepTests
         Assert.False(_zone.HasSession(2));
         Assert.Equal(new IServerMessage[] { new EntityDespawned(2) }, _sessions.SentTo(1));
         Assert.Equal(
-            new CharacterSnapshot(brannId, "zona-de-teste", 4, 3, 1, 0, 120, 30, Now, []),
+            new CharacterSnapshot(brannId, "zona-de-teste", 4, 3, 1, 0, 120, 30, Now, [], []),
             Assert.Single(_saver.Submitted));
         Assert.Equal(1, _step.Online.Count);
     }
