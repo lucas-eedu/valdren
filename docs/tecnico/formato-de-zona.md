@@ -60,6 +60,13 @@ Cada objeto precisa ser um **ponto** (`"point": true`; ferramenta "Inserir ponto
 
 Quando `id` falta (ou está vazio) em `entrada` ou `renascimento`, o resultado traz `null`.
 
+## Zonas do jogo
+
+- As zonas do jogo ficam em `data/zones/<nome>.tmj`. O valor de `destino_zona` é o nome do arquivo sem extensão (por exemplo, `pastos-do-moinho` aponta para `data/zones/pastos-do-moinho.tmj`).
+- A propriedade opcional `reservada` (`bool`) numa saída marca que a zona de destino ainda não existe (por exemplo, a saída dos Pastos do Moinho para `vau-do-tharn`). O leitor a ignora; a validação do destino continua para a tarefa 1.3.
+- O tileset provisório, de cor sólida, fica em `data/tilesets/` (`provisorio.png` e `provisorio.tsj`). Mapas e tileset levam a propriedade `provisorio` (`bool`, `true`).
+- Os rascunhos da Vila de Tharn e dos Pastos do Moinho, e o tileset provisório, são gerados por `tools/gerar-zonas-rascunho.cs` (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Os arquivos gerados ficam versionados e continuam editáveis no Tiled; rodar o script de novo sobrescreve as edições. Os testes em `tests/Valdren.Tests/TharnDraftZonesTests.cs` conferem as duas zonas.
+
 ## Unidades
 
 - No arquivo, posições e tamanhos de objetos estão em **pixels**; no resultado, em **tiles**.

@@ -1,0 +1,74 @@
+{
+  "columns": 5,
+  "image": "provisorio.png",
+  "imageheight": 32,
+  "imagewidth": 160,
+  "margin": 0,
+  "name": "provisorio",
+  "properties": [
+    {
+      "name": "provisorio",
+      "type": "bool",
+      "value": true
+    }
+  ],
+  "spacing": 0,
+  "tilecount": 5,
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tiles": [
+    {
+      "id": 0,
+      "properties": [
+        {
+          "name": "nome",
+          "type": "string",
+          "value": "grama"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "properties": [
+        {
+          "name": "nome",
+          "type": "string",
+          "value": "terra"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "properties": [
+        {
+          "name": "nome",
+          "type": "string",
+          "value": "agua"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "properties": [
+        {
+          "name": "nome",
+          "type": "string",
+          "value": "parede"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "properties": [
+        {
+          "name": "nome",
+          "type": "string",
+          "value": "madeira"
+        }
+      ]
+    }
+  ],
+  "tilewidth": 32,
+  "type": "tileset",
+  "version": "1.10"
+}

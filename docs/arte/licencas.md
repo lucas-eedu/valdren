@@ -40,3 +40,12 @@ O movimento é em 8 direções (plano técnico, item 1) e o LPC tem 4. Na diagon
 | Origem | [FREE RPG Tileset 32x32, por Pipoya](https://pipoya.itch.io/pipoya-rpg-tileset-32x32) |
 | Licença | Própria do autor, na página: uso comercial ou pessoal; usar e editar livremente; não redistribuir nem revender o pacote. Crédito opcional ("Pipoya", https://pipoya.itch.io/). O zip não traz arquivo de licença |
 | Situação | **Pendente:** o download pelo itch.io é feito à mão pelo Lucas (o site não oferece download direto por script) |
+
+### Tileset provisório de cor sólida (gerado no repositório)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `data/tilesets/provisorio.png` e `data/tilesets/provisorio.tsj` |
+| Origem | Gerado por `tools/gerar-zonas-rascunho.cs`, no próprio repositório: cinco tiles de 32×32 de cor sólida (grama, terra, água, parede, madeira) |
+| Licença | Sem ativo de terceiros; não há licença de terceiros a registrar |
+| Uso | Só nos rascunhos das zonas (Vila de Tharn e Pastos do Moinho), até a arte final |

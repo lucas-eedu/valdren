@@ -1,0 +1,583 @@
+// Gera os rascunhos PROVISÓRIOS das duas primeiras zonas dos Campos de Tharn
+// (Vila de Tharn e Pastos do Moinho) e o tileset provisório de cor sólida.
+//
+// Tudo o que este script grava é provisório: a arte é de cor sólida e o traçado
+// dos mapas é um rascunho, trocados pela arte e pelos mapas finais mais adiante.
+// Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
+//
+// Como rodar (SDK do .NET 10, app de arquivo único), da pasta que quiser:
+//
+//     dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>
+//
+// Arquivos gravados (sobrescritos a cada execução, sempre com os mesmos bytes):
+//
+//     data/tilesets/provisorio.png
+//     data/tilesets/provisorio.tsj
+//     data/zones/vila-de-tharn.tmj
+//     data/zones/pastos-do-moinho.tmj
+//
+// Os .tmj continuam editáveis no Tiled; rodar o script de novo desfaz as edições.
+
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+
+if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
+{
+    Console.Error.WriteLine("Uso: dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>");
+    return 2;
+}
+
+var root = Path.GetFullPath(args[0]);
+if (!Directory.Exists(root))
+{
+    Console.Error.WriteLine($"A raiz do repositório não existe: {root}");
+    return 2;
+}
+
+var tilesetDir = Path.Combine(root, "data", "tilesets");
+var zonesDir = Path.Combine(root, "data", "zones");
+try
+{
+    Directory.CreateDirectory(tilesetDir);
+    Directory.CreateDirectory(zonesDir);
+}
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"Não foi possível criar as pastas de data/ em {root}: {ex.Message}");
+    return 1;
+}
+
+File.WriteAllBytes(Path.Combine(tilesetDir, "provisorio.png"), Draft.TilesetPng());
+Draft.WriteText(Path.Combine(tilesetDir, "provisorio.tsj"), Json.Write(Draft.Tileset()));
+Draft.WriteText(Path.Combine(zonesDir, "vila-de-tharn.tmj"), Json.Write(Draft.VilaDeTharn()));
+Draft.WriteText(Path.Combine(zonesDir, "pastos-do-moinho.tmj"), Json.Write(Draft.PastosDoMoinho()));
+
+Console.WriteLine($"Rascunhos gravados em {Path.Combine(root, "data")}.");
+return 0;
+
+/// <summary>Conteúdo provisório: tileset de cor sólida e os dois mapas.</summary>
+static class Draft
+{
+    public const int Size = 160;
+    public const int Tile = 32;
+
+    // GIDs com firstgid 1; 0 é vazio.
+    public const int Grama = 1;
+    public const int Terra = 2;
+    public const int Agua = 3;
+    public const int Parede = 4;
+    public const int Madeira = 5;
+
+    private static readonly string[] Names = { "grama", "terra", "agua", "parede", "madeira" };
+
+    // Cores provisórias, na ordem dos GIDs.
+    private static readonly byte[][] Colors =
+    {
+        new byte[] { 0x4A, 0x7A, 0x3A },
+        new byte[] { 0x8A, 0x6A, 0x40 },
+        new byte[] { 0x3A, 0x6E, 0xA8 },
+        new byte[] { 0x6E, 0x6E, 0x6E },
+        new byte[] { 0x7A, 0x4E, 0x2A },
+    };
+
+    public static void WriteText(string path, string text) =>
+        File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+
+    public static Obj Tileset()
+    {
+        var tiles = new List<object>();
+        for (var i = 0; i < Names.Length; i++)
+        {
+            tiles.Add(new Obj
+            {
+                ["id"] = i,
+                ["properties"] = new List<object> { Property("nome", "string", Names[i]) },
+            });
+        }
+
+        return new Obj
+        {
+            ["columns"] = Names.Length,
+            ["image"] = "provisorio.png",
+            ["imageheight"] = Tile,
+            ["imagewidth"] = Tile * Names.Length,
+            ["margin"] = 0,
+            ["name"] = "provisorio",
+            ["properties"] = new List<object> { Property("provisorio", "bool", true) },
+            ["spacing"] = 0,
+            ["tilecount"] = Names.Length,
+            ["tiledversion"] = "1.10.2",
+            ["tileheight"] = Tile,
+            ["tiles"] = tiles,
+            ["tilewidth"] = Tile,
+            ["type"] = "tileset",
+            ["version"] = "1.10",
+        };
+    }
+
+    public static Obj VilaDeTharn()
+    {
+        var map = new DraftMap();
+        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
+
+        // Rio na lateral oeste, em toda a altura.
+        map.Fill(map.Ground, 0, 0, 11, Size - 1, Agua);
+        map.Fill(map.Collision, 0, 0, 11, Size - 1, Agua);
+
+        // Estrada do portão até a saída norte, e o centro da vila.
+        map.Fill(map.Ground, 78, 0, 81, 89, Terra);
+        map.Fill(map.Ground, 70, 70, 89, 89, Terra);
+
+        // Paliçada de (40, 40) a (119, 119), com portão nas colunas 78 a 81 da fileira 40.
+        map.Outline(40, 40, 119, 119, Madeira);
+        map.Clear(78, 40, 81, 40);
+
+        var exits = new List<object>
+        {
+            Exit(1, "saida_norte", 78, 0, 4, 1, "pastos-do-moinho", 79, 155, reserved: false),
+        };
+        var points = new List<object>
+        {
+            Point(2, "entrada", 80, 80, "entrada"),
+            Point(3, "renascimento", 72, 72, "renascimento"),
+        };
+
+        return map.ToJson(exits, points, nextObjectId: 4);
+    }
+
+    public static Obj PastosDoMoinho()
+    {
+        var map = new DraftMap();
+        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
+
+        // Trilha de ponta a ponta, ligando as duas saídas.
+        map.Fill(map.Ground, 78, 0, 81, Size - 1, Terra);
+
+        // Moinho abandonado, fora da trilha.
+        map.Block(100, 60, 105, 65, Parede);
+
+        // Cercas caídas: trechos com falhas, sem fechar caminho.
+        map.Block(20, 40, 60, 40, Madeira);
+        map.Clear(38, 40, 41, 40);
+        map.Block(120, 90, 120, 130, Madeira);
+        map.Clear(120, 108, 120, 111);
+        map.Block(30, 120, 70, 120, Madeira);
+        map.Clear(48, 120, 51, 120);
+
+        var exits = new List<object>
+        {
+            Exit(1, "saida_sul", 78, Size - 1, 4, 1, "vila-de-tharn", 79, 4, reserved: false),
+            Exit(2, "saida_norte", 78, 0, 4, 1, "vau-do-tharn", 79, 155, reserved: true),
+        };
+
+        return map.ToJson(exits, new List<object>(), nextObjectId: 3);
+    }
+
+    public static Obj Property(string name, string type, object value) => new()
+    {
+        ["name"] = name,
+        ["type"] = type,
+        ["value"] = value,
+    };
+
+    private static Obj Exit(int id, string name, int x, int y, int width, int height, string zone, int destX, int destY, bool reserved)
+    {
+        var properties = new List<object>
+        {
+            Property("destino_x", "int", destX),
+            Property("destino_y", "int", destY),
+            Property("destino_zona", "string", zone),
+        };
+        if (reserved)
+        {
+            properties.Add(Property("reservada", "bool", true));
+        }
+
+        return new Obj
+        {
+            ["height"] = height * Tile,
+            ["id"] = id,
+            ["name"] = name,
+            ["properties"] = properties,
+            ["rotation"] = 0,
+            ["type"] = "",
+            ["visible"] = true,
+            ["width"] = width * Tile,
+            ["x"] = x * Tile,
+            ["y"] = y * Tile,
+        };
+    }
+
+    private static Obj Point(int id, string name, int tileX, int tileY, string type) => new()
+    {
+        ["height"] = 0,
+        ["id"] = id,
+        ["name"] = name,
+        ["point"] = true,
+        ["properties"] = new List<object> { Property("tipo", "string", type) },
+        ["rotation"] = 0,
+        ["type"] = "",
+        ["visible"] = true,
+        ["width"] = 0,
+        ["x"] = tileX * Tile + Tile / 2,
+        ["y"] = tileY * Tile + Tile / 2,
+    };
+
+    /// <summary>PNG RGB 8 bits com os tiles de cor sólida lado a lado.</summary>
+    public static byte[] TilesetPng()
+    {
+        var width = Tile * Colors.Length;
+        var height = Tile;
+
+        var raw = new byte[height * (1 + width * 3)];
+        var offset = 0;
+        for (var y = 0; y < height; y++)
+        {
+            raw[offset++] = 0; // filtro "nenhum"
+            for (var x = 0; x < width; x++)
+            {
+                var color = Colors[x / Tile];
+                raw[offset++] = color[0];
+                raw[offset++] = color[1];
+                raw[offset++] = color[2];
+            }
+        }
+
+        byte[] compressed;
+        using (var buffer = new MemoryStream())
+        {
+            using (var zlib = new ZLibStream(buffer, CompressionLevel.NoCompression, leaveOpen: true))
+            {
+                zlib.Write(raw, 0, raw.Length);
+            }
+
+            compressed = buffer.ToArray();
+        }
+
+        using var png = new MemoryStream();
+        png.Write(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+
+        var header = new byte[13];
+        WriteBigEndian(header, 0, (uint)width);
+        WriteBigEndian(header, 4, (uint)height);
+        header[8] = 8;  // bits por canal
+        header[9] = 2;  // tipo de cor: RGB
+        header[10] = 0; // compressão
+        header[11] = 0; // filtro
+        header[12] = 0; // sem entrelaçamento
+
+        WriteChunk(png, "IHDR", header);
+        WriteChunk(png, "IDAT", compressed);
+        WriteChunk(png, "IEND", Array.Empty<byte>());
+        return png.ToArray();
+    }
+
+    private static void WriteChunk(Stream stream, string type, byte[] data)
+    {
+        var length = new byte[4];
+        WriteBigEndian(length, 0, (uint)data.Length);
+        stream.Write(length);
+
+        var typeBytes = Encoding.ASCII.GetBytes(type);
+        stream.Write(typeBytes);
+        stream.Write(data);
+
+        var crc = Crc32.Update(0xFFFFFFFFu, typeBytes);
+        crc = Crc32.Update(crc, data) ^ 0xFFFFFFFFu;
+        var crcBytes = new byte[4];
+        WriteBigEndian(crcBytes, 0, crc);
+        stream.Write(crcBytes);
+    }
+
+    private static void WriteBigEndian(byte[] buffer, int offset, uint value)
+    {
+        buffer[offset] = (byte)(value >> 24);
+        buffer[offset + 1] = (byte)(value >> 16);
+        buffer[offset + 2] = (byte)(value >> 8);
+        buffer[offset + 3] = (byte)value;
+    }
+}
+
+/// <summary>CRC-32 do PNG (polinômio 0xEDB88320), com tabela.</summary>
+static class Crc32
+{
+    private static readonly uint[] Table = BuildTable();
+
+    private static uint[] BuildTable()
+    {
+        var table = new uint[256];
+        for (uint n = 0; n < 256; n++)
+        {
+            var c = n;
+            for (var k = 0; k < 8; k++)
+            {
+                c = (c & 1) != 0 ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            }
+
+            table[n] = c;
+        }
+
+        return table;
+    }
+
+    public static uint Update(uint crc, byte[] data)
+    {
+        foreach (var b in data)
+        {
+            crc = Table[(crc ^ b) & 0xFF] ^ (crc >> 8);
+        }
+
+        return crc;
+    }
+}
+
+/// <summary>As três camadas de tiles de um rascunho de 160×160.</summary>
+sealed class DraftMap
+{
+    public int[,] Ground { get; } = new int[Draft.Size, Draft.Size];
+    public int[,] Decoration { get; } = new int[Draft.Size, Draft.Size];
+    public int[,] Collision { get; } = new int[Draft.Size, Draft.Size];
+
+    public void Fill(int[,] layer, int x0, int y0, int x1, int y1, int gid)
+    {
+        for (var y = y0; y <= y1; y++)
+        {
+            for (var x = x0; x <= x1; x++)
+            {
+                layer[y, x] = gid;
+            }
+        }
+    }
+
+    /// <summary>Obstáculo na decoração, com o mesmo GID na colisão.</summary>
+    public void Block(int x0, int y0, int x1, int y1, int gid)
+    {
+        Fill(Decoration, x0, y0, x1, y1, gid);
+        Fill(Collision, x0, y0, x1, y1, gid);
+    }
+
+    /// <summary>Contorno de 1 tile de obstáculo.</summary>
+    public void Outline(int x0, int y0, int x1, int y1, int gid)
+    {
+        Block(x0, y0, x1, y0, gid);
+        Block(x0, y1, x1, y1, gid);
+        Block(x0, y0, x0, y1, gid);
+        Block(x1, y0, x1, y1, gid);
+    }
+
+    /// <summary>Tira obstáculo da decoração e da colisão (falhas e portões).</summary>
+    public void Clear(int x0, int y0, int x1, int y1) => Block(x0, y0, x1, y1, 0);
+
+    public Obj ToJson(List<object> exits, List<object> points, int nextObjectId) => new()
+    {
+        ["compressionlevel"] = -1,
+        ["height"] = Draft.Size,
+        ["infinite"] = false,
+        ["layers"] = new List<object>
+        {
+            TileLayer(1, "chao", Ground, visible: true, opacity: "1"),
+            TileLayer(2, "decoracao", Decoration, visible: true, opacity: "1"),
+            TileLayer(3, "colisao", Collision, visible: false, opacity: "0.5"),
+            ObjectLayer(4, "saidas", exits),
+            ObjectLayer(5, "pontos", points),
+        },
+        ["nextlayerid"] = 6,
+        ["nextobjectid"] = nextObjectId,
+        ["orientation"] = "orthogonal",
+        ["properties"] = new List<object> { Draft.Property("provisorio", "bool", true) },
+        ["renderorder"] = "right-down",
+        ["tiledversion"] = "1.10.2",
+        ["tileheight"] = Draft.Tile,
+        ["tilesets"] = new List<object>
+        {
+            new Obj { ["firstgid"] = 1, ["source"] = "../tilesets/provisorio.tsj" },
+        },
+        ["tilewidth"] = Draft.Tile,
+        ["type"] = "map",
+        ["version"] = "1.10",
+        ["width"] = Draft.Size,
+    };
+
+    private static Obj TileLayer(int id, string name, int[,] tiles, bool visible, string opacity) => new()
+    {
+        ["data"] = new Rows(tiles),
+        ["height"] = Draft.Size,
+        ["id"] = id,
+        ["name"] = name,
+        ["opacity"] = new RawNumber(opacity),
+        ["type"] = "tilelayer",
+        ["visible"] = visible,
+        ["width"] = Draft.Size,
+        ["x"] = 0,
+        ["y"] = 0,
+    };
+
+    private static Obj ObjectLayer(int id, string name, List<object> objects) => new()
+    {
+        ["draworder"] = "topdown",
+        ["id"] = id,
+        ["name"] = name,
+        ["objects"] = objects,
+        ["opacity"] = 1,
+        ["type"] = "objectgroup",
+        ["visible"] = true,
+        ["x"] = 0,
+        ["y"] = 0,
+    };
+}
+
+/// <summary>Objeto JSON com as chaves na ordem de inserção.</summary>
+sealed class Obj : List<KeyValuePair<string, object>>
+{
+    public object this[string key]
+    {
+        set => Add(new KeyValuePair<string, object>(key, value));
+    }
+}
+
+/// <summary>Grade de tiles escrita com uma linha do mapa por linha do arquivo.</summary>
+sealed record Rows(int[,] Tiles);
+
+/// <summary>Número já formatado (por exemplo, 0.5).</summary>
+sealed record RawNumber(string Text);
+
+/// <summary>Escritor de JSON indentado, determinístico, com quebra de linha LF.</summary>
+static class Json
+{
+    public static string Write(object value)
+    {
+        var sb = new StringBuilder();
+        WriteValue(sb, value, 0);
+        sb.Append('\n');
+        return sb.ToString();
+    }
+
+    private static void WriteValue(StringBuilder sb, object value, int depth)
+    {
+        switch (value)
+        {
+            case Obj obj:
+                WriteObject(sb, obj, depth);
+                break;
+            case Rows rows:
+                WriteRows(sb, rows.Tiles, depth);
+                break;
+            case List<object> list:
+                WriteList(sb, list, depth);
+                break;
+            case string text:
+                WriteString(sb, text);
+                break;
+            case bool flag:
+                sb.Append(flag ? "true" : "false");
+                break;
+            case int number:
+                sb.Append(number.ToString(CultureInfo.InvariantCulture));
+                break;
+            case RawNumber raw:
+                sb.Append(raw.Text);
+                break;
+            default:
+                throw new InvalidOperationException($"Tipo sem escrita em JSON: {value.GetType()}");
+        }
+    }
+
+    private static void WriteObject(StringBuilder sb, Obj obj, int depth)
+    {
+        if (obj.Count == 0)
+        {
+            sb.Append("{}");
+            return;
+        }
+
+        sb.Append("{\n");
+        for (var i = 0; i < obj.Count; i++)
+        {
+            Indent(sb, depth + 1);
+            WriteString(sb, obj[i].Key);
+            sb.Append(": ");
+            WriteValue(sb, obj[i].Value, depth + 1);
+            sb.Append(i < obj.Count - 1 ? ",\n" : "\n");
+        }
+
+        Indent(sb, depth);
+        sb.Append('}');
+    }
+
+    private static void WriteList(StringBuilder sb, List<object> list, int depth)
+    {
+        if (list.Count == 0)
+        {
+            sb.Append("[]");
+            return;
+        }
+
+        sb.Append("[\n");
+        for (var i = 0; i < list.Count; i++)
+        {
+            Indent(sb, depth + 1);
+            WriteValue(sb, list[i], depth + 1);
+            sb.Append(i < list.Count - 1 ? ",\n" : "\n");
+        }
+
+        Indent(sb, depth);
+        sb.Append(']');
+    }
+
+    private static void WriteRows(StringBuilder sb, int[,] tiles, int depth)
+    {
+        var height = tiles.GetLength(0);
+        var width = tiles.GetLength(1);
+        sb.Append("[\n");
+        for (var y = 0; y < height; y++)
+        {
+            Indent(sb, depth + 1);
+            for (var x = 0; x < width; x++)
+            {
+                sb.Append(tiles[y, x].ToString(CultureInfo.InvariantCulture));
+                if (x < width - 1)
+                {
+                    sb.Append(", ");
+                }
+            }
+
+            sb.Append(y < height - 1 ? ",\n" : "\n");
+        }
+
+        Indent(sb, depth);
+        sb.Append(']');
+    }
+
+    private static void WriteString(StringBuilder sb, string text)
+    {
+        sb.Append('"');
+        foreach (var c in text)
+        {
+            switch (c)
+            {
+                case '"':
+                    sb.Append("\\\"");
+                    break;
+                case '\\':
+                    sb.Append("\\\\");
+                    break;
+                default:
+                    if (c < 0x20)
+                    {
+                        sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        sb.Append(c);
+                    }
+
+                    break;
+            }
+        }
+
+        sb.Append('"');
+    }
+
+    private static void Indent(StringBuilder sb, int depth) => sb.Append(' ', depth * 2);
+}
