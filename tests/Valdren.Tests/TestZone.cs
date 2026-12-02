@@ -1,10 +1,12 @@
-namespace Valdren.Shared.World;
+using Valdren.Shared.World;
+
+namespace Valdren.Tests;
 
 /// <summary>
-/// Zona de teste PROVISÓRIA de 32×32 tiles, escrita como texto no código.
-/// Serve só para testar colisão e desenho no servidor e no cliente enquanto o
-/// Tiled não entra; sai quando as zonas do Tiled entrarem (marco 1). O desenho
-/// do mapa é técnico e não é conteúdo do jogo.
+/// Zona de teste de 32×32 tiles, escrita como texto no código. Era a zona do
+/// marco 0; desde que as zonas do Tiled entraram, fica só nos testes, para
+/// conferir colisão e movimento numa grade pequena. O desenho do mapa é
+/// técnico e não é conteúdo do jogo.
 /// </summary>
 /// <remarks>
 /// Formato: uma string por fileira, de cima para baixo; <c>#</c> é bloqueado e

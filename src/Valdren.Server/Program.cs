@@ -3,7 +3,6 @@ using Valdren.Server;
 using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
-using Valdren.Shared.World;
 
 if (!ServerOptions.TryParse(args, out var options, out var optionsError))
 {
@@ -13,40 +12,10 @@ if (!ServerOptions.TryParse(args, out var options, out var optionsError))
 }
 
 // Zona inicial PROVISÓRIA: fica fixa aqui até a persistência do personagem
-// (marco 2). O mapa vem de data/zones/, copiado ao lado do executável.
+// (marco 2). Os mapas vêm de data/zones/, copiados ao lado do executável;
+// todos são carregados, cada um numa zona própria.
 const string StartZoneId = "vila-de-tharn";
-var startZonePath = Path.Combine(AppContext.BaseDirectory, "data", "zones", StartZoneId + ZoneAssets.ZoneExtension);
-
-ZoneMap startMap;
-try
-{
-    startMap = TmjZoneReader.ReadFile(startZonePath);
-}
-catch (ZoneFormatException ex)
-{
-    Console.Error.WriteLine($"O mapa da zona inicial é inválido. {ex.Message}");
-    return 3;
-}
-catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-{
-    Console.Error.WriteLine($"Não foi possível ler o mapa da zona inicial '{startZonePath}': {ex.Message}");
-    return 3;
-}
-
-if (!startMap.Points.Any(p => p.Type == ZonePointType.Entry))
-{
-    Console.Error.WriteLine(
-        $"O mapa da zona inicial '{startZonePath}' não tem ponto de entrada (ponto com 'tipo' igual a 'entrada' na camada 'pontos').");
-    return 3;
-}
-
-var startEntry = startMap.Points.First(p => p.Type == ZonePointType.Entry);
-if (startMap.Grid.IsBlocked(startEntry.X, startEntry.Y))
-{
-    Console.Error.WriteLine(
-        $"O ponto de entrada ({startEntry.X}, {startEntry.Y}) do mapa da zona inicial '{startZonePath}' está num tile bloqueado.");
-    return 3;
-}
+var zonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
 using var cancellation = new CancellationTokenSource();
 
@@ -74,12 +43,17 @@ try
 
     var clock = new SystemClock();
     var gate = new HandshakeGate(clock, server);
-    var zone = Zone.FromMap(StartZoneId, startMap, clock, server, new ZoneOptions());
+    if (!WorldLoader.TryLoadDirectory(
+            zonesDir, StartZoneId, clock, server, new ZoneOptions(), Console.Out, out var world, out var worldError))
+    {
+        Console.Error.WriteLine(worldError);
+        return 3;
+    }
 
     // O passo do ciclo é o único consumidor da fila de comandos: a rede só
     // enfileira, e todo efeito no jogo acontece no GameStep, na thread do
-    // ciclo (handshake, entrada e saída da zona, movimento).
-    var gameStep = new GameStep(commands, gate, zone);
+    // ciclo (handshake, entrada e saída das zonas, movimento, troca de zona).
+    var gameStep = new GameStep(commands, gate, world);
     var loop = new FixedTickLoop(clock, gameStep.Run);
 
     try
@@ -95,7 +69,8 @@ try
     Console.WriteLine(
         $"Servidor Valdren iniciado na porta {server.LocalEndPoint?.Port}. " +
         $"Versão do protocolo: {Protocol.Version}. Ciclo: {loop.TicksPerSecond} por segundo. " +
-        $"Zona: {zone.ZoneId}.");
+        $"Zonas: {string.Join(", ", world.Zones.Keys.Order(StringComparer.Ordinal))}. " +
+        $"Zona inicial: {world.StartZone.ZoneId}.");
 
     await loop.RunAsync(cancellation.Token);
 

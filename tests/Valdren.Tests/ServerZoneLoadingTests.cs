@@ -88,14 +88,27 @@ public class ServerZoneLoadingTests
     }
 
     [Fact]
-    public void FromMap_WithoutEntryPoint_IsRejected()
+    public void FromMap_WithoutEntryPoint_IsAcceptedButJoinThrows()
     {
         var map = LoadVila();
         var withoutEntry = map with { Points = map.Points.Where(p => p.Type != ZonePointType.Entry).ToList() };
 
-        var ex = Assert.Throws<ArgumentException>(() => Zone.FromMap(Vila, withoutEntry, _clock, _sessions));
+        var zone = Zone.FromMap(Vila, withoutEntry, _clock, _sessions);
 
+        Assert.False(zone.HasEntry);
+        var ex = Assert.Throws<InvalidOperationException>(() => zone.Join(10, "Ana"));
         Assert.Contains("entrada", ex.Message);
+        Assert.Equal(0, zone.Count);
+        Assert.Empty(_sessions.Sends);
+    }
+
+    [Fact]
+    public void FromMap_KeepsExitsInactive()
+    {
+        var zone = CreateVila();
+
+        Assert.Single(zone.Exits);
+        Assert.False(zone.IsExitActive(0));
     }
 
     [Theory]

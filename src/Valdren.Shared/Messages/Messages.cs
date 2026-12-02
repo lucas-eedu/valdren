@@ -15,6 +15,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(102, typeof(EntitySpawned))]
 [MemoryPackUnion(103, typeof(EntityMoved))]
 [MemoryPackUnion(104, typeof(EntityDespawned))]
+[MemoryPackUnion(105, typeof(ZoneChange))]
 public partial interface IMessage
 {
 }
@@ -110,3 +111,17 @@ public sealed partial record EntityMoved(int EntityId, int X, int Y, int StepDur
 /// <param name="EntityId">Id da entidade.</param>
 [MemoryPackable]
 public sealed partial record EntityDespawned(int EntityId) : IServerMessage;
+
+/// <summary>
+/// O jogador trocou de zona por uma saída. O id da entidade não muda (é o do
+/// <see cref="ServerWelcome"/>); depois desta mensagem vêm os
+/// <see cref="EntitySpawned"/> de cada entidade da nova zona, incluindo a dele.
+/// </summary>
+/// <param name="ZoneId">
+/// Id da zona de destino, na mesma convenção do <see cref="ServerWelcome"/>
+/// (<c>^[a-z0-9-]+$</c>); quem recebe confere o formato antes de usar.
+/// </param>
+/// <param name="X">Coluna do tile de chegada.</param>
+/// <param name="Y">Linha do tile de chegada.</param>
+[MemoryPackable]
+public sealed partial record ZoneChange(string ZoneId, int X, int Y) : IServerMessage;

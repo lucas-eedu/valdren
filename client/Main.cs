@@ -9,12 +9,21 @@ namespace Valdren.Client;
 /// <summary>
 /// Cena principal do cliente, com dois estados: a tela inicial (servidor,
 /// porta, nome e Entrar) e o jogo (a zona indicada pelo servidor, com os
-/// bonecos e a câmera provisória no próprio boneco). A rede roda
+/// bonecos e a câmera provisória no próprio boneco). Na troca de zona
+/// (<see cref="ZoneChange"/>), uma tela de carregamento curta cobre a troca
+/// do mapa. A rede roda
 /// fora da thread principal; aqui os eventos dela são consumidos em
 /// <see cref="_Process"/>.
 /// </summary>
 public partial class Main : Control
 {
+    /// <summary>
+    /// Duração mínima da tela de carregamento na troca de zona, em segundos.
+    /// PROVISÓRIO: ajuste de interface, o bastante para a troca ser percebida
+    /// sem atrasar o jogador.
+    /// </summary>
+    private const double MinLoadingSeconds = 0.3;
+
     private readonly Dictionary<int, PlaceholderAvatar> _avatars = new();
     private readonly MovementInput _movement = new();
 
@@ -28,10 +37,12 @@ public partial class Main : Control
     private LineEdit _nameEdit = null!;
     private Button _enterButton = null!;
     private Label _noticeLabel = null!;
+    private ColorRect _loadingScreen = null!;
 
     private ServerConnection? _connection;
     private int? _selfId;
     private bool _inGame;
+    private ulong _loadingHideAtMs;
 
     public override void _Ready()
     {
@@ -50,6 +61,9 @@ public partial class Main : Control
         _enterButton.Pressed += OnEnterPressed;
         _nameEdit.TextSubmitted += _ => OnEnterPressed();
 
+        _loadingScreen = CreateLoadingScreen();
+        AddChild(_loadingScreen);
+
         ShowStartScreen(string.Empty);
     }
 
@@ -60,7 +74,14 @@ public partial class Main : Control
             HandleEvent(networkEvent);
         }
 
-        if (_inGame && _connection is not null && _movement.TryGetChange(out var direction))
+        if (_loadingScreen.Visible && Time.GetTicksMsec() >= _loadingHideAtMs)
+        {
+            _loadingScreen.Visible = false;
+        }
+
+        // Com a tela de carregamento visível, nada de MoveIntent: a direção
+        // segurada é enviada quando ela some (o movimento foi zerado na troca).
+        if (_inGame && !_loadingScreen.Visible && _connection is not null && _movement.TryGetChange(out var direction))
         {
             // Só envia quando a direção muda, inclusive None ao soltar as teclas.
             _connection.Send(new MoveIntent(direction));
@@ -148,6 +169,9 @@ public partial class Main : Control
                 _selfId = welcome.EntityId;
                 EnterGame();
                 break;
+            case ZoneChange change:
+                ChangeZone(change);
+                break;
             case EntitySpawned spawned:
                 SpawnOrPlace(spawned);
                 break;
@@ -226,7 +250,37 @@ public partial class Main : Control
         ShowStartScreen(notice);
     }
 
-    private void ShowStartScreen(string notice)
+    /// <summary>
+    /// Troca de zona pela saída: mostra a tela de carregamento, apaga todos os
+    /// bonecos (inclusive o próprio, com a câmera; o <see cref="EntitySpawned"/>
+    /// seguinte o recria) e monta a nova zona. O id da entidade não muda.
+    /// Falha ao carregar volta à tela inicial.
+    /// </summary>
+    private void ChangeZone(ZoneChange change)
+    {
+        if (!_inGame)
+        {
+            return;
+        }
+
+        _loadingScreen.Visible = true;
+        _loadingHideAtMs = Time.GetTicksMsec() + (ulong)(MinLoadingSeconds * 1000);
+
+        ClearAvatars();
+
+        // A direção segurada volta a ser enviada depois da troca.
+        _movement.Reset();
+
+        // O TryLoad confere o id antes de virar nome de recurso.
+        if (!_zoneView.TryLoad(change.ZoneId, out var zoneError))
+        {
+            GD.Print($"Falha ao carregar a zona: {zoneError}");
+            EndSession(PlayerMessages.ZoneLoadFailed);
+        }
+    }
+
+    /// <summary>Apaga todos os bonecos e a câmera provisória.</summary>
+    private void ClearAvatars()
     {
         foreach (var avatar in _avatars.Values)
         {
@@ -235,6 +289,39 @@ public partial class Main : Control
 
         _avatars.Clear();
         RemoveCamera();
+    }
+
+    /// <summary>
+    /// Tela de carregamento da troca de zona, criada em código: um retângulo
+    /// escuro cobrindo a tela, com o aviso no meio. Começa escondida.
+    /// </summary>
+    private static ColorRect CreateLoadingScreen()
+    {
+        var screen = new ColorRect
+        {
+            Name = "LoadingScreen",
+            Color = Colors.Black,
+            Visible = false,
+            MouseFilter = MouseFilterEnum.Stop,
+        };
+        screen.SetAnchorsPreset(LayoutPreset.FullRect);
+
+        var label = new Label
+        {
+            Text = PlayerMessages.LoadingZone,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        label.SetAnchorsPreset(LayoutPreset.FullRect);
+        screen.AddChild(label);
+
+        return screen;
+    }
+
+    private void ShowStartScreen(string notice)
+    {
+        ClearAvatars();
+        _loadingScreen.Visible = false;
         _zoneView.Clear();
         _selfId = null;
         _inGame = false;
