@@ -136,4 +136,17 @@ Os cinco comandos de grupo são tratados com os outros comandos, antes do passo 
 - Grupo salvo no banco ou reconstituído depois de desconectar.
 - Troca de zona em grupo (todos juntos por uma saída).
 - Divisão de saque e de recompensa de missão (a recompensa continua individual).
-- Chat de grupo.
+
+O chat de grupo entrou com a tarefa 7.1 (issue #69): ver `docs/tecnico/chat.md`.
+
+## Mensagens de sistema no chat de grupo
+
+Desde a tarefa 7.1, depois do `PartyState` ou do `PartyLeft` de cada mudança, o `PartyManager` envia um `ChatMessageReceived(Party, IsSystem = true, 0, "", texto)` (textos em `src/Valdren.Shared/Chat/ChatTexts.cs`, provisórios):
+
+- aceite: "<nome> entrou no grupo." a todos os membros, inclusive quem entrou;
+- saída e desconexão: "<nome> saiu do grupo." a quem fica (inclusive o último, depois do `PartyLeft(Disbanded)`); quem saiu não recebe;
+- expulsão: "<nome> foi expulso do grupo." a quem fica; o expulso só recebe o `PartyLeft(Kicked)`;
+- nova liderança (`PartyPromote`, ou o líder saiu e o mais antigo assumiu, com o grupo ainda existindo): "<nome> agora lidera o grupo." a todos os membros que ficam, depois do texto de saída;
+- grupo desfeito: sem texto de liderança.
+
+O nome de cada membro é guardado no grupo na entrada, para o texto sair mesmo quando o jogador já não está no diretório (desconexão). O envio periódico do `PartyState` não gera texto. As regras e as mensagens `Party*` acima não mudaram.

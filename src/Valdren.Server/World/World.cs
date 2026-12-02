@@ -178,6 +178,14 @@ public sealed class GameWorld
         return false;
     }
 
+    /// <summary>
+    /// Sessões de jogador na zona da sessão a até <paramref name="rangeTiles"/>
+    /// tiles dela, ela incluída (ver <see cref="Zone.PlayerSessionsNear"/>).
+    /// </summary>
+    /// <returns>Vazia se a sessão não está em nenhuma zona.</returns>
+    public IReadOnlyList<long> PlayerSessionsNear(long sessionId, int rangeTiles) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) ? zone.PlayerSessionsNear(sessionId, rangeTiles) : [];
+
     /// <summary>Acha a zona em que a sessão está.</summary>
     /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
     public bool TryGetZoneOf(long sessionId, [NotNullWhen(true)] out Zone? zone) =>

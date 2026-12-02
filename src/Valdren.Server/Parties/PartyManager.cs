@@ -1,4 +1,5 @@
 using Valdren.Server.Network;
+using Valdren.Shared.Chat;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Parties;
 
@@ -14,7 +15,9 @@ namespace Valdren.Server.Parties;
 /// Uso exclusivo da thread do ciclo, sem trava, chaveado por sessão. As
 /// respostas saem pelo <see cref="ISessionControl"/>; toda mudança de membros
 /// ou de líder manda um <see cref="PartyState"/> na hora a todos os membros
-/// que ficam. Testável sem rede, com relógio e diretório falsos.
+/// que ficam e, depois dele, a mensagem de sistema no chat de grupo
+/// (<see cref="ChatMessageReceived"/>, ver <c>docs/tecnico/chat.md</c>).
+/// Testável sem rede, com relógio e diretório falsos.
 /// </remarks>
 public sealed class PartyManager : IPartyLookup
 {
@@ -175,14 +178,16 @@ public sealed class PartyManager : IPartyLookup
 
         if (party is null)
         {
-            party = new Party(invite.Inviter);
+            party = new Party(invite.Inviter, invite.InviterName);
             _parties.Add(party);
             _partyOf.Add(invite.Inviter, party);
         }
 
         party.Members.Add(targetSession);
+        party.Names[targetSession] = invite.TargetName;
         _partyOf.Add(targetSession, party);
         SendState(party);
+        SendSystem(party.Members, ChatTexts.PartyJoined(invite.TargetName));
         return true;
     }
 
@@ -230,7 +235,7 @@ public sealed class PartyManager : IPartyLookup
         }
 
         _sessions.TrySend(sessionId, new PartyLeft(PartyLeftReason.Left));
-        RemoveMember(party, sessionId);
+        RemoveMember(party, sessionId, kicked: false);
         return true;
     }
 
@@ -251,7 +256,7 @@ public sealed class PartyManager : IPartyLookup
         }
 
         _sessions.TrySend(target, new PartyLeft(PartyLeftReason.Kicked));
-        RemoveMember(party, target);
+        RemoveMember(party, target, kicked: true);
         return true;
     }
 
@@ -270,6 +275,7 @@ public sealed class PartyManager : IPartyLookup
 
         party.Leader = target;
         SendState(party);
+        SendSystem(party.Members, ChatTexts.PartyNewLeader(party.NameOf(target)));
         return true;
     }
 
@@ -283,7 +289,7 @@ public sealed class PartyManager : IPartyLookup
         _invites.RemoveAll(i => i.Inviter == sessionId || i.Target == sessionId);
         if (_partyOf.TryGetValue(sessionId, out var party))
         {
-            RemoveMember(party, sessionId);
+            RemoveMember(party, sessionId, kicked: false);
         }
     }
 
@@ -337,31 +343,60 @@ public sealed class PartyManager : IPartyLookup
     /// <summary>
     /// Tira o membro: se era o líder, o mais antigo que fica vira líder; com
     /// um só restante, o grupo se desfaz e ele recebe <see cref="PartyLeftReason.Disbanded"/>;
-    /// senão, quem fica recebe o <see cref="PartyState"/>.
+    /// senão, quem fica recebe o <see cref="PartyState"/>. Depois, quem fica
+    /// recebe no chat de grupo a mensagem de sistema da saída (ou da expulsão)
+    /// e, se o grupo continua com outro líder, a da nova liderança.
     /// </summary>
-    private void RemoveMember(Party party, long sessionId)
+    private void RemoveMember(Party party, long sessionId, bool kicked)
     {
+        var name = party.NameOf(sessionId);
+        var text = kicked ? ChatTexts.PartyKicked(name) : ChatTexts.PartyLeft(name);
         party.Members.Remove(sessionId);
+        party.Names.Remove(sessionId);
         _partyOf.Remove(sessionId);
-        if (party.Leader == sessionId && party.Members.Count > 0)
+        var leaderChanged = party.Leader == sessionId && party.Members.Count > 0;
+        if (leaderChanged)
         {
             party.Leader = party.Members[0];
         }
 
         if (party.Members.Count <= 1)
         {
-            foreach (var last in party.Members)
+            var remaining = party.Members.ToArray();
+            foreach (var last in remaining)
             {
                 _partyOf.Remove(last);
                 _sessions.TrySend(last, new PartyLeft(PartyLeftReason.Disbanded));
             }
 
             party.Members.Clear();
+            party.Names.Clear();
             _parties.Remove(party);
+
+            // Grupo desfeito: só o texto da saída, sem nova liderança.
+            SendSystem(remaining, text);
             return;
         }
 
         SendState(party);
+        SendSystem(party.Members, text);
+        if (leaderChanged)
+        {
+            SendSystem(party.Members, ChatTexts.PartyNewLeader(party.NameOf(party.Leader)));
+        }
+    }
+
+    /// <summary>
+    /// Mensagem de sistema do grupo no chat (<see cref="ChatChannel.Party"/>,
+    /// sem nome nem entidade) a cada sessão da lista.
+    /// </summary>
+    private void SendSystem(IEnumerable<long> recipients, string text)
+    {
+        var message = new ChatMessageReceived(ChatChannel.Party, true, 0, string.Empty, text);
+        foreach (var recipient in recipients)
+        {
+            _sessions.TrySend(recipient, message);
+        }
     }
 
     private void SendState(Party party)
@@ -397,12 +432,28 @@ public sealed class PartyManager : IPartyLookup
         return false;
     }
 
-    /// <summary>Um grupo: membros em ordem de entrada e o líder.</summary>
-    private sealed class Party(long leader)
+    /// <summary>
+    /// Um grupo: membros em ordem de entrada, o líder e o nome de cada membro
+    /// (guardado na entrada, para as mensagens de sistema mesmo depois da
+    /// desconexão).
+    /// </summary>
+    private sealed class Party
     {
-        public List<long> Members { get; } = [leader];
+        public Party(long leader, string leaderName)
+        {
+            Members = [leader];
+            Leader = leader;
+            Names = new Dictionary<long, string> { [leader] = leaderName };
+        }
 
-        public long Leader { get; set; } = leader;
+        public List<long> Members { get; }
+
+        public long Leader { get; set; }
+
+        public Dictionary<long, string> Names { get; }
+
+        public string NameOf(long sessionId) =>
+            Names.TryGetValue(sessionId, out var name) ? name : string.Empty;
     }
 
     /// <summary>Convite pendente, com os nomes guardados para as mensagens.</summary>

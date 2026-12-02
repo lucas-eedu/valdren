@@ -36,7 +36,20 @@ public class PartyManagerTests
 
     private static int Entity(long sessionId) => 100 + (int)sessionId;
 
-    private IServerMessage[] SentTo(long sessionId) => _sessions.SentTo(sessionId);
+    /// <summary>Mensagens de grupo enviadas à sessão, sem as de chat (ver <see cref="SystemTo"/>).</summary>
+    private IServerMessage[] SentTo(long sessionId) =>
+        _sessions.SentTo(sessionId).Where(m => m is not ChatMessageReceived).ToArray();
+
+    /// <summary>Textos das mensagens de sistema do grupo no chat enviadas à sessão, em ordem.</summary>
+    private string[] SystemTo(long sessionId) =>
+        _sessions.SentTo(sessionId)
+            .OfType<ChatMessageReceived>()
+            .Select(m =>
+            {
+                Assert.Equal(new ChatMessageReceived(ChatChannel.Party, true, 0, string.Empty, m.Text), m);
+                return m.Text;
+            })
+            .ToArray();
 
     private PartyState ExpectedState(long leader, params long[] members) =>
         new(Entity(leader), members.Select(m => _directory.StateOf(m)).ToArray());
@@ -498,6 +511,147 @@ public class PartyManagerTests
 
         Assert.Empty(_sessions.Sends);
         Assert.Equal(0, _parties.PendingInviteCount);
+    }
+
+    // Mensagens de sistema no chat de grupo
+
+    [Fact]
+    public void System_Accept_TellsEveryMemberAfterTheState()
+    {
+        Form(1, 2);
+        _parties.Invite(1, Entity(3), null);
+        _sessions.Sends.Clear();
+
+        Assert.True(_parties.Respond(3, accept: true));
+
+        foreach (var member in new long[] { 1, 2, 3 })
+        {
+            Assert.Equal(["Cael entrou no grupo."], SystemTo(member));
+            var sent = _sessions.SentTo(member);
+            Assert.IsType<PartyState>(sent[0]);
+            Assert.IsType<ChatMessageReceived>(sent[1]);
+        }
+    }
+
+    [Fact]
+    public void System_FirstAccept_TellsBoth()
+    {
+        _parties.Invite(1, Entity(2), null);
+        _sessions.Sends.Clear();
+
+        _parties.Respond(2, accept: true);
+
+        Assert.Equal(["Bia entrou no grupo."], SystemTo(1));
+        Assert.Equal(["Bia entrou no grupo."], SystemTo(2));
+    }
+
+    [Fact]
+    public void System_Decline_SendsNothing()
+    {
+        _parties.Invite(1, Entity(2), null);
+        _parties.Respond(2, accept: false);
+
+        Assert.Empty(SystemTo(1));
+        Assert.Empty(SystemTo(2));
+    }
+
+    [Fact]
+    public void System_LeaveByAMember_TellsWhoStaysButNotWhoLeft()
+    {
+        Form(1, 2, 3);
+
+        _parties.Leave(2);
+
+        Assert.Equal(["Bia saiu do grupo."], SystemTo(1));
+        Assert.Equal(["Bia saiu do grupo."], SystemTo(3));
+        Assert.Empty(SystemTo(2));
+    }
+
+    [Fact]
+    public void System_LeaveByTheLeader_ThenTheNewLeader()
+    {
+        Form(1, 2, 3);
+
+        _parties.Leave(1);
+
+        Assert.Equal(["Ana saiu do grupo.", "Bia agora lidera o grupo."], SystemTo(2));
+        Assert.Equal(["Ana saiu do grupo.", "Bia agora lidera o grupo."], SystemTo(3));
+        Assert.Empty(SystemTo(1));
+    }
+
+    [Fact]
+    public void System_Disband_TellsTheLastOneAfterPartyLeftWithoutNewLeader()
+    {
+        Form(1, 2);
+
+        _parties.Leave(1);
+
+        Assert.Equal(["Ana saiu do grupo."], SystemTo(2));
+        Assert.Equal(
+            [new PartyLeft(PartyLeftReason.Disbanded), new ChatMessageReceived(ChatChannel.Party, true, 0, string.Empty, "Ana saiu do grupo.")],
+            _sessions.SentTo(2));
+        Assert.Empty(SystemTo(1));
+    }
+
+    [Fact]
+    public void System_Kick_TellsWhoStaysButNotTheKicked()
+    {
+        Form(1, 2, 3);
+
+        _parties.Kick(1, Entity(2));
+
+        Assert.Equal(["Bia foi expulso do grupo."], SystemTo(1));
+        Assert.Equal(["Bia foi expulso do grupo."], SystemTo(3));
+        Assert.Equal([new PartyLeft(PartyLeftReason.Kicked)], _sessions.SentTo(2));
+    }
+
+    [Fact]
+    public void System_KickDisbanding_TellsOnlyTheLeader()
+    {
+        Form(1, 2);
+
+        _parties.Kick(1, Entity(2));
+
+        Assert.Equal(["Bia foi expulso do grupo."], SystemTo(1));
+        Assert.Empty(SystemTo(2));
+    }
+
+    [Fact]
+    public void System_Promote_TellsEveryMember()
+    {
+        Form(1, 2, 3);
+
+        _parties.Promote(1, Entity(3));
+
+        foreach (var member in new long[] { 1, 2, 3 })
+        {
+            Assert.Equal(["Cael agora lidera o grupo."], SystemTo(member));
+        }
+    }
+
+    [Fact]
+    public void System_Disconnect_UsesTheSavedNameEvenOffTheDirectory()
+    {
+        Form(1, 2, 3);
+
+        // O diretório já não conhece Ana: o nome vem do grupo.
+        _directory.Remove(1);
+        _parties.Remove(1);
+
+        Assert.Equal(["Ana saiu do grupo.", "Bia agora lidera o grupo."], SystemTo(2));
+        Assert.Equal(["Ana saiu do grupo.", "Bia agora lidera o grupo."], SystemTo(3));
+        Assert.Empty(SystemTo(1));
+    }
+
+    [Fact]
+    public void System_PeriodicState_SendsNoChat()
+    {
+        Form(1, 2);
+
+        _parties.SendAllStates();
+
+        Assert.Empty(SystemTo(1));
+        Assert.Empty(SystemTo(2));
     }
 
     // Estado
