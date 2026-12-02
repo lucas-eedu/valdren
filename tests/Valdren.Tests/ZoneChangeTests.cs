@@ -316,8 +316,8 @@ public class ZoneChangeTests
     public void GameStep_MoveIntentAfterChangeMovesInNewZoneAndDisconnectLeavesIt()
     {
         var (world, a, b) = CreateWorld();
-        var gate = new HandshakeGate(_clock, _sessions);
         var commands = new CommandQueue();
+        var gate = new HandshakeGate(_clock, _sessions, new FakeAccountAuthenticator(commands));
         var step = new GameStep(commands, gate, world);
 
         void Run()
@@ -329,7 +329,9 @@ public class ZoneChangeTests
         foreach (var (id, name) in new[] { (1L, "Ana"), (2L, "Brann") })
         {
             Assert.True(commands.TryWrite(IncomingCommand.Connected(id)));
-            Assert.True(commands.TryWrite(IncomingCommand.Received(id, new ClientHello(Protocol.Version, name))));
+            Assert.True(commands.TryWrite(IncomingCommand.Received(id, new ClientHello(Protocol.Version))));
+            Assert.True(commands.TryWrite(IncomingCommand.Received(
+                id, new LoginRequest(name, FakeAccountAuthenticator.GoodPassword))));
         }
 
         Run();

@@ -23,7 +23,7 @@ public class FrameReaderTests
     [Fact]
     public void FrameSplitIntoSingleBytes_ReturnsMessageOnlyAtTheEnd()
     {
-        var original = new ClientHello(Protocol.Version, "Aldric");
+        var original = new LoginRequest("Aldric", "senha-boa-1");
         var frame = MessageCodec.Encode(original);
         var reader = new FrameReader(initialCapacity: 2);
 

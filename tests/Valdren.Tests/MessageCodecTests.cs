@@ -20,10 +20,99 @@ public class MessageCodecTests
     [Fact]
     public void RoundTrip_ClientHello()
     {
-        var original = new ClientHello(Protocol.Version, "Aldric");
+        var original = new ClientHello(Protocol.Version);
 
         var decoded = Assert.IsType<ClientHello>(RoundTrip(original));
         Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_CreateAccountRequest()
+    {
+        var original = new CreateAccountRequest("Aldric_1", "senha com espaço e ç");
+
+        var decoded = Assert.IsType<CreateAccountRequest>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_LoginRequest()
+    {
+        var original = new LoginRequest("Aldric_1", "senha-boa-1");
+
+        var decoded = Assert.IsType<LoginRequest>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Theory]
+    [InlineData(AccountOperation.CreateAccount, true, RejectReason.Unknown)]
+    [InlineData(AccountOperation.CreateAccount, false, RejectReason.UsernameTaken)]
+    [InlineData(AccountOperation.Login, false, RejectReason.InvalidCredentials)]
+    [InlineData(AccountOperation.Login, false, RejectReason.AccountInUse)]
+    public void RoundTrip_AccountResult(AccountOperation operation, bool success, RejectReason reason)
+    {
+        var original = new AccountResult(operation, success, reason);
+
+        var decoded = Assert.IsType<AccountResult>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void UnionTags_AreFixed()
+    {
+        // As tags são o primeiro byte do conteúdo e não podem mudar entre versões.
+        (IMessage Message, byte Tag)[] expected =
+        [
+            (new ClientHello(Protocol.Version), 0),
+            (new MoveIntent(Direction.None), 1),
+            (new CreateAccountRequest("Aldric", "senha-boa-1"), 2),
+            (new LoginRequest("Aldric", "senha-boa-1"), 3),
+            (new ServerWelcome(1, "vila-de-tharn"), 100),
+            (new ServerReject(RejectReason.Unknown), 101),
+            (new EntitySpawned(1, "Aldric", 0, 0), 102),
+            (new EntityMoved(1, 0, 0, 250), 103),
+            (new EntityDespawned(1), 104),
+            (new ZoneChange("vila-de-tharn", 0, 0), 105),
+            (new AccountResult(AccountOperation.Login, true, RejectReason.Unknown), 106),
+        ];
+
+        foreach (var (message, tag) in expected)
+        {
+            Assert.Equal(tag, MessageCodec.Encode(message)[MessageCodec.HeaderLength]);
+        }
+    }
+
+    [Fact]
+    public void RejectReason_KeepsOldCodesAndAddsAccountCodes()
+    {
+        Assert.Equal(0, (byte)RejectReason.Unknown);
+        Assert.Equal(1, (byte)RejectReason.VersionMismatch);
+        Assert.Equal(2, (byte)RejectReason.InvalidName);
+        Assert.Equal(3, (byte)RejectReason.NameInUse);
+        Assert.Equal(4, (byte)RejectReason.UsernameTaken);
+        Assert.Equal(5, (byte)RejectReason.InvalidCredentials);
+        Assert.Equal(6, (byte)RejectReason.AccountInUse);
+        Assert.Equal(7, (byte)RejectReason.TooManyAttempts);
+        Assert.Equal(0, (byte)AccountOperation.CreateAccount);
+        Assert.Equal(1, (byte)AccountOperation.Login);
+    }
+
+    [Fact]
+    public void ToString_HidesPassword()
+    {
+        IMessage[] messages = [new LoginRequest("u", "segredo123"), new CreateAccountRequest("u", "segredo123")];
+
+        foreach (var message in messages)
+        {
+            var text = message.ToString();
+            Assert.DoesNotContain("segredo123", text);
+            Assert.Contains("***", text);
+            Assert.Contains("Username = u", text);
+
+            var command = Valdren.Server.Network.IncomingCommand.Received(1, message).ToString();
+            Assert.DoesNotContain("segredo123", command);
+            Assert.Contains("***", command);
+        }
     }
 
     [Theory]
@@ -124,7 +213,7 @@ public class MessageCodecTests
     [Fact]
     public void Encode_PrefixIsPayloadLengthLittleEndian()
     {
-        var frame = MessageCodec.Encode(new ClientHello(Protocol.Version, "Aldric"));
+        var frame = MessageCodec.Encode(new LoginRequest("Aldric", "senha-boa-1"));
 
         var payloadLength = frame.Length - MessageCodec.HeaderLength;
         Assert.True(payloadLength > 0);
@@ -287,7 +376,7 @@ public class MessageCodecTests
             // de cada tipo de mensagem, e não só a tag.
             if (i % 2 == 0)
             {
-                byte[] tags = [0, 1, 100, 101, 102, 103, 104, 105];
+                byte[] tags = [0, 1, 2, 3, 100, 101, 102, 103, 104, 105, 106];
                 bytes[MessageCodec.HeaderLength] = tags[random.Next(tags.Length)];
             }
 

@@ -9,7 +9,7 @@ namespace Valdren.Client;
 
 /// <summary>
 /// Cena principal do cliente, com dois estados: a tela inicial (servidor,
-/// porta, nome e Entrar) e o jogo (a zona indicada pelo servidor, com os
+/// porta, usuário, senha, Entrar e Criar conta) e o jogo (a zona indicada pelo servidor, com os
 /// bonecos, a câmera que segue o próprio boneco dentro das bordas da zona e o
 /// minimapa, alternado pela tecla M). Na troca de zona
 /// (<see cref="ZoneChange"/>), uma tela de carregamento curta cobre a troca
@@ -43,8 +43,10 @@ public partial class Main : Control
     private Control _startScreen = null!;
     private LineEdit _serverEdit = null!;
     private LineEdit _portEdit = null!;
-    private LineEdit _nameEdit = null!;
+    private LineEdit _usernameEdit = null!;
+    private LineEdit _passwordEdit = null!;
     private Button _enterButton = null!;
+    private Button _createAccountButton = null!;
     private Label _noticeLabel = null!;
     private ColorRect _loadingScreen = null!;
     private Minimap _minimap = null!;
@@ -65,12 +67,16 @@ public partial class Main : Control
         _startScreen = GetNode<Control>("StartScreen");
         _serverEdit = GetNode<LineEdit>("StartScreen/ServerEdit");
         _portEdit = GetNode<LineEdit>("StartScreen/PortEdit");
-        _nameEdit = GetNode<LineEdit>("StartScreen/NameEdit");
+        _usernameEdit = GetNode<LineEdit>("StartScreen/UsernameEdit");
+        _passwordEdit = GetNode<LineEdit>("StartScreen/PasswordEdit");
         _enterButton = GetNode<Button>("StartScreen/EnterButton");
+        _createAccountButton = GetNode<Button>("StartScreen/CreateAccountButton");
         _noticeLabel = GetNode<Label>("StartScreen/NoticeLabel");
 
-        _enterButton.Pressed += OnEnterPressed;
-        _nameEdit.TextSubmitted += _ => OnEnterPressed();
+        _enterButton.Pressed += () => StartSession(AccountOperation.Login);
+        _createAccountButton.Pressed += () => StartSession(AccountOperation.CreateAccount);
+        _usernameEdit.TextSubmitted += _ => StartSession(AccountOperation.Login);
+        _passwordEdit.TextSubmitted += _ => StartSession(AccountOperation.Login);
 
         // A tela de carregamento fica numa camada própria, presa à janela e por
         // cima do mundo: assim a câmera da zona nova não a tira da vista.
@@ -144,7 +150,11 @@ public partial class Main : Control
         CloseConnection();
     }
 
-    private void OnEnterPressed()
+    /// <summary>
+    /// Valida os campos e conecta para entrar ou criar a conta (e entrar em
+    /// seguida, depois da confirmação do servidor).
+    /// </summary>
+    private void StartSession(AccountOperation operation)
     {
         if (_connection is not null)
         {
@@ -164,18 +174,50 @@ public partial class Main : Control
             return;
         }
 
-        var name = _nameEdit.Text.Trim();
-        if (!CharacterNameRules.IsValid(name))
+        var username = _usernameEdit.Text.Trim();
+        if (!AccountRules.IsValidUsername(username))
         {
-            _noticeLabel.Text = PlayerMessages.InvalidName;
+            _noticeLabel.Text = PlayerMessages.InvalidUsername;
+            return;
+        }
+
+        // A senha vai como foi digitada, sem Trim: qualquer caractere vale.
+        var password = _passwordEdit.Text;
+        if (!AccountRules.IsValidPassword(password))
+        {
+            _noticeLabel.Text = PlayerMessages.InvalidPassword;
             return;
         }
 
         _noticeLabel.Text = PlayerMessages.Connecting;
-        _enterButton.Disabled = true;
+        SetStartButtonsDisabled(true);
         _movement.Reset();
-        _connection = new ServerConnection(host, port, name);
+        _connection = new ServerConnection(host, port, username, password, operation);
         _connection.Start();
+    }
+
+    private void SetStartButtonsDisabled(bool disabled)
+    {
+        _enterButton.Disabled = disabled;
+        _createAccountButton.Disabled = disabled;
+    }
+
+    /// <summary>
+    /// Resposta a um pedido de conta: falha encerra a sessão com o texto do
+    /// motivo; a criação aceita segue para o login com os mesmos dados.
+    /// </summary>
+    private void HandleAccountResult(AccountResult result)
+    {
+        if (!result.Success)
+        {
+            EndSession(PlayerMessages.ForReject(result.Reason));
+            return;
+        }
+
+        if (result.Operation == AccountOperation.CreateAccount)
+        {
+            _connection?.SendLogin();
+        }
     }
 
     private void HandleEvent(ConnectionEvent networkEvent)
@@ -232,6 +274,9 @@ public partial class Main : Control
                     gone.QueueFree();
                 }
 
+                break;
+            case AccountResult result:
+                HandleAccountResult(result);
                 break;
             case ServerReject reject:
                 // Encerra já a conexão: a queda que o servidor faz logo depois
@@ -341,6 +386,9 @@ public partial class Main : Control
     {
         _inGame = true;
         _noticeLabel.Text = string.Empty;
+
+        // Dentro do jogo, a senha não fica mais no campo.
+        _passwordEdit.Text = string.Empty;
         GetViewport().GuiReleaseFocus();
         _startScreen.Visible = false;
         _world.Visible = true;
@@ -440,7 +488,7 @@ public partial class Main : Control
 
         _world.Visible = false;
         _startScreen.Visible = true;
-        _enterButton.Disabled = false;
+        SetStartButtonsDisabled(false);
         _noticeLabel.Text = notice;
     }
 

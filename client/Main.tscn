@@ -25,7 +25,7 @@ layout_mode = 0
 offset_left = 16.0
 offset_top = 56.0
 offset_right = 376.0
-offset_bottom = 360.0
+offset_bottom = 440.0
 
 [node name="ServerLabel" type="Label" parent="StartScreen"]
 layout_mode = 2
@@ -43,17 +43,30 @@ text = "Porta"
 layout_mode = 2
 text = "7700"
 
-[node name="NameLabel" type="Label" parent="StartScreen"]
+[node name="UsernameLabel" type="Label" parent="StartScreen"]
 layout_mode = 2
-text = "Nome"
+text = "Usuário"
 
-[node name="NameEdit" type="LineEdit" parent="StartScreen"]
+[node name="UsernameEdit" type="LineEdit" parent="StartScreen"]
 layout_mode = 2
-max_length = 16
+max_length = 20
+
+[node name="PasswordLabel" type="Label" parent="StartScreen"]
+layout_mode = 2
+text = "Senha"
+
+[node name="PasswordEdit" type="LineEdit" parent="StartScreen"]
+layout_mode = 2
+max_length = 128
+secret = true
 
 [node name="EnterButton" type="Button" parent="StartScreen"]
 layout_mode = 2
 text = "Entrar"
+
+[node name="CreateAccountButton" type="Button" parent="StartScreen"]
+layout_mode = 2
+text = "Criar conta"
 
 [node name="NoticeLabel" type="Label" parent="StartScreen"]
 layout_mode = 2
