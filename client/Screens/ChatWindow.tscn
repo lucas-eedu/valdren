@@ -1,0 +1,20 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Screens/ChatWindow.cs" id="1_chat"]
+
+[node name="ChatWindow" type="VBoxContainer"]
+mouse_filter = 2
+script = ExtResource("1_chat")
+
+[node name="History" type="RichTextLabel" parent="."]
+custom_minimum_size = Vector2(380, 160)
+layout_mode = 2
+mouse_filter = 2
+focus_mode = 0
+scroll_following = true
+
+[node name="Input" type="LineEdit" parent="."]
+custom_minimum_size = Vector2(380, 0)
+visible = false
+layout_mode = 2
+max_length = 232

@@ -4,10 +4,12 @@ using Godot;
 using Valdren.Client.Network;
 using Valdren.Client.Screens;
 using Valdren.Shared;
+using Valdren.Shared.Chat;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Parties;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Skills;
 using Valdren.Shared.World;
@@ -54,7 +56,16 @@ namespace Valdren.Client;
 /// <c>docs/tecnico/interface-de-missoes.md</c>). Esc sai da mira, depois
 /// esconde o diálogo, depois fecha o diário, depois as janelas de itens e por
 /// último limpa o alvo. Recusas, o aprendizado e os avisos de missão aparecem
-/// como aviso curto acima da barra.
+/// como aviso curto acima da barra. O chat (<see cref="ChatWindow"/>, com o
+/// histórico em <see cref="ChatLog"/>) abre com Enter: enquanto digita, Enter
+/// envia, Esc cancela, WASD não move e nenhum atalho age; a linha passa pelo
+/// <see cref="ChatCommandParser"/> (texto local, <c>/g</c>, <c>/convidar</c>,
+/// <c>/sair</c>) e as mensagens, recusas e avisos de chat e grupo viram linhas
+/// do histórico. O grupo vem do servidor para o <see cref="ClientPartyState"/>
+/// e aparece no <see cref="PartyFrame"/> (sair, expulsar, passar a liderança e
+/// clique que escolhe o membro como alvo) e no minimapa; o convite recebido
+/// aparece no <see cref="PartyInviteDialog"/>; o botão direito em outro
+/// jogador oferece o convite (ver <c>docs/tecnico/interface-de-chat-e-grupo.md</c>).
 /// A rede roda fora da thread principal; aqui os eventos dela são consumidos
 /// em <see cref="_Process"/>.
 /// </summary>
@@ -100,8 +111,18 @@ public partial class Main : Control
     private static readonly Key[] DialogChoiceKeys =
         [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5, Key.Key6, Key.Key7, Key.Key8, Key.Key9];
 
+    // Id do único item do menu do botão direito num jogador.
+    private const int InviteMenuId = 1;
+
     // Missões ativas e marcadores dos NPCs, como o servidor os enviou.
     private readonly ClientQuestState _quests = new();
+
+    // Histórico do chat e grupo do próprio jogador (com o convite pendente), como o servidor os enviou.
+    private readonly ChatLog _chatLog = new();
+    private readonly ClientPartyState _party = new();
+
+    // Membros do grupo a passar ao minimapa, refeito a cada quadro.
+    private readonly List<(int EntityId, Vector2 Tile)> _partyMinimapPoints = new();
 
     private readonly Dictionary<int, EntityAvatar> _avatars = new();
 
@@ -135,6 +156,14 @@ public partial class Main : Control
     private AreaAimIndicator _areaAim = null!;
     private Label _noticeLabel = null!;
     private ulong _noticeHideAtMs;
+    private ChatWindow _chatWindow = null!;
+    private PartyFrame _partyFrame = null!;
+    private PartyInviteDialog _inviteDialog = null!;
+    private PopupMenu _playerMenu = null!;
+
+    // Jogador do menu do botão direito aberto.
+    private int _playerMenuTargetId;
+    private string _playerMenuTargetName = string.Empty;
 
     // Estado da barra de skills do personagem em jogo; nulo fora do jogo ou sem dados.
     private SharedSkillBar? _skills;
@@ -216,6 +245,23 @@ public partial class Main : Control
         _noticeLabel = CreateNoticeLabel();
         hudLayer.AddChild(_noticeLabel);
 
+        // O chat e o quadro do grupo também ficam na camada do HUD.
+        _chatWindow = GD.Load<PackedScene>("res://Screens/ChatWindow.tscn").Instantiate<ChatWindow>();
+        hudLayer.AddChild(_chatWindow);
+        _chatWindow.LineSubmitted += HandleChatLine;
+        _partyFrame = GD.Load<PackedScene>("res://Screens/PartyFrame.tscn").Instantiate<PartyFrame>();
+        hudLayer.AddChild(_partyFrame);
+        _partyFrame.MemberClicked += HandlePartyMemberClick;
+        _partyFrame.PromoteRequested += id => SendPartyRequest(new PartyPromote(id));
+        _partyFrame.KickRequested += id => SendPartyRequest(new PartyKick(id));
+        _partyFrame.LeaveRequested += () => SendPartyRequest(new PartyLeave());
+
+        // Menu do botão direito num jogador no mundo.
+        _playerMenu = new PopupMenu { Name = "PlayerMenu" };
+        _playerMenu.AddItem(ChatClientTexts.InviteToParty, InviteMenuId);
+        _playerMenu.IdPressed += HandlePlayerMenu;
+        AddChild(_playerMenu);
+
         // A mira de área fica no mundo, por cima dos bonecos.
         _areaAim = new AreaAimIndicator { Name = "AreaAim", Visible = false };
         _world.AddChild(_areaAim);
@@ -248,6 +294,12 @@ public partial class Main : Control
         _questJournal.AbandonRequested += RequestAbandonQuest;
         _questJournal.CloseRequested += _questJournal.Close;
 
+        // O convite de grupo fica na camada das janelas.
+        _inviteDialog = GD.Load<PackedScene>("res://Screens/PartyInviteDialog.tscn").Instantiate<PartyInviteDialog>();
+        windowsLayer.AddChild(_inviteDialog);
+        _inviteDialog.Answered += AnswerInvite;
+        _inviteDialog.TimedOut += _party.ClearInvite;
+
         ShowLoginScreen(string.Empty);
     }
 
@@ -265,7 +317,9 @@ public partial class Main : Control
 
         // Com a tela de carregamento visível, nada de MoveIntent: a direção
         // segurada é enviada quando ela some (o movimento foi zerado na troca).
-        if (_inGame && !_loadingScreen.Visible && _connection is not null && _movement.TryGetChange(out var direction))
+        // Enquanto digita no chat, a direção tratada é None: quem andava para.
+        if (_inGame && !_loadingScreen.Visible && _connection is not null
+            && _movement.TryGetChange(_chatWindow.IsTyping, out var direction))
         {
             // Só envia quando a direção muda, inclusive None ao soltar as teclas.
             _connection.Send(new MoveIntent(direction));
@@ -307,15 +361,39 @@ public partial class Main : Control
             return;
         }
 
-        // Teclas físicas (mesma posição em qualquer layout), só em jogo e sem
-        // foco num campo de texto.
+        // Botão direito no mundo: em outro jogador, o menu de convite.
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
+        {
+            if (_inGame)
+            {
+                OpenPlayerMenu();
+                GetViewport().SetInputAsHandled();
+            }
+
+            return;
+        }
+
+        // Teclas físicas (mesma posição em qualquer layout), só em jogo, sem
+        // foco num campo de texto e fora da digitação do chat.
         if (@event is not InputEventKey { Pressed: true } key || key.IsEcho())
         {
             return;
         }
 
-        if (!_inGame || GetViewport().GuiGetFocusOwner() is LineEdit)
+        if (!_inGame || _chatWindow.IsTyping || GetViewport().GuiGetFocusOwner() is LineEdit)
         {
+            return;
+        }
+
+        // Enter (ou o do teclado numérico) abre a digitação do chat.
+        if (key.PhysicalKeycode is Key.Enter or Key.KpEnter)
+        {
+            if (!_loadingScreen.Visible)
+            {
+                _chatWindow.OpenInput();
+            }
+
+            GetViewport().SetInputAsHandled();
             return;
         }
 
@@ -507,16 +585,7 @@ public partial class Main : Control
         }
 
         var point = _world.GetGlobalMousePosition();
-        var candidates = new List<PickCandidate>();
-        foreach (var avatar in _avatars.Values)
-        {
-            if (!avatar.IsSelf)
-            {
-                candidates.Add(new PickCandidate(avatar.EntityId, avatar.GlobalPosition.X, avatar.GlobalPosition.Y));
-            }
-        }
-
-        var picked = EntityPicking.PickAt(point.X, point.Y, candidates, ClickHalfSize);
+        var picked = PickAt(point);
         if (OS.IsDebugBuild())
         {
             var tileX = EntityPicking.WorldToTile(point.X, ZoneView.TileSize);
@@ -539,6 +608,237 @@ public partial class Main : Control
         {
             RequestSelectTarget(id);
         }
+    }
+
+    /// <summary>
+    /// Entidade sob o ponto do mundo (qualquer uma, menos o próprio boneco),
+    /// pelo <see cref="EntityPicking.PickAt"/>; <c>null</c> no chão vazio.
+    /// </summary>
+    private int? PickAt(Vector2 point)
+    {
+        var candidates = new List<PickCandidate>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (!avatar.IsSelf)
+            {
+                candidates.Add(new PickCandidate(avatar.EntityId, avatar.GlobalPosition.X, avatar.GlobalPosition.Y));
+            }
+        }
+
+        return EntityPicking.PickAt(point.X, point.Y, candidates, ClickHalfSize);
+    }
+
+    /// <summary>
+    /// Botão direito em jogo: sobre outro jogador, abre o menu "Convidar para
+    /// o grupo"; em monstro, NPC, item de coleta, no próprio boneco ou no
+    /// chão, nada.
+    /// </summary>
+    private void OpenPlayerMenu()
+    {
+        if (_loadingScreen.Visible || _connection is null)
+        {
+            return;
+        }
+
+        if (PickAt(_world.GetGlobalMousePosition()) is not { } id
+            || !_avatars.TryGetValue(id, out var avatar)
+            || avatar.Kind != EntityKind.Player
+            || avatar.IsSelf)
+        {
+            return;
+        }
+
+        _playerMenuTargetId = id;
+        _playerMenuTargetName = avatar.DisplayName;
+        _playerMenu.Position = (Vector2I)GetViewport().GetMousePosition();
+        _playerMenu.ResetSize();
+        _playerMenu.Popup();
+    }
+
+    /// <summary>Item do menu do jogador: manda o convite pelo id da entidade e avisa no chat.</summary>
+    private void HandlePlayerMenu(long id)
+    {
+        if (id != InviteMenuId || !SendPartyRequest(new PartyInvite(_playerMenuTargetId, null)))
+        {
+            return;
+        }
+
+        AddChatLine(ChatLine.Notice(ChatClientTexts.InviteSent(_playerMenuTargetName)));
+    }
+
+    /// <summary>
+    /// Linha enviada no chat: texto local, <c>/g</c>, <c>/convidar</c> e
+    /// <c>/sair</c> viram pedidos; comando desconhecido, sem argumento ou
+    /// texto longo demais só viram aviso no chat, sem enviar nada.
+    /// </summary>
+    private void HandleChatLine(string line)
+    {
+        var command = ChatCommandParser.Parse(line);
+        switch (command.Kind)
+        {
+            case ChatCommandKind.Say:
+                SendPartyRequest(new SendChatMessage(ChatChannel.Local, command.Argument));
+                break;
+            case ChatCommandKind.Party:
+                SendPartyRequest(new SendChatMessage(ChatChannel.Party, command.Argument));
+                break;
+            case ChatCommandKind.Invite:
+                if (SendPartyRequest(new PartyInvite(0, command.Argument)))
+                {
+                    AddChatLine(ChatLine.Notice(ChatClientTexts.InviteSent(command.Argument)));
+                }
+
+                break;
+            case ChatCommandKind.Leave:
+                SendPartyRequest(new PartyLeave());
+                break;
+            case ChatCommandKind.MissingArgument:
+                AddChatLine(ChatLine.Notice(ChatClientTexts.MissingArgument(command.Argument)));
+                break;
+            case ChatCommandKind.Unknown:
+                AddChatLine(ChatLine.Notice(ChatClientTexts.UnknownCommand(command.Argument)));
+                break;
+            case ChatCommandKind.TooLong:
+                AddChatLine(ChatLine.Notice(ChatClientTexts.MessageTooLong));
+                break;
+        }
+    }
+
+    /// <summary>Envia um pedido de chat ou de grupo, só em jogo e conectado; devolve se enviou.</summary>
+    private bool SendPartyRequest(IClientMessage message)
+    {
+        if (!_inGame || _connection is null)
+        {
+            return false;
+        }
+
+        _connection.Send(message);
+        return true;
+    }
+
+    /// <summary>Acrescenta a linha ao histórico e refaz a janela de chat.</summary>
+    private void AddChatLine(ChatLine line)
+    {
+        _chatLog.Add(line);
+        _chatWindow.Refresh(_chatLog);
+    }
+
+    /// <summary>
+    /// Clique num membro no quadro: outro membro com boneco na zona atual vira
+    /// o alvo; sem boneco, só o aviso de que está longe; o próprio é ignorado.
+    /// </summary>
+    private void HandlePartyMemberClick(int entityId)
+    {
+        if (entityId == _selfId || !CanTarget())
+        {
+            return;
+        }
+
+        if (_avatars.ContainsKey(entityId))
+        {
+            RequestSelectTarget(entityId);
+        }
+        else
+        {
+            AddChatLine(ChatLine.Notice(ChatClientTexts.MemberTooFar));
+        }
+    }
+
+    /// <summary>Aceitar ou Recusar no painel do convite: manda a resposta e esquece o convite.</summary>
+    private void AnswerInvite(bool accept)
+    {
+        _party.ClearInvite();
+        SendPartyRequest(new PartyInviteResponse(accept));
+    }
+
+    /// <summary>Convite recebido: guarda, mostra o painel e a linha de sistema no chat.</summary>
+    private void ShowPartyInvite(PartyInviteReceived invite)
+    {
+        _party.Apply(invite);
+        var name = invite.InviterName ?? string.Empty;
+        _inviteDialog.ShowInvite(name, invite.ExpiresInSeconds);
+        AddChatLine(ChatLine.System(ChatClientTexts.InviteReceived(name)));
+    }
+
+    /// <summary>
+    /// Convite terminado sem virar grupo: a linha no chat; se era o convite
+    /// pendente do próprio jogador (mesmo nome de quem convidou), o painel some.
+    /// </summary>
+    private void HandleInviteAnswered(PartyInviteAnswered answered)
+    {
+        var name = answered.Name ?? string.Empty;
+        AddChatLine(ChatLine.Notice(ChatClientTexts.InviteAnswered(name, answered.Outcome)));
+        if (_party.PendingInvite is { } pending
+            && string.Equals(pending.InviterName, name, StringComparison.OrdinalIgnoreCase))
+        {
+            CloseInvite();
+        }
+    }
+
+    /// <summary>
+    /// Recusa de pedido de grupo: a linha no chat; recusas que só vêm da
+    /// resposta ao convite (sem convite, quem convidou indisponível) fecham o painel.
+    /// </summary>
+    private void HandlePartyRejected(PartyRejected rejected)
+    {
+        AddChatLine(ChatLine.Notice(ChatClientTexts.PartyRejected(rejected.Reason)));
+        if (rejected.Reason is PartyRejectReason.NoInvite or PartyRejectReason.InviterUnavailable)
+        {
+            CloseInvite();
+        }
+    }
+
+    /// <summary>Estado do grupo: aplica; com o próprio dentro, o convite some; refaz o quadro e o minimapa.</summary>
+    private void ApplyPartyState(PartyState state)
+    {
+        _party.Apply(state);
+        if (_selfId is { } selfId && _party.IsMember(selfId))
+        {
+            CloseInvite();
+        }
+
+        RefreshPartyViews();
+    }
+
+    /// <summary>O próprio jogador deixou o grupo: limpa, avisa no chat e esconde o quadro.</summary>
+    private void ApplyPartyLeft(PartyLeft left)
+    {
+        _party.Apply(left);
+        AddChatLine(ChatLine.Notice(ChatClientTexts.PartyLeft(left.Reason)));
+        RefreshPartyViews();
+    }
+
+    /// <summary>Esquece o convite pendente e esconde o painel.</summary>
+    private void CloseInvite()
+    {
+        _party.ClearInvite();
+        _inviteDialog.Close();
+    }
+
+    /// <summary>Refaz o quadro do grupo e os membros no minimapa.</summary>
+    private void RefreshPartyViews()
+    {
+        _partyFrame.Refresh(_party, _selfId, _zoneView.ZoneId);
+        RefreshMinimapParty();
+    }
+
+    /// <summary>
+    /// Passa ao minimapa os outros membros na zona atual: na posição do
+    /// boneco, quando ele está na área de interesse, senão no tile do último
+    /// <see cref="PartyState"/>.
+    /// </summary>
+    private void RefreshMinimapParty()
+    {
+        _partyMinimapPoints.Clear();
+        foreach (var point in PartyMapPoints.MembersToShow(_party, _zoneView.ZoneId, _selfId))
+        {
+            var tile = _avatars.TryGetValue(point.EntityId, out var avatar)
+                ? avatar.Position / ZoneView.TileSize
+                : new Vector2(point.X + 0.5f, point.Y + 0.5f);
+            _partyMinimapPoints.Add((point.EntityId, tile));
+        }
+
+        _minimap.SetPartyMembers(_partyMinimapPoints);
     }
 
     /// <summary>Se a entidade é NPC ou item de coleta (o que o <see cref="InteractWithEntity"/> aceita).</summary>
@@ -1236,6 +1536,27 @@ public partial class Main : Control
             case ExperienceGained:
                 // Sem efeito visual próprio: o PlayerStatus seguinte atualiza a barra.
                 break;
+            case ChatMessageReceived chat:
+                AddChatLine(ChatLine.FromMessage(chat));
+                break;
+            case ChatRejected chatRejected:
+                AddChatLine(ChatLine.Notice(ChatClientTexts.ChatRejected(chatRejected.Reason)));
+                break;
+            case PartyInviteReceived invite:
+                ShowPartyInvite(invite);
+                break;
+            case PartyInviteAnswered inviteAnswered:
+                HandleInviteAnswered(inviteAnswered);
+                break;
+            case PartyRejected partyRejected:
+                HandlePartyRejected(partyRejected);
+                break;
+            case PartyState partyState:
+                ApplyPartyState(partyState);
+                break;
+            case PartyLeft partyLeft:
+                ApplyPartyLeft(partyLeft);
+                break;
             case AccountResult result:
                 HandleAccountResult(result);
                 break;
@@ -1508,7 +1829,10 @@ public partial class Main : Control
         UpdateQuestTrackerPlacement();
     }
 
-    /// <summary>Põe o marcador do minimapa na posição (interpolada) do próprio boneco.</summary>
+    /// <summary>
+    /// Põe o marcador do minimapa na posição (interpolada) do próprio boneco
+    /// e os membros do grupo na posição atual deles.
+    /// </summary>
     private void UpdateMinimapMarker()
     {
         if (_selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
@@ -1519,6 +1843,8 @@ public partial class Main : Control
         {
             _minimap.HidePlayer();
         }
+
+        RefreshMinimapParty();
     }
 
     /// <summary>Tira a câmera e volta a vista para a origem.</summary>
@@ -1552,6 +1878,10 @@ public partial class Main : Control
         _skills = ClientGameData.Data is { } data ? new SharedSkillBar(data) : null;
         _skillBar.Model = _skills;
         _skillBar.Visible = true;
+
+        // O chat aparece em jogo; o quadro do grupo, com o primeiro PartyState.
+        _chatWindow.Refresh(_chatLog);
+        _chatWindow.Visible = true;
     }
 
     /// <summary>
@@ -1612,6 +1942,9 @@ public partial class Main : Control
         _quests.ClearMarkers();
         RebuildMinimap();
         RefreshMinimapQuests();
+
+        // O histórico e o grupo ficam; o quadro (zona de cada membro) e o minimapa são refeitos.
+        RefreshPartyViews();
     }
 
     /// <summary>Apaga todos os bonecos, as aparências guardadas e a câmera.</summary>
@@ -1691,6 +2024,16 @@ public partial class Main : Control
         _skillBar.CurrentMp = 0;
         _skillBar.Visible = false;
         _noticeLabel.Text = string.Empty;
+
+        // Chat, grupo e convite também recomeçam do zero.
+        _chatWindow.CancelInput();
+        _chatLog.Clear();
+        _chatWindow.Refresh(_chatLog);
+        _chatWindow.Visible = false;
+        _party.Clear();
+        _partyFrame.Clear();
+        _inviteDialog.Close();
+        _playerMenu.Hide();
 
         // A escolha da tecla M vale só para a sessão; a próxima começa com o minimapa ligado.
         _minimapEnabled = true;

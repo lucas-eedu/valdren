@@ -132,7 +132,7 @@ Os cinco comandos de grupo são tratados com os outros comandos, antes do passo 
 
 ## O que fica fora
 
-- A interface do grupo no cliente: quadro do grupo, convite na tela e membros no minimapa (tarefa 7.3).
+- A interface do grupo no cliente (quadro do grupo, convite na tela e membros no minimapa): entrou com a tarefa 7.3 (issue #71), ver `docs/tecnico/interface-de-chat-e-grupo.md`.
 - Grupo salvo no banco ou reconstituído depois de desconectar.
 - Troca de zona em grupo (todos juntos por uma saída).
 - Divisão de saque e de recompensa de missão (a recompensa continua individual).

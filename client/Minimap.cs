@@ -11,14 +11,16 @@ namespace Valdren.Client;
 /// (livre e bloqueado, pela camada <c>colisao</c>), as saídas destacadas, os
 /// NPCs da zona (pontos <c>npc</c>), os marcadores de missão recebidos do
 /// servidor ("!" e "?"), os pontos <c>local</c> dos objetivos <c>ir_ate</c>
-/// ativos e incompletos e a posição do próprio jogador. A imagem tem 1 pixel
-/// por tile e é desenhada com filtro nearest, ampliada por um fator inteiro.
-/// Ver <c>docs/tecnico/interface-de-missoes.md</c>.
+/// ativos e incompletos, os outros membros do grupo na mesma zona e a posição
+/// do próprio jogador. A imagem tem 1 pixel por tile e é desenhada com filtro
+/// nearest, ampliada por um fator inteiro. Ver
+/// <c>docs/tecnico/interface-de-missoes.md</c> e
+/// <c>docs/tecnico/interface-de-chat-e-grupo.md</c>.
 /// </summary>
 /// <remarks>
-/// Fora do escopo desta versão: membros do grupo (marco 7), outros jogadores e
-/// PK (depois do nível 30), e a seta até um <c>local</c> de outra zona. O
-/// minimapa não mostra nenhum deles.
+/// Os membros do grupo aparecem desde o marco 7 (só os da zona atual). Fora do
+/// escopo desta versão: outros jogadores e PK (depois do nível 30), e a seta
+/// até um <c>local</c> de outra zona. O minimapa não mostra nenhum deles.
 /// </remarks>
 public partial class Minimap : Control
 {
@@ -73,7 +75,17 @@ public partial class Minimap : Control
     /// <summary>Lado mínimo do quadrado do ponto <c>local</c>, em pixels. PROVISÓRIO.</summary>
     public const int MinLocalSize = 3;
 
+    /// <summary>Lado do ponto de membro do grupo, em pixels (ímpar). PROVISÓRIO.</summary>
+    public const int PartyDotSize = 3;
+
+    /// <summary>Cor do ponto de membro do grupo. PROVISÓRIO: azul claro do canal de grupo.</summary>
+    public static readonly Color PartyColor = Color.FromHtml("#60c0ff");
+
+    /// <summary>Contorno escuro do ponto de membro do grupo. PROVISÓRIO.</summary>
+    public static readonly Color PartyOutlineColor = new(0f, 0f, 0f, 0.8f);
+
     private readonly List<Vector2I> _npcTiles = new();
+    private readonly List<Vector2I> _partyPixels = new();
     private readonly List<(Vector2I Tile, QuestMarker Marker)> _questMarkers = new();
     private readonly List<ZonePoint> _locals = new();
 
@@ -130,6 +142,7 @@ public partial class Minimap : Control
 
         _questMarkers.Clear();
         _locals.Clear();
+        _partyPixels.Clear();
 
         var size = _mapSize * PixelsPerTile;
         SetAnchorsPreset(LayoutPreset.TopRight);
@@ -187,7 +200,47 @@ public partial class Minimap : Control
         QueueRedraw();
     }
 
-    /// <summary>Tira a zona, os NPCs, os marcadores e os pontos <c>local</c>.</summary>
+    /// <summary>
+    /// Troca os membros do grupo a desenhar (já escolhidos por
+    /// <see cref="Valdren.Shared.Parties.PartyMapPoints"/>), com a posição em
+    /// tiles com fração, como em <see cref="SetPlayerTile"/>. Só redesenha
+    /// quando algum ponto muda de pixel.
+    /// </summary>
+    public void SetPartyMembers(IReadOnlyList<(int EntityId, Vector2 Tile)> members)
+    {
+        var changed = members.Count != _partyPixels.Count;
+        for (var i = 0; i < members.Count; i++)
+        {
+            var tile = members[i].Tile;
+            var pixel = new Vector2I(
+                Mathf.FloorToInt(tile.X * PixelsPerTile),
+                Mathf.FloorToInt(tile.Y * PixelsPerTile));
+            if (i < _partyPixels.Count)
+            {
+                if (_partyPixels[i] != pixel)
+                {
+                    _partyPixels[i] = pixel;
+                    changed = true;
+                }
+            }
+            else
+            {
+                _partyPixels.Add(pixel);
+            }
+        }
+
+        if (_partyPixels.Count > members.Count)
+        {
+            _partyPixels.RemoveRange(members.Count, _partyPixels.Count - members.Count);
+        }
+
+        if (changed)
+        {
+            QueueRedraw();
+        }
+    }
+
+    /// <summary>Tira a zona, os NPCs, os marcadores, os pontos <c>local</c> e os membros do grupo.</summary>
     public void Clear()
     {
         _texture = null;
@@ -196,6 +249,7 @@ public partial class Minimap : Control
         _npcTiles.Clear();
         _questMarkers.Clear();
         _locals.Clear();
+        _partyPixels.Clear();
         QueueRedraw();
     }
 
@@ -249,6 +303,15 @@ public partial class Minimap : Control
                 boxWidth,
                 QuestMarkerFontSize,
                 QuestMarkerColor);
+        }
+
+        // Membros do grupo na zona: ponto com contorno escuro, por baixo do marcador do jogador.
+        var partyHalf = PartyDotSize / 2;
+        foreach (var memberPixel in _partyPixels)
+        {
+            var at = new Vector2I(Mathf.Clamp(memberPixel.X, 0, size.X - 1), Mathf.Clamp(memberPixel.Y, 0, size.Y - 1));
+            DrawRect(new Rect2(at.X - partyHalf - 1, at.Y - partyHalf - 1, PartyDotSize + 2, PartyDotSize + 2), PartyOutlineColor);
+            DrawRect(new Rect2(at.X - partyHalf, at.Y - partyHalf, PartyDotSize, PartyDotSize), PartyColor);
         }
 
         if (_markerPixel is { } pixel)
