@@ -14,6 +14,13 @@
         { "text": "O que houve com as carroças?", "action": "aceitar_missao", "questId": "a-carroca-roubada" },
         { "text": "Achei a carroça.", "action": "entregar_missao", "questId": "a-carroca-roubada" },
         { "text": "O que a carroça levava?", "action": "aceitar_missao", "questId": "ferro-e-pedra" },
+        { "text": "Para onde os saqueadores levam as pedras?", "action": "aceitar_missao", "questId": "olhos-sobre-o-vau" },
+        { "text": "Vi o acampamento do Vau.", "action": "entregar_missao", "questId": "olhos-sobre-o-vau" },
+        { "text": "Como tomamos o acampamento?", "action": "aceitar_missao", "questId": "o-acampamento-do-vau" },
+        { "text": "O acampamento está mais fraco.", "action": "entregar_missao", "questId": "o-acampamento-do-vau" },
+        { "text": "É hora de enfrentar Brask?", "action": "aceitar_missao", "questId": "o-meio-nome" },
+        { "text": "Brask caiu. Ele levava isto.", "action": "entregar_missao", "questId": "o-meio-nome" },
+        { "text": "O que fazemos com a carta?", "action": "aceitar_missao", "questId": "as-marcas-da-carta" },
         { "text": "Quem são os Desbravadores?", "next": "mareth-desbravadores" },
         { "text": "Do que o posto precisa?", "next": "mareth-suprimentos" },
         { "text": "Até logo.", "action": "fechar" }
@@ -189,6 +196,7 @@
         { "text": "Trouxe a insígnia do vigia.", "action": "entregar_missao", "questId": "a-insignia-do-vigia" },
         { "text": "E a granja do norte?", "action": "aceitar_missao", "questId": "a-casa-da-granja-norte" },
         { "text": "Trouxe a caixa da granja do norte.", "action": "entregar_missao", "questId": "a-casa-da-granja-norte" },
+        { "text": "A Capitã mandou mostrar esta carta.", "action": "entregar_missao", "questId": "as-marcas-da-carta" },
         { "text": "Até logo.", "action": "fechar" }
       ]
     },

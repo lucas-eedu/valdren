@@ -103,11 +103,11 @@ public class RegionQuestsTests
     }
 
     /// <summary>
-    /// 12 secundárias, 5 repetíveis e as 4 principais do ato 1 (tarefa 8.4a),
-    /// na ordem do arquivo.
+    /// 12 secundárias, 5 repetíveis e as 8 principais dos atos 1 (tarefa 8.4a)
+    /// e 2 (tarefa 8.4b), na ordem do arquivo.
     /// </summary>
     [Fact]
-    public void Quests_HaveTwelveSideFiveRepeatable_AndTheFourMainOfAct1()
+    public void Quests_HaveTwelveSideFiveRepeatable_AndTheEightMainOfActs1And2()
     {
         var quests = TestGameData.Real.Quests;
 
@@ -118,7 +118,10 @@ public class RegionQuestsTests
             RepeatableQuests.Select(q => q.Id).Order(StringComparer.Ordinal),
             quests.Where(q => q.Category == QuestCategory.Repeatable).Select(q => q.Id).Order(StringComparer.Ordinal));
         Assert.Equal(
-            ["chegada-a-tharn", "coelhos-dos-pastos", "a-carroca-roubada", "ferro-e-pedra"],
+            [
+                "chegada-a-tharn", "coelhos-dos-pastos", "a-carroca-roubada", "ferro-e-pedra",
+                "olhos-sobre-o-vau", "o-acampamento-do-vau", "o-meio-nome", "as-marcas-da-carta",
+            ],
             quests.Where(q => q.Category == QuestCategory.Main).Select(q => q.Id));
     }
 

@@ -389,10 +389,14 @@ static class Draft
             GatherPoint(20, "junco_vau_2", 45, 76, "junco-do-vau", respawnSeconds: 30),
             GatherPoint(21, "junco_vau_3", 34, 84, "junco-do-vau", respawnSeconds: 30),
             GatherPoint(22, "junco_vau_4", 45, 88, "junco-do-vau", respawnSeconds: 30),
+
+            // Ponto das missões principais do ato 2 (PROVISÓRIO, tarefa 8.4b): o local do
+            // acampamento, no canto sudoeste da paliçada, na trilha da margem norte.
+            LocalPoint(23, "local_acampamento", 64, 60, "acampamento-do-vau", radius: 3),
         };
 
         // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 23);
+        return map.ToJson(exits, points, nextObjectId: 24);
     }
 
     public static Obj ColinasDoVigia()
