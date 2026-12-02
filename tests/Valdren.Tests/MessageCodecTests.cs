@@ -79,6 +79,7 @@ public class MessageCodecTests
             (new EnterWorldRequest("Aldric"), 6),
             (new CharacterList([]), 107),
             (new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown), 108),
+            (new PlayerStatus(1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1000, 1, 0, 0), 109),
         ];
 
         foreach (var (message, tag) in expected)
@@ -277,6 +278,17 @@ public class MessageCodecTests
         Assert.Equal(original, decoded);
         Assert.Equal("pastos-do-moinho", decoded.ZoneId);
         Assert.Equal((79, 157), (decoded.X, decoded.Y));
+    }
+
+    [Fact]
+    public void RoundTrip_PlayerStatus()
+    {
+        var original = new PlayerStatus(30, 9_876_543_210L, 400, 526, 0, 117, 99, 31, 97, 64, 1500, 1, 107, 34);
+
+        var decoded = Assert.IsType<PlayerStatus>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+        Assert.Equal(9_876_543_210L, decoded.Experience);
+        Assert.Equal((400, 526, 0, 117), (decoded.CurrentHp, decoded.MaxHp, decoded.CurrentMp, decoded.MaxMp));
     }
 
     [Fact]

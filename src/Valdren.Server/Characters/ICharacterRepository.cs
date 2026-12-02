@@ -25,7 +25,7 @@ public interface ICharacterRepository
         long accountId, string normalizedName, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Grava a cópia: zona, tile, nível, experiência e último acesso
+    /// Grava a cópia: zona, tile, nível, experiência, vida e mana atuais e último acesso
     /// (<see cref="CharacterSnapshot.TakenAt"/>), pelo id.
     /// </summary>
     /// <returns><c>false</c> se o personagem não existe.</returns>

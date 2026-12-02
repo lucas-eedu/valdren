@@ -4,6 +4,7 @@ using Valdren.Server.Persistence;
 using Valdren.Shared;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
 
 namespace Valdren.Server.Characters;
 
@@ -106,7 +107,7 @@ public sealed class CharacterService
         }
 
         // Só ids de data/classes.json, com comparação exata: DK, vazio e nulo são inválidos.
-        if (!_gameData.IsClass(classId))
+        if (!_gameData.TryGetClass(classId, out var cls))
         {
             return CharacterOutcome.Failed(kind, RejectReason.InvalidClass);
         }
@@ -117,6 +118,9 @@ public sealed class CharacterService
             {
                 return CharacterOutcome.Failed(kind, RejectReason.CharacterLimitReached);
             }
+
+            // Nasce cheio: vida e mana máximas do nível 1 da classe, gravadas explicitamente.
+            var stats = StatCalculator.Compute(cls, StartLevel);
 
             var now = _utcNow();
             var character = new Character
@@ -130,6 +134,8 @@ public sealed class CharacterService
                 ZoneId = _birthZoneId,
                 X = _birthX,
                 Y = _birthY,
+                CurrentHp = stats.MaxHp,
+                CurrentMp = stats.MaxMp,
                 CreatedAt = now,
                 LastSeenAt = now,
             };
@@ -177,10 +183,28 @@ public sealed class CharacterService
                 return CharacterOutcome.Failed(kind, RejectReason.CharacterNotFound);
             }
 
+            // Sem a classe em data/ ou com nível fora da base, os atributos não
+            // têm como ser calculados: recusa sem motivo novo, com log.
+            if (!_gameData.IsClass(fresh.ClassId) || !StatCalculator.IsValidLevel(fresh.Level))
+            {
+                await _log.WriteLineAsync(
+                    $"Entrada recusada do personagem {fresh.Id}: classe '{fresh.ClassId}' ou nível {fresh.Level} inválidos.");
+                return CharacterOutcome.Failed(kind, RejectReason.Unknown);
+            }
+
             await _repository.MarkLastSeenAsync(fresh.Id, _utcNow(), cancellationToken);
 
             return CharacterOutcome.Entered(new LoadedCharacter(
-                fresh.Id, fresh.Name, fresh.ClassId, fresh.Level, fresh.Experience, fresh.ZoneId, fresh.X, fresh.Y));
+                fresh.Id,
+                fresh.Name,
+                fresh.ClassId,
+                fresh.Level,
+                fresh.Experience,
+                fresh.ZoneId,
+                fresh.X,
+                fresh.Y,
+                fresh.CurrentHp,
+                fresh.CurrentMp));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {

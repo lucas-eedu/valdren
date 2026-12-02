@@ -17,9 +17,11 @@ public static class Protocol
     /// seleção, e entram <c>ListCharactersRequest</c> (tag 4),
     /// <c>CreateCharacterRequest</c> (tag 5), <c>EnterWorldRequest</c> (tag 6),
     /// <c>CharacterList</c> (tag 107), <c>CharacterResult</c> (tag 108) e os
-    /// motivos de recusa 8 a 11.
+    /// motivos de recusa 8 a 11. Versão 6: atributos, vida e mana; entra
+    /// <c>PlayerStatus</c> (tag 109), enviado ao entrar no mundo e a cada
+    /// mudança de vida ou mana.
     /// </summary>
-    public const int Version = 5;
+    public const int Version = 6;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

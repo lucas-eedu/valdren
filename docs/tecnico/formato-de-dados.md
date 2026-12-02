@@ -6,7 +6,7 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
-- `ClassData`, `MonsterData` e `MonsterBehavior`: um `record` (ou enum) por formato.
+- `ClassData`, `MonsterData` e `MonsterBehavior`: um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`).
 - `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
@@ -46,6 +46,18 @@ As classes jogáveis, na ordem em que aparecem na tela de criação (a primeira 
 | `name` | texto | Não vazio. Nome de exibição ("DK" é nome de trabalho). |
 | `role` | texto | Não vazio. Papel no grupo. |
 | `weapon` | texto | Não vazio. Arma da classe. |
+| `maxHp` / `maxHpPerLevel` | inteiro | Vida máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
+| `maxMp` / `maxMpPerLevel` | inteiro | Mana máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
+| `physicalAttack` / `physicalAttackPerLevel` | inteiro | Ataque físico (pelo menos 0) / ganho (pelo menos 0). |
+| `magicAttack` / `magicAttackPerLevel` | inteiro | Ataque mágico (pelo menos 0) / ganho (pelo menos 0). |
+| `physicalDefense` / `physicalDefensePerLevel` | inteiro | Defesa física (pelo menos 0) / ganho (pelo menos 0). |
+| `magicDefense` / `magicDefensePerLevel` | inteiro | Defesa mágica (pelo menos 0) / ganho (pelo menos 0). |
+| `attackIntervalMs` / `attackIntervalMsPerLevel` | inteiro | Intervalo do ataque básico em milissegundos (pelo menos 100) / ganho (pelo menos 0). |
+| `attackRangeTiles` / `attackRangeTilesPerLevel` | inteiro | Alcance do ataque básico em tiles (pelo menos 1) / ganho (pelo menos 0). |
+| `hpRegenTenths` / `hpRegenTenthsPerLevel` | inteiro | Regeneração de vida em **décimos de ponto por segundo** (`20` = 2,0/s; pelo menos 0) / ganho (pelo menos 0). |
+| `mpRegenTenths` / `mpRegenTenthsPerLevel` | inteiro | Regeneração de mana em décimos de ponto por segundo (pelo menos 0) / ganho (pelo menos 0). |
+
+Os 20 campos de atributos (tarefa 3.2) são todos obrigatórios. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `StatCalculator` (`src/Valdren.Shared/Stats/`), que vira um `CharacterStats` (`ClassData.Level1` e `ClassData.PerLevel`). O formato é plano porque o carregador só valida campos de primeiro nível. A regeneração fica em décimos para o ganho por nível ser inteiro, sem ponto flutuante. Os números são provisórios: ver `docs/design/2026-12-02-valores-provisorios-atributos.md`.
 
 Hoje: `dk`, `arqueiro`, `mago`, `healer`. O servidor só aceita criar personagem com um desses ids (`InvalidClass` para o resto); o cliente monta a tela de criação e o nome da classe na lista de personagens a partir deste arquivo.
 
@@ -82,7 +94,8 @@ Recusa, cada caso com uma mensagem:
 - campo desconhecido, no envelope ou no elemento, e campo repetido no mesmo objeto;
 - `id` ausente, fora da convenção ou repetido na coleção;
 - referência a id que não existe na coleção alvo (campo do tipo referência; nenhum arquivo atual usa, mas o mecanismo existe e é testado);
-- `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`.
+- `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`;
+- atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`.
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 

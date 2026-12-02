@@ -23,20 +23,30 @@ Personagens das contas guardados no PostgreSQL, criados na tarefa 2.3. Cada cont
 - **Nome**: as regras de `CharacterNameRules` (3 a 16 caracteres, só `A-Z`, `a-z`, `0-9`). Único no **servidor inteiro** sem diferença de caixa: o banco guarda o nome normalizado (`CharacterNameRules.Normalize`, `ToUpperInvariant`, seguro porque o nome é só ASCII) com índice único. `Ana` e `ANA` em contas diferentes: a segunda criação recebe `NameInUse`. A corrida de duas criações ao mesmo tempo é decidida pelo índice.
 - **Classe**: só os ids de `data/classes.json` (hoje `dk`, `arqueiro`, `mago` e `healer`), com comparação exata; `DK`, vazio ou qualquer outro texto dá `InvalidClass`. O `CharacterService` recebe o `GameData` carregado ao subir o servidor (ver `docs/tecnico/formato-de-dados.md`).
 - **Limite por conta**: `CharacterNameRules.MaxCharactersPerAccount` (4), conferido por contagem antes de inserir; o 5º recebe `CharacterLimitReached`. Não há corrida dentro da mesma conta: a conta só tem uma sessão por vez, e a sessão só um pedido em curso.
-- **Personagem novo**: nível 1, experiência 0, zona `vila-de-tharn`, no tile do ponto `entrada` dessa zona (lido do mundo carregado ao subir), `CreatedAt` e `LastSeenAt` em UTC.
+- **Personagem novo**: nível 1, experiência 0, zona `vila-de-tharn`, no tile do ponto `entrada` dessa zona (lido do mundo carregado ao subir), vida e mana cheias (`CurrentHp` e `CurrentMp` gravados com os máximos do nível 1 da classe, pelo `StatCalculator`), `CreatedAt` e `LastSeenAt` em UTC.
 - **Entrar**: o personagem precisa ser da conta; de outra conta, inexistente ou com nome fora das regras dá `CharacterNotFound`. O nome do pedido é comparado sem diferença de caixa.
 - **Posição na entrada**: a zona e o tile salvos, se a zona está carregada e o tile está dentro da grade e livre; senão, a `entrada` da zona inicial (`vila-de-tharn`).
 - **Último acesso** (`LastSeenAt`): atualizado ao entrar no mundo e a cada gravação.
 
+## Atributos, vida e mana (tarefa 3.2)
+
+Atributos fixos por classe e nível, sem distribuição de pontos (decisão da base, estilo Lineage 2, **decidida** em `docs/design/2026-11-30-base-do-jogo.md`). Os números ficam em `data/classes.json` e são provisórios (`docs/design/2026-12-02-valores-provisorios-atributos.md`).
+
+- **Cálculo**: `StatCalculator.Compute(classe, nível, modificadores)` em `src/Valdren.Shared/Stats/`, puro (sem rede, banco nem relógio): `nível 1 + ganho × (nível − 1) + soma dos modificadores`, com nível de 1 a 30 (fora disso, `ArgumentOutOfRangeException`). Depois da soma, vida e mana máximas, intervalo e alcance do ataque têm piso 1 e os demais piso 0. Os modificadores são `CharacterStats` e ficam prontos para os bônus de equipamento (5.2) e efeitos (4.1).
+- **Entrada**: o `CharacterService.EnterAsync` leva `CurrentHp` e `CurrentMp` salvos no `LoadedCharacter`. Classe que não existe mais em `data/` ou nível fora de 1..30 recusa a entrada com `RejectReason.Unknown` e uma linha de log (o `GameStep` repete a conferência e, se falhar, fecha a sessão sem pôr no mundo, para nunca deixar exceção escapar no ciclo). No `GameStep`, os atributos são calculados e a vida e a mana viram um `Vitals`: nulo (personagem anterior à coluna) entra cheio, acima do máximo é cortado, 0 ou negativo fica em 0 (a morte é da 3.3). O estado fica no `OnlineCharacter`, não na entidade da zona; por isso a troca de zona não precisa levar nada novo.
+- **Regeneração**: a cada `GameStep.RegenInterval` (1 s pelo relógio do ciclo, **PROVISÓRIO**), cada personagem em jogo recebe um pulso. Em unidades de 1/40 de ponto, o acumulador ganha `regenTenths × 4` fora de combate e `regenTenths × 1` em combate (um quarto, **PROVISÓRIO**, `Vitals.InCombatFactor`); a cada 40 unidades, +1 ponto. Fora de combate o ganho é `regenTenths / 10` por segundo. Ao chegar no máximo, o valor fica no máximo e o acumulador zera. O combate é o `InCombat` da entidade na zona, lido no momento do pulso (hoje só mudado por `Zone.SetInCombat` nos testes).
+- **`PlayerStatus` (tag 109)**: nível, experiência, vida e mana atuais e máximas, ataque físico e mágico, defesa física e mágica, intervalo e alcance do ataque e as duas regenerações. Enviado logo depois do `ServerWelcome` (e dos `EntitySpawned` da entrada) e, no fim de cada passo, só para o personagem cujo estado mudou naquele passo; um passo sem mudança não envia nada, e a troca de zona não reenvia. O cliente ainda ignora a mensagem (as barras são da tarefa 3.6).
+- `Protocol.Version` subiu para **6**. As tags 0–6 e 100–108 não mudaram.
+
 ## Salvamento
 
-- O ciclo monta uma cópia imutável, `CharacterSnapshot` (id, zona, x, y, nível, experiência, momento), com os dados de `OnlineCharacters` e a posição do `GameWorld`, e a entrega ao `CharacterSaver`. O banco nunca é chamado no `GameStep`, no `HandshakeGate`, no `GameWorld` nem no `FixedTickLoop`.
+- O ciclo monta uma cópia imutável, `CharacterSnapshot` (id, zona, x, y, nível, experiência, vida e mana atuais, momento), com os dados de `OnlineCharacters` e a posição do `GameWorld`, e a entrega ao `CharacterSaver`. O banco nunca é chamado no `GameStep`, no `HandshakeGate`, no `GameWorld` nem no `FixedTickLoop`.
 - **Gatilhos**:
   1. `Disconnected` de sessão em jogo: a cópia sai antes de a sessão deixar a zona.
   2. Troca de zona: o `GameWorld.Step` expõe as sessões transferidas (`Transfers`) e o `GameStep` tira a cópia com a zona e o tile de chegada.
   3. A cada `GameStep.CharacterSaveInterval` (60 s, pelo relógio do ciclo): cópia de todos os personagens em jogo.
   4. Parada limpa (Ctrl+C): depois que o ciclo para e antes de `server.StopAsync()`, `ShutdownSave.RunAsync` tira a cópia de todos (`GameStep.SnapshotAll`) e espera o gravador (`CharacterSaver.FlushAsync`) até o prazo; o console mostra quantos foram salvos e, se o prazo acabar, quantos ficaram sem salvar.
-- **A mais nova vence**: por personagem, há no máximo uma gravação em andamento e uma única cópia "próxima"; uma cópia nova substitui a que ainda não começou. As gravações do mesmo personagem rodam em série; personagens diferentes, em paralelo. Cada gravação abre um `DbContext` curto e atualiza só zona, tile, nível, experiência e `LastSeenAt`.
+- **A mais nova vence**: por personagem, há no máximo uma gravação em andamento e uma única cópia "próxima"; uma cópia nova substitui a que ainda não começou. As gravações do mesmo personagem rodam em série; personagens diferentes, em paralelo. Cada gravação abre um `DbContext` curto e atualiza só zona, tile, nível, experiência, `CurrentHp`, `CurrentMp` e `LastSeenAt`.
 - **Sair e entrar logo em seguida**: a carga para entrar espera as gravações pendentes daquele personagem (`CharacterSaver.WaitForAsync`) antes de ler o banco, então nunca lê posição velha.
 - Falha de gravação é registrada (só o tipo do erro) e não para as gravações seguintes do personagem.
 
@@ -55,12 +65,15 @@ Tab passa de campo pela navegação de foco nativa (ordem da cena); cada tela p�
 
 ## Valores provisórios
 
-Valores técnicos e textos, nenhum de balanceamento novo (nível 1 e experiência 0 vêm da issue). Ficam em constantes marcadas com **PROVISÓRIO** no código.
+Valores técnicos e textos (nível 1 e experiência 0 vêm da issue). Ficam em constantes marcadas com **PROVISÓRIO** no código; os números de balanceamento dos atributos ficam em `data/classes.json` e no documento de design próprio.
 
 | Valor | Escolha | Onde | Motivo |
 | --- | --- | --- | --- |
 | Personagens por conta | 4 | `CharacterNameRules.MaxCharactersPerAccount` | Fixado na issue como provisório. |
 | Intervalo do salvamento periódico | 60 s | `GameStep.CharacterSaveInterval` | "A cada minuto" da decisão 7 do plano técnico. |
+| Pulso da regeneração | 1 s | `GameStep.RegenInterval` | Regeneração "por segundo" literal; no máximo um `PlayerStatus` por segundo pela regeneração. |
+| Regeneração em combate | Um quarto da regeneração fora de combate | `Vitals.InCombatFactor` | Fixado na issue como provisório. |
+| Atributos das classes | Tabela de `docs/design/2026-12-02-valores-provisorios-atributos.md` | `data/classes.json` | Proposta a revisar pelo Lucas. |
 | Prazo do salvamento na parada limpa | 10 s | `ShutdownSave.DefaultTimeout` | Dá tempo de gravar dezenas de personagens com `DbContext` curto sem segurar o Ctrl+C indefinidamente; passado o prazo, o console avisa quantos ficaram sem salvar. |
 | Prazo de conexão até o login | 60 s (sem mudança, agora só até o login aceito) | `HandshakeGate.DefaultLoginTimeout` | Mantém a regra de `docs/tecnico/contas.md`; a seleção ganha prazo próprio. |
 | Prazo da seleção de personagem | 5 min, desde o login aceito | `HandshakeGate.DefaultCharacterSelectTimeout` | A tela de criação (2.4) exige tempo para digitar; sem prazo, uma sessão autenticada ficaria aberta para sempre fora do mundo. |
@@ -77,6 +90,5 @@ Valores técnicos e textos, nenhum de balanceamento novo (nível 1 e experiênci
 
 ## Pendências
 
-- Atributos das classes em `data/classes.json` (a 3.1 passou para `data/` só id, nome, papel e arma).
 - Apagar personagem não existe ainda (a chave estrangeira para `Accounts` não apaga em cascata).
 - Nível e experiência só são gravados e lidos; quem os muda é o combate (marco 3).

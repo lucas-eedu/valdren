@@ -104,8 +104,8 @@ try
     // O passo do ciclo é o único consumidor da fila de comandos: a rede só
     // enfileira, e todo efeito no jogo acontece no GameStep, na thread do
     // ciclo (handshake, entrada e saída das zonas, movimento, troca de zona,
-    // cópias para o salvamento).
-    var gameStep = new GameStep(commands, gate, world, saver, clock);
+    // cópias para o salvamento, regeneração e o estado do jogador).
+    var gameStep = new GameStep(commands, gate, world, saver, clock, gameData, server);
     var loop = new FixedTickLoop(clock, gameStep.Run);
 
     try

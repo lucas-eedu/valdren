@@ -25,6 +25,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(106, typeof(AccountResult))]
 [MemoryPackUnion(107, typeof(CharacterList))]
 [MemoryPackUnion(108, typeof(CharacterResult))]
+[MemoryPackUnion(109, typeof(PlayerStatus))]
 public partial interface IMessage
 {
 }
@@ -291,3 +292,40 @@ public sealed partial record EntityDespawned(int EntityId) : IServerMessage;
 /// <param name="Y">Linha do tile de chegada.</param>
 [MemoryPackable]
 public sealed partial record ZoneChange(string ZoneId, int X, int Y) : IServerMessage;
+
+/// <summary>
+/// Estado do próprio personagem: nível, experiência, vida e mana e os demais
+/// atributos. Enviado logo depois do <see cref="ServerWelcome"/>, na entrada,
+/// e no fim de cada passo em que algo mudou (hoje, só a regeneração). A troca
+/// de zona não reenvia.
+/// </summary>
+/// <param name="Level">Nível.</param>
+/// <param name="Experience">Experiência.</param>
+/// <param name="CurrentHp">Vida atual.</param>
+/// <param name="MaxHp">Vida máxima.</param>
+/// <param name="CurrentMp">Mana atual.</param>
+/// <param name="MaxMp">Mana máxima.</param>
+/// <param name="PhysicalAttack">Ataque físico.</param>
+/// <param name="MagicAttack">Ataque mágico.</param>
+/// <param name="PhysicalDefense">Defesa física.</param>
+/// <param name="MagicDefense">Defesa mágica.</param>
+/// <param name="AttackIntervalMs">Intervalo do ataque básico, em milissegundos.</param>
+/// <param name="AttackRangeTiles">Alcance do ataque básico, em tiles.</param>
+/// <param name="HpRegenTenths">Regeneração de vida, em décimos de ponto por segundo.</param>
+/// <param name="MpRegenTenths">Regeneração de mana, em décimos de ponto por segundo.</param>
+[MemoryPackable]
+public sealed partial record PlayerStatus(
+    int Level,
+    long Experience,
+    int CurrentHp,
+    int MaxHp,
+    int CurrentMp,
+    int MaxMp,
+    int PhysicalAttack,
+    int MagicAttack,
+    int PhysicalDefense,
+    int MagicDefense,
+    int AttackIntervalMs,
+    int AttackRangeTiles,
+    int HpRegenTenths,
+    int MpRegenTenths) : IServerMessage;

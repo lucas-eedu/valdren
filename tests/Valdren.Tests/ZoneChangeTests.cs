@@ -327,7 +327,7 @@ public class ZoneChangeTests
         var characters = new FakeCharacterRequests(commands);
         var gate = new HandshakeGate(_clock, _sessions, accounts, characters);
         var saver = new RecordingSnapshotSink();
-        var step = new GameStep(commands, gate, world, saver, _clock);
+        var step = new GameStep(commands, gate, world, saver, _clock, TestGameData.Real, _sessions);
 
         void Run()
         {
@@ -352,6 +352,7 @@ public class ZoneChangeTests
         Assert.Equal(2, a.Count);
 
         // Ana vai para b pela saída leste; a troca salva já com a zona e o tile novos.
+        _sessions.Sends.Clear();
         Assert.True(commands.TryWrite(IncomingCommand.Received(1, new MoveIntent(Direction.East))));
         Run();
         Run();
@@ -360,6 +361,9 @@ public class ZoneChangeTests
         Assert.True(b.HasSession(1));
         var saved = Assert.Single(saver.Submitted);
         Assert.Equal((characterIds[1], "b", 1, 2), (saved.CharacterId, saved.ZoneId, saved.X, saved.Y));
+
+        // A troca de zona não reenvia o estado do jogador.
+        Assert.DoesNotContain(_sessions.SentTo(1), m => m is PlayerStatus);
 
         // Brann também, para ver Ana sair de b depois.
         Assert.True(commands.TryWrite(IncomingCommand.Received(2, new MoveIntent(Direction.East))));

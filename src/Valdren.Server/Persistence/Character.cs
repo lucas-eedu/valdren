@@ -39,6 +39,18 @@ public sealed class Character
     /// <summary>Fileira do tile salvo.</summary>
     public int Y { get; set; }
 
+    /// <summary>
+    /// Vida atual salva. Nulo só em personagens criados antes desta coluna:
+    /// entram com a vida cheia.
+    /// </summary>
+    public int? CurrentHp { get; set; }
+
+    /// <summary>
+    /// Mana atual salva. Nulo só em personagens criados antes desta coluna:
+    /// entram com a mana cheia.
+    /// </summary>
+    public int? CurrentMp { get; set; }
+
     /// <summary>Momento da criação, em UTC.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 

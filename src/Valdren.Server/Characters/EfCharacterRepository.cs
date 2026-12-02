@@ -85,6 +85,8 @@ public sealed class EfCharacterRepository : ICharacterRepository
                     .SetProperty(c => c.Y, snapshot.Y)
                     .SetProperty(c => c.Level, snapshot.Level)
                     .SetProperty(c => c.Experience, snapshot.Experience)
+                    .SetProperty(c => c.CurrentHp, snapshot.CurrentHp)
+                    .SetProperty(c => c.CurrentMp, snapshot.CurrentMp)
                     .SetProperty(c => c.LastSeenAt, snapshot.TakenAt),
                 cancellationToken);
         return updated > 0;

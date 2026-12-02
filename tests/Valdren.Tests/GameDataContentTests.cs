@@ -1,4 +1,5 @@
 using Valdren.Shared.Data;
+using Valdren.Shared.Stats;
 
 namespace Valdren.Tests;
 
@@ -29,18 +30,53 @@ public class GameDataContentTests
         }
     }
 
+    /// <summary>
+    /// As quatro classes com os atributos provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-atributos.md</c>.
+    /// </summary>
+    public static ClassData[] ExpectedClasses { get; } =
+    [
+        new ClassData(
+            "dk", "DK", "Tanque e dano corpo a corpo", "Espada e escudo",
+            new CharacterStats(120, 30, 12, 2, 10, 6, 1500, 1, 20, 5),
+            new CharacterStats(14, 3, 3, 1, 3, 2, 0, 0, 3, 1)),
+        new ClassData(
+            "arqueiro", "Arqueiro", "Dano físico à distância", "Arco (duas mãos)",
+            new CharacterStats(90, 40, 14, 2, 6, 5, 1200, 6, 15, 6),
+            new CharacterStats(10, 4, 4, 1, 2, 2, 0, 0, 2, 1)),
+        new ClassData(
+            "mago", "Mago", "Dano mágico em área", "Cajado (duas mãos)",
+            new CharacterStats(70, 80, 4, 16, 4, 8, 1600, 5, 10, 15),
+            new CharacterStats(8, 10, 1, 4, 1, 3, 0, 0, 2, 3)),
+        new ClassData(
+            "healer", "Healer", "Cura e buffs", "Cetro e escudo",
+            new CharacterStats(85, 70, 6, 10, 6, 10, 1400, 4, 12, 14),
+            new CharacterStats(9, 9, 2, 3, 2, 4, 0, 0, 2, 3)),
+    ];
+
     [Fact]
-    public void Classes_AreTheFourOfTheBaseInDesignOrder()
+    public void Classes_AreTheFourOfTheBaseInDesignOrderWithTheirStats()
     {
-        Assert.Equal(
-            new[]
-            {
-                new ClassData("dk", "DK", "Tanque e dano corpo a corpo", "Espada e escudo"),
-                new ClassData("arqueiro", "Arqueiro", "Dano físico à distância", "Arco (duas mãos)"),
-                new ClassData("mago", "Mago", "Dano mágico em área", "Cajado (duas mãos)"),
-                new ClassData("healer", "Healer", "Cura e buffs", "Cetro e escudo"),
-            },
-            TestGameData.Real.Classes);
+        Assert.Equal(ExpectedClasses, TestGameData.Real.Classes);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(30)]
+    public void Classes_StatsFollowTheRoles(int level)
+    {
+        var stats = TestGameData.Real.Classes.ToDictionary(c => c.Id, c => StatCalculator.Compute(c, level));
+        string Top(Func<CharacterStats, int> pick) =>
+            Assert.Single(stats, s => pick(s.Value) == stats.Values.Max(pick)).Key;
+
+        Assert.Equal("dk", Top(s => s.MaxHp));
+        Assert.Equal("dk", Top(s => s.PhysicalDefense));
+        Assert.Equal("arqueiro", Top(s => s.PhysicalAttack));
+        Assert.Equal("arqueiro", Top(s => s.AttackRangeTiles));
+        Assert.Equal("mago", Top(s => s.MagicAttack));
+        Assert.Equal("mago", Top(s => s.MaxMp));
+        Assert.Equal("healer", Top(s => s.MagicDefense));
+        Assert.Equal("healer", stats.OrderByDescending(s => s.Value.MaxMp).ElementAt(1).Key);
     }
 
     [Fact]
@@ -98,7 +134,7 @@ public class GameDataContentTests
     [Fact]
     public void GameData_RepeatedId_IsRefused()
     {
-        var dk = new ClassData("dk", "DK", "Papel", "Arma");
+        var dk = new ClassData("dk", "DK", "Papel", "Arma", CharacterStats.Zero, CharacterStats.Zero);
 
         Assert.Throws<ArgumentException>(() => new GameData([dk, dk], []));
     }
