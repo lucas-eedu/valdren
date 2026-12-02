@@ -3,6 +3,7 @@ using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Progression;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Server;
@@ -12,15 +13,23 @@ namespace Valdren.Server;
 /// cada item pelo handshake, põe no mundo as sessões cuja entrada com
 /// personagem foi aceita (item <see cref="IncomingCommandKind.CharacterCompleted"/>),
 /// as tira da zona em que estão, entrega as intenções de movimento e as
-/// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>) e, no fim,
-/// avança o mundo (todas as zonas e as trocas de zona).
+/// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>) e os
+/// pedidos de renascimento (<see cref="RespawnRequest"/>) e, no fim, avança o
+/// mundo (todas as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
 /// a rede só enfileira, e todo efeito no jogo acontece aqui. O banco nunca é
 /// chamado aqui: o passo só monta cópias imutáveis (<see cref="CharacterSnapshot"/>)
 /// e as entrega ao <see cref="ICharacterSnapshotSink"/>, ao desconectar, ao
-/// trocar de zona e a cada <see cref="CharacterSaveInterval"/>.
+/// trocar de zona, na subida de nível, na morte, no renascimento e a cada
+/// <see cref="CharacterSaveInterval"/>.
+/// <para>
+/// Ordem depois de avançar o mundo (ver <c>docs/tecnico/progressao.md</c>):
+/// dano de monstro, abates (experiência e subida), mortes (perda e
+/// salvamento), trocas de zona, regeneração, salvamento periódico e o
+/// <see cref="PlayerStatus"/> de quem mudou.
+/// </para>
 /// </remarks>
 public sealed class GameStep
 {
@@ -150,6 +159,10 @@ public sealed class GameStep
                         case ClearTarget:
                             _world.ClearTarget(command.SessionId);
                             break;
+
+                        case RespawnRequest:
+                            Respawn(command.SessionId);
+                            break;
                     }
 
                     break;
@@ -167,6 +180,16 @@ public sealed class GameStep
             {
                 damaged.StatusChanged = true;
             }
+        }
+
+        foreach (var kill in _world.Kills)
+        {
+            ApplyKill(kill);
+        }
+
+        foreach (var sessionId in _world.Deaths)
+        {
+            ApplyDeath(sessionId);
         }
 
         // Troca de zona: salva já com a zona e o tile de chegada.
@@ -210,9 +233,10 @@ public sealed class GameStep
     /// <summary>
     /// Põe a sessão no mundo, calcula os atributos, monta a vida e a mana
     /// (cheias se nulas, cortadas no máximo) e envia o <see cref="PlayerStatus"/>
-    /// logo depois do <see cref="ServerWelcome"/>. Classe ou nível inválidos
-    /// (o serviço já recusa, mas o ciclo nunca deixa exceção escapar): a sessão
-    /// é fechada sem entrar.
+    /// logo depois do <see cref="ServerWelcome"/>. Personagem salvo com vida 0
+    /// (desconectou morto) entra direto no ponto de renascimento, com vida e
+    /// mana cheias, sem nova perda. Classe ou nível inválidos (o serviço já
+    /// recusa, mas o ciclo nunca deixa exceção escapar): a sessão é fechada sem entrar.
     /// </summary>
     private void EnterWorld(long sessionId, LoadedCharacter character)
     {
@@ -230,20 +254,112 @@ public sealed class GameStep
 
         // A zona recebe a mesma instância de vida e mana do personagem em jogo.
         var combat = new PlayerCombatant(character.Level, stats, vitals, cls.BasicAttack);
-        _world.JoinAt(sessionId, character.Name, character.ZoneId, character.X, character.Y, combat);
+        if (vitals.IsDead)
+        {
+            vitals.RestoreFull();
+            var (zone, x, y) = _world.RespawnPoint;
+            _world.JoinAt(sessionId, character.Name, zone.ZoneId, x, y, combat);
+        }
+        else
+        {
+            _world.JoinAt(sessionId, character.Name, character.ZoneId, character.X, character.Y, combat);
+        }
+
         _online.Add(sessionId, online);
         _sessions.TrySend(sessionId, online.ToStatus());
     }
 
     /// <summary>
+    /// Experiência de um abate para quem a zona escolheu: redução por
+    /// diferença de nível, <see cref="ExperienceGained"/> só para ele, subida
+    /// de um ou vários níveis (atributos recalculados, vida e mana cheias com
+    /// as máximas novas, <see cref="EntityLevelUp"/> na área de interesse e
+    /// salvamento) e o <see cref="PlayerStatus"/> no fim do passo. No teto ou
+    /// com a curva vazia, nada muda e nada é enviado.
+    /// </summary>
+    private void ApplyKill(MonsterKill kill)
+    {
+        if (!_online.TryGet(kill.SessionId, out var character) || character.Vitals.IsDead)
+        {
+            return;
+        }
+
+        var amount = ExperienceRules.KillExperience(kill.BaseExperience, character.Level, kill.MonsterLevel);
+        var gain = ExperienceRules.ApplyGain(_gameData, character.Level, character.Experience, amount);
+        if (!gain.Applied)
+        {
+            if (gain.Experience != character.Experience)
+            {
+                // No teto a experiência fica 0.
+                character.SetProgress(character.Level, gain.Experience, character.Stats);
+                character.StatusChanged = true;
+            }
+
+            return;
+        }
+
+        _sessions.TrySend(kill.SessionId, new ExperienceGained(amount, kill.MonsterEntityId));
+        character.StatusChanged = true;
+
+        if (gain.LevelsGained == 0 || !_gameData.TryGetClass(character.ClassId, out var cls))
+        {
+            character.SetProgress(character.Level, gain.Experience, character.Stats);
+            return;
+        }
+
+        var stats = StatCalculator.Compute(cls, gain.Level);
+        character.SetProgress(gain.Level, gain.Experience, stats);
+        character.Vitals.SetMax(stats.MaxHp, stats.MaxMp);
+        character.Vitals.RestoreFull();
+        _world.SetPlayerProgress(kill.SessionId, gain.Level, stats);
+        SaveSession(kill.SessionId);
+    }
+
+    /// <summary>
+    /// Morte do jogador por dano de monstro: perde a porcentagem da
+    /// experiência do nível (sem ficar negativa nem cair de nível), recebe o
+    /// <see cref="ExperienceLost"/> (mesmo com 0), o <see cref="PlayerStatus"/>
+    /// no fim do passo, e a cópia é salva.
+    /// </summary>
+    private void ApplyDeath(long sessionId)
+    {
+        if (!_online.TryGet(sessionId, out var character))
+        {
+            return;
+        }
+
+        var loss = ExperienceRules.DeathLoss(_gameData, character.Level, character.Experience);
+        character.SetProgress(character.Level, character.Experience - loss, character.Stats);
+        character.StatusChanged = true;
+        _sessions.TrySend(sessionId, new ExperienceLost(loss));
+        SaveSession(sessionId);
+    }
+
+    /// <summary>
+    /// Pedido de renascimento: só vale para jogador em jogo e morto (o resto é
+    /// ignorado sem resposta). O mundo o leva ao ponto de renascimento com vida
+    /// e mana cheias; aqui o <see cref="PlayerStatus"/> é marcado e a cópia é salva.
+    /// </summary>
+    private void Respawn(long sessionId)
+    {
+        if (!_online.TryGet(sessionId, out var character) || !_world.Respawn(sessionId))
+        {
+            return;
+        }
+
+        character.StatusChanged = true;
+        SaveSession(sessionId);
+    }
+
+    /// <summary>
     /// Um pulso de regeneração para cada personagem em jogo, com o estado de
-    /// combate lido da entidade na zona naquele momento.
+    /// combate lido da entidade na zona naquele momento. Jogador morto não regenera.
     /// </summary>
     private void RegenPulse()
     {
         foreach (var sessionId in _online.Sessions)
         {
-            if (!_online.TryGet(sessionId, out var character))
+            if (!_online.TryGet(sessionId, out var character) || character.Vitals.IsDead)
             {
                 continue;
             }

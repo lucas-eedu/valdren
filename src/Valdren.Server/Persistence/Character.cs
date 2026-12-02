@@ -27,7 +27,10 @@ public sealed class Character
     /// <summary>Nível.</summary>
     public int Level { get; set; }
 
-    /// <summary>Experiência acumulada.</summary>
+    /// <summary>
+    /// Experiência dentro do nível atual, de 0 até a experiência para o
+    /// próximo nível menos 1 (ver <c>docs/tecnico/progressao.md</c>).
+    /// </summary>
     public long Experience { get; set; }
 
     /// <summary>Id da zona salva.</summary>

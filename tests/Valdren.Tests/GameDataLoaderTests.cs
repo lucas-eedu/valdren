@@ -82,13 +82,35 @@ public class GameDataLoaderTests
         }
         """;
 
+    /// <summary>Um nível da curva dos testes: <c>nivel-N</c>, 100 × N para o próximo (0 no 30) e 10 % de perda.</summary>
+    private static (string Id, int Level, int ToNext, int Loss) LevelRow(int level) =>
+        ($"nivel-{level}", level, level == 30 ? 0 : 100 * level, 10);
+
+    /// <summary>As 30 linhas válidas da curva dos testes.</summary>
+    private static (string Id, int Level, int ToNext, int Loss)[] ValidLevelRows() =>
+        Enumerable.Range(1, 30).Select(LevelRow).ToArray();
+
+    /// <summary>Monta um <c>levels.json</c> com as linhas dadas.</summary>
+    private static string LevelsJson(IEnumerable<(string Id, int Level, int ToNext, int Loss)> rows) =>
+        "{ \"provisorio\": true, \"levels\": [ " +
+        string.Join(
+            ", ",
+            rows.Select(r =>
+                $"{{ \"id\": \"{r.Id}\", \"level\": {r.Level}, \"experienceToNext\": {r.ToNext}, \"deathLossPercent\": {r.Loss} }}")) +
+        " ] }";
+
+    /// <summary>A curva válida de 30 níveis dos testes.</summary>
+    private static readonly string ValidLevels = LevelsJson(ValidLevelRows());
+
     private static string CasesDir(string name) => Path.Combine(AppContext.BaseDirectory, "GameData", name);
 
-    private static GameDataLoadResult Load(string classes = ValidClasses, string monsters = ValidMonsters) =>
+    private static GameDataLoadResult Load(
+        string classes = ValidClasses, string monsters = ValidMonsters, string? levels = null) =>
         GameDataLoader.Load(new Dictionary<string, string>
         {
             ["classes.json"] = classes,
             ["monsters.json"] = monsters,
+            ["levels.json"] = levels ?? ValidLevels,
         });
 
     private static string[] Messages(GameDataLoadResult result) =>
@@ -148,9 +170,138 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_MissingFile_IsRefused()
     {
-        var result = GameDataLoader.Load(new Dictionary<string, string> { ["classes.json"] = ValidClasses });
+        var result = GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = ValidClasses,
+            ["levels.json"] = ValidLevels,
+        });
 
         Assert.Equal("monsters.json: arquivo ausente", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_MissingLevelsFile_IsRefused()
+    {
+        var result = GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = ValidClasses,
+            ["monsters.json"] = ValidMonsters,
+        });
+
+        Assert.Equal("levels.json: arquivo ausente", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_ValidLevels_BuildTheCurveInFileOrder()
+    {
+        var result = Load();
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.Equal(30, result.Data.Levels.Count);
+        Assert.Equal(new LevelData("nivel-1", 1, 100, 10), result.Data.Levels[0]);
+        Assert.Equal(new LevelData("nivel-30", 30, 0, 10), result.Data.Levels[29]);
+        Assert.Equal(2900, result.Data.ExperienceToNext(29));
+        Assert.Equal(0, result.Data.ExperienceToNext(30));
+        Assert.Equal(10, result.Data.DeathLossPercent(5));
+        Assert.Equal(0, result.Data.ExperienceToNext(31));
+    }
+
+    [Fact]
+    public void DefaultSpecs_IncludeLevelsAfterMonsters()
+    {
+        Assert.Equal(["classes", "monsters", "levels"], GameDataLoader.DefaultSpecs.Select(s => s.Collection));
+    }
+
+    private static string LevelsWith(Func<(string Id, int Level, int ToNext, int Loss)[], IEnumerable<(string Id, int Level, int ToNext, int Loss)>> change) =>
+        LevelsJson(change(ValidLevelRows()));
+
+    [Fact]
+    public void Load_LevelMissing_IsRefused()
+    {
+        var result = Load(levels: LevelsWith(rows => rows.Where(r => r.Level != 7)));
+
+        Assert.Equal("levels.json: levels: falta o nível 7", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_LevelRepeated_IsRefused()
+    {
+        // O nível 5 aparece duas vezes (com ids diferentes) e o 6 falta.
+        var result = Load(levels: LevelsWith(rows => rows.Select(r => r.Level == 6 ? ("nivel-5-b", 5, 600, 10) : r)));
+
+        Assert.Equal(
+            [
+                "levels.json: nivel-5-b: id: id 'nivel-5-b' diferente de 'nivel-5'",
+                "levels.json: levels: nível 5 repetido",
+                "levels.json: levels: falta o nível 6",
+            ],
+            Messages(result));
+    }
+
+    [Fact]
+    public void Load_LevelsOutOfOrder_IsRefused()
+    {
+        var result = Load(levels: LevelsWith(rows => rows.OrderBy(r => r.Level == 3 ? 1 : r.Level == 2 ? 2 : r.Level == 1 ? 0 : r.Level)));
+
+        Assert.Equal("levels.json: levels: os níveis precisam estar em ordem crescente", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_LevelIdDifferentFromLevel_IsRefused()
+    {
+        var result = Load(levels: LevelsWith(rows => rows.Select(r => r.Level == 4 ? ("nivel-quatro", 4, r.ToNext, r.Loss) : r)));
+
+        Assert.Equal("levels.json: nivel-quatro: id: id 'nivel-quatro' diferente de 'nivel-4'", SingleError(result));
+    }
+
+    [Theory]
+    [InlineData(1, "levels.json: nivel-30: experienceToNext: o nível 30 é o teto e precisa ter 0, veio 1")]
+    [InlineData(500, "levels.json: nivel-30: experienceToNext: o nível 30 é o teto e precisa ter 0, veio 500")]
+    public void Load_TopLevelWithExperienceToNext_IsRefused(int toNext, string message)
+    {
+        var result = Load(levels: LevelsWith(rows => rows.Select(r => r.Level == 30 ? (r.Id, r.Level, toNext, r.Loss) : r)));
+
+        Assert.Equal(message, SingleError(result));
+    }
+
+    [Fact]
+    public void Load_ZeroExperienceToNextBeforeTop_IsRefused()
+    {
+        var result = Load(levels: LevelsWith(rows => rows.Select(r => r.Level == 12 ? (r.Id, r.Level, 0, r.Loss) : r)));
+
+        Assert.Equal("levels.json: nivel-12: experienceToNext: 0 é menor que o mínimo 1 antes do nível 30", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_DeathLossAbove100_IsRefused()
+    {
+        var result = Load(levels: LevelsWith(rows => rows.Select(r => r.Level == 3 ? (r.Id, r.Level, r.ToNext, 101) : r)));
+
+        Assert.Equal("levels.json: nivel-3: deathLossPercent: 101 é maior que o máximo 100", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_DeathLossAt0And100_IsAccepted()
+    {
+        var result = Load(levels: LevelsWith(rows => rows.Select(r => (r.Id, r.Level, r.ToNext, r.Level == 1 ? 0 : 100))));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+    }
+
+    [Fact]
+    public void Load_LevelAboveTop_IsRefused()
+    {
+        var result = Load(levels: LevelsWith(rows => rows.Append(("nivel-31", 31, 0, 10))));
+
+        Assert.Equal("levels.json: nivel-31: level: 31 é maior que o máximo 30", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_LevelFieldProblems_SkipTheCurveChecks()
+    {
+        var result = Load(levels: LevelsWith(rows => rows.Select(r => r.Level == 2 ? (r.Id, r.Level, -1, r.Loss) : r)));
+
+        Assert.Equal("levels.json: nivel-2: experienceToNext: -1 é menor que o mínimo 0", SingleError(result));
     }
 
     [Fact]
@@ -650,7 +801,9 @@ public class GameDataLoaderTests
     {
         var result = GameDataLoader.LoadDirectory(CasesDir("nao-existe"));
 
-        Assert.Equal(["classes.json: arquivo ausente", "monsters.json: arquivo ausente"], Messages(result));
+        Assert.Equal(
+            ["classes.json: arquivo ausente", "monsters.json: arquivo ausente", "levels.json: arquivo ausente"],
+            Messages(result));
     }
 
     // Referência entre coleções: classes e monstros ainda não se referenciam,
@@ -668,6 +821,7 @@ public class GameDataLoaderTests
             {
                 ["classes.json"] = ValidClasses,
                 ["monsters.json"] = ValidMonsters,
+                ["levels.json"] = ValidLevels,
                 ["trainers.json"] = trainers,
             },
             [.. GameDataLoader.DefaultSpecs, TrainersSpec]);

@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
 namespace Valdren.Server.World;
@@ -24,6 +25,8 @@ public sealed class GameWorld
     private readonly Dictionary<long, Zone> _sessionZone = new();
     private readonly List<long> _transfers = [];
     private readonly List<long> _damaged = [];
+    private readonly List<MonsterKill> _kills = [];
+    private readonly List<long> _deaths = [];
     private readonly Zone _startZone;
 
     /// <summary>Cria o mundo e valida as saídas.</summary>
@@ -83,6 +86,39 @@ public sealed class GameWorld
     /// a lista é refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> DamagedSessions => _damaged;
+
+    /// <summary>
+    /// Abates com quem recebe a experiência no último <see cref="Step"/>,
+    /// juntados das zonas (<see cref="Zone.Kills"/>) na ordem delas; a lista é
+    /// refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<MonsterKill> Kills => _kills;
+
+    /// <summary>
+    /// Sessões cujo jogador morreu por dano de monstro no último
+    /// <see cref="Step"/>, juntadas das zonas (<see cref="Zone.Deaths"/>) na
+    /// ordem delas; a lista é refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> Deaths => _deaths;
+
+    /// <summary>
+    /// Ponto de renascimento do mundo: na zona inicial (a cidade da única
+    /// região carregada), o primeiro ponto <c>renascimento</c>; sem ele, o
+    /// ponto de entrada (que a zona inicial sempre tem).
+    /// </summary>
+    public (Zone Zone, int X, int Y) RespawnPoint
+    {
+        get
+        {
+            if (_startZone.TryGetRespawn(out var x, out var y) || _startZone.TryGetEntry(out x, out y))
+            {
+                return (_startZone, x, y);
+            }
+
+            // Não acontece: o construtor exige ponto de entrada na zona inicial.
+            throw new InvalidOperationException($"A zona inicial '{_startZone.ZoneId}' não tem ponto de entrada.");
+        }
+    }
 
     /// <summary>Diz se a sessão está em alguma zona.</summary>
     public bool HasSession(long sessionId) => _sessionZone.ContainsKey(sessionId);
@@ -188,18 +224,60 @@ public sealed class GameWorld
     }
 
     /// <summary>
+    /// Entrega o nível e os atributos novos do jogador à zona em que ele
+    /// está (ver <see cref="Zone.SetPlayerProgress"/>).
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
+    public bool SetPlayerProgress(long sessionId, int level, CharacterStats stats) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) && zone.SetPlayerProgress(sessionId, level, stats);
+
+    /// <summary>
+    /// Renascimento do jogador morto, pela mesma mecânica da troca de zona:
+    /// vida e mana cheias (na instância compartilhada com o personagem em
+    /// jogo), <see cref="Zone.Leave"/> na zona atual e <see cref="Zone.Arrive"/>
+    /// no <see cref="RespawnPoint"/> (mesmo id de entidade), fora de combate e
+    /// sem alvo. Vale também quando o destino é a zona atual.
+    /// </summary>
+    /// <returns>
+    /// <c>false</c>, sem mudar nada, se a sessão não está em nenhuma zona ou o
+    /// jogador não está morto.
+    /// </returns>
+    public bool Respawn(long sessionId)
+    {
+        if (!_sessionZone.TryGetValue(sessionId, out var from)
+            || !from.TryGetEntity(sessionId, out var info)
+            || !from.TryGetTransferState(sessionId, out var combat, out _)
+            || combat is not { Vitals.IsDead: true })
+        {
+            return false;
+        }
+
+        var (to, x, y) = RespawnPoint;
+        combat.Vitals.RestoreFull();
+        from.Leave(sessionId);
+        to.Arrive(sessionId, info.EntityId, info.Name, x, y, inCombat: false, combat, lastCombatAt: null);
+        _sessionZone[sessionId] = to;
+        return true;
+    }
+
+    /// <summary>
     /// Avança todas as zonas e, depois que todas avançaram, executa os pedidos
     /// de troca de zona: sai da zona de origem e chega à de destino no tile da
-    /// saída, parada, com o mesmo id, nome, perfil e estado de combate.
+    /// saída, parada, com o mesmo id, nome, perfil e estado de combate. Junta
+    /// também os danos, os abates e as mortes de jogadores das zonas.
     /// </summary>
     public void Step()
     {
         _transfers.Clear();
         _damaged.Clear();
+        _kills.Clear();
+        _deaths.Clear();
         foreach (var zone in _order)
         {
             zone.Step();
             _damaged.AddRange(zone.DamagedSessions);
+            _kills.AddRange(zone.Kills);
+            _deaths.AddRange(zone.Deaths);
         }
 
         foreach (var zone in _order)

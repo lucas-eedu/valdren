@@ -34,7 +34,10 @@ namespace Valdren.Shared.Data;
 /// Distância máxima do ponto de surgimento (Chebyshev) até onde o monstro persegue ou foge.
 /// </param>
 /// <param name="RespawnMs">Tempo entre a morte e o reaparecimento, em milissegundos.</param>
-/// <param name="Experience">Experiência dada no nível 1 (usada a partir da tarefa 3.5).</param>
+/// <param name="Experience">
+/// Experiência dada no nível 1, a quem causou mais dano ao monstro (ver
+/// <c>docs/tecnico/progressao.md</c>).
+/// </param>
 /// <param name="ExperiencePerLevel">Experiência a mais a cada nível acima do 1.</param>
 public sealed record MonsterData(
     string Id,
@@ -95,7 +98,8 @@ public sealed record MonsterData(
 
     /// <summary>
     /// Experiência dada no nível: <c>Experience + ExperiencePerLevel × (nível − 1)</c>.
-    /// Só é usada a partir da tarefa 3.5.
+    /// É a experiência base do abate, antes da redução por diferença de nível
+    /// (ver <c>Valdren.Shared.Progression.ExperienceRules</c>).
     /// </summary>
     /// <param name="level">Nível, pelo menos 1.</param>
     /// <exception cref="ArgumentOutOfRangeException">Nível menor que 1.</exception>

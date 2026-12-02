@@ -57,7 +57,7 @@ Contas com os atributos provisórios das classes da 3.2 (`docs/design/2026-12-02
 - **Saqueador:** o perigo dos Pastos, em grupo. No nível 2 (vida 53, físico 14, defesa física 5, mágica 4), cada um tira 4 de um DK nível 1 e 10 de um Mago nível 1. O DK nível 1 precisa de 8 golpes (cerca de 10,5 s) para derrubar um; nesse tempo um grupo de 3 tira perto de 84 dos 120 dele. O Mago nível 1 mata um em 5 golpes, mas cai em cerca de 3 s diante de três. Um grupo de 3 vence quem está no nível 1; chegar no nível 2 ou 3, ou ir em grupo, equilibra. Percepção de 5 tiles, menor que a tela, para dar tempo de ver o grupo antes de ser notado; perseguição de 12 tiles a partir do ponto.
 - **Intervalos 1600–2000 ms:** um pouco mais lentos que os das classes (1200–1600 ms), para o jogador ter vantagem no ritmo.
 - **Reaparecimento 20/30/45 s:** quanto mais forte, mais demora; numa zona de até 60 jogadores, o campo não fica vazio por muito tempo.
-- **Experiência 6/15/20 (+2/+4/+5 por nível):** proporcional ao tempo de luta; só é usada na 3.5, que pode trocar os números quando houver a curva de experiência.
+- **Experiência 6/15/20 (+2/+4/+5 por nível):** proporcional ao tempo de luta. Passou a ser usada na 3.5, sem mudança nos números; a revisão contra a curva de experiência (tempo de caça por nível, redução contra monstro abaixo do nível) está em `docs/design/2026-12-02-valores-provisorios-progressao.md`.
 
 ## Pontos de monstro nos Pastos do Moinho
 
@@ -94,4 +94,4 @@ São 14 monstros na zona.
 - Se o Mago matar o coelho nível 1 em 2 golpes deixa o começo fácil demais para ele.
 - Se 5 tiles de percepção e 12 de perseguição dão tempo de reagir ao grupo de saqueadores.
 - Se os tempos de reaparecimento seguram o campo cheio com muitos jogadores.
-- A experiência, quando a curva da 3.5 existir.
+- A experiência: já usada desde a 3.5 e revisada junto com a curva em `docs/design/2026-12-02-valores-provisorios-progressao.md` (os pontos para revisar dela ficam lá).

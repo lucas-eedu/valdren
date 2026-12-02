@@ -91,11 +91,15 @@ Regras da 3.3, de monstro contra jogador (ver `docs/tecnico/combate.md`): zona n
 
 A zona guarda em `Zone.DamagedSessions` as sessões cujo jogador levou dano no passo; o `GameWorld` as junta e o `GameStep` marca o personagem como mudado, então o `PlayerStatus` sai no mesmo passo.
 
-Jogador com vida 0 não morre nesta tarefa (é da 3.5): deixa de ser percebido e atacado, os monstros que o tinham de alvo voltam ao ponto e a regeneração continua como hoje.
+Jogador que chega a vida 0 por dano de monstro **morre** no mesmo passo (tarefa 3.5, ver `docs/tecnico/progressao.md`): a intenção de movimento vira `None`, o alvo dele é limpo, e todo monstro de ponto que o tinha de alvo em `Chase` ou `Flee` passa a `Return` sem alvo (e sem último atacante), sem se mover neste passo. Quem vê o tile recebe `EntityDied` (inclusive ele), e a sessão entra em `Zone.Deaths`. Morto não anda, não pede saída, não escolhe alvo, não ataca, não é percebido nem atacado e não regenera, até renascer.
+
+## Tabela de dano e abate
+
+Cada monstro de ponto guarda, por jogador (id da entidade), o **dano efetivo** que levou dele: o dano do golpe limitado à vida que o monstro tinha antes, na ordem do primeiro golpe de cada um. A tabela zera quando o monstro chega de volta ao ponto (`ArriveHome`) ou é teleportado a ele.
 
 ## Morte e reaparecimento
 
-- Monstro de ponto que chega a vida 0 por ataque de jogador: depois do `EntityDamaged`, na fase das mortes do mesmo passo, sai da zona e dos setores; quem o via recebe `EntityDespawned` e quem o tinha como alvo fica sem alvo (como no `Leave`).
+- Monstro de ponto que chega a vida 0 por ataque de jogador: depois do `EntityDamaged`, na fase das mortes do mesmo passo, o abate entra em `Zone.Kills` (`MonsterKill`) com quem recebe a experiência: o jogador com mais dano efetivo que ainda está na zona e vivo; empate, quem golpeou primeiro; ninguém serve, nenhum abate é registrado. Depois ele sai da zona e dos setores; quem o via recebe `EntityDespawned` e quem o tinha como alvo fica sem alvo (como no `Leave`).
 - O reaparecimento fica marcado para `agora + respawnMs`. No primeiro passo em que o relógio chega a esse instante (nem um passo antes), um monstro novo (id novo do alocador) surge num tile sorteado do mesmo ponto, pela mesma regra do surgimento inicial, com vida cheia, vagando; quem vê o tile recebe `EntitySpawned`.
 
 ## Leitura para testes
@@ -104,12 +108,13 @@ Jogador com vida 0 não morre nesta tarefa (é da 3.5): deixa de ser percebido e
 - `Zone.TryGetMonster(id, out MonsterInfo)`: id do monstro nos dados, nível, estado, ponto de origem, tile, alvo, vida e se está ativo.
 - `Zone.SpawnPoints`: os pontos resolvidos, com os membros vivos e os reaparecimentos marcados.
 - `Zone.DamagedSessions` e `GameWorld.DamagedSessions`.
+- `Zone.Kills`, `Zone.Deaths`, `GameWorld.Kills` e `GameWorld.Deaths` (refeitas a cada passo).
 
-Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSpawnTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
+Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSpawnTests.cs`, `ProgressionTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
 
 ## O que fica fora
 
-- Experiência, saque e morte do jogador (tarefa 3.5); a experiência por nível já está nos dados.
+- Saque (itens) e experiência dividida em grupo (tarefa 7.2).
 - Habilidades de monstro, ataque à distância com projétil, monstros que usam saídas.
 - Ameaça ("aggro") por dano: o monstro persegue quem o provocou primeiro, sem trocar pelo que bate mais.
 - Distribuição final dos monstros nos mapas (tarefa 8.1e) e monstros das outras zonas.

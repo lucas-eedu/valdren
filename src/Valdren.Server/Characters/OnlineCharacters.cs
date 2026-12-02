@@ -18,7 +18,7 @@ public sealed class OnlineCharacter
     /// <param name="name">Nome.</param>
     /// <param name="classId">Id da classe.</param>
     /// <param name="level">Nível.</param>
-    /// <param name="experience">Experiência.</param>
+    /// <param name="experience">Experiência dentro do nível.</param>
     /// <param name="stats">Atributos calculados (classe, nível e modificadores).</param>
     /// <param name="vitals">Vida e mana atuais.</param>
     public OnlineCharacter(
@@ -47,14 +47,33 @@ public sealed class OnlineCharacter
     /// <summary>Id da classe.</summary>
     public string ClassId { get; }
 
-    /// <summary>Nível.</summary>
-    public int Level { get; }
+    /// <summary>Nível (muda na subida de nível, só na thread do ciclo).</summary>
+    public int Level { get; private set; }
 
-    /// <summary>Experiência.</summary>
-    public long Experience { get; }
+    /// <summary>
+    /// Experiência dentro do nível atual, de 0 até a experiência para o
+    /// próximo nível menos 1 (muda no ganho e na morte, só na thread do ciclo).
+    /// </summary>
+    public long Experience { get; private set; }
 
-    /// <summary>Atributos calculados.</summary>
-    public CharacterStats Stats { get; }
+    /// <summary>Atributos calculados (mudam na subida de nível, só na thread do ciclo).</summary>
+    public CharacterStats Stats { get; private set; }
+
+    /// <summary>
+    /// Troca nível, experiência e atributos (ganho, subida de nível ou morte).
+    /// A vida e a mana não mudam aqui: quem chama ajusta o <see cref="Vitals"/>.
+    /// </summary>
+    /// <param name="level">Nível.</param>
+    /// <param name="experience">Experiência dentro do nível.</param>
+    /// <param name="stats">Atributos do nível.</param>
+    public void SetProgress(int level, long experience, CharacterStats stats)
+    {
+        ArgumentNullException.ThrowIfNull(stats);
+
+        Level = level;
+        Experience = experience;
+        Stats = stats;
+    }
 
     /// <summary>Vida e mana atuais (mutável, só na thread do ciclo).</summary>
     public Vitals Vitals { get; }

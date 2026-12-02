@@ -22,9 +22,13 @@ public static class Protocol
     /// mudança de vida ou mana. Versão 7: alvo e ataque básico; o
     /// <c>EntitySpawned</c> passa a levar o tipo da entidade (jogador, monstro,
     /// NPC) e o nível, e entram <c>SelectTarget</c> (tag 7), <c>ClearTarget</c>
-    /// (tag 8) e <c>EntityDamaged</c> (tag 110).
+    /// (tag 8) e <c>EntityDamaged</c> (tag 110). Versão 8: experiência, nível,
+    /// morte e renascimento; o <c>PlayerStatus</c> passa a levar a experiência
+    /// dentro do nível atual, e entram <c>RespawnRequest</c> (tag 9),
+    /// <c>ExperienceGained</c> (tag 111), <c>EntityLevelUp</c> (tag 112),
+    /// <c>EntityDied</c> (tag 113) e <c>ExperienceLost</c> (tag 114).
     /// </summary>
-    public const int Version = 7;
+    public const int Version = 8;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),
