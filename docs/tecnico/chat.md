@@ -85,7 +85,7 @@ O `SendChatMessage` é tratado com os outros comandos, na ordem da fila, antes d
 
 ## O que fica fora
 
-- A caixa de chat no cliente (tarefa 7.3).
+- A caixa de chat no cliente: entrou com a tarefa 7.3 (issue #71), ver `docs/tecnico/interface-de-chat-e-grupo.md`.
 - Outros canais (sussurro, global, guilda, comércio), comandos de barra e filtro de palavras.
 - Histórico de chat, registro em banco e moderação (silenciar, denunciar).
 - Mensagens de sistema fora do grupo.

@@ -45,11 +45,14 @@ public sealed class MovementInput
 
     /// <summary>
     /// Lê as teclas e diz se a direção mudou em relação à última enviada; se
-    /// mudou, passa a considerá-la enviada.
+    /// mudou, passa a considerá-la enviada. Com <paramref name="blocked"/>
+    /// (por exemplo, enquanto o jogador digita no chat), a direção tratada é
+    /// <see cref="Direction.None"/>: quem andava para uma vez e as teclas não
+    /// movem; ao desbloquear, a direção segurada volta a ser enviada.
     /// </summary>
-    public bool TryGetChange(out Direction direction)
+    public bool TryGetChange(bool blocked, out Direction direction)
     {
-        direction = ReadCurrent();
+        direction = blocked ? Direction.None : ReadCurrent();
         if (direction == LastSent)
         {
             return false;
