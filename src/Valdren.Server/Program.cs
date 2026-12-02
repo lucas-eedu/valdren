@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using Valdren.Server;
 using Valdren.Server.Accounts;
+using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Server.Persistence;
 using Valdren.Server.World;
@@ -13,9 +14,10 @@ if (!ServerOptions.TryParse(args, out var options, out var optionsError))
     return 2;
 }
 
-// Zona inicial PROVISÓRIA: fica fixa aqui até a persistência do personagem
-// (marco 2). Os mapas vêm de data/zones/, copiados ao lado do executável;
-// todos são carregados, cada um numa zona própria.
+// Zona inicial: onde o personagem novo nasce (no ponto de entrada) e para
+// onde vai quem tem a zona ou o tile salvos inválidos. Os mapas vêm de
+// data/zones/, copiados ao lado do executável; todos são carregados, cada um
+// numa zona própria.
 const string StartZoneId = "vila-de-tharn";
 var zonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
@@ -71,7 +73,6 @@ try
     var authenticator = new QueuedAccountAuthenticator(accountService, commands, Console.Error);
 
     var clock = new SystemClock();
-    var gate = new HandshakeGate(clock, server, authenticator);
     if (!WorldLoader.TryLoadDirectory(
             zonesDir, StartZoneId, clock, server, new ZoneOptions(), Console.Out, out var world, out var worldError))
     {
@@ -79,10 +80,24 @@ try
         return 3;
     }
 
+    // Personagens: o banco roda fora do ciclo. O ciclo só tira cópias
+    // imutáveis e as entrega ao gravador; os pedidos de personagem voltam ao
+    // ciclo pela fila de comandos. O personagem novo nasce no ponto de entrada
+    // da zona inicial, lido do mundo carregado.
+    world.StartZone.TryGetEntry(out var birthX, out var birthY);
+    var characterRepository = new EfCharacterRepository(dbFactory);
+    var saver = new CharacterSaver(characterRepository, Console.Error);
+    var characterService = new CharacterService(
+        characterRepository, saver, world.StartZone.ZoneId, birthX, birthY, Console.Error);
+    var characterRequests = new QueuedCharacterRequests(characterService, commands, Console.Error);
+
+    var gate = new HandshakeGate(clock, server, authenticator, characterRequests);
+
     // O passo do ciclo é o único consumidor da fila de comandos: a rede só
     // enfileira, e todo efeito no jogo acontece no GameStep, na thread do
-    // ciclo (handshake, entrada e saída das zonas, movimento, troca de zona).
-    var gameStep = new GameStep(commands, gate, world);
+    // ciclo (handshake, entrada e saída das zonas, movimento, troca de zona,
+    // cópias para o salvamento).
+    var gameStep = new GameStep(commands, gate, world, saver, clock);
     var loop = new FixedTickLoop(clock, gameStep.Run);
 
     try
@@ -102,6 +117,12 @@ try
         $"Zona inicial: {world.StartZone.ZoneId}.");
 
     await loop.RunAsync(cancellation.Token);
+
+    // Parada limpa: o ciclo já parou, então ler o estado do jogo aqui, na
+    // thread principal, é seguro. Salva todos os personagens em jogo antes de
+    // fechar as sessões.
+    var shutdown = await ShutdownSave.RunAsync(gameStep, saver, ShutdownSave.DefaultTimeout);
+    Console.WriteLine(shutdown.Describe());
 
     // Mesmo token do Ctrl+C: o aceite já parou; agora fecha as sessões e
     // espera, com tempo limite, antes de o processo sair.

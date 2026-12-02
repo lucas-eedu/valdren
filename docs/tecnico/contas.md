@@ -2,7 +2,7 @@
 
 Contas com usuário e senha guardadas no PostgreSQL, com hash **Argon2id**, criadas na tarefa 2.2. Aplica as decisões **decididas** do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`): item 2 (login próprio com usuário e senha, Argon2id, sem e-mail) e item 7 (EF Core com Npgsql, banco nunca na thread do ciclo, `DbContext` curto pela fábrica, esquema só por migração). A tabela está em `docs/tecnico/banco.md`.
 
-Até a tarefa 2.3 (personagens), quem entra vai para a zona inicial com o **usuário como nome do boneco**.
+Desde a tarefa 2.3, o login aceito leva à **seleção de personagem** (listar, criar, entrar); só a entrada com personagem põe a sessão no mundo, com o nome do personagem. Ver `docs/tecnico/personagens.md`.
 
 ## Fluxo
 
@@ -12,12 +12,12 @@ Até a tarefa 2.3 (personagens), quem entra vai para a zona inicial com o **usu�
 4. Com o formato válido, a sessão passa a **verificando** e o pedido vai ao `IAccountAuthenticator`, que roda o `AccountService` fora do ciclo (`Task.Run`). Ao terminar, o resultado (sem a senha) volta ao ciclo pela `CommandQueue` como o item `AccountCompleted`. O gate nunca espera o hash nem o banco. Durante a verificação, qualquer mensagem do cliente (inclusive um segundo pedido) fecha a conexão.
 5. Resposta (`AccountResult`, tag 106):
    - **Criar conta**: `AccountResult(CreateAccount, true)` ou `UsernameTaken`; a sessão volta a esperar um pedido. Criar conta **não** entra no jogo: o cliente manda o `LoginRequest` em seguida, na mesma conexão.
-   - **Login aceito**: se a conta já está dentro do jogo em outra sessão, `AccountResult(Login, false, AccountInUse)` e a sessão volta a esperar; senão `AccountResult(Login, true)`, a sessão entra no jogo e o `GameStep` a põe na zona inicial (`ServerWelcome` e `EntitySpawned` com o usuário). A checagem de conta em uso é feita na chegada do resultado, na thread do ciclo, para cobrir dois logins simultâneos. A conta fica reservada até o `Disconnected` da sessão.
+   - **Login aceito**: se a conta já está dentro do jogo em outra sessão, `AccountResult(Login, false, AccountInUse)` e a sessão volta a esperar; senão `AccountResult(Login, true)` e a sessão passa à seleção de personagem (ver `docs/tecnico/personagens.md`), ainda fora do mundo. A checagem de conta em uso é feita na chegada do resultado, na thread do ciclo, para cobrir dois logins simultâneos. A conta fica reservada até o `Disconnected` da sessão.
    - **Login errado** (senha errada, usuário inexistente ou formato inválido, todos com a mesma resposta): `AccountResult(Login, false, InvalidCredentials)` e uma tentativa a mais na conexão. Na **5ª**, o servidor envia `ServerReject(TooManyAttempts)` e fecha.
    - **Falha do banco**: `AccountResult(op, false, Unknown)`, sem contar tentativa; o log tem o tipo e a mensagem do erro, sem a senha e sem a string de conexão.
-6. A sessão precisa entrar no jogo em até **60 s** desde a conexão; senão é fechada. Resultado que chega para sessão desconhecida, fechada ou sem pedido em curso é descartado.
+6. A sessão precisa ter o login aceito em até **60 s** desde a conexão; senão é fechada. Depois do login, vale o prazo da seleção de personagem (5 min, em `docs/tecnico/personagens.md`). Resultado que chega para sessão desconhecida, fechada ou sem pedido em curso é descartado.
 
-`Protocol.Version` subiu para **4** com essas mensagens. Os motivos novos de `RejectReason` são `UsernameTaken = 4`, `InvalidCredentials = 5`, `AccountInUse = 6` e `TooManyAttempts = 7`; `InvalidName` e `NameInUse` ficam para os personagens.
+`Protocol.Version` subiu para **4** com essas mensagens. Os motivos novos de `RejectReason` são `UsernameTaken = 4`, `InvalidCredentials = 5`, `AccountInUse = 6` e `TooManyAttempts = 7`; `InvalidName` e `NameInUse` valem para os personagens. A versão **5** (personagens, tags 4 a 6, 107 e 108 e motivos 8 a 11) está em `docs/tecnico/personagens.md`.
 
 ## Regras (`AccountRules`, em `Valdren.Shared`)
 
@@ -54,7 +54,7 @@ Valores técnicos (não de balanceamento), em constantes marcadas com **PROVISÓ
 | Argon2id memória / iterações / paralelismo | 64 MiB / 3 / 1 | `Argon2Parameters` |
 | Sal / saída do hash | 16 bytes / 32 bytes | `PasswordHasher.SaltLength`, `HashLength` |
 | Logins errados por conexão | 5 | `HandshakeGate.MaxFailedLogins` |
-| Prazo da conexão até entrar no jogo | 60 s | `HandshakeGate.DefaultLoginTimeout` |
+| Prazo da conexão até o login aceito | 60 s | `HandshakeGate.DefaultLoginTimeout` |
 | Prazo do `ClientHello` | 5 s (sem mudança) | `HandshakeGate.DefaultTimeout` |
 | Hashes simultâneos | 4 (pico perto de 256 MiB) | `AccountService.MaxConcurrentHashes` |
 | Textos do cliente | "Usuário ou senha inválidos.", "Esse usuário já existe. Escolha outro.", "Essa conta já está conectada.", "Muitas tentativas. Tente de novo mais tarde.", "Usuário inválido. Use de 3 a 20 letras, números ou _.", "Senha inválida. Use de 8 a 128 caracteres." | `client/PlayerMessages.cs` (a 2.4 refaz as telas) |
@@ -64,4 +64,4 @@ Valores técnicos (não de balanceamento), em constantes marcadas com **PROVISÓ
 - **A conexão ainda não é cifrada**: usuário e senha trafegam em texto puro no TCP. Resolver antes do teste com os amigos (marco 9).
 - Rehash automático no login quando `NeedsRehash` indicar parâmetros antigos (a função já existe; falta regravar o hash).
 - O limite de tentativas é só por conexão: reconectar zera a conta. Limite por conta ou por endereço fica para depois.
-- Telas de login e criação de conta de verdade na tarefa 2.4; personagens (nome próprio, separado do usuário) na 2.3.
+- Telas de login e criação de conta de verdade na tarefa 2.4. Os personagens (nome próprio, separado do usuário) entraram na 2.3, em `docs/tecnico/personagens.md`.

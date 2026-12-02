@@ -1,0 +1,175 @@
+using Valdren.Server.Characters;
+using Valdren.Server.Persistence;
+
+namespace Valdren.Tests;
+
+/// <summary>
+/// Repositório de personagens em memória, para os testes sem banco. A
+/// unicidade é pelo <see cref="Character.NormalizedName"/>, como o índice
+/// único do banco. Guarda cópias, como o banco: mudar um objeto devolvido não
+/// muda o que está gravado.
+/// </summary>
+public sealed class FakeCharacterRepository : ICharacterRepository
+{
+    private readonly Dictionary<long, Character> _byId = new();
+    private readonly object _lock = new();
+    private long _nextId = 1;
+    private int _savesRunning;
+
+    /// <summary>Se definido, toda operação lança esta exceção (falha do banco).</summary>
+    public Exception? FailWith { get; set; }
+
+    /// <summary>
+    /// Se definido, cada gravação de cópia espera esta tarefa antes de gravar
+    /// (simula um banco lento).
+    /// </summary>
+    public Func<CharacterSnapshot, Task>? BeforeSave { get; set; }
+
+    /// <summary>Cópias gravadas, em ordem.</summary>
+    public List<CharacterSnapshot> Saved { get; } = [];
+
+    /// <summary>Maior número de gravações rodando ao mesmo tempo.</summary>
+    public int MaxConcurrentSaves { get; private set; }
+
+    /// <summary>Personagens gravados (cópias).</summary>
+    public IReadOnlyList<Character> Characters
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _byId.Values.Select(Copy).ToList();
+            }
+        }
+    }
+
+    public Task<IReadOnlyList<Character>> ListByAccountAsync(long accountId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            IReadOnlyList<Character> list = _byId.Values
+                .Where(c => c.AccountId == accountId)
+                .OrderBy(c => c.Id)
+                .Select(Copy)
+                .ToList();
+            return Task.FromResult(list);
+        }
+    }
+
+    public Task<int> CountByAccountAsync(long accountId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            return Task.FromResult(_byId.Values.Count(c => c.AccountId == accountId));
+        }
+    }
+
+    public Task<bool> TryAddAsync(Character character, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            if (_byId.Values.Any(c => c.NormalizedName == character.NormalizedName))
+            {
+                return Task.FromResult(false);
+            }
+
+            character.Id = _nextId++;
+            _byId.Add(character.Id, Copy(character));
+            return Task.FromResult(true);
+        }
+    }
+
+    public Task<Character?> FindByAccountAndNormalizedNameAsync(
+        long accountId, string normalizedName, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            var found = _byId.Values.SingleOrDefault(c => c.AccountId == accountId && c.NormalizedName == normalizedName);
+            return Task.FromResult(found is null ? null : Copy(found));
+        }
+    }
+
+    public async Task<bool> SaveSnapshotAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            _savesRunning++;
+            MaxConcurrentSaves = Math.Max(MaxConcurrentSaves, _savesRunning);
+        }
+
+        try
+        {
+            if (BeforeSave is { } wait)
+            {
+                await wait(snapshot);
+            }
+
+            lock (_lock)
+            {
+                ThrowIfFailing();
+                Saved.Add(snapshot);
+                if (!_byId.TryGetValue(snapshot.CharacterId, out var character))
+                {
+                    return false;
+                }
+
+                character.ZoneId = snapshot.ZoneId;
+                character.X = snapshot.X;
+                character.Y = snapshot.Y;
+                character.Level = snapshot.Level;
+                character.Experience = snapshot.Experience;
+                character.LastSeenAt = snapshot.TakenAt;
+                return true;
+            }
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                _savesRunning--;
+            }
+        }
+    }
+
+    public Task MarkLastSeenAsync(long characterId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            if (_byId.TryGetValue(characterId, out var character))
+            {
+                character.LastSeenAt = at;
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+
+    private void ThrowIfFailing()
+    {
+        if (FailWith is not null)
+        {
+            throw FailWith;
+        }
+    }
+
+    private static Character Copy(Character c) => new()
+    {
+        Id = c.Id,
+        AccountId = c.AccountId,
+        Name = c.Name,
+        NormalizedName = c.NormalizedName,
+        ClassId = c.ClassId,
+        Level = c.Level,
+        Experience = c.Experience,
+        ZoneId = c.ZoneId,
+        X = c.X,
+        Y = c.Y,
+        CreatedAt = c.CreatedAt,
+        LastSeenAt = c.LastSeenAt,
+    };
+}

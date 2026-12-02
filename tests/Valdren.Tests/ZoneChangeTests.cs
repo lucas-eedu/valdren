@@ -76,10 +76,12 @@ public class ZoneChangeTests
         Assert.True(a.TryGetEntity(1, out var inside));
         Assert.Equal((9, 2), (inside.X, inside.Y));
         Assert.True(inside.IsMoving);
+        Assert.Empty(world.Transfers);
         _sessions.Sends.Clear();
 
         Tick(world);
 
+        Assert.Equal([1L], world.Transfers);
         Assert.False(a.HasSession(1));
         Assert.True(world.TryGetZoneOf(1, out var zone));
         Assert.Same(b, zone);
@@ -90,6 +92,10 @@ public class ZoneChangeTests
             _sessions.SentTo(1));
         Assert.Equal(new IServerMessage[] { new EntityDespawned(1) }, _sessions.SentTo(2));
         Assert.DoesNotContain(_sessions.Sends, s => s.Message is ServerWelcome);
+
+        // A lista é refeita a cada passo.
+        Tick(world);
+        Assert.Empty(world.Transfers);
     }
 
     [Fact]
@@ -317,8 +323,11 @@ public class ZoneChangeTests
     {
         var (world, a, b) = CreateWorld();
         var commands = new CommandQueue();
-        var gate = new HandshakeGate(_clock, _sessions, new FakeAccountAuthenticator(commands));
-        var step = new GameStep(commands, gate, world);
+        var accounts = new FakeAccountAuthenticator(commands);
+        var characters = new FakeCharacterRequests(commands);
+        var gate = new HandshakeGate(_clock, _sessions, accounts, characters);
+        var saver = new RecordingSnapshotSink();
+        var step = new GameStep(commands, gate, world, saver, _clock);
 
         void Run()
         {
@@ -326,8 +335,10 @@ public class ZoneChangeTests
             step.Run();
         }
 
+        var characterIds = new Dictionary<long, long>();
         foreach (var (id, name) in new[] { (1L, "Ana"), (2L, "Brann") })
         {
+            characterIds[id] = characters.Seed(accounts.IdOf(name), name, "a", 7, 2);
             Assert.True(commands.TryWrite(IncomingCommand.Connected(id)));
             Assert.True(commands.TryWrite(IncomingCommand.Received(id, new ClientHello(Protocol.Version))));
             Assert.True(commands.TryWrite(IncomingCommand.Received(
@@ -335,14 +346,20 @@ public class ZoneChangeTests
         }
 
         Run();
+        Assert.True(commands.TryWrite(IncomingCommand.Received(1, new EnterWorldRequest("Ana"))));
+        Assert.True(commands.TryWrite(IncomingCommand.Received(2, new EnterWorldRequest("Brann"))));
+        Run();
         Assert.Equal(2, a.Count);
 
-        // Ana vai para b pela saída leste.
+        // Ana vai para b pela saída leste; a troca salva já com a zona e o tile novos.
         Assert.True(commands.TryWrite(IncomingCommand.Received(1, new MoveIntent(Direction.East))));
         Run();
         Run();
+        Assert.Empty(saver.Submitted);
         Run();
         Assert.True(b.HasSession(1));
+        var saved = Assert.Single(saver.Submitted);
+        Assert.Equal((characterIds[1], "b", 1, 2), (saved.CharacterId, saved.ZoneId, saved.X, saved.Y));
 
         // Brann também, para ver Ana sair de b depois.
         Assert.True(commands.TryWrite(IncomingCommand.Received(2, new MoveIntent(Direction.East))));

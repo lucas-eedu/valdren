@@ -1,0 +1,202 @@
+using Npgsql;
+using Valdren.Server.Characters;
+using Valdren.Server.Network;
+using Valdren.Shared;
+using Valdren.Shared.Messages;
+
+namespace Valdren.Tests;
+
+/// <summary>Regras dos personagens com o repositório em memória, sem banco.</summary>
+public class CharacterServiceTests
+{
+    private const string BirthZone = "vila-de-tharn";
+    private const int BirthX = 12;
+    private const int BirthY = 34;
+
+    private static readonly DateTimeOffset Now = new(2026, 12, 2, 15, 30, 0, TimeSpan.Zero);
+
+    private readonly FakeCharacterRepository _repository = new();
+    private readonly StringWriter _log = new();
+    private readonly CharacterSaver _saver;
+    private readonly CharacterService _service;
+
+    public CharacterServiceTests()
+    {
+        _saver = new CharacterSaver(_repository, TextWriter.Synchronized(new StringWriter()));
+        _service = new CharacterService(_repository, _saver, BirthZone, BirthX, BirthY, _log, () => Now);
+    }
+
+    [Fact]
+    public async Task Create_NewCharacterStartsAtLevelOneWithZeroExperienceAtBirthPoint()
+    {
+        Assert.Equal(CharacterOutcome.Created(), await _service.CreateAsync(7, "Aldric", CharacterClasses.Arqueiro));
+
+        var character = Assert.Single(_repository.Characters);
+        Assert.Equal(7, character.AccountId);
+        Assert.Equal("Aldric", character.Name);
+        Assert.Equal("ALDRIC", character.NormalizedName);
+        Assert.Equal(CharacterClasses.Arqueiro, character.ClassId);
+        Assert.Equal(1, character.Level);
+        Assert.Equal(0, character.Experience);
+        Assert.Equal((BirthZone, BirthX, BirthY), (character.ZoneId, character.X, character.Y));
+        Assert.Equal(Now, character.CreatedAt);
+        Assert.Equal(Now, character.LastSeenAt);
+        Assert.Equal(TimeSpan.Zero, character.CreatedAt.Offset);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("ab")]
+    [InlineData("nome com espaco")]
+    [InlineData("Ana_1")]
+    [InlineData("Joao-Silva")]
+    [InlineData("Ânia")]
+    [InlineData("NomeComMaisDe16Le")]
+    public async Task Create_InvalidName_IsRefusedWithoutDatabase(string? name)
+    {
+        var outcome = await _service.CreateAsync(7, name, CharacterClasses.Dk);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidName), outcome);
+        Assert.Empty(_repository.Characters);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("DK")]
+    [InlineData("guerreiro")]
+    public async Task Create_InvalidClass_IsRefused(string? classId)
+    {
+        var outcome = await _service.CreateAsync(7, "Aldric", classId);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidClass), outcome);
+        Assert.Empty(_repository.Characters);
+    }
+
+    [Fact]
+    public async Task Create_FifthCharacterOfAccount_IsRefusedWithLimitReached()
+    {
+        string[] names = ["Um1", "Dois", "Tres", "Quatro"];
+        foreach (var name in names)
+        {
+            Assert.True((await _service.CreateAsync(7, name, CharacterClasses.Mago)).Success);
+        }
+
+        var fifth = await _service.CreateAsync(7, "Cinco", CharacterClasses.Mago);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.CharacterLimitReached), fifth);
+        Assert.Equal(4, _repository.Characters.Count);
+
+        // O limite é por conta: outra conta ainda cria.
+        Assert.True((await _service.CreateAsync(8, "Cinco", CharacterClasses.Mago)).Success);
+    }
+
+    [Fact]
+    public async Task Create_SameNameInOtherCaseOnOtherAccount_IsRefusedWithNameInUse()
+    {
+        Assert.True((await _service.CreateAsync(7, "Ana", CharacterClasses.Healer)).Success);
+
+        var second = await _service.CreateAsync(8, "ANA", CharacterClasses.Dk);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.NameInUse), second);
+        Assert.Single(_repository.Characters);
+    }
+
+    [Fact]
+    public async Task Create_DatabaseFailure_RespondsUnknownAndLogsWithoutThrowing()
+    {
+        _repository.FailWith = new NpgsqlException("banco fora do ar");
+
+        var outcome = await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.Unknown), outcome);
+        Assert.Contains("NpgsqlException", _log.ToString());
+    }
+
+    [Fact]
+    public async Task List_ReturnsOnlyTheAccountCharactersInCreationOrder()
+    {
+        await _service.CreateAsync(7, "Brann", CharacterClasses.Healer);
+        await _service.CreateAsync(8, "Outro", CharacterClasses.Dk);
+        await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+
+        var outcome = await _service.ListAsync(7);
+
+        Assert.True(outcome.Success);
+        Assert.Equal(
+            new[]
+            {
+                new CharacterSummary("Brann", CharacterClasses.Healer, 1, BirthZone),
+                new CharacterSummary("Aldric", CharacterClasses.Dk, 1, BirthZone),
+            },
+            outcome.Characters);
+        Assert.Empty((await _service.ListAsync(99)).Characters!);
+    }
+
+    [Fact]
+    public async Task Enter_OwnCharacterInAnyCase_LoadsSavedStateAndMarksLastSeen()
+    {
+        await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+
+        var outcome = await _service.EnterAsync(7, "aLDRIC");
+
+        Assert.True(outcome.Success);
+        var loaded = outcome.Character!;
+        Assert.Equal("Aldric", loaded.Name);
+        Assert.Equal((BirthZone, BirthX, BirthY, 1, 0L), (loaded.ZoneId, loaded.X, loaded.Y, loaded.Level, loaded.Experience));
+        Assert.Equal(Now, Assert.Single(_repository.Characters).LastSeenAt);
+    }
+
+    [Theory]
+    [InlineData(8L, "Aldric")]
+    [InlineData(7L, "Ninguem")]
+    [InlineData(7L, null)]
+    [InlineData(7L, "x")]
+    public async Task Enter_OtherAccountOrMissing_IsCharacterNotFound(long accountId, string? name)
+    {
+        await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+
+        var outcome = await _service.EnterAsync(accountId, name);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.CharacterNotFound), outcome);
+    }
+
+    [Fact]
+    public async Task Enter_WaitsPendingSaveOfThatCharacterBeforeReading()
+    {
+        await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+        var id = Assert.Single(_repository.Characters).Id;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _repository.BeforeSave = _ => release.Task;
+
+        _saver.Submit(new CharacterSnapshot(id, "pastos-do-moinho", 40, 41, 1, 0, Now));
+        var entering = _service.EnterAsync(7, "Aldric");
+        await Task.Delay(50);
+        Assert.False(entering.IsCompleted);
+
+        release.SetResult();
+        var outcome = await entering.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(("pastos-do-moinho", 40, 41), (outcome.Character!.ZoneId, outcome.Character.X, outcome.Character.Y));
+    }
+
+    [Fact]
+    public async Task QueuedRequests_WriteOutcomeToQueueAndTurnUnexpectedFailureIntoUnknown()
+    {
+        var commands = new CommandQueue();
+        var log = new StringWriter();
+        var requests = new QueuedCharacterRequests(_service, commands, log);
+
+        requests.BeginCreate(3, 7, "Aldric", CharacterClasses.Dk);
+        var created = await commands.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(IncomingCommand.CharacterCompleted(3, CharacterOutcome.Created()), created);
+
+        await requests.RunAsync(4, CharacterRequestKind.Enter, () => throw new ArgumentException("segredo"));
+        Assert.True(commands.TryRead(out var failed));
+        Assert.Equal(4, failed.SessionId);
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.Unknown), failed.Character);
+        Assert.Contains("ArgumentException", log.ToString());
+        Assert.DoesNotContain("segredo", log.ToString());
+    }
+}

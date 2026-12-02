@@ -5,7 +5,7 @@ namespace Valdren.Server.Persistence;
 
 /// <summary>
 /// Contexto do EF Core do banco do Valdren (PostgreSQL, provedor Npgsql).
-/// Tabelas: contas (<see cref="Accounts"/>). Os personagens entram depois.
+/// Tabelas: contas (<see cref="Accounts"/>) e personagens (<see cref="Characters"/>).
 /// </summary>
 /// <remarks>
 /// Regras de uso (decisão 7 do plano do primeiro entregável):
@@ -29,6 +29,21 @@ public sealed class ValdrenDbContext : DbContext
     /// <summary>Contas de jogador.</summary>
     public DbSet<Account> Accounts => Set<Account>();
 
+    /// <summary>Personagens das contas.</summary>
+    public DbSet<Character> Characters => Set<Character>();
+
+    /// <summary>
+    /// Tamanho máximo da coluna da classe. PROVISÓRIO: cobre os ids atuais
+    /// com folga (ver <c>docs/tecnico/personagens.md</c>).
+    /// </summary>
+    public const int ClassIdMaxLength = 16;
+
+    /// <summary>
+    /// Tamanho máximo da coluna da zona. PROVISÓRIO: cobre os ids de zona
+    /// atuais com folga (ver <c>docs/tecnico/personagens.md</c>).
+    /// </summary>
+    public const int ZoneIdMaxLength = 64;
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,5 +57,25 @@ public sealed class ValdrenDbContext : DbContext
 
         // Unicidade sem diferença de caixa pelo usuário normalizado, sem citext.
         account.HasIndex(a => a.NormalizedUsername).IsUnique();
+
+        var character = modelBuilder.Entity<Character>();
+        character.HasKey(c => c.Id);
+        character.Property(c => c.Id).UseIdentityByDefaultColumn();
+        character.Property(c => c.Name).HasMaxLength(CharacterNameRules.MaxLength).IsRequired();
+        character.Property(c => c.NormalizedName).HasMaxLength(CharacterNameRules.MaxLength).IsRequired();
+        character.Property(c => c.ClassId).HasMaxLength(ClassIdMaxLength).IsRequired();
+        character.Property(c => c.ZoneId).HasMaxLength(ZoneIdMaxLength).IsRequired();
+        character.Property(c => c.CreatedAt).IsRequired();
+        character.Property(c => c.LastSeenAt).IsRequired();
+
+        // Nome único no servidor inteiro, sem diferença de caixa, pelo nome normalizado.
+        character.HasIndex(c => c.NormalizedName).IsUnique();
+        character.HasIndex(c => c.AccountId);
+
+        // Apagar uma conta não apaga os personagens em cascata.
+        character.HasOne<Account>()
+            .WithMany()
+            .HasForeignKey(c => c.AccountId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -1,5 +1,6 @@
 using Valdren.Server;
 using Valdren.Server.Accounts;
+using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
@@ -8,26 +9,37 @@ using Valdren.Shared.Messages;
 namespace Valdren.Tests;
 
 /// <summary>
-/// Testes do passo do ciclo sem rede: fila, handshake e zona reais; a rede é
-/// um <see cref="RecordingSessionControl"/>.
+/// Testes do passo do ciclo sem rede nem banco: fila, handshake e zona reais;
+/// a rede é um <see cref="RecordingSessionControl"/>, contas e personagens
+/// respondem na hora pela fila e as cópias para o salvamento ficam num
+/// <see cref="RecordingSnapshotSink"/>.
 /// </summary>
 public class GameStepTests
 {
     private readonly FakeClock _clock = new();
     private readonly RecordingSessionControl _sessions = new();
     private readonly CommandQueue _commands = new();
+    private readonly FakeAccountAuthenticator _accounts;
+    private readonly FakeCharacterRequests _characters;
+    private readonly RecordingSnapshotSink _saver = new();
     private readonly HandshakeGate _gate;
     private readonly Zone _zone;
     private readonly GameStep _step;
 
     public GameStepTests()
     {
-        // O autenticador falso responde na hora, escrevendo o resultado na fila,
-        // como o real faz ao terminar fora do ciclo.
-        _gate = new HandshakeGate(_clock, _sessions, new FakeAccountAuthenticator(_commands));
+        // Os falsos respondem na hora, escrevendo o resultado na fila, como os
+        // reais fazem ao terminar fora do ciclo.
+        _accounts = new FakeAccountAuthenticator(_commands);
+        _characters = new FakeCharacterRequests(_commands);
+        _gate = new HandshakeGate(_clock, _sessions, _accounts, _characters);
         _zone = new Zone("zona-de-teste", TestZone.Grid, TestZone.EntryX, TestZone.EntryY, _clock, _sessions);
-        _step = new GameStep(_commands, _gate, new GameWorld([_zone], "zona-de-teste", TextWriter.Null));
+        _step = new GameStep(
+            _commands, _gate, new GameWorld([_zone], "zona-de-teste", TextWriter.Null), _saver, _clock,
+            utcNow: () => Now);
     }
+
+    private static DateTimeOffset Now { get; } = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
 
     private void Enqueue(IncomingCommand command) => Assert.True(_commands.TryWrite(command));
 
@@ -35,11 +47,11 @@ public class GameStepTests
 
     private void Send(long id, IMessage message) => Enqueue(IncomingCommand.Received(id, message));
 
-    /// <summary>Versão e login com a conta <paramref name="name"/>.</summary>
-    private void Hello(long id, string name, int version = Protocol.Version)
+    /// <summary>Versão e login com a conta <paramref name="username"/>.</summary>
+    private void Hello(long id, string username, int version = Protocol.Version)
     {
         Send(id, new ClientHello(version));
-        Send(id, new LoginRequest(name, FakeAccountAuthenticator.GoodPassword));
+        Send(id, new LoginRequest(username, FakeAccountAuthenticator.GoodPassword));
     }
 
     private void Drop(long id) => Enqueue(IncomingCommand.Disconnected(id, "teste"));
@@ -50,86 +62,110 @@ public class GameStepTests
         _step.Run();
     }
 
-    private void EnterGame(long id, string name)
+    private void LogIn(long id, string username)
     {
         Connect(id);
-        Hello(id, name);
+        Hello(id, username);
         Run();
     }
 
-    [Fact]
-    public void AcceptedLogin_JoinsZoneAtEntryWithUsernameAndSendsResultWelcomeThenSpawn()
+    /// <summary>Entra com a conta e com o personagem de mesmo nome, criado na hora na posição indicada.</summary>
+    private long EnterGame(long id, string name, string zoneId = "zona-de-teste", int x = 3, int y = 3)
     {
-        Connect(1);
-        Hello(1, "Ana_1");
+        var characterId = _characters.Seed(_accounts.IdOf(name), name, zoneId, x, y);
+        LogIn(id, name);
+        Send(id, new EnterWorldRequest(name));
+        Run();
+        return characterId;
+    }
 
+    [Fact]
+    public void AcceptedLogin_DoesNotJoinZone()
+    {
+        LogIn(1, "Ana_1");
+
+        Assert.False(_zone.HasSession(1));
+        Assert.Equal(
+            new IServerMessage[] { new AccountResult(AccountOperation.Login, true, RejectReason.Unknown) },
+            _sessions.SentTo(1));
+    }
+
+    [Fact]
+    public void MoveIntentBeforeEnteringWithCharacter_ClosesConnection()
+    {
+        LogIn(1, "Ana");
+
+        Send(1, new MoveIntent(Direction.East));
         Run();
 
-        Assert.True(_zone.HasSession(1));
-        Assert.True(_zone.TryGetEntity(1, out var entity));
-        Assert.Equal((3, 3), (entity.X, entity.Y));
-        Assert.Equal(
-            new IServerMessage[]
-            {
-                new AccountResult(AccountOperation.Login, true, RejectReason.Unknown),
-                new ServerWelcome(1, "zona-de-teste"),
-                new EntitySpawned(1, "Ana_1", 3, 3),
-            },
-            _sessions.SentTo(1));
+        Assert.Single(_sessions.Disconnects);
+        Assert.False(_zone.HasSession(1));
         Assert.Equal(0, _step.MessagesReceived);
     }
 
     [Fact]
-    public void AuthenticatorThatNeverFinishes_RunReturnsAndSessionEntersOnlyWhenResultArrives()
+    public void EnterWorld_JoinsSavedTileWithCharacterNameAndSendsResultWelcomeThenSpawn()
     {
-        var commands = new CommandQueue();
-        var authenticator = new FakeAccountAuthenticator();
-        var gate = new HandshakeGate(_clock, _sessions, authenticator);
-        var step = new GameStep(commands, gate, new GameWorld([_zone], "zona-de-teste", TextWriter.Null));
-        Assert.True(commands.TryWrite(IncomingCommand.Connected(1)));
-        Assert.True(commands.TryWrite(IncomingCommand.Received(1, new ClientHello(Protocol.Version))));
-        Assert.True(commands.TryWrite(IncomingCommand.Received(1, new LoginRequest("Ana", "senha-boa-1"))));
+        _characters.Seed(_accounts.IdOf("conta_da_ana"), "Ana", "zona-de-teste", 5, 4);
+        LogIn(1, "conta_da_ana");
+        _sessions.Sends.Clear();
 
-        // O pedido foi entregue e nunca termina: o passo retorna sem esperar.
-        for (var i = 0; i < 3; i++)
-        {
-            _clock.Advance(TimeSpan.FromMilliseconds(50));
-            step.Run();
-        }
+        Send(1, new EnterWorldRequest("Ana"));
+        Run();
 
-        Assert.Single(authenticator.Requests);
-        Assert.True(gate.TryGetState(1, out var state));
-        Assert.Equal(HandshakeState.Verifying, state);
-        Assert.False(_zone.HasSession(1));
-        Assert.Empty(_sessions.SentTo(1));
-
-        // O resultado chega à fila: no passo seguinte, a sessão entra na zona.
-        Assert.True(commands.TryWrite(IncomingCommand.AccountCompleted(1, AccountOutcome.LoggedIn(5, "Ana"))));
-        _clock.Advance(TimeSpan.FromMilliseconds(50));
-        step.Run();
-
-        Assert.True(_zone.HasSession(1));
-        Assert.Contains(new EntitySpawned(1, "Ana", 3, 3), _sessions.SentTo(1));
+        Assert.True(_zone.TryGetEntity(1, out var entity));
+        Assert.Equal((5, 4), (entity.X, entity.Y));
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown),
+                new ServerWelcome(1, "zona-de-teste"),
+                new EntitySpawned(1, "Ana", 5, 4),
+            },
+            _sessions.SentTo(1));
+        Assert.Equal(1, _step.Online.Count);
+        Assert.Equal(0, _step.MessagesReceived);
     }
 
     [Fact]
-    public void CreatedAccount_DoesNotJoinZoneUntilLogin()
+    public void ListCreateAndEnter_FlowThroughTheQueue()
     {
-        Connect(1);
-        Send(1, new ClientHello(Protocol.Version));
-        Send(1, new CreateAccountRequest("Ana", FakeAccountAuthenticator.GoodPassword));
+        LogIn(1, "Ana");
+        _sessions.Sends.Clear();
 
+        Send(1, new ListCharactersRequest());
+        Run();
+        var empty = Assert.IsType<CharacterList>(Assert.Single(_sessions.SentTo(1)));
+        Assert.Empty(empty.Characters);
+
+        Send(1, new CreateCharacterRequest("Ana", CharacterClasses.Mago));
+        Run();
+        Send(1, new ListCharactersRequest());
+        Run();
+        Send(1, new EnterWorldRequest("ANA"));
+        Run();
+
+        var sent = _sessions.SentTo(1);
+        Assert.Equal(new CharacterResult(CharacterOperation.Create, true, RejectReason.Unknown), sent[1]);
+        var list = Assert.IsType<CharacterList>(sent[2]);
+        Assert.Equal("Ana", Assert.Single(list.Characters).Name);
+        Assert.Equal(new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown), sent[3]);
+        Assert.True(_zone.HasSession(1));
+    }
+
+    [Fact]
+    public void EnterWithMissingCharacter_DoesNotJoinZone()
+    {
+        LogIn(1, "Ana");
+        _sessions.Sends.Clear();
+
+        Send(1, new EnterWorldRequest("Ninguem"));
         Run();
 
         Assert.False(_zone.HasSession(1));
         Assert.Equal(
-            new IServerMessage[] { new AccountResult(AccountOperation.CreateAccount, true, RejectReason.Unknown) },
+            new IServerMessage[] { new CharacterResult(CharacterOperation.Enter, false, RejectReason.CharacterNotFound) },
             _sessions.SentTo(1));
-
-        Send(1, new LoginRequest("Ana", FakeAccountAuthenticator.GoodPassword));
-        Run();
-
-        Assert.True(_zone.HasSession(1));
     }
 
     [Fact]
@@ -160,10 +196,12 @@ public class GameStepTests
     }
 
     [Fact]
-    public void Disconnected_LeavesZoneAndOthersReceiveDespawn()
+    public void Disconnected_SavesFinalPositionThenLeavesZoneAndOthersReceiveDespawn()
     {
         EnterGame(1, "Ana");
-        EnterGame(2, "Brann");
+        var brannId = EnterGame(2, "Brann");
+        Send(2, new MoveIntent(Direction.East));
+        Run();
         _sessions.Sends.Clear();
 
         Drop(2);
@@ -171,6 +209,60 @@ public class GameStepTests
 
         Assert.False(_zone.HasSession(2));
         Assert.Equal(new IServerMessage[] { new EntityDespawned(2) }, _sessions.SentTo(1));
+        Assert.Equal(
+            new CharacterSnapshot(brannId, "zona-de-teste", 4, 3, 1, 0, Now),
+            Assert.Single(_saver.Submitted));
+        Assert.Equal(1, _step.Online.Count);
+    }
+
+    [Fact]
+    public void DisconnectedWithoutCharacter_SavesNothing()
+    {
+        LogIn(1, "Ana");
+
+        Drop(1);
+        Run();
+
+        Assert.Empty(_saver.Submitted);
+    }
+
+    [Fact]
+    public void PeriodicSave_SubmitsEveryCharacterEachMinute()
+    {
+        var anaId = EnterGame(1, "Ana");
+        var brannId = EnterGame(2, "Brann", x: 5, y: 5);
+
+        // As duas entradas acima já andaram 200 ms (quatro passos de 50 ms).
+        Run(59_700);
+        Assert.Empty(_saver.Submitted);
+
+        Run(100);
+        Assert.Equal(
+            new[] { (anaId, 3, 3), (brannId, 5, 5) },
+            _saver.Submitted.Select(s => (s.CharacterId, s.X, s.Y)).OrderBy(s => s.CharacterId).ToArray());
+
+        _saver.Submitted.Clear();
+        Run(59_000);
+        Assert.Empty(_saver.Submitted);
+        Run(1_000);
+        Assert.Equal(2, _saver.Submitted.Count);
+    }
+
+    [Fact]
+    public void CharacterSaveInterval_IsOneMinute()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(60), GameStep.CharacterSaveInterval);
+    }
+
+    [Fact]
+    public void SnapshotAll_SubmitsEveryCharacterInGame()
+    {
+        EnterGame(1, "Ana");
+        EnterGame(2, "Brann");
+        LogIn(3, "Cael");
+
+        Assert.Equal(2, _step.SnapshotAll());
+        Assert.Equal(2, _saver.Submitted.Count);
     }
 
     [Fact]
@@ -232,13 +324,13 @@ public class GameStepTests
     }
 
     [Fact]
-    public void RepeatedHello_ClosesButLeavesZoneOnlyOnDisconnected()
+    public void RepeatedEnterWorld_ClosesButLeavesZoneOnlyOnDisconnected()
     {
         EnterGame(1, "Ana");
         EnterGame(2, "Brann");
         _sessions.Sends.Clear();
 
-        Hello(1, "Ana");
+        Send(1, new EnterWorldRequest("Ana"));
         Run();
 
         Assert.Single(_sessions.Disconnects);
@@ -255,6 +347,7 @@ public class GameStepTests
 
         Assert.False(_zone.HasSession(1));
         Assert.Equal(new IServerMessage[] { new EntityDespawned(1) }, _sessions.SentTo(2));
+        Assert.Single(_saver.Submitted);
     }
 
     [Fact]
@@ -299,4 +392,14 @@ public class GameStepTests
         Assert.Equal((5, 3), (entity.X, entity.Y));
         Assert.Equal(new IServerMessage[] { new EntityMoved(1, 5, 3, 250) }, _sessions.SentTo(1));
     }
+}
+
+/// <summary>Recebe as cópias do ciclo e só as guarda, em ordem.</summary>
+public sealed class RecordingSnapshotSink : ICharacterSnapshotSink
+{
+    /// <summary>Cópias recebidas, em ordem.</summary>
+    public List<CharacterSnapshot> Submitted { get; } = [];
+
+    /// <inheritdoc />
+    public void Submit(CharacterSnapshot snapshot) => Submitted.Add(snapshot);
 }

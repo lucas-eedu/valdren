@@ -1,4 +1,5 @@
 using Valdren.Server.Accounts;
+using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Shared;
 using Valdren.Shared.Messages;
@@ -18,11 +19,12 @@ public class HandshakeGateTests
     private readonly FakeClock _clock = new();
     private readonly FakeSessionControl _sessions = new();
     private readonly FakeAccountAuthenticator _authenticator = new();
+    private readonly FakeCharacterRequests _characters = new();
     private readonly HandshakeGate _gate;
 
     public HandshakeGateTests()
     {
-        _gate = new HandshakeGate(_clock, _sessions, _authenticator);
+        _gate = new HandshakeGate(_clock, _sessions, _authenticator, _characters);
     }
 
     private void Connect(long id) => Assert.True(_gate.Handle(IncomingCommand.Connected(id)));
@@ -46,13 +48,28 @@ public class HandshakeGateTests
     private static AccountOutcome WrongCredentials() =>
         AccountOutcome.Failed(AccountOperation.Login, RejectReason.InvalidCredentials);
 
-    /// <summary>Conecta, manda a versão e entra com a conta.</summary>
-    private void EnterGame(long id, long accountId, string username)
+    private void CompleteCharacter(long id, CharacterOutcome outcome) =>
+        Assert.True(_gate.Handle(IncomingCommand.CharacterCompleted(id, outcome)));
+
+    private static LoadedCharacter CharacterOf(long characterId, string name) =>
+        new(characterId, name, CharacterClasses.Dk, 1, 0, "vila-de-tharn", 3, 3);
+
+    /// <summary>Conecta, manda a versão e entra com a conta, sem escolher personagem.</summary>
+    private void LogIn(long id, long accountId, string username)
     {
         Connect(id);
         Hello(id);
         Login(id, username);
         Complete(id, AccountOutcome.LoggedIn(accountId, username));
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(id));
+    }
+
+    /// <summary>Entra com a conta e com o personagem de id <c>accountId * 10</c>, de nome igual ao usuário.</summary>
+    private void EnterGame(long id, long accountId, string username)
+    {
+        LogIn(id, accountId, username);
+        Assert.True(Receive(id, new EnterWorldRequest(username)));
+        CompleteCharacter(id, CharacterOutcome.Entered(CharacterOf(accountId * 10, username)));
         Assert.Equal(HandshakeState.InGame, StateOf(id));
     }
 
@@ -239,7 +256,7 @@ public class HandshakeGateTests
     }
 
     [Fact]
-    public void LoginAccepted_EntersGameWithUsernameAndSendsSuccess()
+    public void LoginAccepted_GoesToCharacterSelectionWithoutEnteringGame()
     {
         Connect(1);
         Hello(1);
@@ -247,12 +264,11 @@ public class HandshakeGateTests
 
         Complete(1, AccountOutcome.LoggedIn(7, "Aldric"));
 
-        Assert.Equal(HandshakeState.InGame, StateOf(1));
-        Assert.True(_gate.TryGetCharacterName(1, out var name));
-        Assert.Equal("Aldric", name);
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+        Assert.False(_gate.TryGetCharacterName(1, out _));
         Assert.True(_gate.TryGetAccountId(1, out var accountId));
         Assert.Equal(7, accountId);
-        Assert.Equal(1, _gate.InGameCount);
+        Assert.Equal(0, _gate.InGameCount);
         Assert.Equal(
             new IServerMessage[] { new AccountResult(AccountOperation.Login, true, RejectReason.Unknown) },
             _sessions.SentTo(1));
@@ -278,7 +294,7 @@ public class HandshakeGateTests
         // Em seguida, o login na mesma conexão.
         Login(1, "Aldric");
         Complete(1, AccountOutcome.LoggedIn(1, "Aldric"));
-        Assert.Equal(HandshakeState.InGame, StateOf(1));
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
     }
 
     [Fact]
@@ -419,7 +435,7 @@ public class HandshakeGateTests
         Complete(2, AccountOutcome.LoggedIn(7, "Aldric"));
         Complete(1, AccountOutcome.LoggedIn(7, "Aldric"));
 
-        Assert.Equal(HandshakeState.InGame, StateOf(2));
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(2));
         Assert.Equal(HandshakeState.AwaitingLogin, StateOf(1));
         Assert.Equal(
             new IServerMessage[] { new AccountResult(AccountOperation.Login, false, RejectReason.AccountInUse) },
@@ -447,8 +463,8 @@ public class HandshakeGateTests
 
         Login(2, "Aldric");
         Complete(2, AccountOutcome.LoggedIn(7, "Aldric"));
-        Assert.Equal(HandshakeState.InGame, StateOf(2));
-        Assert.Equal(1, _gate.InGameCount);
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(2));
+        Assert.Equal(0, _gate.InGameCount);
     }
 
     [Fact]
@@ -534,6 +550,9 @@ public class HandshakeGateTests
             new ClientHello(Protocol.Version),
             new LoginRequest("Aldric", Password),
             new CreateAccountRequest("Outra", Password),
+            new ListCharactersRequest(),
+            new CreateCharacterRequest("Outro", CharacterClasses.Mago),
+            new EnterWorldRequest("Aldric"),
         };
 
     [Fact]
@@ -652,10 +671,272 @@ public class HandshakeGateTests
     }
 
     [Fact]
-    public void DefaultTimeouts_Are5And60Seconds()
+    public void DefaultTimeouts_Are5SecondsAnd60SecondsAnd5Minutes()
     {
         Assert.Equal(TimeSpan.FromSeconds(5), HandshakeGate.DefaultTimeout);
         Assert.Equal(TimeSpan.FromSeconds(60), HandshakeGate.DefaultLoginTimeout);
+        Assert.Equal(TimeSpan.FromMinutes(5), HandshakeGate.DefaultCharacterSelectTimeout);
+    }
+
+    [Theory]
+    [MemberData(nameof(NonCharacterMessages))]
+    public void NonCharacterMessageWhileSelecting_ClosesWithoutCallingService(IMessage message)
+    {
+        LogIn(1, 7, "Aldric");
+        _sessions.Sends.Clear();
+
+        Assert.True(Receive(1, message));
+
+        AssertClosedWithoutReply(1);
+        Assert.Empty(_sessions.Sends);
+        Assert.Empty(_characters.Requests);
+        Assert.Equal(0, _gate.InGameCount);
+    }
+
+    public static TheoryData<IMessage> NonCharacterMessages() =>
+        new()
+        {
+            new MoveIntent(Direction.North),
+            new ClientHello(Protocol.Version),
+            new LoginRequest("Aldric", Password),
+            new CreateAccountRequest("Outra", Password),
+        };
+
+    [Fact]
+    public void ListRequest_GoesPendingAndListArrivesAsCharacterList()
+    {
+        LogIn(1, 7, "Aldric");
+        _sessions.Sends.Clear();
+
+        Assert.True(Receive(1, new ListCharactersRequest()));
+
+        Assert.Equal(HandshakeState.CharacterPending, StateOf(1));
+        Assert.Equal(
+            new CharacterRequestRecord(1, CharacterRequestKind.List, 7),
+            Assert.Single(_characters.Requests));
+        Assert.Empty(_sessions.Sends);
+
+        CharacterSummary[] summaries =
+        [
+            new("Aldric", CharacterClasses.Dk, 1, "vila-de-tharn"),
+            new("Brann", CharacterClasses.Healer, 3, "pastos-do-moinho"),
+        ];
+        CompleteCharacter(1, CharacterOutcome.Listed(summaries));
+
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+        var list = Assert.IsType<CharacterList>(Assert.Single(_sessions.SentTo(1)));
+        Assert.Equal(summaries, list.Characters);
+    }
+
+    [Fact]
+    public void ListFailure_RejectsWithUnknownAndCloses()
+    {
+        LogIn(1, 7, "Aldric");
+        Assert.True(Receive(1, new ListCharactersRequest()));
+
+        CompleteCharacter(1, CharacterOutcome.Failed(CharacterRequestKind.List, RejectReason.Unknown));
+
+        var sent = Assert.Single(_sessions.SendAndDisconnects);
+        Assert.Equal(new ServerReject(RejectReason.Unknown), sent.Message);
+        Assert.Equal(HandshakeState.Closing, StateOf(1));
+    }
+
+    [Theory]
+    [InlineData(true, RejectReason.Unknown)]
+    [InlineData(false, RejectReason.NameInUse)]
+    [InlineData(false, RejectReason.InvalidName)]
+    [InlineData(false, RejectReason.InvalidClass)]
+    [InlineData(false, RejectReason.CharacterLimitReached)]
+    public void CreateRequest_RespondsCharacterResultAndKeepsSelecting(bool success, RejectReason reason)
+    {
+        LogIn(1, 7, "Aldric");
+        _sessions.Sends.Clear();
+
+        Assert.True(Receive(1, new CreateCharacterRequest("Brann", CharacterClasses.Arqueiro)));
+        Assert.Equal(HandshakeState.CharacterPending, StateOf(1));
+        Assert.Equal(
+            new CharacterRequestRecord(1, CharacterRequestKind.Create, 7, "Brann", CharacterClasses.Arqueiro),
+            Assert.Single(_characters.Requests));
+
+        CompleteCharacter(1, success
+            ? CharacterOutcome.Created()
+            : CharacterOutcome.Failed(CharacterRequestKind.Create, reason));
+
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+        Assert.Equal(
+            new IServerMessage[] { new CharacterResult(CharacterOperation.Create, success, reason) },
+            _sessions.SentTo(1));
+        Assert.Equal(0, _gate.InGameCount);
+    }
+
+    [Theory]
+    [MemberData(nameof(AnyClientMessage))]
+    [MemberData(nameof(CharacterMessages))]
+    public void AnyMessageWhileCharacterPending_Closes(IMessage message)
+    {
+        LogIn(1, 7, "Aldric");
+        Assert.True(Receive(1, new EnterWorldRequest("Aldric")));
+
+        Assert.True(Receive(1, message));
+
+        AssertClosedWithoutReply(1);
+        Assert.Single(_characters.Requests);
+
+        // O resultado que chega depois é descartado e não reserva o personagem.
+        _sessions.Sends.Clear();
+        CompleteCharacter(1, CharacterOutcome.Entered(CharacterOf(70, "Aldric")));
+        Assert.Equal(HandshakeState.Closing, StateOf(1));
+        Assert.Empty(_sessions.Sends);
+        Assert.Equal(0, _gate.InGameCount);
+    }
+
+    public static TheoryData<IMessage> CharacterMessages() =>
+        new()
+        {
+            new ListCharactersRequest(),
+            new CreateCharacterRequest("Brann", CharacterClasses.Mago),
+            new EnterWorldRequest("Aldric"),
+        };
+
+    [Fact]
+    public void EnterAccepted_EntersGameWithCharacterName()
+    {
+        LogIn(1, 7, "aldric_conta");
+        _sessions.Sends.Clear();
+
+        Assert.True(Receive(1, new EnterWorldRequest("Aldric")));
+        Assert.Equal(
+            new CharacterRequestRecord(1, CharacterRequestKind.Enter, 7, "Aldric"),
+            Assert.Single(_characters.Requests));
+        CompleteCharacter(1, CharacterOutcome.Entered(CharacterOf(70, "Aldric")));
+
+        Assert.Equal(HandshakeState.InGame, StateOf(1));
+        Assert.True(_gate.TryGetCharacterName(1, out var name));
+        Assert.Equal("Aldric", name);
+        Assert.True(_gate.TryGetCharacter(1, out var character));
+        Assert.Equal(70, character.Id);
+        Assert.Equal(1, _gate.InGameCount);
+        Assert.Equal(
+            new IServerMessage[] { new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown) },
+            _sessions.SentTo(1));
+    }
+
+    [Fact]
+    public void EnterRefused_RespondsReasonAndKeepsSelecting()
+    {
+        LogIn(1, 7, "Aldric");
+        _sessions.Sends.Clear();
+        Assert.True(Receive(1, new EnterWorldRequest("Ninguem")));
+
+        CompleteCharacter(1, CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.CharacterNotFound));
+
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+        Assert.Equal(
+            new IServerMessage[] { new CharacterResult(CharacterOperation.Enter, false, RejectReason.CharacterNotFound) },
+            _sessions.SentTo(1));
+        Assert.Equal(0, _gate.InGameCount);
+    }
+
+    [Fact]
+    public void CharacterInGame_SecondEntryRespondsCharacterInUseUntilDisconnected()
+    {
+        EnterGame(1, 7, "Aldric");
+        LogIn(2, 8, "Brann");
+        _sessions.Sends.Clear();
+
+        // Mesmo personagem (id 70) chegando por outra sessão.
+        Assert.True(Receive(2, new EnterWorldRequest("Aldric")));
+        CompleteCharacter(2, CharacterOutcome.Entered(CharacterOf(70, "Aldric")));
+
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(2));
+        Assert.Equal(
+            new IServerMessage[] { new CharacterResult(CharacterOperation.Enter, false, RejectReason.CharacterInUse) },
+            _sessions.SentTo(2));
+        Assert.Equal(1, _gate.InGameCount);
+
+        // Fechada, mas o Disconnected ainda não chegou: o personagem segue reservado.
+        Assert.True(Receive(1, new ClientHello(Protocol.Version)));
+        Assert.True(Receive(2, new EnterWorldRequest("Aldric")));
+        CompleteCharacter(2, CharacterOutcome.Entered(CharacterOf(70, "Aldric")));
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(2));
+
+        Disconnected(1);
+
+        Assert.True(Receive(2, new EnterWorldRequest("Aldric")));
+        CompleteCharacter(2, CharacterOutcome.Entered(CharacterOf(70, "Aldric")));
+        Assert.Equal(HandshakeState.InGame, StateOf(2));
+        Assert.Equal(1, _gate.InGameCount);
+    }
+
+    [Fact]
+    public void CharacterResultWithoutPendingRequestOrOfOtherKind_IsDiscarded()
+    {
+        LogIn(1, 7, "Aldric");
+        _sessions.Sends.Clear();
+
+        CompleteCharacter(1, CharacterOutcome.Entered(CharacterOf(70, "Aldric")));
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+
+        Assert.True(Receive(1, new ListCharactersRequest()));
+        CompleteCharacter(1, CharacterOutcome.Entered(CharacterOf(70, "Aldric")));
+        Assert.Equal(HandshakeState.CharacterPending, StateOf(1));
+
+        CompleteCharacter(99, CharacterOutcome.Created());
+
+        Assert.Empty(_sessions.Sends);
+        Assert.Equal(0, _gate.InGameCount);
+    }
+
+    [Fact]
+    public void CharacterResultAfterDisconnected_DoesNotReserveCharacter()
+    {
+        LogIn(1, 7, "Aldric");
+        Assert.True(Receive(1, new EnterWorldRequest("Aldric")));
+        Disconnected(1);
+
+        CompleteCharacter(1, CharacterOutcome.Entered(CharacterOf(70, "Aldric")));
+
+        Assert.False(_gate.TryGetState(1, out _));
+        EnterGame(2, 7, "Aldric");
+    }
+
+    [Fact]
+    public void ExpireTimedOut_LoginTimeoutNoLongerAppliesAfterLogin()
+    {
+        Connect(1);
+        Hello(1);
+        _clock.Advance(TimeSpan.FromSeconds(50));
+        Login(1, "Aldric");
+        Complete(1, AccountOutcome.LoggedIn(7, "Aldric"));
+
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        _gate.ExpireTimedOut();
+
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+        Assert.Empty(_sessions.Disconnects);
+    }
+
+    [Fact]
+    public void ExpireTimedOut_SelectionClosesAtFiveMinutesFromLogin()
+    {
+        Connect(1);
+        Hello(1);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        Login(1, "Aldric");
+        Complete(1, AccountOutcome.LoggedIn(7, "Aldric"));
+        Assert.True(Receive(1, new ListCharactersRequest()));
+        CompleteCharacter(1, CharacterOutcome.Listed([]));
+
+        _clock.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromMilliseconds(10));
+        _gate.ExpireTimedOut();
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+
+        // Pedido em curso também expira.
+        Assert.True(Receive(1, new EnterWorldRequest("Aldric")));
+        _clock.Advance(TimeSpan.FromMilliseconds(10));
+        _gate.ExpireTimedOut();
+
+        AssertClosedWithoutReply(1);
     }
 
     private sealed class FakeSessionControl : ISessionControl

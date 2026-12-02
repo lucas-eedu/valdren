@@ -1,0 +1,101 @@
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Valdren.Server.Persistence;
+
+namespace Valdren.Server.Characters;
+
+/// <summary>
+/// Repositório de personagens com EF Core: cada operação abre um
+/// <see cref="ValdrenDbContext"/> curto pela fábrica e o descarta ao terminar.
+/// </summary>
+public sealed class EfCharacterRepository : ICharacterRepository
+{
+    private readonly IDbContextFactory<ValdrenDbContext> _factory;
+
+    /// <summary>Cria o repositório com a fábrica de <see cref="DatabaseSetup.CreateFactory"/>.</summary>
+    public EfCharacterRepository(IDbContextFactory<ValdrenDbContext> factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        _factory = factory;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Character>> ListByAccountAsync(long accountId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        return await context.Characters
+            .AsNoTracking()
+            .Where(c => c.AccountId == accountId)
+            .OrderBy(c => c.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<int> CountByAccountAsync(long accountId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        return await context.Characters.CountAsync(c => c.AccountId == accountId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> TryAddAsync(Character character, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(character);
+
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        context.Characters.Add(character);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Duas criações do mesmo nome ao mesmo tempo: o índice único decide.
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<Character?> FindByAccountAndNormalizedNameAsync(
+        long accountId, string normalizedName, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(normalizedName);
+
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        return await context.Characters
+            .AsNoTracking()
+            .SingleOrDefaultAsync(
+                c => c.AccountId == accountId && c.NormalizedName == normalizedName,
+                cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SaveSnapshotAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var updated = await context.Characters
+            .Where(c => c.Id == snapshot.CharacterId)
+            .ExecuteUpdateAsync(
+                set => set
+                    .SetProperty(c => c.ZoneId, snapshot.ZoneId)
+                    .SetProperty(c => c.X, snapshot.X)
+                    .SetProperty(c => c.Y, snapshot.Y)
+                    .SetProperty(c => c.Level, snapshot.Level)
+                    .SetProperty(c => c.Experience, snapshot.Experience)
+                    .SetProperty(c => c.LastSeenAt, snapshot.TakenAt),
+                cancellationToken);
+        return updated > 0;
+    }
+
+    /// <inheritdoc />
+    public async Task MarkLastSeenAsync(long characterId, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        await context.Characters
+            .Where(c => c.Id == characterId)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.LastSeenAt, at), cancellationToken);
+    }
+}

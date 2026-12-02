@@ -1,0 +1,47 @@
+namespace Valdren.Server.Persistence;
+
+/// <summary>
+/// Personagem de uma conta: nome único no servidor, classe, nível,
+/// experiência e a posição salva (zona e tile).
+/// </summary>
+public sealed class Character
+{
+    /// <summary>Id do personagem, gerado pelo banco (identidade).</summary>
+    public long Id { get; set; }
+
+    /// <summary>Conta dona do personagem (chave estrangeira para <see cref="Account"/>).</summary>
+    public long AccountId { get; set; }
+
+    /// <summary>Nome como o jogador digitou ao criar o personagem.</summary>
+    public required string Name { get; set; }
+
+    /// <summary>
+    /// Nome em maiúsculas (<c>CharacterNameRules.Normalize</c>), com índice
+    /// único: é ele que garante a unicidade sem diferença de caixa.
+    /// </summary>
+    public required string NormalizedName { get; set; }
+
+    /// <summary>Id da classe (<c>CharacterClasses</c>).</summary>
+    public required string ClassId { get; set; }
+
+    /// <summary>Nível.</summary>
+    public int Level { get; set; }
+
+    /// <summary>Experiência acumulada.</summary>
+    public long Experience { get; set; }
+
+    /// <summary>Id da zona salva.</summary>
+    public required string ZoneId { get; set; }
+
+    /// <summary>Coluna do tile salvo.</summary>
+    public int X { get; set; }
+
+    /// <summary>Fileira do tile salvo.</summary>
+    public int Y { get; set; }
+
+    /// <summary>Momento da criação, em UTC.</summary>
+    public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>Último acesso (entrada no mundo ou gravação), em UTC.</summary>
+    public DateTimeOffset LastSeenAt { get; set; }
+}
