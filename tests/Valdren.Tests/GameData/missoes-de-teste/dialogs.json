@@ -1,0 +1,32 @@
+{
+  "provisorio": true,
+  "dialogs": [
+    {
+      "id": "contratante-inicio",
+      "text": "Tenho serviço.",
+      "choices": [
+        { "text": "Aceitar falar.", "action": "aceitar_missao", "questId": "teste-falar" },
+        { "text": "Entregar falar.", "action": "entregar_missao", "questId": "teste-falar" },
+        { "text": "Aceitar derrotar.", "action": "aceitar_missao", "questId": "teste-derrotar" },
+        { "text": "Entregar derrotar.", "action": "entregar_missao", "questId": "teste-derrotar" },
+        { "text": "Aceitar coletar.", "action": "aceitar_missao", "questId": "teste-coletar" },
+        { "text": "Entregar coletar.", "action": "entregar_missao", "questId": "teste-coletar" },
+        { "text": "Aceitar ir até.", "action": "aceitar_missao", "questId": "teste-ir-ate" },
+        { "text": "Entregar ir até.", "action": "entregar_missao", "questId": "teste-ir-ate" },
+        { "text": "Aceitar chefe.", "action": "aceitar_missao", "questId": "teste-chefe" },
+        { "text": "Entregar chefe.", "action": "entregar_missao", "questId": "teste-chefe" },
+        { "text": "Aceitar carta.", "action": "aceitar_missao", "questId": "teste-carta" },
+        { "text": "Entregar carta.", "action": "entregar_missao", "questId": "teste-carta" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "vigia-inicio",
+      "text": "Nada a declarar.",
+      "choices": [
+        { "text": "Entregar falar ao vigia.", "action": "entregar_missao", "questId": "teste-falar" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    }
+  ]
+}

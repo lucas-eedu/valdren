@@ -7,6 +7,8 @@
       "choices": [
         { "text": "O que aconteceu com este lugar?", "next": "mareth-sobre-tharn" },
         { "text": "Estou pronto para servir.", "next": "mareth-pronto" },
+        { "text": "Há trabalho nos pastos?", "action": "aceitar_missao", "questId": "coelhos-dos-pastos" },
+        { "text": "Os coelhos foram abatidos.", "action": "entregar_missao", "questId": "coelhos-dos-pastos" },
         { "text": "Até logo.", "action": "fechar" }
       ]
     },
@@ -20,7 +22,7 @@
     },
     {
       "id": "mareth-pronto",
-      "text": "Ainda não. Descanse, conheça a vila e volte a falar comigo quando eu chamar.",
+      "text": "Servir é fazer o que é pedido, quando é pedido. Quando eu tiver trabalho para você, vai saber.",
       "choices": [
         { "text": "Voltar.", "next": "mareth-boas-vindas" },
         { "text": "Até logo.", "action": "fechar" }

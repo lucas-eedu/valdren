@@ -1,7 +1,9 @@
 using Valdren.Server.Network;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
@@ -100,6 +102,13 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// tiles e escolhe com <see cref="ChooseDialogOption"/>; o diálogo fecha
 /// pela ação <c>fechar</c>, ao se afastar (conferido depois do movimento
 /// de cada passo) ou ao morrer. As respostas vão só ao próprio jogador.
+/// </para>
+/// <para>
+/// Missões (ver <c>docs/tecnico/missoes.md</c>): cada ponto <c>coleta</c>
+/// vira uma entidade <see cref="EntityKind.Gatherable"/> parada, pega com
+/// <see cref="Interact"/>, que some para todos e reaparece depois do
+/// tempo do ponto; os pontos <c>local</c> avançam os objetivos
+/// <c>ir_ate</c> depois do movimento de cada passo e na chegada à zona.
 /// </para>
 /// </remarks>
 public sealed partial class Zone
@@ -289,6 +298,7 @@ public sealed partial class Zone
         (int X, int Y)? respawnTile = respawn is null ? null : (respawn.X, respawn.Y);
         var spawnPoints = ResolveMonsterPoints(zoneId, map, gameData);
         var npcPoints = ResolveNpcPoints(zoneId, map, gameData);
+        var (gatherPoints, locals) = ResolveQuestPoints(zoneId, map, gameData);
 
         var zone = new Zone(
             zoneId, map.Grid, entryTile, respawnTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random, behaviorRandom, aiOptions)
@@ -305,6 +315,12 @@ public sealed partial class Zone
             zone.AddNpc(x, y, npc);
         }
 
+        foreach (var point in gatherPoints)
+        {
+            zone.AddGatherPoint(point);
+        }
+
+        zone._locals.AddRange(locals);
         return zone;
     }
 
@@ -573,6 +589,7 @@ public sealed partial class Zone
 
         _sessions.TrySend(sessionId, new ZoneChange(_zoneId, x, y));
         AnnounceArrival(entity);
+        CheckLocals(entity);
     }
 
     /// <summary>
@@ -608,7 +625,9 @@ public sealed partial class Zone
                 attack,
                 entity.ClassId,
                 entity.Appearance.ToArray(),
-                entity.LearnedSkills.Order(StringComparer.Ordinal).ToArray())
+                entity.LearnedSkills.Order(StringComparer.Ordinal).ToArray(),
+                entity.Quests,
+                entity.Inventory)
             : null;
         lastCombatAt = entity.LastCombatAt;
         skills = SkillStateOf(entity, _clock.Elapsed);
@@ -771,6 +790,9 @@ public sealed partial class Zone
         RecomputeStats(entity);
         effective = entity.Stats;
         SendToViewers(entity, new EntityLevelUp(entity.Id, level));
+
+        // O nível novo pode liberar missões: os marcadores à vista mudam.
+        RefreshMarkers(entity);
         return true;
     }
 
@@ -851,6 +873,7 @@ public sealed partial class Zone
         _deaths.Clear();
         _statusChangedSessions.Clear();
         RollLearnedSkills();
+        RollQuestSaves();
 
         ExpireEffects(now);
 
@@ -906,7 +929,9 @@ public sealed partial class Zone
         }
 
         CloseDistantDialogs();
+        CheckAllLocals();
         ProcessRespawns(now);
+        ProcessGatherRespawns(now);
         RunMonsterAi(now);
         ProcessSkillRequests(now);
 
@@ -1069,6 +1094,10 @@ public sealed partial class Zone
             {
                 Send(other, new EntityDespawned(entity.Id));
                 Send(entity, new EntityDespawned(other.Id));
+
+                // NPC que sai da vista sai da tabela de marcadores.
+                other.Markers.Remove(entity.Id);
+                entity.Markers.Remove(other.Id);
             }
         }
     }
@@ -1116,6 +1145,11 @@ public sealed partial class Zone
         if (subject.HasSession)
         {
             Send(receiver, AppearanceOf(subject));
+        }
+
+        if (subject.Npc is not null)
+        {
+            SendMarkerOnSpawn(receiver, subject);
         }
 
         if (IsDeadPlayer(subject))
@@ -1192,6 +1226,8 @@ public sealed partial class Zone
             Attack = combat?.BasicAttack,
             LastCombatAt = lastCombatAt,
             Appearance = NormalizeAppearance(combat?.Appearance),
+            Quests = combat?.Quests,
+            Inventory = combat?.Inventory,
         };
         foreach (var skillId in combat?.LearnedSkills ?? [])
         {
@@ -1320,5 +1356,17 @@ public sealed partial class Zone
 
         /// <summary>Diálogo aberto do jogador; <c>null</c> sem diálogo.</summary>
         public OpenDialog? Dialog { get; set; }
+
+        /// <summary>Missões do jogador (a instância do personagem em jogo); <c>null</c> sem missões e em criaturas.</summary>
+        public QuestLog? Quests { get; init; }
+
+        /// <summary>Inventário do jogador (a instância do personagem em jogo); <c>null</c> sem inventário e em criaturas.</summary>
+        public Inventory? Inventory { get; init; }
+
+        /// <summary>Ponto de coleta; só as entidades de item de coleta têm.</summary>
+        public GatherPoint? Gather { get; init; }
+
+        /// <summary>Último marcador de missão enviado ao jogador, por id da entidade do NPC à vista (sem os <see cref="QuestMarker.None"/>).</summary>
+        public Dictionary<int, QuestMarker> Markers { get; } = new();
     }
 }

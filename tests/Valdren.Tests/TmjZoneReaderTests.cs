@@ -468,6 +468,96 @@ public class TmjZoneReaderTests
     }
 
     [Fact]
+    public void ReadFile_QuestPointsMap_ReadsLocalAndGatherPoints()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("pontos-de-missao.tmj"));
+
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(1, 1, ZonePointType.Entry, null),
+                new ZonePoint(4, 1, ZonePointType.Local, "marco-de-teste", Radius: 1),
+                new ZonePoint(0, 4, ZonePointType.Local, "poco-de-teste"),
+                new ZonePoint(4, 3, ZonePointType.Gather, "carta-do-comprador", RespawnSeconds: 30),
+            },
+            map.Points);
+    }
+
+    [Fact]
+    public void Read_GatherPoint_IgnoresRadius_AndLocalIgnoresRespawn()
+    {
+        var gather = MonsterPoint(
+            """, { "name": "reaparecimento", "type": "int", "value": 1 }, { "name": "raio", "type": "int", "value": 5 }""",
+            type: "coleta");
+        var local = MonsterPoint(""", { "name": "reaparecimento", "type": "int", "value": 0 }""", type: "local");
+
+        Assert.Equal(
+            new ZonePoint(0, 0, ZonePointType.Gather, "lobo-cinzento", RespawnSeconds: 1),
+            Assert.Single(TmjZoneReader.Read(Map(points: gather), Source).Points));
+        Assert.Equal(
+            new ZonePoint(0, 0, ZonePointType.Local, "lobo-cinzento"),
+            Assert.Single(TmjZoneReader.Read(Map(points: local), Source).Points));
+    }
+
+    [Theory]
+    [InlineData("local")]
+    [InlineData("coleta")]
+    public void Read_QuestPointWithoutId_IsRejected(string type)
+    {
+        var point = $$"""
+            { "id": 3, "name": "marco", "point": true, "x": 0, "y": 0,
+              "properties": [ { "name": "tipo", "type": "string", "value": "{{type}}" },
+                              { "name": "reaparecimento", "type": "int", "value": 5 } ] }
+            """;
+
+        var ex = Rejects(Map(points: point));
+
+        Assert.Contains("'id'", ex.Message);
+        Assert.Contains("'marco'", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("local")]
+    [InlineData("coleta")]
+    public void Read_QuestPointIdOutOfConvention_IsRejected(string type)
+    {
+        var point = $$"""
+            { "id": 3, "name": "marco", "point": true, "x": 0, "y": 0,
+              "properties": [ { "name": "tipo", "type": "string", "value": "{{type}}" },
+                              { "name": "id", "type": "string", "value": "Marco_Velho" },
+                              { "name": "reaparecimento", "type": "int", "value": 5 } ] }
+            """;
+
+        var ex = Rejects(Map(points: point));
+
+        Assert.Contains("'Marco_Velho'", ex.Message);
+        Assert.Contains("convenção de id", ex.Message);
+    }
+
+    [Fact]
+    public void Read_GatherPointWithoutRespawn_IsRejected()
+    {
+        var ex = Rejects(Map(points: MonsterPoint(type: "coleta")));
+
+        Assert.Contains("'reaparecimento'", ex.Message);
+        Assert.Contains("'lobo'", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("coleta", "reaparecimento", "0", "maior ou igual a 1")]
+    [InlineData("coleta", "reaparecimento", "\"30\"", "maior ou igual a 1")]
+    [InlineData("local", "raio", "-1", "maior ou igual a 0")]
+    public void Read_QuestPointValueBelowMinimum_IsRejected(string type, string name, string value, string expected)
+    {
+        var point = MonsterPoint($$""", { "name": "{{name}}", "type": "int", "value": {{value}} }""", type: type);
+
+        var ex = Rejects(Map(points: point));
+
+        Assert.Contains($"'{name}'", ex.Message);
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Fact]
     public void Read_UnknownPointType_IsRejected()
     {
         var point = """

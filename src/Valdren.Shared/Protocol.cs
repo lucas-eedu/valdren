@@ -46,9 +46,16 @@ public static class Protocol
     /// <c>SkillLearned</c> (tag 127), <c>SkillLearnRejected</c> (tag 128) e
     /// <c>LearnedSkills</c> (tag 129), enviado ao entrar no mundo logo depois
     /// do <c>PlayerStatus</c> (o <c>InventoryState</c> vem logo depois dele);
-    /// o <c>UseSkill</c> passa a exigir skill aprendida.
+    /// o <c>UseSkill</c> passa a exigir skill aprendida. Versão 14: missões;
+    /// entram <c>AbandonQuest</c> (tag 17), <c>ActiveQuests</c> (tag 130),
+    /// enviado ao entrar no mundo logo depois do <c>InventoryState</c>,
+    /// <c>QuestAccepted</c> (131), <c>QuestProgress</c> (132),
+    /// <c>QuestCompleted</c> (133), <c>QuestAbandoned</c> (134),
+    /// <c>QuestRejected</c> (135), <c>NpcQuestMarker</c> (136), enviado logo
+    /// depois do <c>EntitySpawned</c> de cada NPC com marcador, e
+    /// <c>GatherRejected</c> (137); <c>EntityKind</c> ganha <c>Gatherable</c> (3).
     /// </summary>
-    public const int Version = 13;
+    public const int Version = 14;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

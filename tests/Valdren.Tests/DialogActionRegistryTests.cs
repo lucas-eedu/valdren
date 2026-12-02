@@ -16,11 +16,28 @@ public class DialogActionRegistryTests
     }
 
     [Fact]
-    public void KnownIds_AreFecharAndEnsinarSkill()
+    public void KnownIds_AreTheFourActions()
     {
-        Assert.Equal(["fechar", "ensinar-skill"], DialogActionIds.All);
+        Assert.Equal(["fechar", "ensinar-skill", "aceitar_missao", "entregar_missao"], DialogActionIds.All);
         Assert.Equal("fechar", DialogActionIds.Close);
         Assert.Equal("ensinar-skill", DialogActionIds.TeachSkill);
+        Assert.Equal("aceitar_missao", DialogActionIds.AcceptQuest);
+        Assert.Equal("entregar_missao", DialogActionIds.DeliverQuest);
+        Assert.Equal(4, DialogActionRegistry.Default.Ids.Count);
+    }
+
+    [Theory]
+    [InlineData(DialogActionIds.AcceptQuest)]
+    [InlineData(DialogActionIds.DeliverQuest)]
+    public void QuestActions_PlayerOutsideTheZone_AreIgnoredAndKeepTheDialog(string id)
+    {
+        Assert.True(DialogActionRegistry.Default.TryGet(id, out var action));
+        var sessions = new RecordingSessionControl();
+        var zone = new Zone("zona", ZoneGrid(), 0, 0, new FakeClock(), sessions);
+        var choice = new DialogChoiceData("Missão.", ActionId: id, QuestId: "missao-teste");
+
+        Assert.False(action(new DialogActionContext(zone, 1, 2, choice)));
+        Assert.Empty(sessions.Sends);
     }
 
     [Fact]

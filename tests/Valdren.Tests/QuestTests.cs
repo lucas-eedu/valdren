@@ -1,0 +1,901 @@
+using Valdren.Server;
+using Valdren.Server.Characters;
+using Valdren.Server.Network;
+using Valdren.Server.World;
+using Valdren.Shared;
+using Valdren.Shared.Combat;
+using Valdren.Shared.Items;
+using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
+using Valdren.Shared.Stats;
+using Valdren.Shared.World;
+
+namespace Valdren.Tests;
+
+/// <summary>
+/// Missões na zona e no passo do ciclo, sem rede nem banco (ver
+/// <c>docs/tecnico/missoes.md</c>), com as missões de teste de
+/// <c>GameData/missoes-de-teste/</c>. Zona aberta de 80×20: o contratante em
+/// (17, 10), o vigia em (14, 10), um rato em (20, 10), o chefe em (20, 13),
+/// a carta de coleta em (17, 13) e o marco (raio 1) em (30, 10).
+/// </summary>
+public class QuestTests
+{
+    private const string ZoneId = "zona-de-missoes";
+    private const string Stone = "pedra-com-marca";
+    private const string Letter = "carta-do-comprador";
+    private const int Tick = 50;
+
+    private readonly FakeClock _clock = new();
+    private readonly RecordingSessionControl _sessions = new();
+    private readonly EntityIdAllocator _ids = new();
+
+    private static ZonePoint[] Points { get; } =
+    [
+        new(1, 1, ZonePointType.Entry, null),
+        new(17, 10, ZonePointType.Npc, "contratante-de-teste"),
+        new(14, 10, ZonePointType.Npc, "vigia-de-teste"),
+        new(20, 10, ZonePointType.Monster, "rato-de-teste"),
+        new(20, 13, ZonePointType.Monster, "chefe-de-teste"),
+        new(17, 13, ZonePointType.Gather, Letter, RespawnSeconds: 30),
+        new(30, 10, ZonePointType.Local, "marco-de-teste", Radius: 1),
+    ];
+
+    private Zone CreateZone(int dropRoll = 10, string id = ZoneId) =>
+        Zone.FromMap(
+            id,
+            MonsterTestWorld.Map(MonsterTestWorld.Open(80, 20), Points),
+            _clock,
+            _sessions,
+            ids: _ids,
+            random: new FixedCombatRandom(dropRoll),
+            gameData: TestQuests.Data,
+            behaviorRandom: new FixedCombatRandom(0));
+
+    /// <summary>Um DK com missões e inventário próprios (as mesmas instâncias ficam com o teste).</summary>
+    private static (PlayerCombatant Combat, QuestLog Log, Inventory Inventory) Player(int level = 1, QuestLog? log = null)
+    {
+        Assert.True(TestQuests.Data.TryGetClass("dk", out var cls));
+        var stats = StatCalculator.Compute(cls, level);
+        var quests = log ?? new QuestLog();
+        var inventory = new Inventory(TestQuests.Data);
+        return (
+            new PlayerCombatant(level, stats, Vitals.FromStats(stats), cls.BasicAttack, cls.Id, Quests: quests, Inventory: inventory),
+            quests,
+            inventory);
+    }
+
+    private static int Npc(Zone zone, string npcId) =>
+        zone.NpcEntityIds.Single(id => zone.TryGetNpcId(id, out var found) && found == npcId);
+
+    private static int Giver(Zone zone) => Npc(zone, "contratante-de-teste");
+
+    private static int Watcher(Zone zone) => Npc(zone, "vigia-de-teste");
+
+    private static int MonsterOf(Zone zone, string monsterId) =>
+        zone.MonsterIds.Single(id => zone.TryGetMonster(id, out var info) && info.MonsterId == monsterId);
+
+    private T[] Sent<T>(long sessionId) => _sessions.SentTo(sessionId).OfType<T>().ToArray();
+
+    private void Advance(Zone zone, int milliseconds = Tick)
+    {
+        _clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
+        zone.Step();
+    }
+
+    /// <summary>
+    /// Abate o monstro de ponto com o DK da sessão (adjacente). Espera antes o
+    /// intervalo do ataque (1500 ms) e o reaparecimento (1000 ms), sem chegar à
+    /// pausa de vagar (2000 ms desde o surgimento), para o monstro estar no ponto.
+    /// </summary>
+    private void Kill(Zone zone, long sessionId, string monsterId)
+    {
+        Advance(zone, 1500);
+        var monster = MonsterOf(zone, monsterId);
+        zone.SetTarget(sessionId, monster);
+        Advance(zone);
+        Assert.False(zone.TryGetMonster(monster, out _));
+    }
+
+    private static IReadOnlyList<int> Progress(QuestLog log, string questId)
+    {
+        Assert.True(log.TryGetProgress(questId, out var progress));
+        return progress;
+    }
+
+    /// <summary>Abre o diálogo com o NPC e escolhe a escolha visível com o texto dado.</summary>
+    private void Choose(Zone zone, long sessionId, int npc, string text)
+    {
+        zone.Interact(sessionId, npc);
+        var shown = Sent<DialogShown>(sessionId)[^1];
+        var index = Array.IndexOf(shown.Choices, text);
+        Assert.True(index >= 0, $"A escolha '{text}' não está visível: {string.Join(" | ", shown.Choices)}");
+        zone.ChooseDialogOption(sessionId, index);
+    }
+
+    // Aceitar
+
+    [Fact]
+    public void Accept_ByDialog_StartsTheQuestClosesTheDialogAndAsksForASave()
+    {
+        var zone = CreateZone();
+        var (combat, log, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+        _sessions.Sends.Clear();
+
+        zone.Interact(1, giver);
+        var choices = Sent<DialogShown>(1).Single().Choices;
+        Assert.Equal(
+            ["Aceitar falar.", "Aceitar derrotar.", "Aceitar coletar.", "Aceitar ir até.", "Aceitar carta.", "Até logo."],
+            choices);
+        _sessions.Sends.Clear();
+
+        zone.ChooseDialogOption(1, Array.IndexOf(choices, "Aceitar derrotar."));
+
+        Assert.Equal(
+            new IServerMessage[] { new QuestAccepted("teste-derrotar", [0]), new DialogClosed(giver) },
+            _sessions.SentTo(1));
+        Assert.Equal([0], Progress(log, "teste-derrotar"));
+        Assert.False(zone.TryGetOpenDialog(1, out _));
+        Assert.Empty(zone.QuestSaveSessions);
+
+        Advance(zone);
+        Assert.Equal([1L], zone.QuestSaveSessions);
+        Advance(zone);
+        Assert.Empty(zone.QuestSaveSessions);
+    }
+
+    [Fact]
+    public void Accept_Refused_SendsTheReasonAndKeepsTheDialogOpen()
+    {
+        var zone = CreateZone();
+        var (combat, log, _) = Player();
+        zone.JoinAt(1, "Ana", 16, 10, combat);
+        var giver = Giver(zone);
+        zone.Interact(1, giver);
+        _sessions.Sends.Clear();
+
+        Assert.False(zone.AcceptQuest(1, giver, "teste-chefe"));
+        Assert.False(zone.AcceptQuest(1, giver, "sumida"));
+        Assert.False(zone.AcceptQuest(1, Watcher(zone), "teste-falar"));
+        Assert.False(zone.AcceptQuest(1, 9999, "teste-falar"));
+
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new QuestRejected("teste-chefe", QuestRejectReason.LevelTooLow),
+                new QuestRejected("sumida", QuestRejectReason.UnknownQuest),
+                new QuestRejected("teste-falar", QuestRejectReason.WrongNpc),
+                new QuestRejected("teste-falar", QuestRejectReason.OutOfRange),
+            },
+            _sessions.SentTo(1));
+        Assert.True(zone.TryGetOpenDialog(1, out _));
+        Assert.Equal(0, log.ActiveCount);
+    }
+
+    [Fact]
+    public void Accept_FarFromTheNpc_IsOutOfRange()
+    {
+        var zone = CreateZone();
+        var (combat, _, _) = Player();
+        zone.JoinAt(1, "Ana", 25, 10, combat);
+
+        Assert.False(zone.AcceptQuest(1, Giver(zone), "teste-derrotar"));
+
+        Assert.Equal(new QuestRejected("teste-derrotar", QuestRejectReason.OutOfRange), Sent<QuestRejected>(1).Single());
+    }
+
+    [Fact]
+    public void Accept_WithTwentyActive_IsTooManyActive()
+    {
+        var zone = CreateZone();
+        var log = new QuestLog(Enumerable.Range(0, QuestRules.MaxActive).Select(i => new QuestProgressEntry($"outra-{i}", [0])));
+        var (combat, _, _) = Player(log: log);
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+
+        Assert.False(zone.AcceptQuest(1, Giver(zone), "teste-derrotar"));
+
+        Assert.Equal(new QuestRejected("teste-derrotar", QuestRejectReason.TooManyActive), Sent<QuestRejected>(1).Single());
+        Assert.Equal(20, log.ActiveCount);
+    }
+
+    [Fact]
+    public void Accept_Prerequisite_IsRequiredAndTheChoiceAppearsOnlyAfterIt()
+    {
+        var zone = CreateZone();
+        var (combat, log, _) = Player(level: 2);
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+
+        Assert.False(zone.AcceptQuest(1, giver, "teste-chefe"));
+        Assert.Equal(QuestRejectReason.MissingPrerequisite, Sent<QuestRejected>(1).Single().Reason);
+        zone.Interact(1, giver);
+        Assert.DoesNotContain("Aceitar chefe.", Sent<DialogShown>(1)[^1].Choices);
+
+        log.Start("teste-derrotar", [2]);
+        log.Complete("teste-derrotar");
+        zone.Interact(1, giver);
+        Assert.Contains("Aceitar chefe.", Sent<DialogShown>(1)[^1].Choices);
+        Assert.True(zone.AcceptQuest(1, giver, "teste-chefe"));
+    }
+
+    [Fact]
+    public void Accept_DeadPlayerOrOutsideTheZone_IsIgnored()
+    {
+        var zone = CreateZone();
+        var (combat, log, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        combat.Vitals.TakeDamage(10000);
+
+        Assert.False(zone.AcceptQuest(1, Giver(zone), "teste-derrotar"));
+        Assert.False(zone.AcceptQuest(2, Giver(zone), "teste-derrotar"));
+
+        Assert.Empty(Sent<QuestRejected>(1));
+        Assert.Empty(Sent<QuestAccepted>(1));
+        Assert.Equal(0, log.ActiveCount);
+    }
+
+    // Tipos de objetivo
+
+    [Fact]
+    public void Talk_AdvancesWhenTheConversationOpens_AndDeliverAppearsAtOnce()
+    {
+        var zone = CreateZone();
+        var (combat, log, _) = Player();
+        zone.JoinAt(1, "Ana", 15, 10, combat);
+        var giver = Giver(zone);
+        Assert.True(zone.AcceptQuest(1, giver, "teste-falar"));
+        _sessions.Sends.Clear();
+
+        zone.Interact(1, Watcher(zone));
+
+        var sent = _sessions.SentTo(1);
+        Assert.Equal(new QuestProgress("teste-falar", 0, 1), sent[0]);
+        Assert.Equal(["Até logo."], Assert.IsType<DialogShown>(sent[^1]).Choices);
+        Assert.Equal([1], Progress(log, "teste-falar"));
+
+        // Falar de novo não avança mais.
+        _sessions.Sends.Clear();
+        zone.Interact(1, Watcher(zone));
+        Assert.Empty(Sent<QuestProgress>(1));
+
+        Choose(zone, 1, giver, "Entregar falar.");
+        Assert.Contains(new QuestCompleted("teste-falar"), _sessions.SentTo(1));
+        Assert.True(log.IsCompleted("teste-falar"));
+        Assert.False(log.IsActive("teste-falar"));
+    }
+
+    [Fact]
+    public void Defeat_CountsKillsOfThatMonsterForTheKillRecipient()
+    {
+        var zone = CreateZone();
+        var (combat, log, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        Assert.True(zone.AcceptQuest(1, Giver(zone), "teste-derrotar"));
+        _sessions.Sends.Clear();
+
+        Kill(zone, 1, "rato-de-teste");
+        Assert.Equal([new QuestProgress("teste-derrotar", 0, 1)], Sent<QuestProgress>(1));
+
+        Kill(zone, 1, "rato-de-teste");
+        Assert.Equal(
+            [new QuestProgress("teste-derrotar", 0, 1), new QuestProgress("teste-derrotar", 0, 2)],
+            Sent<QuestProgress>(1));
+
+        // Completo: não passa da quantidade.
+        Kill(zone, 1, "rato-de-teste");
+        Assert.Equal(2, Sent<QuestProgress>(1).Length);
+        Assert.Equal([2], Progress(log, "teste-derrotar"));
+    }
+
+    [Fact]
+    public void Defeat_OtherPlayerKill_DoesNotCount()
+    {
+        var zone = CreateZone();
+        var (ana, anaLog, _) = Player();
+        var (bia, _, _) = Player();
+        zone.JoinAt(1, "Ana", 18, 10, ana);
+        zone.JoinAt(2, "Bia", 19, 10, bia);
+        Assert.True(zone.AcceptQuest(1, Giver(zone), "teste-derrotar"));
+
+        Kill(zone, 2, "rato-de-teste");
+
+        Assert.Empty(Sent<QuestProgress>(1));
+        Assert.Equal([0], Progress(anaLog, "teste-derrotar"));
+    }
+
+    [Fact]
+    public void Boss_CountsOneKillOfTheBoss()
+    {
+        var zone = CreateZone();
+        var log = new QuestLog(completed: ["teste-derrotar"]);
+        var (combat, _, _) = Player(level: 2, log: log);
+        zone.JoinAt(1, "Ana", 19, 12, combat);
+        Assert.True(zone.AcceptQuest(1, Giver(zone), "teste-chefe"));
+
+        Kill(zone, 1, "chefe-de-teste");
+
+        Assert.Equal([new QuestProgress("teste-chefe", 0, 1)], Sent<QuestProgress>(1));
+        Assert.Equal([1], Progress(log, "teste-chefe"));
+    }
+
+    [Fact]
+    public void GoTo_AdvancesWhenThePlayerWalksIntoTheRadius()
+    {
+        var zone = CreateZone();
+        var log = new QuestLog([new QuestProgressEntry("teste-ir-ate", [0])]);
+        var (combat, _, _) = Player(log: log);
+        zone.JoinAt(1, "Ana", 27, 10, combat);
+        zone.CheckLocals(1);
+        Assert.Empty(Sent<QuestProgress>(1));
+
+        zone.SetIntent(1, Direction.East);
+        for (var i = 0; i < 40 && Sent<QuestProgress>(1).Length == 0; i++)
+        {
+            Advance(zone);
+        }
+
+        Assert.True(zone.TryGetEntity(1, out var info));
+        Assert.Equal(29, info.X);
+        Assert.Equal([new QuestProgress("teste-ir-ate", 0, 1)], Sent<QuestProgress>(1));
+
+        zone.SetIntent(1, Direction.None);
+        Advance(zone, 1000);
+        Assert.Single(Sent<QuestProgress>(1));
+    }
+
+    [Fact]
+    public void GoTo_OnEntryAndOnArrival_IsChecked()
+    {
+        var zone = CreateZone();
+        var log = new QuestLog([new QuestProgressEntry("teste-ir-ate", [0])]);
+        var (combat, _, _) = Player(log: log);
+        zone.JoinAt(1, "Ana", 31, 11, combat);
+
+        zone.CheckLocals(1);
+
+        Assert.Equal([new QuestProgress("teste-ir-ate", 0, 1)], Sent<QuestProgress>(1));
+
+        var other = CreateZone(id: "outra-zona");
+        var log2 = new QuestLog([new QuestProgressEntry("teste-ir-ate", [0])]);
+        var (combat2, _, _) = Player(log: log2);
+        other.Arrive(2, 99, "Bia", 30, 9, inCombat: false, combat2);
+        Assert.Equal([new QuestProgress("teste-ir-ate", 0, 1)], Sent<QuestProgress>(2));
+    }
+
+    // Item de missão que cai
+
+    [Fact]
+    public void Drop_FallsOnlyWithTheQuestActiveAndTheObjectiveIncomplete()
+    {
+        var zone = CreateZone(dropRoll: 10);
+        var (combat, log, inventory) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+
+        // Sem a missão: nada cai.
+        Kill(zone, 1, "rato-de-teste");
+        Assert.Equal(0, inventory.CountOf(Stone));
+
+        Assert.True(zone.AcceptQuest(1, Giver(zone), "teste-coletar"));
+        _sessions.Sends.Clear();
+        Kill(zone, 1, "rato-de-teste");
+
+        Assert.Equal(1, inventory.CountOf(Stone));
+        Assert.Equal(
+            new IServerMessage[] { new InventorySlotChanged(0, Stone, 1), new QuestProgress("teste-coletar", 0, 1) },
+            _sessions.SentTo(1).Where(m => m is InventorySlotChanged or QuestProgress).ToArray());
+
+        Kill(zone, 1, "rato-de-teste");
+        Kill(zone, 1, "rato-de-teste");
+        Assert.Equal(3, inventory.CountOf(Stone));
+        Assert.Equal([3], Progress(log, "teste-coletar"));
+
+        // Objetivo completo: nada mais cai.
+        Kill(zone, 1, "rato-de-teste");
+        Assert.Equal(3, inventory.CountOf(Stone));
+    }
+
+    [Fact]
+    public void Drop_FailedRoll_GivesNothing()
+    {
+        var zone = CreateZone(dropRoll: 99);
+        var (combat, _, inventory) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        Assert.True(zone.AcceptQuest(1, Giver(zone), "teste-coletar"));
+
+        Kill(zone, 1, "rato-de-teste");
+
+        Assert.Equal(0, inventory.CountOf(Stone));
+        Assert.Empty(Sent<QuestProgress>(1));
+    }
+
+    [Fact]
+    public void Drop_FullInventory_LosesTheUnitWithoutMessage()
+    {
+        var zone = CreateZone();
+        var (combat, _, inventory) = Player();
+        for (var i = 0; i < Inventory.SlotCount; i++)
+        {
+            Assert.True(inventory.TryAdd(Letter, 1).Success);
+        }
+
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        Assert.True(zone.AcceptQuest(1, Giver(zone), "teste-coletar"));
+        _sessions.Sends.Clear();
+
+        Kill(zone, 1, "rato-de-teste");
+
+        Assert.Equal(0, inventory.CountOf(Stone));
+        Assert.Empty(Sent<InventorySlotChanged>(1));
+        Assert.Empty(Sent<QuestProgress>(1));
+    }
+
+    // Coleta
+
+    [Fact]
+    public void Gather_PointIsAGatherableEntityNamedAfterTheItem()
+    {
+        var zone = CreateZone();
+        var gatherable = Assert.Single(zone.GatherableIds);
+
+        zone.JoinAt(1, "Ana", 19, 10);
+
+        Assert.True(zone.TryGetEntityById(gatherable, out var info));
+        Assert.Equal(("Carta do Comprador", 17, 13, EntityKind.Gatherable, 1), (info.Name, info.X, info.Y, info.Kind, info.Level));
+        Assert.Null(info.CurrentHp);
+        Assert.Contains(new EntitySpawned(gatherable, "Carta do Comprador", 17, 13, EntityKind.Gatherable, 1), _sessions.SentTo(1));
+    }
+
+    [Fact]
+    public void Gather_RefusalsFollowTheDocumentedOrder()
+    {
+        var zone = CreateZone();
+        var gatherable = Assert.Single(zone.GatherableIds);
+        var (far, _, _) = Player();
+        var (near, nearLog, nearInventory) = Player();
+        zone.JoinAt(1, "Ana", 25, 13, far);
+        zone.JoinAt(2, "Bia", 18, 12, near);
+
+        zone.Interact(1, gatherable);
+        zone.Interact(2, gatherable);
+        nearLog.Start("teste-carta", [0]);
+        for (var i = 0; i < Inventory.SlotCount; i++)
+        {
+            Assert.True(nearInventory.TryAdd("espada-de-desbravador", 1).Success);
+        }
+
+        zone.Interact(2, gatherable);
+
+        Assert.Equal([new GatherRejected(gatherable, GatherRejectReason.OutOfRange)], Sent<GatherRejected>(1));
+        Assert.Equal(
+            [
+                new GatherRejected(gatherable, GatherRejectReason.NotNeeded),
+                new GatherRejected(gatherable, GatherRejectReason.InventoryFull),
+            ],
+            Sent<GatherRejected>(2));
+        Assert.Equal([gatherable], zone.GatherableIds);
+        Assert.Empty(Sent<DialogShown>(2));
+    }
+
+    [Fact]
+    public void Gather_Accepted_GivesTheItemDisappearsForEveryoneAndRespawnsAfterTheTime()
+    {
+        var zone = CreateZone();
+        var gatherable = Assert.Single(zone.GatherableIds);
+        var (combat, log, inventory) = Player();
+        var (other, _, _) = Player();
+        zone.JoinAt(1, "Ana", 18, 12, combat);
+        zone.JoinAt(2, "Bia", 20, 12, other);
+        log.Start("teste-carta", [0]);
+        _sessions.Sends.Clear();
+
+        zone.Interact(1, gatherable);
+
+        Assert.Equal(1, inventory.CountOf(Letter));
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new InventorySlotChanged(0, Letter, 1),
+                new QuestProgress("teste-carta", 0, 1),
+                new NpcQuestMarker(Giver(zone), QuestMarker.Deliverable),
+                new EntityDespawned(gatherable),
+            },
+            _sessions.SentTo(1));
+        Assert.Equal([new EntityDespawned(gatherable)], _sessions.SentTo(2));
+        Assert.Empty(zone.GatherableIds);
+        Assert.False(zone.TryGetOpenDialog(1, out _));
+
+        Advance(zone, 29_000);
+        Assert.Empty(zone.GatherableIds);
+
+        _sessions.Sends.Clear();
+        Advance(zone, 1_000);
+        var again = Assert.Single(zone.GatherableIds);
+        Assert.NotEqual(gatherable, again);
+        Assert.Contains(new EntitySpawned(again, "Carta do Comprador", 17, 13, EntityKind.Gatherable, 1), _sessions.SentTo(2));
+    }
+
+    // Abandonar e entregar
+
+    [Fact]
+    public void Abandon_RemovesEveryUnitOfTheCollectItems_AndForgetsTheProgress()
+    {
+        var zone = CreateZone();
+        var (combat, log, inventory) = Player();
+        Assert.True(inventory.TryAdd(Stone, 2).Success);
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        Assert.True(zone.AcceptQuest(1, Giver(zone), "teste-coletar"));
+        Assert.Equal(new QuestAccepted("teste-coletar", [2]), Sent<QuestAccepted>(1).Single());
+        _sessions.Sends.Clear();
+
+        zone.AbandonQuest(1, "teste-coletar");
+
+        Assert.Equal(
+            new IServerMessage[] { new InventorySlotChanged(0, string.Empty, 0), new QuestAbandoned("teste-coletar") },
+            _sessions.SentTo(1));
+        Assert.Equal(0, inventory.CountOf(Stone));
+        Assert.False(log.IsActive("teste-coletar"));
+        Assert.False(log.IsCompleted("teste-coletar"));
+
+        Advance(zone);
+        Assert.Equal([1L], zone.QuestSaveSessions);
+    }
+
+    [Fact]
+    public void Abandon_NotActive_IsRefused_AndDeadPlayerIsIgnored()
+    {
+        var zone = CreateZone();
+        var (combat, _, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+
+        zone.AbandonQuest(1, "teste-coletar");
+        zone.AbandonQuest(1, null);
+        combat.Vitals.TakeDamage(10000);
+        zone.AbandonQuest(1, "teste-derrotar");
+
+        Assert.Equal(
+            [
+                new QuestRejected("teste-coletar", QuestRejectReason.NotActive),
+                new QuestRejected(string.Empty, QuestRejectReason.NotActive),
+            ],
+            Sent<QuestRejected>(1));
+    }
+
+    [Fact]
+    public void Deliver_TakesTheCountOfEachCollectItem_AndCompletesTheQuest()
+    {
+        var zone = CreateZone();
+        var (combat, log, inventory) = Player();
+        Assert.True(inventory.TryAdd(Stone, 4).Success);
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+        Assert.True(zone.AcceptQuest(1, giver, "teste-coletar"));
+        zone.Interact(1, giver);
+        _sessions.Sends.Clear();
+
+        Assert.True(zone.DeliverQuest(1, giver, "teste-coletar"));
+
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new InventorySlotChanged(0, Stone, 1),
+                new QuestCompleted("teste-coletar"),
+                new DialogClosed(giver),
+            },
+            _sessions.SentTo(1).Where(m => m is not NpcQuestMarker).ToArray());
+        Assert.Equal(1, inventory.CountOf(Stone));
+        Assert.True(log.IsCompleted("teste-coletar"));
+        Assert.False(zone.AcceptQuest(1, giver, "teste-coletar"));
+        Assert.Equal(QuestRejectReason.AlreadyCompleted, Sent<QuestRejected>(1).Single().Reason);
+    }
+
+    [Fact]
+    public void Deliver_Refused_SendsTheReason()
+    {
+        var zone = CreateZone();
+        var (combat, _, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+
+        Assert.False(zone.DeliverQuest(1, giver, "teste-derrotar"));
+        Assert.True(zone.AcceptQuest(1, giver, "teste-derrotar"));
+        Assert.False(zone.DeliverQuest(1, giver, "teste-derrotar"));
+        Assert.False(zone.DeliverQuest(1, Watcher(zone), "teste-derrotar"));
+
+        Assert.Equal(
+            [
+                new QuestRejected("teste-derrotar", QuestRejectReason.NotActive),
+                new QuestRejected("teste-derrotar", QuestRejectReason.ObjectivesIncomplete),
+                new QuestRejected("teste-derrotar", QuestRejectReason.OutOfRange),
+            ],
+            Sent<QuestRejected>(1));
+    }
+
+    [Fact]
+    public void Repeatable_CanBeAcceptedAgainAfterDelivery()
+    {
+        var zone = CreateZone();
+        var (combat, log, inventory) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+        Assert.True(inventory.TryAdd(Letter, 1).Success);
+
+        Assert.True(zone.AcceptQuest(1, giver, "teste-carta"));
+        Assert.True(zone.DeliverQuest(1, giver, "teste-carta"));
+        Assert.Equal(0, inventory.CountOf(Letter));
+        Assert.True(zone.AcceptQuest(1, giver, "teste-carta"));
+
+        Assert.True(log.IsCompleted("teste-carta"));
+        Assert.Equal([0], Progress(log, "teste-carta"));
+    }
+
+    // Marcadores
+
+    [Fact]
+    public void Markers_FollowAcceptProgressDeliverAndLevelUp()
+    {
+        var zone = CreateZone();
+        var log = new QuestLog(
+            [new QuestProgressEntry("teste-carta", [0])],
+            ["teste-falar", "teste-coletar", "teste-ir-ate", "teste-carta"]);
+        var (combat, _, _) = Player(log: log);
+
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+        var sent = _sessions.SentTo(1);
+        var spawn = Array.FindIndex(sent, m => m is EntitySpawned s && s.EntityId == giver);
+        Assert.Equal(new NpcQuestMarker(giver, QuestMarker.Available), sent[spawn + 1]);
+        Assert.DoesNotContain(Sent<NpcQuestMarker>(1), m => m.NpcEntityId == Watcher(zone));
+        Assert.Equal(QuestMarker.Available, zone.MarkerSentTo(1, giver));
+        _sessions.Sends.Clear();
+
+        Assert.True(zone.AcceptQuest(1, giver, "teste-derrotar"));
+        Kill(zone, 1, "rato-de-teste");
+        Kill(zone, 1, "rato-de-teste");
+        Assert.True(zone.DeliverQuest(1, giver, "teste-derrotar"));
+        zone.SetPlayerProgress(1, 2, combat.Stats);
+
+        Assert.Equal(
+            [
+                new NpcQuestMarker(giver, QuestMarker.None),
+                new NpcQuestMarker(giver, QuestMarker.Deliverable),
+                new NpcQuestMarker(giver, QuestMarker.None),
+                new NpcQuestMarker(giver, QuestMarker.Available),
+            ],
+            Sent<NpcQuestMarker>(1));
+    }
+
+    [Fact]
+    public void Markers_NpcOutOfSight_LeavesTheTable_AndComesBackOnSpawn()
+    {
+        var zone = CreateZone();
+        var (combat, _, _) = Player();
+        zone.JoinAt(1, "Ana", 33, 10, combat);
+        var giver = Giver(zone);
+        Assert.Equal(QuestMarker.Available, zone.MarkerSentTo(1, giver));
+
+        zone.SetIntent(1, Direction.East);
+        for (var i = 0; i < 400 && zone.MarkerSentTo(1, giver) != QuestMarker.None; i++)
+        {
+            Advance(zone);
+        }
+
+        Assert.Contains(new EntityDespawned(giver), _sessions.SentTo(1));
+        Assert.Equal(QuestMarker.None, zone.MarkerSentTo(1, giver));
+        _sessions.Sends.Clear();
+
+        zone.SetIntent(1, Direction.West);
+        for (var i = 0; i < 400 && zone.MarkerSentTo(1, giver) == QuestMarker.None; i++)
+        {
+            Advance(zone);
+        }
+
+        Assert.Equal([new NpcQuestMarker(giver, QuestMarker.Available)], Sent<NpcQuestMarker>(1));
+    }
+
+    [Fact]
+    public void PlayerWithoutQuests_GetsNoMarkerAndNoQuestChoices()
+    {
+        var zone = CreateZone();
+        zone.JoinAt(1, "Ana", 19, 10, MonsterTestWorld.Combatant("dk"));
+
+        zone.Interact(1, Giver(zone));
+
+        Assert.Empty(Sent<NpcQuestMarker>(1));
+        Assert.Equal(["Até logo."], Sent<DialogShown>(1).Single().Choices);
+    }
+
+    // Troca de zona
+
+    [Fact]
+    public void TransferState_CarriesTheSameQuestLogAndInventory()
+    {
+        var zone = CreateZone();
+        var (combat, log, inventory) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+
+        Assert.True(zone.TryGetTransferState(1, out var carried, out _, out _));
+
+        Assert.Same(log, carried!.Quests);
+        Assert.Same(inventory, carried.Inventory);
+        Assert.Equal(combat, carried);
+    }
+
+    // Passo do ciclo
+
+    private sealed class StepHarness
+    {
+        public StepHarness(FakeClock clock, RecordingSessionControl sessions, Zone zone)
+        {
+            Accounts = new FakeAccountAuthenticator(Commands);
+            Characters = new FakeCharacterRequests(Commands);
+            var gate = new HandshakeGate(clock, sessions, Accounts, Characters);
+            Step = new GameStep(
+                Commands, gate, new GameWorld([zone], zone.ZoneId, TextWriter.Null), Saver, clock, TestQuests.Data, sessions);
+        }
+
+        public CommandQueue Commands { get; } = new();
+
+        public FakeAccountAuthenticator Accounts { get; }
+
+        public FakeCharacterRequests Characters { get; }
+
+        public RecordingSnapshotSink Saver { get; } = new();
+
+        public GameStep Step { get; }
+    }
+
+    private StepHarness Harness(Zone zone) => new(_clock, _sessions, zone);
+
+    private void Run(StepHarness harness)
+    {
+        _clock.Advance(TimeSpan.FromMilliseconds(Tick));
+        harness.Step.Run();
+    }
+
+    private void Send(StepHarness harness, long id, IMessage message) =>
+        Assert.True(harness.Commands.TryWrite(IncomingCommand.Received(id, message)));
+
+    private void Enter(
+        StepHarness harness,
+        long id,
+        string name,
+        IReadOnlyList<InventoryEntry>? inventory = null,
+        IReadOnlyList<QuestProgressEntry>? active = null,
+        IReadOnlyList<string>? completed = null)
+    {
+        harness.Characters.Seed(
+            harness.Accounts.IdOf(name),
+            name,
+            ZoneId,
+            19,
+            10,
+            inventory: inventory,
+            activeQuests: active,
+            completedQuests: completed);
+        Assert.True(harness.Commands.TryWrite(IncomingCommand.Connected(id)));
+        Send(harness, id, new ClientHello(Protocol.Version));
+        Send(harness, id, new LoginRequest(name, FakeAccountAuthenticator.GoodPassword));
+        Run(harness);
+        Send(harness, id, new EnterWorldRequest(name));
+        Run(harness);
+    }
+
+    [Fact]
+    public void EnterWorld_SendsActiveQuestsRightAfterTheInventory()
+    {
+        var harness = Harness(CreateZone());
+
+        Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-falar", [0]), new QuestProgressEntry("teste-derrotar", [1])]);
+
+        var sent = _sessions.SentTo(1);
+        var inventory = Array.FindIndex(sent, m => m is InventoryState);
+        Assert.True(inventory >= 0);
+        Assert.Equal(
+            new ActiveQuests([new QuestProgressState("teste-derrotar", [1]), new QuestProgressState("teste-falar", [0])]),
+            sent[inventory + 1]);
+        Assert.Single(sent.OfType<ActiveQuests>());
+    }
+
+    [Fact]
+    public void EnterWorld_WithoutQuests_SendsAnEmptyList()
+    {
+        var harness = Harness(CreateZone());
+
+        Enter(harness, 1, "Ana");
+
+        Assert.Equal(new ActiveQuests([]), _sessions.SentTo(1).OfType<ActiveQuests>().Single());
+    }
+
+    [Fact]
+    public void AbandonQuest_Message_IsHandledAndSaved()
+    {
+        var harness = Harness(CreateZone());
+        Enter(
+            harness,
+            1,
+            "Ana",
+            inventory: [new InventoryEntry(4, Stone, 2)],
+            active: [new QuestProgressEntry("teste-coletar", [2])],
+            completed: ["teste-falar"]);
+        harness.Saver.Submitted.Clear();
+        _sessions.Sends.Clear();
+
+        Send(harness, 1, new AbandonQuest("teste-coletar"));
+        Run(harness);
+
+        Assert.Equal(
+            new IServerMessage[] { new InventorySlotChanged(4, string.Empty, 0), new QuestAbandoned("teste-coletar") },
+            _sessions.SentTo(1).Where(m => m is not PlayerStatus).ToArray());
+        var saved = Assert.Single(harness.Saver.Submitted);
+        Assert.Empty(saved.ActiveQuestsOrEmpty);
+        Assert.Equal(["teste-falar"], saved.CompletedQuestsOrEmpty);
+        Assert.Empty(saved.Inventory);
+    }
+
+    [Fact]
+    public void AcceptAndDeliver_ByDialog_SaveTheCopyWithTheQuests()
+    {
+        var zone = CreateZone();
+        var harness = Harness(zone);
+        Enter(harness, 1, "Ana");
+        harness.Saver.Submitted.Clear();
+        var giver = Giver(zone);
+
+        Send(harness, 1, new InteractWithEntity(giver));
+        Run(harness);
+        var choices = _sessions.SentTo(1).OfType<DialogShown>().Last().Choices;
+        Send(harness, 1, new ChooseDialogOption(Array.IndexOf(choices, "Aceitar falar.")));
+        Run(harness);
+
+        var accepted = Assert.Single(harness.Saver.Submitted);
+        Assert.Equal([new QuestProgressEntry("teste-falar", [0])], accepted.ActiveQuestsOrEmpty);
+        Assert.Empty(accepted.CompletedQuestsOrEmpty);
+
+        Assert.True(harness.Step.Online.TryGet(1, out var character));
+        Assert.True(character.Quests.IsActive("teste-falar"));
+        character.Quests.SetProgress("teste-falar", 0, 1);
+        Send(harness, 1, new InteractWithEntity(giver));
+        Run(harness);
+        choices = _sessions.SentTo(1).OfType<DialogShown>().Last().Choices;
+        Send(harness, 1, new ChooseDialogOption(Array.IndexOf(choices, "Entregar falar.")));
+        Run(harness);
+
+        var delivered = harness.Saver.Submitted[^1];
+        Assert.Empty(delivered.ActiveQuestsOrEmpty);
+        Assert.Equal(["teste-falar"], delivered.CompletedQuestsOrEmpty);
+    }
+
+    [Fact]
+    public void Snapshot_CopiesTheQuests()
+    {
+        var harness = Harness(CreateZone());
+        Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-derrotar", [1])], completed: ["teste-carta"]);
+        Assert.True(harness.Step.Online.TryGet(1, out var character));
+
+        harness.Step.SnapshotAll();
+        var snapshot = harness.Saver.Submitted[^1];
+        character.Quests.SetProgress("teste-derrotar", 0, 2);
+
+        Assert.Equal([new QuestProgressEntry("teste-derrotar", [1])], snapshot.ActiveQuestsOrEmpty);
+        Assert.Equal(["teste-carta"], snapshot.CompletedQuestsOrEmpty);
+    }
+
+    [Fact]
+    public void Snapshot_EqualityIncludesTheQuests()
+    {
+        var at = new DateTimeOffset(2026, 12, 2, 19, 0, 0, TimeSpan.Zero);
+        CharacterSnapshot Make(int value, string completed) => new(
+            1, ZoneId, 1, 1, 1, 0, 10, 10, at, [], [], null, [new QuestProgressEntry("a", [value])], [completed]);
+
+        Assert.Equal(Make(1, "b"), Make(1, "b"));
+        Assert.Equal(Make(1, "b").GetHashCode(), Make(1, "b").GetHashCode());
+        Assert.NotEqual(Make(1, "b"), Make(2, "b"));
+        Assert.NotEqual(Make(1, "b"), Make(1, "c"));
+        Assert.Contains("ActiveQuests = [QuestProgressEntry { QuestId = a, Progress = [1] }]", Make(1, "b").ToString());
+        Assert.Equal(
+            new CharacterSnapshot(1, ZoneId, 1, 1, 1, 0, 10, 10, at, [], []),
+            new CharacterSnapshot(1, ZoneId, 1, 1, 1, 0, 10, 10, at, [], [], [], [], []));
+    }
+}

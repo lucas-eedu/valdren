@@ -113,6 +113,41 @@ public class ServerZoneLoadingTests
         Assert.False(zone.IsExitActive(0));
     }
 
+    [Fact]
+    public void FromMap_Vila_HasNoGatherableNorLocalYet()
+    {
+        var zone = CreateVila();
+
+        Assert.Empty(zone.GatherableIds);
+        Assert.Empty(zone.Locals);
+    }
+
+    [Fact]
+    public void FromMap_QuestPointsMap_HasTheGatherableAndTheLocals()
+    {
+        var map = TmjZoneReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "Zones", "pontos-de-missao.tmj"));
+
+        var zone = Zone.FromMap("pontos-de-missao", map, _clock, _sessions, gameData: TestGameData.Real);
+
+        var gatherable = Assert.Single(zone.GatherableIds);
+        Assert.True(zone.TryGetEntityById(gatherable, out var info));
+        Assert.Equal(("Carta do Comprador", 4, 3, EntityKind.Gatherable), (info.Name, info.X, info.Y, info.Kind));
+        Assert.Equal(
+            [new QuestLocal("marco-de-teste", 4, 1, 1), new QuestLocal("poco-de-teste", 0, 4, 0)],
+            zone.Locals);
+    }
+
+    [Fact]
+    public void FromMap_GatherPointWithoutGameData_IsRejected()
+    {
+        var map = TmjZoneReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "Zones", "pontos-de-missao.tmj"));
+
+        var ex = Assert.Throws<ArgumentException>(() => Zone.FromMap("pontos-de-missao", map, _clock, _sessions));
+
+        Assert.Contains("carta-do-comprador", ex.Message);
+        Assert.Contains("(4, 3)", ex.Message);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("Vila")]

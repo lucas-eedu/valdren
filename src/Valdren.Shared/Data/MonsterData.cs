@@ -39,6 +39,10 @@ namespace Valdren.Shared.Data;
 /// <c>docs/tecnico/progressao.md</c>).
 /// </param>
 /// <param name="ExperiencePerLevel">Experiência a mais a cada nível acima do 1.</param>
+/// <param name="Boss">
+/// Se é um chefe (campo opcional <c>boss</c>; ausente é <c>false</c>). Só
+/// chefe serve de alvo de objetivo <c>chefe</c> nas missões.
+/// </param>
 public sealed record MonsterData(
     string Id,
     string Name,
@@ -53,7 +57,8 @@ public sealed record MonsterData(
     int ChaseRadiusTiles = MonsterData.DefaultChaseRadiusTiles,
     int RespawnMs = MonsterData.DefaultRespawnMs,
     int Experience = 0,
-    int ExperiencePerLevel = 0)
+    int ExperiencePerLevel = 0,
+    bool Boss = false)
 {
     /// <summary>Passo padrão de quem monta o monstro à mão, em milissegundos.</summary>
     public const int DefaultStepDurationMs = 300;

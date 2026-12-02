@@ -1,0 +1,19 @@
+{
+  "provisorio": true,
+  "quests": [
+    {
+      "id": "coelhos-dos-pastos",
+      "name": "Carne para a Paliçada",
+      "category": "principal",
+      "offerText": "A vila come o que a paliçada protege, e hoje ela protege pouco. Os coelhos-de-chifre engordam nos Pastos do Moinho, logo depois do portão sul. Traga a carne de cinco deles; o cozinheiro do posto faz o resto.",
+      "progressText": "Cinco coelhos, Desbravador. Nos pastos, depois do portão sul. A fome não espera.",
+      "completionText": "Carne de verdade, enfim. Hoje ninguém dorme com fome em Tharn. Guarde a força: os pastos não têm só coelhos.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 1,
+      "objectives": [
+        { "type": "derrotar", "monsterId": "coelho-de-chifre", "count": 5 }
+      ]
+    }
+  ]
+}

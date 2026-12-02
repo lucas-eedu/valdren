@@ -100,8 +100,8 @@ Cada objeto precisa ser um **ponto** (`"point": true`; ferramenta "Inserir ponto
 
 | Propriedade | Tipo no Tiled | Obrigatória | Valores |
 | --- | --- | --- | --- |
-| `tipo` | `string` | sim | `entrada`, `renascimento`, `monstro`, `npc` |
-| `id` | `string` | sim para `monstro` e `npc`; opcional para `entrada` e `renascimento` | identificador do conteúdo (monstro ou NPC) |
+| `tipo` | `string` | sim | `entrada`, `renascimento`, `monstro`, `npc`, `local`, `coleta` |
+| `id` | `string` | sim para `monstro`, `npc`, `local` e `coleta`; opcional para `entrada` e `renascimento` | identificador do conteúdo (monstro, NPC, lugar de missão ou item de coleta); em `local` e `coleta`, na convenção de id de `data/` |
 
 Quando `id` falta (ou está vazio) em `entrada` ou `renascimento`, o resultado traz `null`.
 
@@ -136,6 +136,28 @@ O ponto `npc` só lê `id` e `tipo` (tarefa 6.1). Ao montar a zona (`Zone.FromMa
 
 Cada ponto vira uma entidade `Npc` parada no tile do ponto, sem IA e sem combate, criada depois dos monstros. Zona segura aceita NPC. O diálogo está em `docs/tecnico/npcs-e-dialogos.md`.
 
+### Pontos `local` e `coleta` (missões)
+
+Dois tipos de ponto da tarefa 6.2 (ver `docs/tecnico/missoes.md`):
+
+| Tipo | Propriedade | Tipo no Tiled | Obrigatória | Valores |
+| --- | --- | --- | --- | --- |
+| `local` | `id` | `string` | sim | id do lugar, na convenção de id de `data/` (`marco-de-teste`); é o `localId` dos objetivos `ir_ate` |
+| `local` | `raio` | `int` | não; ausente é 0 | distância de chegada em tiles, Chebyshev (≥ 0): o jogador está no lugar a até `raio` do tile do ponto, na mesma zona |
+| `coleta` | `id` | `string` | sim | id do item em `data/items.json`, do tipo `missao` |
+| `coleta` | `reaparecimento` | `int` | sim | tempo em **segundos** para o item voltar depois de pego (≥ 1) |
+
+O `local` ignora `reaparecimento` e a `coleta` ignora `raio`. `id` fora da convenção, `raio` abaixo de 0 e `reaparecimento` ausente, de outro tipo ou abaixo de 1 são recusados com `ZoneFormatException`, por exemplo "o objeto 'carta' (id 4) da camada 'pontos' não tem a propriedade 'reaparecimento' (inteiro maior ou igual a 1, em segundos, tipo 'int' no Tiled)." O leitor guarda o raio em `ZonePoint.Radius` e o tempo em `ZonePoint.RespawnSeconds`.
+
+Ao subir, o servidor confere os dois contra os dados, e a carga falha (mensagem em português citando a zona, o tile e o id; código de saída 3) se:
+
+- o item da `coleta` não existe em `data/items.json` ou não é do tipo `missao`;
+- o tile da `coleta` está bloqueado ou dentro de uma saída;
+- o id de um `local` se repete, na mesma zona ou entre zonas: ids de `local` são **únicos no mundo inteiro** (`WorldLoader.QuestLocalProblem`);
+- o `localId` de algum objetivo `ir_ate` de `data/quests.json` não tem ponto `local` em nenhuma zona carregada.
+
+Cada ponto `coleta` vira uma entidade `Gatherable` (tipo 3) parada no tile do ponto, sem combate, com o nome do item e nível 1, criada depois dos NPCs; o ponto `local` não cria entidade. Zona segura aceita os dois. Hoje nenhuma zona do jogo tem `local` nem `coleta`; o mapa de teste `tests/Valdren.Tests/Zones/pontos-de-missao.tmj` tem os dois.
+
 ## Zonas do jogo
 
 - As zonas do jogo ficam em `data/zones/<nome>.tmj`. O valor de `destino_zona` é o nome do arquivo sem extensão (por exemplo, `pastos-do-moinho` aponta para `data/zones/pastos-do-moinho.tmj`).
@@ -149,7 +171,7 @@ Cada ponto vira uma entidade `Npc` parada no tile do ponto, sem IA e sem combate
 ## Como o servidor e o cliente usam a zona
 
 - **Id da zona**: o nome do arquivo sem extensão (`vila-de-tharn`), a mesma convenção de `destino_zona`. Só é aceito `^[a-z0-9-]+$` (`ZoneAssets.IsValidZoneId`); o recurso da zona é `data/zones/<id>.tmj`.
-- **Servidor, carga**: ao subir, carrega **todos** os `.tmj` de `data/zones/` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` para a saída), cada um numa zona própria, com id igual ao nome do arquivo sem extensão (`WorldLoader`). Todas as zonas avançam no mesmo ciclo fixo. Cada zona usa a camada `colisao` como grade e o primeiro ponto `entrada`, se houver, como entrada; os pontos `monstro` são resolvidos contra `data/monsters.json` e os pontos `npc` contra `data/npcs.json` (o `WorldLoader` recebe os dados do jogo, já carregados antes). Id de arquivo fora de `^[a-z0-9-]+$`, mapa inválido, ponto `monstro` ou `npc` que não confere com os dados ou erro de leitura encerra o servidor com mensagem em português e código de saída 3.
+- **Servidor, carga**: ao subir, carrega **todos** os `.tmj` de `data/zones/` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` para a saída), cada um numa zona própria, com id igual ao nome do arquivo sem extensão (`WorldLoader`). Todas as zonas avançam no mesmo ciclo fixo. Cada zona usa a camada `colisao` como grade e o primeiro ponto `entrada`, se houver, como entrada; os pontos `monstro` são resolvidos contra `data/monsters.json`, os pontos `npc` contra `data/npcs.json` e os pontos `coleta` e `local` contra `data/items.json` e `data/quests.json` (o `WorldLoader` recebe os dados do jogo, já carregados antes). Id de arquivo fora de `^[a-z0-9-]+$`, mapa inválido, ponto `monstro`, `npc`, `coleta` ou `local` que não confere com os dados ou erro de leitura encerra o servidor com mensagem em português e código de saída 3.
 - **Zona inicial**: `vila-de-tharn`, **provisória** e fixa em `src/Valdren.Server/Program.cs` até a persistência do personagem (marco 2). O jogador novo entra no ponto `entrada` dela. O ponto `entrada` só é exigido na zona inicial: zona inicial ausente, sem `entrada` ou com a entrada bloqueada encerra o servidor com código 3. Uma zona sem `entrada` (como os Pastos do Moinho) é aceita; só se chega nela por uma saída.
 - **Validação das saídas**: ao subir, o servidor confere cada saída de cada zona: zona de destino carregada e tile de destino dentro da grade e livre. Saída inválida fica **inativa** (pisar nela não faz nada) e gera uma linha no console, citando a zona de origem, o retângulo e o destino. É o caso da saída reservada dos Pastos do Moinho para `vau-do-tharn`.
 - **Troca de zona**: quando o jogador **termina** um passo dentro do retângulo de uma saída ativa, sai da zona atual (os outros dela recebem `EntityDespawned`) e entra na zona de destino no tile (`destino_x`, `destino_y`), parado, com o mesmo id de entidade e o mesmo nome. A própria sessão recebe `ZoneChange(zona, x, y)` e depois um `EntitySpawned` para cada entidade da nova zona, incluindo a dela; os jogadores da zona de destino recebem o `EntitySpawned` do recém-chegado. O `ServerWelcome` não é reenviado. Os ids de entidade são únicos no servidor inteiro. A entidade tem o estado "em combate", que bloqueia a saída: em combate, terminar o passo na saída não troca de zona. O estado liga a cada ataque dado ou recebido e desliga 5 s (**provisório**, `ZoneOptions.CombatTimeoutMs`) depois do último; a troca de zona leva adiante o instante do último combate (ver `docs/tecnico/combate.md`).

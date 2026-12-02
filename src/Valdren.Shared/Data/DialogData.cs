@@ -1,3 +1,5 @@
+using Valdren.Shared.Quests;
+
 namespace Valdren.Shared.Data;
 
 /// <summary>
@@ -16,21 +18,32 @@ namespace Valdren.Shared.Data;
 /// Skill ensinada (id de <c>data/skills.json</c>), só com a ação
 /// <see cref="DialogActionIds.TeachSkill"/>; <c>null</c> nas outras escolhas.
 /// </param>
+/// <param name="QuestId">
+/// Missão aceita ou entregue (id de <c>data/quests.json</c>), só com as ações
+/// <see cref="DialogActionIds.AcceptQuest"/> e <see cref="DialogActionIds.DeliverQuest"/>;
+/// <c>null</c> nas outras escolhas. Escolha com missão é condicional: só
+/// aparece quando a missão cabe (ver <see cref="DialogRules.VisibleChoices"/>).
+/// </param>
 public sealed record DialogChoiceData(
     string Text,
     string? NextNodeId = null,
     string? ActionId = null,
     int? MinLevel = null,
     string? ClassId = null,
-    string? SkillId = null)
+    string? SkillId = null,
+    string? QuestId = null)
 {
-    /// <summary>Se a escolha tem alguma condição (<see cref="MinLevel"/> ou <see cref="ClassId"/>).</summary>
-    public bool HasCondition => MinLevel is not null || ClassId is not null;
+    /// <summary>
+    /// Se a escolha tem alguma condição (<see cref="MinLevel"/>,
+    /// <see cref="ClassId"/> ou <see cref="QuestId"/>).
+    /// </summary>
+    public bool HasCondition => MinLevel is not null || ClassId is not null || QuestId is not null;
 
     /// <summary>
-    /// Diz se a escolha aparece para o personagem: <see cref="MinLevel"/> até
-    /// o nível e <see cref="ClassId"/> igual à classe (comparação exata),
-    /// quando presentes.
+    /// Diz se a escolha aparece para o personagem pelas condições de nível e
+    /// classe: <see cref="MinLevel"/> até o nível e <see cref="ClassId"/>
+    /// igual à classe (comparação exata), quando presentes. Não olha a missão
+    /// (ver <see cref="DialogRules.VisibleChoices"/>).
     /// </summary>
     /// <param name="level">Nível do personagem.</param>
     /// <param name="classId">Classe do personagem.</param>
@@ -53,6 +66,15 @@ public sealed record DialogNodeData(string Id, string Text, IReadOnlyList<Dialog
 /// <param name="Choice">A escolha.</param>
 public readonly record struct VisibleDialogChoice(int OriginalIndex, DialogChoiceData Choice);
 
+/// <summary>
+/// O que a visibilidade das escolhas de missão precisa: os dados (as
+/// missões), as missões do personagem e o NPC do diálogo.
+/// </summary>
+/// <param name="Data">Dados do jogo.</param>
+/// <param name="Log">Missões do personagem.</param>
+/// <param name="NpcId">Id do NPC (de <c>data/npcs.json</c>) do diálogo.</param>
+public sealed record QuestChoiceContext(GameData Data, QuestLog Log, string NpcId);
+
 /// <summary>Regras puras do diálogo, iguais no servidor e no cliente.</summary>
 public static class DialogRules
 {
@@ -60,23 +82,51 @@ public static class DialogRules
     /// Escolhas visíveis de um nó para o personagem (ver
     /// <see cref="DialogChoiceData.IsVisibleTo"/>), na ordem do arquivo, com
     /// o índice original de cada uma. O índice na lista devolvida é o que o
-    /// cliente manda em <c>ChooseDialogOption</c>.
+    /// cliente manda em <c>ChooseDialogOption</c>. Escolha com
+    /// <see cref="DialogChoiceData.QuestId"/> só aparece com o contexto das
+    /// missões: <c>aceitar_missao</c> quando <see cref="QuestRules.CanOfferAccept"/>
+    /// e <c>entregar_missao</c> quando <see cref="QuestRules.CanOfferDeliver"/>
+    /// (as condições de nível e classe valem juntas).
     /// </summary>
     /// <param name="node">O nó.</param>
     /// <param name="level">Nível do personagem.</param>
     /// <param name="classId">Classe do personagem.</param>
-    public static IReadOnlyList<VisibleDialogChoice> VisibleChoices(DialogNodeData node, int level, string? classId)
+    /// <param name="quests">Contexto das missões; sem ele, escolha com missão não aparece.</param>
+    public static IReadOnlyList<VisibleDialogChoice> VisibleChoices(
+        DialogNodeData node, int level, string? classId, QuestChoiceContext? quests = null)
     {
         ArgumentNullException.ThrowIfNull(node);
         var visible = new List<VisibleDialogChoice>(node.Choices.Count);
         for (var i = 0; i < node.Choices.Count; i++)
         {
-            if (node.Choices[i].IsVisibleTo(level, classId))
+            var choice = node.Choices[i];
+            if (choice.IsVisibleTo(level, classId) && QuestAllows(choice, level, quests))
             {
-                visible.Add(new VisibleDialogChoice(i, node.Choices[i]));
+                visible.Add(new VisibleDialogChoice(i, choice));
             }
         }
 
         return visible;
+    }
+
+    private static bool QuestAllows(DialogChoiceData choice, int level, QuestChoiceContext? quests)
+    {
+        if (choice.QuestId is not { } questId)
+        {
+            return true;
+        }
+
+        if (quests is null)
+        {
+            return false;
+        }
+
+        quests.Data.TryGetQuest(questId, out var quest);
+        return choice.ActionId switch
+        {
+            DialogActionIds.AcceptQuest => QuestRules.CanOfferAccept(quest, quests.NpcId, level, quests.Log),
+            DialogActionIds.DeliverQuest => QuestRules.CanOfferDeliver(quest, quests.NpcId, quests.Log),
+            _ => false,
+        };
     }
 }

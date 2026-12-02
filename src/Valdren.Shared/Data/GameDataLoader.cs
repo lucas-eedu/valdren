@@ -86,6 +86,8 @@ public static class GameDataLoader
     /// <c>stepDurationMs</c> ≥ 50, <c>perceptionRadiusTiles</c> ≥ 0,
     /// <c>chaseRadiusTiles</c> ≥ 1 e ≥ <c>perceptionRadiusTiles</c>,
     /// <c>respawnMs</c> ≥ 1000, <c>experience</c> e <c>experiencePerLevel</c> ≥ 0.
+    /// Opcional: <c>boss</c> (booleano; ausente é <c>false</c>), que marca o
+    /// chefe dos objetivos <c>chefe</c> das missões.
     /// </summary>
     public static DataFileSpec MonstersSpec { get; } = new(
         "monsters",
@@ -109,7 +111,10 @@ public static class GameDataLoader
             new DataFieldSpec("respawnMs", DataFieldKind.Integer, MinValue: 1000),
             new DataFieldSpec("experience", DataFieldKind.Integer, MinValue: 0),
             new DataFieldSpec("experiencePerLevel", DataFieldKind.Integer, MinValue: 0),
+            new DataFieldSpec(BossField, DataFieldKind.Boolean, Required: false),
         ]);
+
+    private const string BossField = "boss";
 
     /// <summary>
     /// Especificação de <c>data/levels.json</c>: a curva de experiência, um
@@ -234,8 +239,11 @@ public static class GameDataLoader
     /// <see cref="StatCalculator.MaxLevel"/>) e <c>classId</c> (id de
     /// <c>classes.json</c>); <c>skillId</c> (id de <c>skills.json</c>)
     /// obrigatório com a ação <c>ensinar-skill</c> e proibido nas outras
-    /// escolhas; nenhum outro campo. Cada nó precisa de pelo menos uma escolha
-    /// sem condição.
+    /// escolhas; <c>questId</c> (id de <c>quests.json</c>, conferido depois
+    /// da carga das missões) obrigatório com as ações <c>aceitar_missao</c> e
+    /// <c>entregar_missao</c> e proibido nas outras; nenhum outro campo. Cada
+    /// nó precisa de pelo menos uma escolha sem condição (escolha com
+    /// <c>questId</c> conta como condicional).
     /// </summary>
     public static DataFileSpec DialogsSpec { get; } = new(
         "dialogs",
@@ -255,9 +263,41 @@ public static class GameDataLoader
             new DataFieldSpec("dialog", DataFieldKind.Reference, ReferencedCollection: "dialogs"),
         ]);
 
+    /// <summary>Valores de <c>category</c> das missões no JSON, na ordem de <see cref="QuestCategory"/>.</summary>
+    public static IReadOnlyList<string> QuestCategoryNames { get; } = ["principal", "secundaria", "repetivel"];
+
+    /// <summary>Valores de <c>type</c> dos objetivos no JSON, na ordem de <see cref="QuestObjectiveType"/>.</summary>
+    public static IReadOnlyList<string> QuestObjectiveTypeNames { get; } = ["falar", "derrotar", "coletar", "ir_ate", "chefe"];
+
+    /// <summary>
+    /// Especificação de <c>data/quests.json</c>: nome, categoria, os três
+    /// textos (oferta, andamento e conclusão), quem dá e quem recebe (ids de
+    /// <c>npcs.json</c>), nível mínimo, pré-requisitos opcionais (ids de
+    /// <c>quests.json</c>) e a lista de objetivos. Validações extras (ver
+    /// <c>docs/tecnico/formato-de-dados.md</c>): <c>minLevel</c> até
+    /// <see cref="StatCalculator.MaxLevel"/>; pré-requisito sem a própria
+    /// missão e sem ciclo; cada objetivo conferido pelo tipo; o mesmo item de
+    /// <c>coletar</c> em uma só missão.
+    /// </summary>
+    public static DataFileSpec QuestsSpec { get; } = new(
+        "quests",
+        [
+            new DataFieldSpec("name", DataFieldKind.Text),
+            new DataFieldSpec("category", DataFieldKind.Choice, AllowedValues: QuestCategoryNames),
+            new DataFieldSpec("offerText", DataFieldKind.Text),
+            new DataFieldSpec("progressText", DataFieldKind.Text),
+            new DataFieldSpec("completionText", DataFieldKind.Text),
+            new DataFieldSpec("giverNpcId", DataFieldKind.Reference, ReferencedCollection: "npcs"),
+            new DataFieldSpec("receiverNpcId", DataFieldKind.Reference, ReferencedCollection: "npcs"),
+            new DataFieldSpec("minLevel", DataFieldKind.Integer, MinValue: StatCalculator.MinLevel),
+            new DataFieldSpec(
+                RequiredQuestsField, DataFieldKind.ReferenceList, Required: false, ReferencedCollection: "quests"),
+            new DataFieldSpec(ObjectivesField, DataFieldKind.ObjectList),
+        ]);
+
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
     public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } =
-        [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec, ItemsSpec, DialogsSpec, NpcsSpec];
+        [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec, ItemsSpec, DialogsSpec, NpcsSpec, QuestsSpec];
 
     /// <summary>Menor porcentagem aceita num modificador em <c>porcentagem</c> (PROVISÓRIO).</summary>
     public const int MinModifierPercent = -100;
@@ -287,11 +327,11 @@ public static class GameDataLoader
 
     /// <summary>
     /// Carga a partir do conteúdo, com as especificações dadas. As coleções
-    /// <c>classes</c>, <c>monsters</c>, <c>levels</c>, <c>skills</c>, <c>items</c>, <c>dialogs</c> e
-    /// <c>npcs</c>, quando presentes, viram o <see cref="GameData"/> e precisam dos campos de
+    /// <c>classes</c>, <c>monsters</c>, <c>levels</c>, <c>skills</c>, <c>items</c>, <c>dialogs</c>,
+    /// <c>npcs</c> e <c>quests</c>, quando presentes, viram o <see cref="GameData"/> e precisam dos campos de
     /// <see cref="ClassesSpec"/>, <see cref="MonstersSpec"/>, <see cref="LevelsSpec"/>,
-    /// <see cref="SkillsSpec"/>, <see cref="ItemsSpec"/>, <see cref="DialogsSpec"/> e
-    /// <see cref="NpcsSpec"/>; as demais só são validadas.
+    /// <see cref="SkillsSpec"/>, <see cref="ItemsSpec"/>, <see cref="DialogsSpec"/>,
+    /// <see cref="NpcsSpec"/> e <see cref="QuestsSpec"/>; as demais só são validadas.
     /// </summary>
     /// <param name="files">Nome do arquivo → texto JSON. Arquivos fora das especificações são ignorados.</param>
     /// <param name="specs">Arquivos esperados.</param>
@@ -432,6 +472,24 @@ public static class GameDataLoader
                 errors);
         }
 
+        if (collections.TryGetValue(QuestsSpec.Collection, out var questItems))
+        {
+            ValidateQuests(
+                questItems,
+                collections.TryGetValue(NpcsSpec.Collection, out var questNpcs) ? questNpcs : null,
+                collections.TryGetValue(MonstersSpec.Collection, out var questMonsters) ? questMonsters : null,
+                collections.TryGetValue(ItemsSpec.Collection, out var questItemList) ? questItemList : null,
+                errors);
+
+            // O questId das escolhas só é conferido quando os dois arquivos não
+            // tiveram outros erros: dialogs.json vem antes de quests.json na carga.
+            if (dialogItems is not null
+                && !errors.Exists(e => e.File == DialogsSpec.FileName || e.File == QuestsSpec.FileName))
+            {
+                ValidateDialogQuests(dialogItems, questItems, errors);
+            }
+        }
+
         if (errors.Count > 0)
         {
             return new GameDataLoadResult(null, errors);
@@ -475,7 +533,12 @@ public static class GameDataLoader
             ? npcList.Select(i => new NpcData(i.Id, i.Text("name"), i.Text("dialog")))
             : [];
 
-        return new GameDataLoadResult(new GameData(classes, monsters, levels, skills, gameItems, dialogs, npcs), []);
+        var quests = collections.TryGetValue(QuestsSpec.Collection, out var questList)
+            ? questList.Select(ReadQuest)
+            : [];
+
+        return new GameDataLoadResult(
+            new GameData(classes, monsters, levels, skills, gameItems, dialogs, npcs, quests), []);
     }
 
     private const string ChoicesField = "choices";
@@ -488,10 +551,11 @@ public static class GameDataLoader
         "minLevel", DataFieldKind.Integer, Required: false, MinValue: StatCalculator.MinLevel);
     private static readonly DataFieldSpec ChoiceClassId = new("classId", DataFieldKind.Text, Required: false);
     private static readonly DataFieldSpec ChoiceSkillId = new("skillId", DataFieldKind.Text, Required: false);
+    private static readonly DataFieldSpec ChoiceQuestId = new("questId", DataFieldKind.Text, Required: false);
 
     /// <summary>Campos de cada escolha de diálogo, na ordem em que são conferidos.</summary>
     private static DataFieldSpec[] ChoiceFields =>
-        [ChoiceText, ChoiceNext, ChoiceAction, ChoiceMinLevel, ChoiceClassId, ChoiceSkillId];
+        [ChoiceText, ChoiceNext, ChoiceAction, ChoiceMinLevel, ChoiceClassId, ChoiceSkillId, ChoiceQuestId];
 
     /// <summary>
     /// Validações dos nós de diálogo depois da especificação: cada escolha
@@ -537,7 +601,7 @@ public static class GameDataLoader
         }
     }
 
-    /// <summary>Confere uma escolha; devolve se ela não tem condição (<c>minLevel</c> nem <c>classId</c>).</summary>
+    /// <summary>Confere uma escolha; devolve se ela não tem condição (<c>minLevel</c>, <c>classId</c> nem missão).</summary>
     private static bool ValidateChoice(
         string file,
         string node,
@@ -633,7 +697,57 @@ public static class GameDataLoader
                 file, node, $"{path}.{ChoiceSkillId.Name}", $"skillId só vale com a ação {DialogActionIds.TeachSkill}"));
         }
 
-        return !values.ContainsKey(ChoiceMinLevel.Name) && !values.ContainsKey(ChoiceClassId.Name);
+        var actionId = values.TryGetValue(ChoiceAction.Name, out var questAction) && questAction.ValueKind == JsonValueKind.String
+            ? questAction.GetString()
+            : null;
+        var usesQuest = DialogActionIds.UsesQuest(actionId);
+        var hasQuest = values.ContainsKey(ChoiceQuestId.Name);
+        if (usesQuest && !hasQuest)
+        {
+            errors.Add(new DataError(
+                file, node, $"{path}.{ChoiceQuestId.Name}", $"a ação {actionId} precisa de questId"));
+        }
+        else if (hasQuest && !usesQuest)
+        {
+            errors.Add(new DataError(
+                file,
+                node,
+                $"{path}.{ChoiceQuestId.Name}",
+                $"questId só vale com as ações {DialogActionIds.AcceptQuest} e {DialogActionIds.DeliverQuest}"));
+        }
+
+        return !values.ContainsKey(ChoiceMinLevel.Name)
+            && !values.ContainsKey(ChoiceClassId.Name)
+            && !hasQuest
+            && !usesQuest;
+    }
+
+    /// <summary>
+    /// Confere o <c>questId</c> de cada escolha contra as missões carregadas
+    /// (só chamado quando <c>dialogs.json</c> e <c>quests.json</c> não
+    /// tiveram outros erros).
+    /// </summary>
+    private static void ValidateDialogQuests(List<ParsedItem> nodes, List<ParsedItem> quests, List<DataError> errors)
+    {
+        var questIds = new HashSet<string>(quests.Select(q => q.Id), StringComparer.Ordinal);
+        foreach (var node in nodes)
+        {
+            var index = 0;
+            foreach (var choice in node.Values[ChoicesField].EnumerateArray())
+            {
+                if (choice.TryGetProperty(ChoiceQuestId.Name, out var questId)
+                    && !questIds.Contains(questId.GetString()!))
+                {
+                    errors.Add(new DataError(
+                        DialogsSpec.FileName,
+                        node.Id,
+                        $"{ChoicesField}[{index}].{ChoiceQuestId.Name}",
+                        $"id '{questId.GetString()}' não existe em {QuestsSpec.FileName}"));
+                }
+
+                index++;
+            }
+        }
     }
 
     private static DialogNodeData ReadDialog(ParsedItem item) => new(
@@ -652,7 +766,402 @@ public static class GameDataLoader
             OptionalText(ChoiceAction),
             choice.TryGetProperty(ChoiceMinLevel.Name, out var minLevel) ? minLevel.GetInt32() : null,
             OptionalText(ChoiceClassId),
-            OptionalText(ChoiceSkillId));
+            OptionalText(ChoiceSkillId),
+            OptionalText(ChoiceQuestId));
+    }
+
+    private const string RequiredQuestsField = "requiredQuests";
+    private const string ObjectivesField = "objectives";
+    private const string ObjectiveTypeField = "type";
+    private const string DropsField = "drops";
+
+    private static readonly DataFieldSpec ObjectiveNpcId = new("npcId", DataFieldKind.Text);
+    private static readonly DataFieldSpec ObjectiveMonsterId = new("monsterId", DataFieldKind.Text);
+    private static readonly DataFieldSpec ObjectiveItemId = new("itemId", DataFieldKind.Text);
+    private static readonly DataFieldSpec ObjectiveLocalId = new("localId", DataFieldKind.Text);
+    private static readonly DataFieldSpec ObjectiveCount = new("count", DataFieldKind.Integer, MinValue: 1);
+    private static readonly DataFieldSpec ObjectiveDrops = new(DropsField, DataFieldKind.ObjectList, Required: false);
+    private static readonly DataFieldSpec DropMonsterId = new("monsterId", DataFieldKind.Text);
+    private static readonly DataFieldSpec DropChance = new("chancePercent", DataFieldKind.Integer, MinValue: 1);
+
+    /// <summary>Maior chance de queda aceita, em porcentagem.</summary>
+    private const int MaxDropChancePercent = 100;
+
+    /// <summary>Campos de cada tipo de objetivo, além de <c>type</c>.</summary>
+    private static DataFieldSpec[] ObjectiveFields(QuestObjectiveType type) => type switch
+    {
+        QuestObjectiveType.Talk => [ObjectiveNpcId],
+        QuestObjectiveType.Defeat => [ObjectiveMonsterId, ObjectiveCount],
+        QuestObjectiveType.Collect => [ObjectiveItemId, ObjectiveCount, ObjectiveDrops],
+        QuestObjectiveType.GoTo => [ObjectiveLocalId],
+        _ => [ObjectiveMonsterId],
+    };
+
+    /// <summary>
+    /// Validações das missões depois da especificação e das referências:
+    /// <c>minLevel</c> até o teto, pré-requisitos sem a própria missão e sem
+    /// ciclo, cada objetivo conferido pelo tipo (campos, valores e
+    /// referências, quando o arquivo alvo carregou) e o mesmo item de
+    /// <c>coletar</c> em uma só missão.
+    /// </summary>
+    private static void ValidateQuests(
+        List<ParsedItem> quests,
+        List<ParsedItem>? npcs,
+        List<ParsedItem>? monsters,
+        List<ParsedItem>? items,
+        List<DataError> errors)
+    {
+        var file = QuestsSpec.FileName;
+        var npcIds = npcs is null ? null : new HashSet<string>(npcs.Select(n => n.Id), StringComparer.Ordinal);
+        var monsterById = monsters?.ToDictionary(m => m.Id, StringComparer.Ordinal);
+        var itemById = items?.ToDictionary(i => i.Id, StringComparer.Ordinal);
+        var questIds = new HashSet<string>(quests.Select(q => q.Id), StringComparer.Ordinal);
+        var collectedBy = new Dictionary<string, string>(StringComparer.Ordinal);
+        var requirements = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+
+        foreach (var quest in quests)
+        {
+            if (TryInteger(quest, "minLevel", out var level) && level > StatCalculator.MaxLevel)
+            {
+                errors.Add(new DataError(file, quest.Id, "minLevel", $"{level} é maior que o máximo {StatCalculator.MaxLevel}"));
+            }
+
+            var required = new List<string>();
+            requirements[quest.Id] = required;
+            if (quest.Values.TryGetValue(RequiredQuestsField, out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                var index = 0;
+                foreach (var element in list.EnumerateArray())
+                {
+                    if (element.ValueKind == JsonValueKind.String && element.GetString() is { } requiredId)
+                    {
+                        if (string.Equals(requiredId, quest.Id, StringComparison.Ordinal))
+                        {
+                            errors.Add(new DataError(
+                                file, quest.Id, $"{RequiredQuestsField}[{index}]", "a missão não pode exigir a si mesma"));
+                        }
+                        else if (questIds.Contains(requiredId))
+                        {
+                            required.Add(requiredId);
+                        }
+                    }
+
+                    index++;
+                }
+            }
+
+            if (quest.Values.TryGetValue(ObjectivesField, out var objectives) && objectives.ValueKind == JsonValueKind.Array)
+            {
+                var index = 0;
+                foreach (var objective in objectives.EnumerateArray())
+                {
+                    if (objective.ValueKind == JsonValueKind.Object)
+                    {
+                        var path = $"{ObjectivesField}[{index}]";
+                        var collected = ValidateObjective(file, quest.Id, path, objective, npcIds, monsterById, itemById, errors);
+                        if (collected is not null)
+                        {
+                            if (collectedBy.TryGetValue(collected, out var other))
+                            {
+                                errors.Add(new DataError(
+                                    file,
+                                    quest.Id,
+                                    $"{path}.{ObjectiveItemId.Name}",
+                                    $"o item '{collected}' já é coletado na missão '{other}'"));
+                            }
+                            else
+                            {
+                                collectedBy[collected] = quest.Id;
+                            }
+                        }
+                    }
+
+                    index++;
+                }
+            }
+        }
+
+        foreach (var quest in quests)
+        {
+            if (ReachesItself(quest.Id, requirements))
+            {
+                errors.Add(new DataError(file, quest.Id, RequiredQuestsField, "pré-requisitos em ciclo: a missão acaba exigindo a si mesma"));
+            }
+        }
+    }
+
+    /// <summary>Se, seguindo os pré-requisitos a partir da missão, volta-se a ela.</summary>
+    private static bool ReachesItself(string start, Dictionary<string, List<string>> requirements)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var pending = new Stack<string>(requirements[start]);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            if (string.Equals(current, start, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            if (!seen.Add(current) || !requirements.TryGetValue(current, out var next))
+            {
+                continue;
+            }
+
+            foreach (var id in next)
+            {
+                pending.Push(id);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Confere um objetivo: tipo, campos do tipo, valores e referências.
+    /// Devolve o item de um <c>coletar</c> com item válido (para a regra do
+    /// item em uma só missão); <c>null</c> nos outros casos.
+    /// </summary>
+    private static string? ValidateObjective(
+        string file,
+        string quest,
+        string path,
+        JsonElement objective,
+        HashSet<string>? npcIds,
+        Dictionary<string, ParsedItem>? monsters,
+        Dictionary<string, ParsedItem>? items,
+        List<DataError> errors)
+    {
+        var values = ReadObjectFields(file, quest, path, objective, errors);
+
+        var typePath = $"{path}.{ObjectiveTypeField}";
+        if (!values.TryGetValue(ObjectiveTypeField, out var typeElement))
+        {
+            errors.Add(new DataError(file, quest, typePath, "campo obrigatório ausente"));
+            return null;
+        }
+
+        var typeSpec = new DataFieldSpec(ObjectiveTypeField, DataFieldKind.Choice, AllowedValues: QuestObjectiveTypeNames);
+        if (ValidateValue(typeSpec, typeElement, out _) is { } typeProblem)
+        {
+            errors.Add(new DataError(file, quest, typePath, typeProblem));
+            return null;
+        }
+
+        var type = (QuestObjectiveType)IndexOf(QuestObjectiveTypeNames, typeElement.GetString()!);
+        var fields = ObjectiveFields(type);
+        foreach (var name in values.Keys)
+        {
+            if (name != ObjectiveTypeField && !fields.Any(f => f.Name == name))
+            {
+                errors.Add(new DataError(file, quest, $"{path}.{name}", "campo desconhecido"));
+            }
+        }
+
+        string? collected = null;
+        foreach (var field in fields)
+        {
+            var fieldPath = $"{path}.{field.Name}";
+            if (!values.TryGetValue(field.Name, out var value))
+            {
+                if (field.Required)
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, "campo obrigatório ausente"));
+                }
+
+                continue;
+            }
+
+            if (ValidateValue(field, value, out _) is { } problem)
+            {
+                errors.Add(new DataError(file, quest, fieldPath, problem));
+                continue;
+            }
+
+            if (field == ObjectiveNpcId)
+            {
+                var id = value.GetString()!;
+                if (npcIds is not null && !npcIds.Contains(id))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, $"id '{id}' não existe em {NpcsSpec.FileName}"));
+                }
+            }
+            else if (field == ObjectiveMonsterId)
+            {
+                var id = value.GetString()!;
+                if (monsters is null)
+                {
+                    continue;
+                }
+
+                if (!monsters.TryGetValue(id, out var monster))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, $"id '{id}' não existe em {MonstersSpec.FileName}"));
+                }
+                else if (type == QuestObjectiveType.Boss && !(TryBoolean(monster, BossField, out var boss) && boss))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, $"o monstro '{id}' não é chefe (boss)"));
+                }
+            }
+            else if (field == ObjectiveItemId)
+            {
+                var id = value.GetString()!;
+                if (items is null)
+                {
+                    collected = id;
+                }
+                else if (!items.TryGetValue(id, out var item))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, $"id '{id}' não existe em {ItemsSpec.FileName}"));
+                }
+                else if (TryChoice(item, "type", ItemTypeNames, out var itemType) && itemType != (int)ItemType.Quest)
+                {
+                    errors.Add(new DataError(
+                        file, quest, fieldPath, $"o item '{id}' não é do tipo {ItemTypeNames[(int)ItemType.Quest]}"));
+                }
+                else
+                {
+                    collected = id;
+                }
+            }
+            else if (field == ObjectiveLocalId)
+            {
+                var id = value.GetString()!;
+                if (!IsValidId(id))
+                {
+                    errors.Add(new DataError(
+                        file,
+                        quest,
+                        fieldPath,
+                        $"id '{id}' fora da convenção (minúsculas sem acento, algarismos e hífen simples entre as partes)"));
+                }
+            }
+            else if (field == ObjectiveDrops)
+            {
+                ValidateDrops(file, quest, fieldPath, value, monsters, errors);
+            }
+        }
+
+        return collected;
+    }
+
+    /// <summary>Confere a lista <c>drops</c> (já uma lista não vazia de objetos).</summary>
+    private static void ValidateDrops(
+        string file,
+        string quest,
+        string path,
+        JsonElement drops,
+        Dictionary<string, ParsedItem>? monsters,
+        List<DataError> errors)
+    {
+        var seenMonsters = new HashSet<string>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var drop in drops.EnumerateArray())
+        {
+            var dropPath = $"{path}[{index}]";
+            index++;
+            var values = ReadObjectFields(file, quest, dropPath, drop, errors);
+            foreach (var name in values.Keys)
+            {
+                if (name != DropMonsterId.Name && name != DropChance.Name)
+                {
+                    errors.Add(new DataError(file, quest, $"{dropPath}.{name}", "campo desconhecido"));
+                }
+            }
+
+            foreach (var field in new[] { DropMonsterId, DropChance })
+            {
+                var fieldPath = $"{dropPath}.{field.Name}";
+                if (!values.TryGetValue(field.Name, out var value))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, "campo obrigatório ausente"));
+                    continue;
+                }
+
+                if (ValidateValue(field, value, out var number) is { } problem)
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, problem));
+                    continue;
+                }
+
+                if (field == DropChance)
+                {
+                    if (number > MaxDropChancePercent)
+                    {
+                        errors.Add(new DataError(file, quest, fieldPath, $"{number} é maior que o máximo {MaxDropChancePercent}"));
+                    }
+
+                    continue;
+                }
+
+                var monsterId = value.GetString()!;
+                if (!seenMonsters.Add(monsterId))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, $"monstro '{monsterId}' repetido em {DropsField}"));
+                }
+                else if (monsters is not null && !monsters.ContainsKey(monsterId))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, $"id '{monsterId}' não existe em {MonstersSpec.FileName}"));
+                }
+            }
+        }
+    }
+
+    /// <summary>Lê os campos de um objeto, registrando os repetidos (vale o primeiro).</summary>
+    private static Dictionary<string, JsonElement> ReadObjectFields(
+        string file, string item, string path, JsonElement element, List<DataError> errors)
+    {
+        var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!values.TryAdd(property.Name, property.Value))
+            {
+                errors.Add(new DataError(file, item, $"{path}.{property.Name}", "campo repetido"));
+            }
+        }
+
+        return values;
+    }
+
+    private static QuestData ReadQuest(ParsedItem item) => new(
+        item.Id,
+        item.Text("name"),
+        (QuestCategory)IndexOf(QuestCategoryNames, item.Text("category")),
+        item.Text("offerText"),
+        item.Text("progressText"),
+        item.Text("completionText"),
+        item.Text("giverNpcId"),
+        item.Text("receiverNpcId"),
+        item.Integer("minLevel"),
+        item.Values.TryGetValue(RequiredQuestsField, out var required)
+            ? required.EnumerateArray().Select(e => e.GetString()!).ToArray()
+            : [],
+        item.Values[ObjectivesField].EnumerateArray().Select(ReadObjective).ToArray());
+
+    private static QuestObjectiveData ReadObjective(JsonElement objective)
+    {
+        var type = (QuestObjectiveType)IndexOf(QuestObjectiveTypeNames, objective.GetProperty(ObjectiveTypeField).GetString()!);
+        string Text(DataFieldSpec field) => objective.GetProperty(field.Name).GetString()!;
+        int Count() => objective.GetProperty(ObjectiveCount.Name).GetInt32();
+
+        return type switch
+        {
+            QuestObjectiveType.Talk => new QuestObjectiveData(type, NpcId: Text(ObjectiveNpcId)),
+            QuestObjectiveType.Defeat => new QuestObjectiveData(type, MonsterId: Text(ObjectiveMonsterId), Count: Count()),
+            QuestObjectiveType.Collect => new QuestObjectiveData(
+                type,
+                ItemId: Text(ObjectiveItemId),
+                Count: Count(),
+                Drops: objective.TryGetProperty(DropsField, out var drops)
+                    ? drops.EnumerateArray()
+                        .Select(d => new QuestDropData(
+                            d.GetProperty(DropMonsterId.Name).GetString()!,
+                            d.GetProperty(DropChance.Name).GetInt32()))
+                        .ToArray()
+                    : null),
+            QuestObjectiveType.GoTo => new QuestObjectiveData(type, LocalId: Text(ObjectiveLocalId)),
+            _ => new QuestObjectiveData(type, MonsterId: Text(ObjectiveMonsterId)),
+        };
     }
 
     private const string BonusesField = "bonuses";
@@ -1407,7 +1916,8 @@ public static class GameDataLoader
         item.Integer("chaseRadiusTiles"),
         item.Integer("respawnMs"),
         item.Integer("experience"),
-        item.Integer("experiencePerLevel"));
+        item.Integer("experiencePerLevel"),
+        item.Values.TryGetValue(BossField, out var boss) && boss.GetBoolean());
 
     private static void CheckSpecs(IReadOnlyList<DataFileSpec> specs)
     {

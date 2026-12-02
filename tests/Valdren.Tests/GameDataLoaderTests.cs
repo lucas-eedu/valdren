@@ -116,6 +116,9 @@ public class GameDataLoaderTests
     /// <summary>Um <c>npcs.json</c> válido, sem NPCs.</summary>
     internal const string EmptyNpcs = """{ "provisorio": true, "npcs": [] }""";
 
+    /// <summary>Um <c>quests.json</c> válido, sem missões.</summary>
+    internal const string EmptyQuests = """{ "provisorio": true, "quests": [] }""";
+
     private static GameDataLoadResult Load(
         string classes = ValidClasses, string monsters = ValidMonsters, string? levels = null) =>
         GameDataLoader.Load(new Dictionary<string, string>
@@ -127,6 +130,7 @@ public class GameDataLoaderTests
             ["items.json"] = EmptyItems,
             ["dialogs.json"] = EmptyDialogs,
             ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
         });
 
     private static string[] Messages(GameDataLoadResult result) =>
@@ -194,6 +198,7 @@ public class GameDataLoaderTests
             ["items.json"] = EmptyItems,
             ["dialogs.json"] = EmptyDialogs,
             ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
         });
 
         Assert.Equal("monsters.json: arquivo ausente", SingleError(result));
@@ -210,6 +215,7 @@ public class GameDataLoaderTests
             ["items.json"] = EmptyItems,
             ["dialogs.json"] = EmptyDialogs,
             ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
         });
 
         Assert.Equal("levels.json: arquivo ausente", SingleError(result));
@@ -226,6 +232,7 @@ public class GameDataLoaderTests
             ["items.json"] = EmptyItems,
             ["dialogs.json"] = EmptyDialogs,
             ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
         });
 
         Assert.Equal("skills.json: arquivo ausente", SingleError(result));
@@ -242,6 +249,7 @@ public class GameDataLoaderTests
             ["skills.json"] = EmptySkills,
             ["dialogs.json"] = EmptyDialogs,
             ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
         });
 
         Assert.Equal("items.json: arquivo ausente", SingleError(result));
@@ -258,6 +266,7 @@ public class GameDataLoaderTests
             ["skills.json"] = EmptySkills,
             ["items.json"] = EmptyItems,
             ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
         });
 
         Assert.Equal("dialogs.json: arquivo ausente", SingleError(result));
@@ -274,9 +283,49 @@ public class GameDataLoaderTests
             ["skills.json"] = EmptySkills,
             ["items.json"] = EmptyItems,
             ["dialogs.json"] = EmptyDialogs,
+            ["quests.json"] = EmptyQuests,
         });
 
         Assert.Equal("npcs.json: arquivo ausente", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_MissingQuestsFile_IsRefused()
+    {
+        var result = GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = ValidClasses,
+            ["monsters.json"] = ValidMonsters,
+            ["levels.json"] = ValidLevels,
+            ["skills.json"] = EmptySkills,
+            ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
+        });
+
+        Assert.Equal("quests.json: arquivo ausente", SingleError(result));
+    }
+
+    [Fact]
+    public void Monster_Boss_IsOptionalAndReadFromTheFile()
+    {
+        var withBoss = ValidMonsters.Replace("\"behavior\": \"agressivo\"", "\"behavior\": \"agressivo\", \"boss\": true");
+
+        var result = Load(monsters: withBoss);
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.True(Assert.Single(result.Data.Monsters).Boss);
+        Assert.False(Assert.Single(Load().Data!.Monsters).Boss);
+    }
+
+    [Fact]
+    public void Monster_BossNotBoolean_IsRefused()
+    {
+        var withBoss = ValidMonsters.Replace("\"behavior\": \"agressivo\"", "\"behavior\": \"agressivo\", \"boss\": \"sim\"");
+
+        Assert.Equal(
+            "monsters.json: saqueador: boss: esperado booleano (true ou false), veio texto",
+            SingleError(Load(monsters: withBoss)));
     }
 
     [Fact]
@@ -298,7 +347,7 @@ public class GameDataLoaderTests
     public void DefaultSpecs_IncludeLevelsAfterMonsters()
     {
         Assert.Equal(
-            ["classes", "monsters", "levels", "skills", "items", "dialogs", "npcs"],
+            ["classes", "monsters", "levels", "skills", "items", "dialogs", "npcs", "quests"],
             GameDataLoader.DefaultSpecs.Select(s => s.Collection));
     }
 
@@ -667,6 +716,7 @@ public class GameDataLoaderTests
             ["items.json"] = StartingItems,
             ["dialogs.json"] = EmptyDialogs,
             ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
         });
 
     [Fact]
@@ -976,6 +1026,7 @@ public class GameDataLoaderTests
                 "items.json: arquivo ausente",
                 "dialogs.json: arquivo ausente",
                 "npcs.json: arquivo ausente",
+                "quests.json: arquivo ausente",
             ],
             Messages(result));
     }
@@ -1000,6 +1051,7 @@ public class GameDataLoaderTests
                 ["items.json"] = EmptyItems,
                 ["dialogs.json"] = EmptyDialogs,
                 ["npcs.json"] = EmptyNpcs,
+                ["quests.json"] = EmptyQuests,
                 ["trainers.json"] = trainers,
             },
             [.. GameDataLoader.DefaultSpecs, TrainersSpec]);

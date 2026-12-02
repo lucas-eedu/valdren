@@ -1,0 +1,95 @@
+{
+  "provisorio": true,
+  "quests": [
+    {
+      "id": "teste-falar",
+      "name": "Falar de Teste",
+      "category": "secundaria",
+      "offerText": "Fale com o vigia.",
+      "progressText": "O vigia espera.",
+      "completionText": "Recado dado.",
+      "giverNpcId": "contratante-de-teste",
+      "receiverNpcId": "contratante-de-teste",
+      "minLevel": 1,
+      "objectives": [
+        { "type": "falar", "npcId": "vigia-de-teste" }
+      ]
+    },
+    {
+      "id": "teste-derrotar",
+      "name": "Derrotar de Teste",
+      "category": "principal",
+      "offerText": "Derrote dois ratos.",
+      "progressText": "Faltam ratos.",
+      "completionText": "Ratos derrotados.",
+      "giverNpcId": "contratante-de-teste",
+      "receiverNpcId": "contratante-de-teste",
+      "minLevel": 1,
+      "objectives": [
+        { "type": "derrotar", "monsterId": "rato-de-teste", "count": 2 }
+      ]
+    },
+    {
+      "id": "teste-coletar",
+      "name": "Coletar de Teste",
+      "category": "secundaria",
+      "offerText": "Traga três pedras.",
+      "progressText": "Faltam pedras.",
+      "completionText": "Pedras entregues.",
+      "giverNpcId": "contratante-de-teste",
+      "receiverNpcId": "contratante-de-teste",
+      "minLevel": 1,
+      "objectives": [
+        {
+          "type": "coletar",
+          "itemId": "pedra-com-marca",
+          "count": 3,
+          "drops": [ { "monsterId": "rato-de-teste", "chancePercent": 50 } ]
+        }
+      ]
+    },
+    {
+      "id": "teste-ir-ate",
+      "name": "Ir até de Teste",
+      "category": "secundaria",
+      "offerText": "Vá até o marco.",
+      "progressText": "O marco fica a leste.",
+      "completionText": "Marco visitado.",
+      "giverNpcId": "contratante-de-teste",
+      "receiverNpcId": "contratante-de-teste",
+      "minLevel": 1,
+      "objectives": [
+        { "type": "ir_ate", "localId": "marco-de-teste" }
+      ]
+    },
+    {
+      "id": "teste-chefe",
+      "name": "Chefe de Teste",
+      "category": "principal",
+      "offerText": "Derrote o chefe.",
+      "progressText": "O chefe vive.",
+      "completionText": "Chefe derrotado.",
+      "giverNpcId": "contratante-de-teste",
+      "receiverNpcId": "contratante-de-teste",
+      "minLevel": 2,
+      "requiredQuests": [ "teste-derrotar" ],
+      "objectives": [
+        { "type": "chefe", "monsterId": "chefe-de-teste" }
+      ]
+    },
+    {
+      "id": "teste-carta",
+      "name": "Carta de Teste",
+      "category": "repetivel",
+      "offerText": "Pegue a carta.",
+      "progressText": "A carta está no chão.",
+      "completionText": "Carta recebida.",
+      "giverNpcId": "contratante-de-teste",
+      "receiverNpcId": "contratante-de-teste",
+      "minLevel": 1,
+      "objectives": [
+        { "type": "coletar", "itemId": "carta-do-comprador", "count": 1 }
+      ]
+    }
+  ]
+}

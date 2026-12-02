@@ -380,6 +380,33 @@ public class CharacterServiceTests
         Assert.Equal(4, _repository.SkillsOf(id).Count);
     }
 
+    [Fact]
+    public async Task Enter_LoadsQuests_DropsUnknownWithLog_AndNormalizesTheProgress()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetQuests(
+            id,
+            [new Valdren.Shared.Quests.QuestProgressEntry("coelhos-dos-pastos", [7]), new("sumida", [0])],
+            "coelhos-dos-pastos",
+            "concluida-sumida");
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(
+            [new Valdren.Shared.Quests.QuestProgressEntry("coelhos-dos-pastos", [5])],
+            outcome.Character!.ActiveQuests!);
+        Assert.Equal(["coelhos-dos-pastos"], outcome.Character.CompletedQuests!);
+        var log = _log.ToString();
+        Assert.Contains($"Missão ativa 'sumida' do personagem {id} descartada", log);
+        Assert.Contains($"Missão concluída 'concluida-sumida' do personagem {id} descartada", log);
+        Assert.Equal(2, log.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
+
+        // Nada é apagado na entrada: a próxima gravação troca as linhas.
+        Assert.Equal(2, _repository.QuestsOf(id).Active.Count);
+    }
+
     [Theory]
     [MemberData(nameof(InvalidInventories))]
     public async Task Enter_InvalidSavedInventory_IsUnknownAndLoggedWithoutDeletingAnything(InventoryEntry[] inventory, string problem)

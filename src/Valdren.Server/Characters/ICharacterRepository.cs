@@ -1,7 +1,17 @@
 using Valdren.Server.Persistence;
 using Valdren.Shared.Items;
+using Valdren.Shared.Quests;
 
 namespace Valdren.Server.Characters;
+
+/// <summary>Missões salvas de um personagem, como estão no banco.</summary>
+/// <param name="Active">Ativas com o progresso, em ordem ordinal de id.</param>
+/// <param name="Completed">Ids das concluídas, em ordem ordinal.</param>
+public sealed record SavedQuests(IReadOnlyList<QuestProgressEntry> Active, IReadOnlyList<string> Completed)
+{
+    /// <summary>Nenhuma missão.</summary>
+    public static SavedQuests None { get; } = new([], []);
+}
 
 /// <summary>
 /// Acesso aos personagens no banco. Nunca chamado na thread do ciclo.
@@ -33,7 +43,7 @@ public interface ICharacterRepository
     /// <summary>
     /// Grava a cópia numa única transação: zona, tile, nível, experiência,
     /// vida e mana atuais e último acesso (<see cref="CharacterSnapshot.TakenAt"/>),
-    /// pelo id, e troca o inventário, o equipamento e as skills aprendidas inteiros pelos da cópia.
+    /// pelo id, e troca o inventário, o equipamento, as skills aprendidas e as missões (ativas e concluídas) inteiros pelos da cópia.
     /// Qualquer erro desfaz tudo (nada fica gravado pela metade) e sobe para quem chamou.
     /// </summary>
     /// <returns><c>false</c> se o personagem não existe (nada é gravado).</returns>
@@ -41,6 +51,12 @@ public interface ICharacterRepository
 
     /// <summary>Ids das skills aprendidas do personagem, em ordem ordinal.</summary>
     Task<IReadOnlyList<string>> LoadSkillsAsync(long characterId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Missões do personagem: as ativas com o progresso e os ids das
+    /// concluídas, cada lista em ordem ordinal de id.
+    /// </summary>
+    Task<SavedQuests> LoadQuestsAsync(long characterId, CancellationToken cancellationToken);
 
     /// <summary>Espaços ocupados do inventário do personagem, em ordem de espaço.</summary>
     Task<IReadOnlyList<InventoryEntry>> LoadInventoryAsync(long characterId, CancellationToken cancellationToken);

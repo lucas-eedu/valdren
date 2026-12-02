@@ -649,6 +649,8 @@ public sealed partial class Zone
     /// agora + <c>respawnMs</c>. Antes de sair, o abate entra em
     /// <see cref="Kills"/> com quem recebe a experiência (ver
     /// <see cref="FindKillRecipient"/>); sem ninguém que sirva, não entra.
+    /// Quem recebe o abate também avança as missões (<c>derrotar</c>,
+    /// <c>chefe</c> e as quedas de item, ver <c>docs/tecnico/missoes.md</c>).
     /// </summary>
     private void RemoveDeadMonsters(TimeSpan now)
     {
@@ -665,6 +667,9 @@ public sealed partial class Zone
                     data.Id,
                     monster.Level,
                     data.ExperienceAt(monster.Level)));
+
+                // Missões: derrotar, chefe e queda de item, só para quem recebe o abate.
+                OnMonsterKilled(recipient, data);
             }
 
             // Sai da zona: os efeitos somem sem mensagem (quem o via recebe o EntityDespawned).

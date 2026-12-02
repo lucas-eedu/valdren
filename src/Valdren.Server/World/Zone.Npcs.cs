@@ -70,14 +70,17 @@ public sealed partial class Zone
 
     /// <summary>
     /// Pedido de conversa com uma entidade. Sessão fora da zona ou jogador
-    /// morto: ignorado sem resposta. Entidade inexistente, fora da área de
-    /// interesse, o próprio jogador ou que não é NPC:
+    /// morto: ignorado sem resposta. Item de coleta visível: pedido de pegar o
+    /// item (ver <c>docs/tecnico/missoes.md</c>), sem abrir nem fechar
+    /// diálogo. Entidade inexistente, fora da área de interesse, o próprio
+    /// jogador ou que não é NPC nem item de coleta:
     /// <see cref="DialogRejected"/> com <see cref="DialogRejectReason.InvalidTarget"/>.
     /// NPC a mais de <see cref="ZoneOptions.NpcInteractRangeTiles"/>
     /// (Chebyshev, sem linha de visão): <see cref="DialogRejectReason.OutOfRange"/>.
-    /// Aceito: abre o diálogo no nó inicial do NPC (substituindo o que estava
-    /// aberto) e envia <see cref="DialogShown"/> só ao jogador. Vale em zona
-    /// segura e fora dela.
+    /// Aceito: avança os objetivos <c>falar</c> do NPC, abre o diálogo no nó
+    /// inicial do NPC (substituindo o que estava aberto) e envia
+    /// <see cref="DialogShown"/> só ao jogador, com as escolhas de missão que
+    /// cabem. Vale em zona segura e fora dela.
     /// </summary>
     /// <param name="sessionId">Sessão que pede.</param>
     /// <param name="entityId">Id da entidade.</param>
@@ -85,6 +88,15 @@ public sealed partial class Zone
     {
         if (!_bySession.TryGetValue(sessionId, out var player) || IsDeadPlayer(player))
         {
+            return;
+        }
+
+        if (entityId != player.Id
+            && _byId.TryGetValue(entityId, out var gatherable)
+            && gatherable.Gather is { } point
+            && Sees(player, gatherable.X, gatherable.Y))
+        {
+            Gather(player, gatherable, point);
             return;
         }
 
@@ -105,6 +117,8 @@ public sealed partial class Zone
             return;
         }
 
+        // Objetivo falar: antes das escolhas, para a entrega já aparecer nesta conversa.
+        OnTalk(player, npc);
         ShowNode(player, npcEntity, npc, node);
     }
 
@@ -241,7 +255,7 @@ public sealed partial class Zone
     /// </summary>
     private void ShowNode(Entity player, Entity npcEntity, NpcData npc, DialogNodeData node)
     {
-        var visible = DialogRules.VisibleChoices(node, player.Level, player.ClassId);
+        var visible = DialogRules.VisibleChoices(node, player.Level, player.ClassId, QuestContextOf(player, npc));
         player.Dialog = new OpenDialog(npcEntity.Id, node, visible.Select(v => v.OriginalIndex).ToArray());
         Send(player, new DialogShown(npcEntity.Id, npc.Name, node.Text, visible.Select(v => v.Choice.Text).ToArray()));
     }

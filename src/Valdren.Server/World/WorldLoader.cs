@@ -32,8 +32,11 @@ public static class WorldLoader
     /// <c>monstro</c> não confere com os dados (id inexistente, nível fora da
     /// faixa, tile bloqueado ou zona segura), um ponto <c>npc</c> não confere
     /// (id inexistente em <c>data/npcs.json</c>, tile bloqueado ou dentro de
-    /// saída), ou a zona inicial falta, não tem
-    /// ponto <c>entrada</c> ou tem a entrada bloqueada.
+    /// saída), um ponto <c>coleta</c> não confere (item inexistente ou que
+    /// não é de missão, tile bloqueado ou dentro de saída), um ponto
+    /// <c>local</c> repete o id de outro (em qualquer zona), um objetivo
+    /// <c>ir_ate</c> não tem ponto <c>local</c> em nenhuma zona, ou a zona
+    /// inicial falta, não tem ponto <c>entrada</c> ou tem a entrada bloqueada.
     /// </returns>
     public static bool TryLoadDirectory(
         string zonesDir,
@@ -126,6 +129,12 @@ public static class WorldLoader
             return false;
         }
 
+        if (QuestLocalProblem(maps.Select(m => (m.Id, m.Map)), gameData) is { } localProblem)
+        {
+            error = localProblem;
+            return false;
+        }
+
         var ids = new EntityIdAllocator();
         var zones = new List<Zone>();
         foreach (var (id, _, map) in maps)
@@ -144,5 +153,58 @@ public static class WorldLoader
         world = new GameWorld(zones, startZoneId, log);
         error = null;
         return true;
+    }
+
+    /// <summary>
+    /// Confere os pontos <c>local</c> de todas as zonas contra as missões:
+    /// id de <c>local</c> único no mundo inteiro e todo objetivo <c>ir_ate</c>
+    /// de <c>data/quests.json</c> com um ponto <c>local</c> em alguma zona.
+    /// </summary>
+    /// <param name="maps">Zonas lidas (id e mapa), na ordem de carga.</param>
+    /// <param name="gameData">Dados do jogo (as missões).</param>
+    /// <returns>A mensagem em português do primeiro problema; <c>null</c> sem problema.</returns>
+    public static string? QuestLocalProblem(IEnumerable<(string ZoneId, ZoneMap Map)> maps, GameData gameData)
+    {
+        ArgumentNullException.ThrowIfNull(maps);
+        ArgumentNullException.ThrowIfNull(gameData);
+
+        var seen = new Dictionary<string, (string ZoneId, int X, int Y)>(StringComparer.Ordinal);
+        foreach (var (zoneId, map) in maps)
+        {
+            foreach (var point in map.Points)
+            {
+                if (point.Type != ZonePointType.Local || point.Id is not { } id)
+                {
+                    continue;
+                }
+
+                if (seen.TryGetValue(id, out var first))
+                {
+                    return
+                        $"O mapa da zona '{zoneId}' é inválido. O ponto local '{id}' no tile ({point.X}, {point.Y}) " +
+                        $"repete o id do ponto local da zona '{first.ZoneId}' no tile ({first.X}, {first.Y}); " +
+                        "ids de local são únicos no mundo.";
+                }
+
+                seen[id] = (zoneId, point.X, point.Y);
+            }
+        }
+
+        foreach (var quest in gameData.Quests)
+        {
+            foreach (var objective in quest.Objectives)
+            {
+                if (objective.Type == QuestObjectiveType.GoTo
+                    && objective.LocalId is { } localId
+                    && !seen.ContainsKey(localId))
+                {
+                    return
+                        $"A missão '{quest.Id}' de data/quests.json tem um objetivo ir_ate para o local '{localId}', " +
+                        "que não existe em nenhuma zona carregada (ponto 'local' na camada 'pontos').";
+                }
+            }
+        }
+
+        return null;
     }
 }

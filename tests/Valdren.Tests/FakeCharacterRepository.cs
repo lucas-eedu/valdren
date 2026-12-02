@@ -1,6 +1,7 @@
 using Valdren.Server.Characters;
 using Valdren.Server.Persistence;
 using Valdren.Shared.Items;
+using Valdren.Shared.Quests;
 
 namespace Valdren.Tests;
 
@@ -16,6 +17,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
     private readonly Dictionary<long, InventoryEntry[]> _inventories = new();
     private readonly Dictionary<long, EquipmentEntry[]> _equipment = new();
     private readonly Dictionary<long, string[]> _skills = new();
+    private readonly Dictionary<long, SavedQuests> _quests = new();
     private readonly object _lock = new();
     private long _nextId = 1;
     private int _savesRunning;
@@ -138,6 +140,9 @@ public sealed class FakeCharacterRepository : ICharacterRepository
                 _inventories[snapshot.CharacterId] = snapshot.Inventory.ToArray();
                 _equipment[snapshot.CharacterId] = snapshot.Equipment.ToArray();
                 _skills[snapshot.CharacterId] = snapshot.LearnedSkillsOrEmpty.ToArray();
+                _quests[snapshot.CharacterId] = new SavedQuests(
+                    snapshot.ActiveQuestsOrEmpty.Select(q => new QuestProgressEntry(q.QuestId, q.Progress.ToArray())).ToArray(),
+                    snapshot.CompletedQuestsOrEmpty.ToArray());
                 return true;
             }
         }
@@ -237,6 +242,43 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         lock (_lock)
         {
             return _skills.TryGetValue(characterId, out var saved) ? saved.ToArray() : [];
+        }
+    }
+
+    public Task<SavedQuests> LoadQuestsAsync(long characterId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            if (!_quests.TryGetValue(characterId, out var saved))
+            {
+                return Task.FromResult(SavedQuests.None);
+            }
+
+            return Task.FromResult(new SavedQuests(
+                saved.Active
+                    .OrderBy(q => q.QuestId, StringComparer.Ordinal)
+                    .Select(q => new QuestProgressEntry(q.QuestId, q.Progress.ToArray()))
+                    .ToArray(),
+                saved.Completed.Order(StringComparer.Ordinal).ToArray()));
+        }
+    }
+
+    /// <summary>Troca as missões gravadas do personagem, sem passar pela gravação.</summary>
+    public void SetQuests(long characterId, IEnumerable<QuestProgressEntry> active, params string[] completed)
+    {
+        lock (_lock)
+        {
+            _quests[characterId] = new SavedQuests(active.ToArray(), completed.ToArray());
+        }
+    }
+
+    /// <summary>Missões gravadas do personagem (cópia); nenhuma se nunca gravado.</summary>
+    public SavedQuests QuestsOf(long characterId)
+    {
+        lock (_lock)
+        {
+            return _quests.TryGetValue(characterId, out var saved) ? saved : SavedQuests.None;
         }
     }
 

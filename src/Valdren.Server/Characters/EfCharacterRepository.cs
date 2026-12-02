@@ -3,6 +3,7 @@ using Npgsql;
 using Valdren.Server.Persistence;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
+using Valdren.Shared.Quests;
 
 namespace Valdren.Server.Characters;
 
@@ -94,8 +95,8 @@ public sealed class EfCharacterRepository : ICharacterRepository
 
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
 
-        // Uma transação para o personagem, o inventário, o equipamento e as
-        // skills: sem o CommitAsync, o descarte da transação desfaz tudo
+        // Uma transação para o personagem, o inventário, o equipamento, as
+        // skills e as missões: sem o CommitAsync, o descarte da transação desfaz tudo
         // (inclusive quando uma exceção sobe).
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var updated = await context.Characters
@@ -151,9 +152,56 @@ public sealed class EfCharacterRepository : ICharacterRepository
                 CharacterId = snapshot.CharacterId,
                 SkillId = id,
             }));
+
+        // As missões ativas e as concluídas também são trocadas inteiras, na mesma transação.
+        await context.CharacterQuests
+            .Where(q => q.CharacterId == snapshot.CharacterId)
+            .ExecuteDeleteAsync(cancellationToken);
+        context.CharacterQuests.AddRange(snapshot.ActiveQuestsOrEmpty
+            .DistinctBy(q => q.QuestId, StringComparer.Ordinal)
+            .Select(q => new CharacterQuest
+            {
+                CharacterId = snapshot.CharacterId,
+                QuestId = q.QuestId,
+                Progress = q.Progress.ToArray(),
+            }));
+        await context.CharacterCompletedQuests
+            .Where(q => q.CharacterId == snapshot.CharacterId)
+            .ExecuteDeleteAsync(cancellationToken);
+        context.CharacterCompletedQuests.AddRange(snapshot.CompletedQuestsOrEmpty
+            .Distinct(StringComparer.Ordinal)
+            .Select(id => new CharacterCompletedQuest
+            {
+                CharacterId = snapshot.CharacterId,
+                QuestId = id,
+            }));
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<SavedQuests> LoadQuestsAsync(long characterId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var active = await context.CharacterQuests
+            .AsNoTracking()
+            .Where(q => q.CharacterId == characterId)
+            .Select(q => new { q.QuestId, q.Progress })
+            .ToListAsync(cancellationToken);
+        var completed = await context.CharacterCompletedQuests
+            .AsNoTracking()
+            .Where(q => q.CharacterId == characterId)
+            .Select(q => q.QuestId)
+            .ToListAsync(cancellationToken);
+
+        // Ordem ordinal no C#: a ordenação do banco depende da collation.
+        return new SavedQuests(
+            active
+                .OrderBy(q => q.QuestId, StringComparer.Ordinal)
+                .Select(q => new QuestProgressEntry(q.QuestId, q.Progress))
+                .ToArray(),
+            completed.Order(StringComparer.Ordinal).ToArray());
     }
 
     /// <inheritdoc />

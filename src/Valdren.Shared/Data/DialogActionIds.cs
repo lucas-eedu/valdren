@@ -19,6 +19,24 @@ public static class DialogActionIds
     /// </summary>
     public const string TeachSkill = "ensinar-skill";
 
+    /// <summary>
+    /// <c>aceitar_missao</c>: o NPC dá a missão do campo <c>questId</c> da
+    /// escolha (ver <c>docs/tecnico/missoes.md</c>). Id com sublinhado, como
+    /// escrito na issue (PROVISÓRIO).
+    /// </summary>
+    public const string AcceptQuest = "aceitar_missao";
+
+    /// <summary>
+    /// <c>entregar_missao</c>: o NPC recebe a missão do campo <c>questId</c>
+    /// da escolha (ver <c>docs/tecnico/missoes.md</c>).
+    /// </summary>
+    public const string DeliverQuest = "entregar_missao";
+
     /// <summary>Todas as ações conhecidas.</summary>
-    public static IReadOnlyList<string> All { get; } = [Close, TeachSkill];
+    public static IReadOnlyList<string> All { get; } = [Close, TeachSkill, AcceptQuest, DeliverQuest];
+
+    /// <summary>Diz se a ação usa o campo <c>questId</c> da escolha.</summary>
+    public static bool UsesQuest(string? actionId) =>
+        string.Equals(actionId, AcceptQuest, StringComparison.Ordinal)
+        || string.Equals(actionId, DeliverQuest, StringComparison.Ordinal);
 }

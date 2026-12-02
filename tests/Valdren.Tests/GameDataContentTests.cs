@@ -26,6 +26,7 @@ public class GameDataContentTests
         foreach (var file in new[]
         {
             "classes.json", "monsters.json", "levels.json", "skills.json", "items.json", "dialogs.json", "npcs.json",
+            "quests.json",
         })
         {
             var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, file));
@@ -101,9 +102,18 @@ public class GameDataContentTests
             {
                 new DialogChoiceData("O que aconteceu com este lugar?", NextNodeId: "mareth-sobre-tharn"),
                 new DialogChoiceData("Estou pronto para servir.", NextNodeId: "mareth-pronto"),
+                new DialogChoiceData(
+                    "Há trabalho nos pastos?", ActionId: DialogActionIds.AcceptQuest, QuestId: "coelhos-dos-pastos"),
+                new DialogChoiceData(
+                    "Os coelhos foram abatidos.", ActionId: DialogActionIds.DeliverQuest, QuestId: "coelhos-dos-pastos"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             welcome.Choices);
+
+        Assert.True(TestGameData.Real.TryGetDialog("mareth-pronto", out var ready));
+        Assert.Equal(
+            "Servir é fazer o que é pedido, quando é pedido. Quando eu tiver trabalho para você, vai saber.",
+            ready.Text);
 
         foreach (var id in new[] { "mareth-sobre-tharn", "mareth-pronto" })
         {
@@ -121,7 +131,39 @@ public class GameDataContentTests
         Assert.Equal(captainNodes, TestGameData.Real.Dialogs.Select(d => d.Id).Take(3));
         Assert.All(
             TestGameData.Real.Dialogs.Where(d => captainNodes.Contains(d.Id)).SelectMany(d => d.Choices),
-            c => Assert.False(c.HasCondition));
+            c => Assert.Equal(c.QuestId is not null, c.HasCondition));
+    }
+
+    /// <summary>
+    /// A missão de exemplo de <c>docs/design/2026-12-02-valores-provisorios-missoes.md</c>:
+    /// a Capitã dá e recebe, derrotar 5 coelhos-de-chifre.
+    /// </summary>
+    [Fact]
+    public void Quests_AreTheProvisionalExample()
+    {
+        var quest = Assert.Single(TestGameData.Real.Quests);
+
+        Assert.Equal("coelhos-dos-pastos", quest.Id);
+        Assert.Equal("Carne para a Paliçada", quest.Name);
+        Assert.Equal(QuestCategory.Main, quest.Category);
+        Assert.Equal("mareth-ivenn", quest.GiverNpcId);
+        Assert.Equal("mareth-ivenn", quest.ReceiverNpcId);
+        Assert.Equal(1, quest.MinLevel);
+        Assert.Empty(quest.RequiredQuests);
+        Assert.StartsWith("A vila come o que a paliçada protege", quest.OfferText);
+        Assert.StartsWith("Cinco coelhos, Desbravador.", quest.ProgressText);
+        Assert.StartsWith("Carne de verdade, enfim.", quest.CompletionText);
+        Assert.Equal(
+            new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: "coelho-de-chifre", Count: 5),
+            Assert.Single(quest.Objectives));
+        Assert.True(TestGameData.Real.TryGetQuest("coelhos-dos-pastos", out _));
+        Assert.False(TestGameData.Real.TryGetQuest("Coelhos-dos-pastos", out _));
+    }
+
+    [Fact]
+    public void Monsters_NoRealMonsterIsABossYet()
+    {
+        Assert.All(TestGameData.Real.Monsters, m => Assert.False(m.Boss, m.Id));
     }
 
     /// <summary>

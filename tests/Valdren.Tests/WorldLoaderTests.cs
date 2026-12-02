@@ -258,6 +258,135 @@ public sealed class WorldLoaderTests : IDisposable
         Layer(root, TmjZoneReader.PointsLayer)["objects"]!.AsArray().First(o => o!["properties"]!.AsArray()
             .Any(p => p!["name"]!.GetValue<string>() == "tipo" && p["value"]!.GetValue<string>() == "npc"))!;
 
+    /// <summary>Acrescenta um ponto à camada <c>pontos</c> do mapa, no centro do tile.</summary>
+    private static void AddPoint(JsonNode root, string type, string id, int x, int y, int? respawn = null)
+    {
+        var properties = new JsonArray
+        {
+            new JsonObject { ["name"] = "tipo", ["type"] = "string", ["value"] = type },
+            new JsonObject { ["name"] = "id", ["type"] = "string", ["value"] = id },
+        };
+        if (respawn is { } seconds)
+        {
+            properties.Add(new JsonObject { ["name"] = "reaparecimento", ["type"] = "int", ["value"] = seconds });
+        }
+
+        Layer(root, TmjZoneReader.PointsLayer)["objects"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = 900 + Layer(root, TmjZoneReader.PointsLayer)["objects"]!.AsArray().Count,
+            ["name"] = id,
+            ["point"] = true,
+            ["x"] = (x * 32) + 16,
+            ["y"] = (y * 32) + 16,
+            ["properties"] = properties,
+        });
+    }
+
+    private static ZonePoint VilaEntry() =>
+        TmjZoneReader.ReadFile(Path.Combine(DataZonesDir, Vila + ".tmj")).Points.First(p => p.Type == ZonePointType.Entry);
+
+    private void WriteVila(Action<JsonNode> change)
+    {
+        var root = VilaJson();
+        change(root);
+        File.WriteAllText(Path.Combine(_tempDir, Vila + ".tmj"), root.ToJsonString());
+    }
+
+    [Fact]
+    public void GatherPoint_Valid_BecomesAGatherable()
+    {
+        var entry = VilaEntry();
+        WriteVila(root => AddPoint(root, "coleta", "carta-do-comprador", entry.X, entry.Y, respawn: 30));
+
+        Assert.True(Load(_tempDir, out var world, out var error), error);
+
+        Assert.Single(world!.Zones[Vila].GatherableIds);
+    }
+
+    [Theory]
+    [InlineData("carta-sumida", "não existe em data/items.json")]
+    [InlineData("espada-de-desbravador", "não é do tipo missao")]
+    public void GatherPoint_WrongItem_FailsCitingZoneTileAndId(string itemId, string expected)
+    {
+        var entry = VilaEntry();
+        WriteVila(root => AddPoint(root, "coleta", itemId, entry.X, entry.Y, respawn: 30));
+
+        Assert.False(Load(_tempDir, out var world, out var error));
+
+        Assert.Null(world);
+        Assert.Contains($"'{Vila}'", error);
+        Assert.Contains($"({entry.X}, {entry.Y})", error);
+        Assert.Contains(itemId, error);
+        Assert.Contains(expected, error);
+    }
+
+    [Fact]
+    public void GatherPoint_OnBlockedTileOrInsideExit_Fails()
+    {
+        WriteVila(root =>
+        {
+            var width = root["width"]!.GetValue<int>();
+            Layer(root, TmjZoneReader.CollisionLayer)["data"]!.AsArray()[(70 * width) + 60] = 5;
+            AddPoint(root, "coleta", "carta-do-comprador", 60, 70, respawn: 30);
+        });
+
+        Assert.False(Load(_tempDir, out _, out var blocked));
+        Assert.Contains("(60, 70)", blocked);
+        Assert.Contains("tile bloqueado", blocked);
+
+        WriteVila(root => AddPoint(root, "coleta", "carta-do-comprador", 79, 0, respawn: 30));
+
+        Assert.False(Load(_tempDir, out _, out var inExit));
+        Assert.Contains("(79, 0)", inExit);
+        Assert.Contains("dentro de uma saída", inExit);
+    }
+
+    [Fact]
+    public void LocalPoint_RepeatedBetweenZones_Fails()
+    {
+        var entry = VilaEntry();
+        WriteVila(root => AddPoint(root, "local", "marco-de-teste", entry.X, entry.Y));
+        var pastos = JsonNode.Parse(File.ReadAllText(Path.Combine(DataZonesDir, Pastos + ".tmj")))!;
+        var pastosEntry = TmjZoneReader.ReadFile(Path.Combine(DataZonesDir, Pastos + ".tmj")).Points[0];
+        AddPoint(pastos, "local", "marco-de-teste", pastosEntry.X, pastosEntry.Y);
+        File.WriteAllText(Path.Combine(_tempDir, Pastos + ".tmj"), pastos.ToJsonString());
+
+        Assert.False(Load(_tempDir, out var world, out var error));
+
+        Assert.Null(world);
+        Assert.Contains("marco-de-teste", error);
+        Assert.Contains("únicos no mundo", error);
+        Assert.Contains($"'{Pastos}'", error);
+        Assert.Contains($"'{Vila}'", error);
+    }
+
+    [Fact]
+    public void GoToObjective_WithoutLocalInAnyZone_Fails_AndWithItLoads()
+    {
+        CopyZone(Vila, Vila + ".tmj");
+
+        Assert.False(Load(_tempDir, out var world, out var error, TestQuests.Data));
+        Assert.Null(world);
+        Assert.Contains("teste-ir-ate", error);
+        Assert.Contains("marco-de-teste", error);
+        Assert.Contains("não existe em nenhuma zona", error);
+
+        var entry = VilaEntry();
+        WriteVila(root => AddPoint(root, "local", "marco-de-teste", entry.X, entry.Y));
+
+        Assert.True(Load(_tempDir, out world, out error, TestQuests.Data), error);
+        Assert.Equal("marco-de-teste", Assert.Single(world!.Zones[Vila].Locals).Id);
+    }
+
+    [Fact]
+    public void QuestLocalProblem_RealData_HasNone()
+    {
+        var maps = Directory.GetFiles(DataZonesDir, "*.tmj")
+            .Select(f => (Path.GetFileNameWithoutExtension(f), TmjZoneReader.ReadFile(f)));
+
+        Assert.Null(WorldLoader.QuestLocalProblem(maps, TestGameData.Real));
+    }
+
     [Fact]
     public void OtherFiles_AreIgnored()
     {
