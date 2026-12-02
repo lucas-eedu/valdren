@@ -83,6 +83,7 @@ public class ZoneMinimapTests
     [InlineData("vila-de-tharn")]
     [InlineData("pastos-do-moinho")]
     [InlineData("vau-do-tharn")]
+    [InlineData("colinas-do-vigia")]
     public void TharnZones_ExitTilesAreExit_RestFollowsGrid(string name)
     {
         var map = Load(name);
@@ -110,6 +111,7 @@ public class ZoneMinimapTests
     [InlineData("vila-de-tharn")]
     [InlineData("pastos-do-moinho")]
     [InlineData("vau-do-tharn")]
+    [InlineData("colinas-do-vigia")]
     public void TharnZones_BorderExitsAppearAsExit_AndBothFreeAndBlockedExist(string name)
     {
         var map = Load(name);
@@ -119,7 +121,9 @@ public class ZoneMinimapTests
         {
             Assert.Equal(MinimapCell.Exit, minimap.Get(exit.X, exit.Y));
             Assert.Equal(MinimapCell.Exit, minimap.Get(exit.X + exit.Width - 1, exit.Y + exit.Height - 1));
-            Assert.True(exit.Y == 0 || exit.Y + exit.Height == minimap.Height, "Saída esperada na borda de cima ou de baixo.");
+            Assert.True(
+                exit.X == 0 || exit.Y == 0 || exit.X + exit.Width == minimap.Width || exit.Y + exit.Height == minimap.Height,
+                "Saída esperada numa borda da zona.");
         }
 
         Assert.Contains(MinimapCell.Free, minimap.Cells);
