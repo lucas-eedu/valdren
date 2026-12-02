@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: regras técnicas da tarefa 4.1 (issue #57). Aplica o que está **decidido** em `docs/design/2026-11-30-base-do-jogo.md` (5 skills por classe nos níveis 1, 5, 10, 15 e 20; área lançada num ponto do chão; o servidor valida alcance, recarga, custo de mana e linha de visão), o item 9 do plano técnico (dados em `data/`, comportamento em código) e as regras da issue (sem PvP, zona segura, estado em combate). Os números e as fórmulas são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. O formato de `data/skills.json` está em `docs/tecnico/formato-de-dados.md`.
 
-Nesta tarefa nenhuma skill real entra: `data/skills.json` tem a lista vazia, e as skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json`. As 12 skills reais são da 4.2; o mestre de skills e a barra no cliente, da 4.3. O cliente não muda: ele ignora as mensagens que não trata.
+`data/skills.json` tem as 12 skills da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`). Os testes de comportamento continuam usando as skills de teste de `tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, que o `TestSkills` põe no lugar das reais. O mestre de skills e a barra no cliente, da 4.3. O cliente não muda: ele ignora as mensagens que não trata.
 
 ## Onde está o código
 
