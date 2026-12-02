@@ -16,6 +16,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Mapas do Tiled usados pelos testes do leitor de zonas. -->
+    <None Update="Zones\*.tmj" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Valdren.Shared\Valdren.Shared.csproj" />
     <ProjectReference Include="..\..\src\Valdren.Server\Valdren.Server.csproj" />
   </ItemGroup>

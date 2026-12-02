@@ -6,9 +6,9 @@ namespace Valdren.Shared.World;
 /// para a direita e y para baixo. Fora dos limites conta como bloqueado.
 /// </summary>
 /// <remarks>
-/// Por enquanto a única zona é a <see cref="TestZone"/>, provisória, escrita
-/// como texto no código. Quando as zonas do Tiled entrarem (marco 1), o leitor
-/// de mapas vai preencher este mesmo tipo pela fábrica de vetor de bloqueio.
+/// A <see cref="TestZone"/>, provisória, é escrita como texto no código. As
+/// zonas do Tiled são lidas pelo <see cref="TmjZoneReader"/>, que preenche este
+/// mesmo tipo por <see cref="FromBlocked"/> a partir da camada de colisão.
 /// </remarks>
 public sealed class ZoneGrid
 {

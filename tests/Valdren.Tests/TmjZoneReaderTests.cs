@@ -1,0 +1,317 @@
+using Valdren.Shared.World;
+
+namespace Valdren.Tests;
+
+public class TmjZoneReaderTests
+{
+    private const string Source = "teste-em-texto.tmj";
+
+    private static string ZonePath(string fileName) =>
+        Path.Combine(AppContext.BaseDirectory, "Zones", fileName);
+
+    private const string ValidExit = """
+        {
+          "id": 1, "name": "saida", "x": 0, "y": 32, "width": 32, "height": 32, "rotation": 0,
+          "properties": [
+            { "name": "destino_zona", "type": "string", "value": "teste_a" },
+            { "name": "destino_x", "type": "int", "value": 1 },
+            { "name": "destino_y", "type": "int", "value": 2 }
+          ]
+        }
+        """;
+
+    private const string ValidPoint = """
+        {
+          "id": 2, "name": "entrada", "point": true, "x": 16, "y": 16,
+          "properties": [ { "name": "tipo", "type": "string", "value": "entrada" } ]
+        }
+        """;
+
+    /// <summary>Monta um mapa 2×2 válido em texto, com partes trocáveis.</summary>
+    private static string Map(
+        string orientation = "\"orthogonal\"",
+        string infinite = "false",
+        string tileWidth = "32",
+        string tileHeight = "32",
+        string exits = ValidExit,
+        string points = ValidPoint,
+        string collision = "[0, 1, 0, 0]",
+        string extraLayers = "")
+    {
+        return $$"""
+            {
+              "orientation": {{orientation}},
+              "infinite": {{infinite}},
+              "tilewidth": {{tileWidth}},
+              "tileheight": {{tileHeight}},
+              "width": 2,
+              "height": 2,
+              "layers": [
+                { "name": "chao", "type": "tilelayer", "width": 2, "height": 2, "data": [1, 1, 1, 1] },
+                { "name": "decoracao", "type": "tilelayer", "width": 2, "height": 2, "data": [0, 0, 0, 0] },
+                { "name": "colisao", "type": "tilelayer", "width": 2, "height": 2, "data": {{collision}} },
+                { "name": "saidas", "type": "objectgroup", "objects": [ {{exits}} ] },
+                { "name": "pontos", "type": "objectgroup", "objects": [ {{points}} ] }
+                {{extraLayers}}
+              ]
+            }
+            """;
+    }
+
+    private static ZoneFormatException Rejects(string json)
+    {
+        var ex = Assert.Throws<ZoneFormatException>(() => TmjZoneReader.Read(json, Source));
+        Assert.Equal(Source, ex.SourceName);
+        Assert.Contains(Source, ex.Message);
+        return ex;
+    }
+
+    private static ZoneFormatException RejectsFile(string fileName)
+    {
+        var path = ZonePath(fileName);
+        var ex = Assert.Throws<ZoneFormatException>(() => TmjZoneReader.ReadFile(path));
+        Assert.Equal(path, ex.SourceName);
+        Assert.Contains(path, ex.Message);
+        return ex;
+    }
+
+    [Fact]
+    public void ReadFile_ValidMap_ReadsDimensions()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("valida.tmj"));
+
+        Assert.Equal(6, map.Grid.Width);
+        Assert.Equal(5, map.Grid.Height);
+    }
+
+    [Fact]
+    public void ReadFile_ValidMap_NonZeroCollisionTilesBlock()
+    {
+        var grid = TmjZoneReader.ReadFile(ZonePath("valida.tmj")).Grid;
+
+        var blocked = new HashSet<(int, int)> { (0, 0), (5, 0), (2, 2), (3, 2), (0, 4) };
+        for (var y = 0; y < 5; y++)
+        {
+            for (var x = 0; x < 6; x++)
+            {
+                Assert.True(blocked.Contains((x, y)) == grid.IsBlocked(x, y), $"Tile ({x}, {y}) com bloqueio errado.");
+            }
+        }
+    }
+
+    [Fact]
+    public void ReadFile_ValidMap_ReadsExitInTiles()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("valida.tmj"));
+
+        var exit = Assert.Single(map.Exits);
+        Assert.Equal(new ZoneExit(5, 1, 1, 2, "teste_a", 3, 4), exit);
+    }
+
+    [Fact]
+    public void ReadFile_ValidMap_ReadsPointsWithTypePositionAndId()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("valida.tmj"));
+
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(1, 1, ZonePointType.Entry, null),
+                new ZonePoint(2, 3, ZonePointType.Respawn, null),
+                new ZonePoint(4, 2, ZonePointType.Monster, "monstro_teste"),
+                new ZonePoint(0, 4, ZonePointType.Npc, "npc_teste"),
+            },
+            map.Points);
+    }
+
+    [Fact]
+    public void ReadFile_MissingLayer_IsRejected()
+    {
+        var ex = RejectsFile("camada-faltando.tmj");
+
+        Assert.Contains("'colisao'", ex.Message);
+    }
+
+    [Fact]
+    public void ReadFile_ExitWithoutDestination_IsRejected()
+    {
+        var ex = RejectsFile("saida-sem-destino.tmj");
+
+        Assert.Contains("'destino_zona'", ex.Message);
+    }
+
+    [Fact]
+    public void ReadFile_CompressedLayer_IsRejected()
+    {
+        var ex = RejectsFile("comprimido.tmj");
+
+        Assert.Contains("CSV", ex.Message);
+        Assert.Contains("'chao'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_ValidText_IsAccepted()
+    {
+        var map = TmjZoneReader.Read(Map(), Source);
+
+        Assert.False(map.Grid.IsBlocked(0, 0));
+        Assert.True(map.Grid.IsBlocked(1, 0));
+        Assert.Equal(new ZoneExit(0, 1, 1, 1, "teste_a", 1, 2), Assert.Single(map.Exits));
+        Assert.Equal(new ZonePoint(0, 0, ZonePointType.Entry, null), Assert.Single(map.Points));
+    }
+
+    [Fact]
+    public void Read_IgnoresOtherLayers()
+    {
+        var map = TmjZoneReader.Read(
+            Map(extraLayers: """, { "name": "outra", "type": "imagelayer" }"""),
+            Source);
+
+        Assert.Equal(2, map.Grid.Width);
+    }
+
+    [Fact]
+    public void Read_InfiniteMap_IsRejected()
+    {
+        var ex = Rejects(Map(infinite: "true"));
+
+        Assert.Contains("'infinite'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_OtherOrientation_IsRejected()
+    {
+        var ex = Rejects(Map(orientation: "\"isometric\""));
+
+        Assert.Contains("'isometric'", ex.Message);
+        Assert.Contains("'orthogonal'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_SixteenPixelTile_IsRejected()
+    {
+        var ex = Rejects(Map(tileWidth: "16", tileHeight: "16"));
+
+        Assert.Contains("'tilewidth'", ex.Message);
+        Assert.Contains("16", ex.Message);
+        Assert.Contains("32", ex.Message);
+    }
+
+    [Fact]
+    public void Read_Base64LayerWithoutCompression_IsRejected()
+    {
+        var json = Map().Replace(
+            "\"data\": [0, 1, 0, 0]",
+            "\"encoding\": \"base64\", \"data\": \"AAAAAAEAAAAAAAAAAAAAAA==\"");
+
+        var ex = Rejects(json);
+
+        Assert.Contains("CSV", ex.Message);
+    }
+
+    [Fact]
+    public void Read_MonsterPointWithoutId_IsRejected()
+    {
+        var point = """
+            { "id": 3, "name": "lobo", "point": true, "x": 0, "y": 0,
+              "properties": [ { "name": "tipo", "type": "string", "value": "monstro" } ] }
+            """;
+
+        var ex = Rejects(Map(points: point));
+
+        Assert.Contains("'id'", ex.Message);
+        Assert.Contains("'lobo'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_UnknownPointType_IsRejected()
+    {
+        var point = """
+            { "id": 3, "name": "bau", "point": true, "x": 0, "y": 0,
+              "properties": [ { "name": "tipo", "type": "string", "value": "tesouro" } ] }
+            """;
+
+        var ex = Rejects(Map(points: point));
+
+        Assert.Contains("'tesouro'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_PointThatIsNotAPoint_IsRejected()
+    {
+        var point = """
+            { "id": 3, "name": "caixa", "x": 0, "y": 0, "width": 32, "height": 32,
+              "properties": [ { "name": "tipo", "type": "string", "value": "entrada" } ] }
+            """;
+
+        Rejects(Map(points: point));
+    }
+
+    [Fact]
+    public void Read_ExitNotAlignedToTiles_IsRejected()
+    {
+        var ex = Rejects(Map(exits: ValidExit.Replace("\"x\": 0", "\"x\": 10")));
+
+        Assert.Contains("'x'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_ExitOutsideMap_IsRejected()
+    {
+        Rejects(Map(exits: ValidExit.Replace("\"width\": 32", "\"width\": 96")));
+    }
+
+    [Fact]
+    public void Read_ExitWithStringCoordinateProperty_IsRejected()
+    {
+        var exit = ValidExit.Replace(
+            "{ \"name\": \"destino_x\", \"type\": \"int\", \"value\": 1 }",
+            "{ \"name\": \"destino_x\", \"type\": \"string\", \"value\": \"1\" }");
+
+        var ex = Rejects(Map(exits: exit));
+
+        Assert.Contains("'destino_x'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_DuplicateLayer_IsRejected()
+    {
+        var ex = Rejects(Map(extraLayers: """, { "name": "chao", "type": "tilelayer", "width": 2, "height": 2, "data": [1, 1, 1, 1] }"""));
+
+        Assert.Contains("'chao'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_LayerWithWrongType_IsRejected()
+    {
+        var json = Map().Replace("\"name\": \"saidas\", \"type\": \"objectgroup\"", "\"name\": \"saidas\", \"type\": \"tilelayer\"");
+
+        var ex = Rejects(json);
+
+        Assert.Contains("'saidas'", ex.Message);
+    }
+
+    [Fact]
+    public void Read_WrongTileCount_IsRejected()
+    {
+        Rejects(Map(collision: "[0, 1, 0]"));
+    }
+
+    [Fact]
+    public void Read_MalformedJson_IsRejected()
+    {
+        var ex = Rejects("{ \"orientation\": ");
+
+        Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.InnerException);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("42")]
+    [InlineData("{}")]
+    [InlineData("{ \"orientation\": 1 }")]
+    public void Read_NotAMap_IsRejected(string json)
+    {
+        Rejects(json);
+    }
+}
