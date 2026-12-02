@@ -122,6 +122,16 @@ public class MessageCodecTests
             (new NpcQuestMarker(1, QuestMarker.Available), 136),
             (new GatherRejected(1, GatherRejectReason.NotNeeded), 137),
             (new QuestRewarded("coelhos-dos-pastos", 120, []), 138),
+            (new PartyInvite(1, null), 18),
+            (new PartyInviteResponse(true), 19),
+            (new PartyLeave(), 20),
+            (new PartyKick(1), 21),
+            (new PartyPromote(1), 22),
+            (new PartyInviteReceived(1, "Ana", 30), 139),
+            (new PartyInviteAnswered("Ana", PartyInviteOutcome.Declined), 140),
+            (new PartyRejected(PartyRejectReason.PartyFull), 141),
+            (new PartyState(1, []), 142),
+            (new PartyLeft(PartyLeftReason.Kicked), 143),
         ];
 
         foreach (var (message, tag) in expected)
@@ -261,6 +271,85 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_PartyMessages()
+    {
+        IMessage[] originals =
+        [
+            new PartyInvite(42, null),
+            new PartyInvite(0, "Ana"),
+            new PartyInvite(0, string.Empty),
+            new PartyInviteResponse(true),
+            new PartyInviteResponse(false),
+            new PartyLeave(),
+            new PartyKick(7),
+            new PartyPromote(-1),
+            new PartyInviteReceived(5, "Brann", 30),
+            new PartyInviteAnswered("Brann", PartyInviteOutcome.Expired),
+            new PartyInviteAnswered(string.Empty, (PartyInviteOutcome)200),
+            new PartyRejected(PartyRejectReason.NotMember),
+            new PartyRejected((PartyRejectReason)200),
+            new PartyState(
+                5,
+                [
+                    new PartyMemberState(5, "Brann", "dk", 7, 1000, 250, "vila-de-tharn", 10, 12),
+                    new PartyMemberState(9, "Ana", "arqueiro", 30, 0, 1, "pastos-do-moinho", 0, 0),
+                ]),
+            new PartyState(0, []),
+            new PartyLeft(PartyLeftReason.Disbanded),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void PartyEnums_ValuesAreFixed()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1, 2 },
+            new[] { PartyInviteOutcome.Unknown, PartyInviteOutcome.Declined, PartyInviteOutcome.Expired }.Select(o => (byte)o));
+        Assert.Equal(3, Enum.GetValues<PartyInviteOutcome>().Length);
+        Assert.Equal(
+            Enumerable.Range(0, 11).Select(i => (byte)i),
+            new[]
+            {
+                PartyRejectReason.Unknown,
+                PartyRejectReason.TargetNotFound,
+                PartyRejectReason.CannotInviteSelf,
+                PartyRejectReason.NotLeader,
+                PartyRejectReason.TargetInParty,
+                PartyRejectReason.TargetHasInvite,
+                PartyRejectReason.PartyFull,
+                PartyRejectReason.NoInvite,
+                PartyRejectReason.InviterUnavailable,
+                PartyRejectReason.NotInParty,
+                PartyRejectReason.NotMember,
+            }.Select(r => (byte)r));
+        Assert.Equal(11, Enum.GetValues<PartyRejectReason>().Length);
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3 },
+            new[] { PartyLeftReason.Unknown, PartyLeftReason.Left, PartyLeftReason.Kicked, PartyLeftReason.Disbanded }
+                .Select(r => (byte)r));
+        Assert.Equal(4, Enum.GetValues<PartyLeftReason>().Length);
+    }
+
+    [Fact]
+    public void PartyState_EqualityIsByContentInOrder()
+    {
+        var ana = new PartyMemberState(1, "Ana", "dk", 2, 500, 1000, "campo", 3, 4);
+        var bia = new PartyMemberState(2, "Bia", "arqueiro", 3, 1000, 0, "vila", 5, 6);
+        var state = new PartyState(1, [ana, bia]);
+
+        Assert.Equal(new PartyState(1, [ana, bia]), state);
+        Assert.Equal(new PartyState(1, [ana, bia]).GetHashCode(), state.GetHashCode());
+        Assert.NotEqual(new PartyState(1, [bia, ana]), state);
+        Assert.NotEqual(new PartyState(2, [ana, bia]), state);
+        Assert.StartsWith("PartyState { LeaderEntityId = 1, Members = [PartyMemberState { EntityId = 1, Name = Ana", state.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

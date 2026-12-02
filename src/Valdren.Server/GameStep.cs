@@ -1,9 +1,12 @@
+using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
+using Valdren.Server.Parties;
 using Valdren.Server.World;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Parties;
 using Valdren.Shared.Progression;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
@@ -24,8 +27,11 @@ namespace Valdren.Server;
 /// <see cref="EquipmentRejected"/> na recusa), os pedidos de diálogo com NPC
 /// (<see cref="InteractWithEntity"/> e <see cref="ChooseDialogOption"/>,
 /// entregues à zona da sessão; a experiência das missões entregues é aplicada
-/// logo depois da escolha) e, no fim, avança o mundo (todas
-/// as zonas e as trocas de zona).
+/// logo depois da escolha), os comandos de grupo (<see cref="PartyInvite"/>,
+/// <see cref="PartyInviteResponse"/>, <see cref="PartyLeave"/>,
+/// <see cref="PartyKick"/> e <see cref="PartyPromote"/>, entregues ao
+/// <see cref="PartyManager"/>, ver <c>docs/tecnico/grupo.md</c>) e, no fim,
+/// avança o mundo (todas as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
@@ -69,8 +75,10 @@ public sealed class GameStep
     private readonly Func<DateTimeOffset> _utcNow;
     private readonly TimeSpan _saveInterval;
     private readonly OnlineCharacters _online = new();
+    private readonly PartyManager _parties;
     private TimeSpan _nextSaveAt;
     private TimeSpan _nextRegenAt;
+    private TimeSpan _nextPartyStateAt;
 
     /// <summary>Cria o passo do ciclo.</summary>
     /// <param name="commands">Fila de comandos.</param>
@@ -115,6 +123,11 @@ public sealed class GameStep
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
         _nextSaveAt = clock.Elapsed + interval;
         _nextRegenAt = clock.Elapsed + RegenInterval;
+        _nextPartyStateAt = clock.Elapsed + PartyRules.StateInterval;
+
+        // Os grupos usam o mesmo relógio e a mesma rede; as zonas consultam os membros no abate.
+        _parties = new PartyManager(clock, sessions, new PartyDirectory(_online, world));
+        world.SetParties(_parties);
     }
 
     /// <summary>Mensagens de jogo recebidas de sessões dentro do jogo.</summary>
@@ -122,6 +135,9 @@ public sealed class GameStep
 
     /// <summary>Personagens dentro do jogo.</summary>
     public OnlineCharacters Online => _online;
+
+    /// <summary>Grupos e convites (ver <c>docs/tecnico/grupo.md</c>).</summary>
+    public PartyManager Parties => _parties;
 
     /// <summary>Executa um passo. Chamado pelo <see cref="FixedTickLoop"/>.</summary>
     public void Run()
@@ -135,6 +151,9 @@ public sealed class GameStep
                 case IncomingCommandKind.Disconnected:
                     // A cópia sai antes de tirar a sessão da zona, com a posição final.
                     SaveSession(command.SessionId);
+
+                    // Sai do grupo no mesmo passo; os convites dele somem.
+                    _parties.Remove(command.SessionId);
                     _online.Remove(command.SessionId);
                     _world.Leave(command.SessionId);
                     break;
@@ -223,12 +242,34 @@ public sealed class GameStep
                             ChangeEquipment(
                                 command.SessionId, c => c.Equipment.TryUnequip(c.Inventory, unequip.Slot));
                             break;
+
+                        // Grupo: sessão fora do jogo é ignorada sem resposta (o gerenciador confere).
+                        case PartyInvite invite:
+                            _parties.Invite(command.SessionId, invite.EntityId, invite.Name);
+                            break;
+
+                        case PartyInviteResponse response:
+                            _parties.Respond(command.SessionId, response.Accept);
+                            break;
+
+                        case PartyLeave:
+                            _parties.Leave(command.SessionId);
+                            break;
+
+                        case PartyKick kick:
+                            _parties.Kick(command.SessionId, kick.MemberEntityId);
+                            break;
+
+                        case PartyPromote promote:
+                            _parties.Promote(command.SessionId, promote.MemberEntityId);
+                            break;
                     }
 
                     break;
             }
         }
 
+        _parties.Expire();
         _gate.ExpireTimedOut();
         _world.Step();
 
@@ -293,6 +334,13 @@ public sealed class GameStep
         {
             _nextRegenAt = _clock.Elapsed + RegenInterval;
             RegenPulse();
+        }
+
+        // Estado do grupo a cada segundo, com a vida e a mana já regeneradas.
+        if (_clock.Elapsed >= _nextPartyStateAt)
+        {
+            _nextPartyStateAt = _clock.Elapsed + PartyRules.StateInterval;
+            _parties.SendAllStates();
         }
 
         if (_clock.Elapsed >= _nextSaveAt)
@@ -690,6 +738,60 @@ public sealed class GameStep
         if (_online.Snapshot(sessionId, _world, _utcNow()) is { } snapshot)
         {
             _saver.Submit(snapshot);
+        }
+    }
+
+    /// <summary>
+    /// O que o <see cref="PartyManager"/> lê dos jogadores em jogo: o
+    /// personagem em jogo (<see cref="OnlineCharacters"/>) e a entidade na
+    /// zona (<see cref="GameWorld"/>). Só vale quem tem os dois.
+    /// </summary>
+    private sealed class PartyDirectory(OnlineCharacters online, GameWorld world) : IPartyDirectory
+    {
+        public bool TryGetPlayer(long sessionId, out string name, out int entityId)
+        {
+            if (online.TryGet(sessionId, out var character)
+                && world.TryGetZoneOf(sessionId, out var zone)
+                && zone.TryGetEntity(sessionId, out var info))
+            {
+                name = character.Name;
+                entityId = info.EntityId;
+                return true;
+            }
+
+            name = string.Empty;
+            entityId = 0;
+            return false;
+        }
+
+        public bool TryFindByEntity(long askingSessionId, int entityId, out long sessionId) =>
+            world.TryFindPlayerInZoneOf(askingSessionId, entityId, out sessionId) && online.TryGet(sessionId, out _);
+
+        public bool TryFindByName(string name, out long sessionId) =>
+            online.TryGetByName(name, out sessionId, out _) && world.HasSession(sessionId);
+
+        public bool TryGetMemberState(long sessionId, [NotNullWhen(true)] out PartyMemberState? state)
+        {
+            if (online.TryGet(sessionId, out var character)
+                && world.TryGetZoneOf(sessionId, out var zone)
+                && zone.TryGetEntity(sessionId, out var info))
+            {
+                var vitals = character.Vitals;
+                state = new PartyMemberState(
+                    info.EntityId,
+                    character.Name,
+                    character.ClassId,
+                    character.Level,
+                    PartyRules.Permille(vitals.CurrentHp, vitals.MaxHp),
+                    PartyRules.Permille(vitals.CurrentMp, vitals.MaxMp),
+                    zone.ZoneId,
+                    info.X,
+                    info.Y);
+                return true;
+            }
+
+            state = null;
+            return false;
         }
     }
 }

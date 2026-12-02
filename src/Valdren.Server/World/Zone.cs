@@ -1,4 +1,5 @@
 using Valdren.Server.Network;
+using Valdren.Server.Parties;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
@@ -137,6 +138,9 @@ public sealed partial class Zone
     private readonly Dictionary<long, Entity> _bySession = new();
     private readonly Dictionary<int, Entity> _byId = new();
     private readonly List<ZoneExitRequest> _exitRequests = [];
+
+    // Grupos, para dividir o abate; nulo = todo mundo solo.
+    private IPartyLookup? _parties;
 
     /// <summary>Cria a zona com ponto de entrada.</summary>
     /// <param name="zoneId">
@@ -441,6 +445,26 @@ public sealed partial class Zone
         }
 
         info = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Passa a consulta de grupos usada no abate (ver <c>docs/tecnico/grupo.md</c>);
+    /// <c>null</c> (o padrão) deixa todo mundo solo.
+    /// </summary>
+    public void SetParties(IPartyLookup? parties) => _parties = parties;
+
+    /// <summary>Acha a sessão do jogador com o id de entidade nesta zona.</summary>
+    /// <returns><c>false</c> se não há jogador (entidade com sessão) com esse id na zona.</returns>
+    public bool TryGetPlayerSession(int entityId, out long sessionId)
+    {
+        if (_byId.TryGetValue(entityId, out var entity) && entity.HasSession && entity.Kind == EntityKind.Player)
+        {
+            sessionId = entity.SessionId;
+            return true;
+        }
+
+        sessionId = 0;
         return false;
     }
 

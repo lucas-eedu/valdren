@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.World;
+using Valdren.Shared;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Quests;
@@ -175,26 +176,73 @@ public sealed class OnlineCharacters
 {
     private readonly Dictionary<long, OnlineCharacter> _bySession = new();
 
+    // Nome normalizado (CharacterNameRules.Normalize) → sessão, para o convite de grupo por nome.
+    private readonly Dictionary<string, long> _byName = new(StringComparer.Ordinal);
+
     /// <summary>Quantidade de personagens dentro do jogo.</summary>
     public int Count => _bySession.Count;
 
     /// <summary>Sessões com personagem dentro do jogo (sem ordem garantida).</summary>
     public IEnumerable<long> Sessions => _bySession.Keys;
 
-    /// <summary>Registra o personagem da sessão; substitui o que houver.</summary>
+    /// <summary>Registra o personagem da sessão; substitui o que houver (e o índice por nome).</summary>
     public void Add(long sessionId, OnlineCharacter character)
     {
         ArgumentNullException.ThrowIfNull(character);
+
+        if (_bySession.TryGetValue(sessionId, out var previous))
+        {
+            RemoveName(sessionId, previous);
+        }
+
         _bySession[sessionId] = character;
+        _byName[CharacterNameRules.Normalize(character.Name)] = sessionId;
     }
 
-    /// <summary>Tira a sessão da tabela.</summary>
+    /// <summary>Tira a sessão da tabela e do índice por nome.</summary>
     /// <returns><c>false</c> se a sessão não tinha personagem.</returns>
-    public bool Remove(long sessionId) => _bySession.Remove(sessionId);
+    public bool Remove(long sessionId)
+    {
+        if (!_bySession.Remove(sessionId, out var character))
+        {
+            return false;
+        }
+
+        RemoveName(sessionId, character);
+        return true;
+    }
 
     /// <summary>Lê o personagem da sessão.</summary>
     public bool TryGet(long sessionId, [NotNullWhen(true)] out OnlineCharacter? character) =>
         _bySession.TryGetValue(sessionId, out character);
+
+    /// <summary>
+    /// Acha o personagem em jogo pelo nome, sem diferença de caixa
+    /// (<see cref="CharacterNameRules.Normalize"/>, a mesma regra da unicidade no banco).
+    /// </summary>
+    /// <returns><c>false</c> se o nome é nulo ou vazio ou ninguém em jogo o tem.</returns>
+    public bool TryGetByName(string? name, out long sessionId, [NotNullWhen(true)] out OnlineCharacter? character)
+    {
+        if (!string.IsNullOrEmpty(name)
+            && _byName.TryGetValue(CharacterNameRules.Normalize(name), out sessionId)
+            && _bySession.TryGetValue(sessionId, out character))
+        {
+            return true;
+        }
+
+        sessionId = 0;
+        character = null;
+        return false;
+    }
+
+    private void RemoveName(long sessionId, OnlineCharacter character)
+    {
+        var key = CharacterNameRules.Normalize(character.Name);
+        if (_byName.TryGetValue(key, out var owner) && owner == sessionId)
+        {
+            _byName.Remove(key);
+        }
+    }
 
     /// <summary>
     /// Monta a cópia do personagem da sessão, com a zona e o tile atuais no mundo.

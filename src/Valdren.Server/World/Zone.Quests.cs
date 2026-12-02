@@ -266,9 +266,12 @@ public sealed partial class Zone
         Advance(player, o => o.Type == QuestObjectiveType.Talk && string.Equals(o.NpcId, npc.Id, StringComparison.Ordinal));
 
     /// <summary>
-    /// Abate de monstro de ponto com quem recebe a experiência: avança
-    /// <c>derrotar</c> e <c>chefe</c> do monstro e sorteia as quedas de item
-    /// de missão dos objetivos <c>coletar</c> incompletos.
+    /// Abate de monstro de ponto, para quem recebe a experiência e, em grupo,
+    /// para cada membro elegível (chamado na ordem dos elegíveis, ver
+    /// <c>docs/tecnico/grupo.md</c>): avança <c>derrotar</c> e <c>chefe</c> do
+    /// monstro das missões ativas do jogador e sorteia as quedas de item de
+    /// missão dos objetivos <c>coletar</c> incompletos dele, cada um com o
+    /// próprio sorteio.
     /// </summary>
     private void OnMonsterKilled(Entity player, MonsterData monster)
     {

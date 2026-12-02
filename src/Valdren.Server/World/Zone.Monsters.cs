@@ -1,6 +1,7 @@
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Parties;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
@@ -643,13 +644,44 @@ public sealed partial class Zone
     }
 
     /// <summary>
+    /// Elegíveis para dividir o abate (ver <c>docs/tecnico/grupo.md</c>):
+    /// quem recebe, sempre primeiro, seguido dos outros membros do grupo dele,
+    /// na ordem do grupo, que estão nesta zona, vivos e a até
+    /// <see cref="PartyRules.ShareRangeTiles"/> (Chebyshev) do tile do monstro.
+    /// Sem grupo (ou sem consulta de grupos), só quem recebe.
+    /// </summary>
+    private List<Entity> FindKillSharers(Entity recipient, Entity monster)
+    {
+        var eligible = new List<Entity> { recipient };
+        if (_parties is null)
+        {
+            return eligible;
+        }
+
+        foreach (var sessionId in _parties.MembersOf(recipient.SessionId))
+        {
+            if (sessionId != recipient.SessionId
+                && _bySession.TryGetValue(sessionId, out var member)
+                && IsLivingPlayer(member)
+                && TileDistance.Chebyshev(monster.X, monster.Y, member.X, member.Y) <= PartyRules.ShareRangeTiles)
+            {
+                eligible.Add(member);
+            }
+        }
+
+        return eligible;
+    }
+
+    /// <summary>
     /// Fase 6 do passo: monstro de ponto com vida 0 sai da zona e dos
     /// setores, quem o via recebe o <see cref="EntityDespawned"/>, quem o
     /// tinha como alvo fica sem alvo, e o reaparecimento fica marcado para
     /// agora + <c>respawnMs</c>. Antes de sair, o abate entra em
     /// <see cref="Kills"/> com quem recebe a experiência (ver
-    /// <see cref="FindKillRecipient"/>); sem ninguém que sirva, não entra.
-    /// Quem recebe o abate também avança as missões (<c>derrotar</c>,
+    /// <see cref="FindKillRecipient"/>); sem ninguém que sirva, não entra. Em
+    /// grupo, entra um abate por elegível (ver <see cref="FindKillSharers"/>),
+    /// cada um com a parte de <see cref="PartyRules.ShareBaseExperience"/>.
+    /// Cada elegível, na mesma ordem, também avança as missões (<c>derrotar</c>,
     /// <c>chefe</c> e as quedas de item, ver <c>docs/tecnico/missoes.md</c>).
     /// </summary>
     private void RemoveDeadMonsters(TimeSpan now)
@@ -660,16 +692,25 @@ public sealed partial class Zone
             var data = monster.Brain!.Point.Monster;
             if (FindKillRecipient(monster.Brain) is { } recipient)
             {
-                _kills.Add(new MonsterKill(
-                    recipient.SessionId,
-                    recipient.Id,
-                    monster.Id,
-                    data.Id,
-                    monster.Level,
-                    data.ExperienceAt(monster.Level)));
+                var eligible = FindKillSharers(recipient, monster);
+                var share = PartyRules.ShareBaseExperience(data.ExperienceAt(monster.Level), eligible.Count);
+                foreach (var member in eligible)
+                {
+                    _kills.Add(new MonsterKill(
+                        member.SessionId,
+                        member.Id,
+                        monster.Id,
+                        data.Id,
+                        monster.Level,
+                        share,
+                        eligible.Count));
+                }
 
-                // Missões: derrotar, chefe e queda de item, só para quem recebe o abate.
-                OnMonsterKilled(recipient, data);
+                // Missões: derrotar, chefe e queda de item, para cada elegível, na mesma ordem.
+                foreach (var member in eligible)
+                {
+                    OnMonsterKilled(member, data);
+                }
             }
 
             // Sai da zona: os efeitos somem sem mensagem (quem o via recebe o EntityDespawned).

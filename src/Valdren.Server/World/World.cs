@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Valdren.Server.Parties;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Stats;
@@ -148,6 +149,34 @@ public sealed class GameWorld
 
     /// <summary>Diz se a sessão está em alguma zona.</summary>
     public bool HasSession(long sessionId) => _sessionZone.ContainsKey(sessionId);
+
+    /// <summary>
+    /// Passa a mesma consulta de grupos a todas as zonas (ver
+    /// <see cref="Zone.SetParties"/>); <c>null</c> deixa todo mundo solo.
+    /// </summary>
+    public void SetParties(IPartyLookup? parties)
+    {
+        foreach (var zone in _order)
+        {
+            zone.SetParties(parties);
+        }
+    }
+
+    /// <summary>
+    /// Acha a sessão do jogador com o id de entidade na mesma zona em que a
+    /// sessão de quem pergunta está (o convite de grupo por entidade).
+    /// </summary>
+    /// <returns><c>false</c> se quem pergunta não está em zona ou não há jogador com esse id na zona dele.</returns>
+    public bool TryFindPlayerInZoneOf(long askingSessionId, int entityId, out long sessionId)
+    {
+        if (_sessionZone.TryGetValue(askingSessionId, out var zone))
+        {
+            return zone.TryGetPlayerSession(entityId, out sessionId);
+        }
+
+        sessionId = 0;
+        return false;
+    }
 
     /// <summary>Acha a zona em que a sessão está.</summary>
     /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
