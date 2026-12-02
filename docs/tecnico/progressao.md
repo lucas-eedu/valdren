@@ -30,7 +30,7 @@ Com a curva vazia (`GameData` montado à mão nos testes, sem o parâmetro `leve
 - Cada monstro de ponto guarda, por jogador (id da entidade), o **dano efetivo** que levou dele: o dano do golpe limitado à vida que o monstro tinha antes do golpe, na ordem do primeiro golpe de cada jogador. A tabela zera quando o monstro chega de volta ao ponto (`ArriveHome`) ou é teleportado a ele (`TeleportHome`, que termina no `ArriveHome`).
 - Quando o monstro morre (fase 6 do passo da zona), recebe a experiência o jogador com **mais dano** que ainda está na zona e **vivo**; empate, quem golpeou **primeiro**. Se ninguém serve, ninguém recebe. Jogador morto não recebe, nem no mesmo passo em que morreu (a fase 5, dos ataques dos monstros, vem antes da fase 6).
 - O abate entra em `Zone.Kills` como `MonsterKill` (sessão e id da entidade de quem recebe, id da entidade do monstro, id do monstro nos dados, nível do monstro e a experiência base `MonsterData.ExperienceAt(nível)`). O `GameWorld` junta os abates das zonas em `GameWorld.Kills`.
-- Experiência em grupo fica para a tarefa 7.2.
+- **Em grupo (7.2):** depois de escolher quem recebe (a regra acima não muda), a zona junta os **elegíveis**: quem recebe, sempre primeiro, e os outros membros do grupo dele, na ordem do grupo, que estão na mesma zona, vivos e a até 30 tiles (Chebyshev) do tile do monstro na morte. Com `n` elegíveis, cada um ganha um `MonsterKill` próprio com a parte `⌊⌊base × (100 + 10 × (n − 1)) / 100⌋ / n⌋` (mínimo 1 com base > 0) e o campo `PartySize = n`; com `n = 1` (sem grupo) a base fica igual à de antes. A redução por nível (abaixo) continua individual: o `GameStep` aplica a de cada membro sobre a parte dele e envia o `ExperienceGained` a cada um. Membro no nível 30 conta na divisão, mas não ganha. Regras completas em `docs/tecnico/grupo.md`; valores **provisórios** em `docs/design/2026-12-02-valores-provisorios-grupo.md`.
 
 ## Redução por nível
 
@@ -113,6 +113,6 @@ Além dos gatilhos de `docs/tecnico/personagens.md` (desconexão, troca de zona,
 ## O que fica fora
 
 - A parte do cliente (experiência, nível, tela de morte e botão de renascer, tarefa 3.6) está em `docs/tecnico/interface-de-combate.md`.
-- Experiência dividida em grupo (7.2), inclusive a de missão em grupo.
+- Experiência de recompensa de missão em grupo: a entrega continua individual (cada um entrega a própria missão); só o abate é dividido (7.2, `docs/tecnico/grupo.md`).
 - Saque e perda de itens (a morte não perde itens, **decidido**).
 - Ponto de renascimento por região (entra com a segunda região).

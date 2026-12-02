@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: regras da tarefa 6.2 (issue #65), recompensas da tarefa 6.3 (issue #66) e quadro de avisos da tarefa 6.5 (issue #68). Os cinco tipos de objetivo (falar, derrotar, coletar, ir até, chefe) são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Aplica os itens 7 (banco fora do ciclo) e 9 (data-driven) do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decididos**. Os números e textos provisórios estão em `docs/design/2026-12-02-valores-provisorios-missoes.md`.
 
-A experiência vinda principalmente de missões e os sets e armas como recompensa de missão são **decididos** (`docs/design/2026-11-30-base-do-jogo.md` e seção 5 de `docs/design/2026-12-01-regiao-campos-de-tharn.md`). Quadro de avisos (6.5) e progresso em grupo (7.2) ficam fora. A interface de missões no cliente (tarefa 6.4) está em `docs/tecnico/interface-de-missoes.md`.
+A experiência vinda principalmente de missões e os sets e armas como recompensa de missão são **decididos** (`docs/design/2026-11-30-base-do-jogo.md` e seção 5 de `docs/design/2026-12-01-regiao-campos-de-tharn.md`). O quadro de avisos (6.5) está na seção própria, abaixo. O progresso em grupo (7.2) vale para `derrotar`, `chefe` e as quedas de item de missão (ver "Avanço dos objetivos" e `docs/tecnico/grupo.md`); a entrega e a recompensa continuam individuais. A interface de missões no cliente (tarefa 6.4) está em `docs/tecnico/interface-de-missoes.md`.
 
 ## Onde fica cada coisa
 
@@ -65,7 +65,7 @@ Jogador fora do jogo ou morto: ignorado. Missão não ativa → `QuestRejected(q
 Cada mudança manda `QuestProgress(questId, índice do objetivo, valor)` só ao jogador e vale para todas as missões ativas que casam:
 
 - `falar`: quando o `InteractWithEntity` com o NPC é aceito, antes de calcular as escolhas visíveis do `DialogShown` (assim a entrega já aparece na mesma conversa).
-- `derrotar` e `chefe`: no abate de monstro de ponto, para quem recebe o abate pela regra de `docs/tecnico/progressao.md` (mais dano, vivo, na zona). Progresso em grupo é da 7.2.
+- `derrotar` e `chefe`: no abate de monstro de ponto, para quem recebe o abate pela regra de `docs/tecnico/progressao.md` (mais dano, vivo, na zona) e, em grupo (7.2), para cada membro **elegível** (mesma zona, vivo, a até 30 tiles do monstro; ver `docs/tecnico/grupo.md`), na ordem dos elegíveis (quem recebe primeiro), para quem tem a missão ativa. Vale para qualquer missão ativa, inclusive a repetível `javalis-nas-cercas`. `falar`, `ir_ate`, `coletar` no chão e a entrega (com a recompensa) continuam individuais: cada um entrega a própria missão.
 - `coletar`: pela mudança do inventário feita pela zona (queda, coleta, entrega, abandono).
 - `ir_ate`: depois do movimento dos jogadores em cada passo e ao chegar numa zona (entrada no mundo, troca de zona, renascimento), se o jogador vivo está a até `raio` (Chebyshev) do ponto `local`, na mesma zona. Na entrada no mundo, a conferência é feita pelo `GameStep` depois do `ActiveQuests`, para o cliente já conhecer as missões.
 
@@ -73,7 +73,7 @@ Progresso que completa ou desfaz um objetivo recalcula os marcadores.
 
 ### Item que cai de monstro
 
-No abate, para quem recebe o abate, cada objetivo `coletar` **incompleto** de missão **ativa** com uma entrada em `drops` para aquele monstro sorteia a chance pelo sorteio injetável da zona (o do dano, `random` de `Zone.FromMap`; cai quando `Next(0, 100) < chancePercent`). Sucesso dá 1 unidade direto no inventário (`InventorySlotChanged` e `QuestProgress`). Inventário cheio: a unidade se perde, sem mensagem (**provisório**). Sem missão ativa ou com o objetivo completo, nada cai.
+No abate, para quem recebe o abate e, em grupo, para cada membro elegível (cada um com o próprio sorteio, na ordem dos elegíveis, logo depois do `derrotar` e `chefe` dele), cada objetivo `coletar` **incompleto** de missão **ativa** com uma entrada em `drops` para aquele monstro sorteia a chance pelo sorteio injetável da zona (o do dano, `random` de `Zone.FromMap`; cai quando `Next(0, 100) < chancePercent`). Sucesso dá 1 unidade direto no inventário (`InventorySlotChanged` e `QuestProgress`). Inventário cheio: a unidade se perde, sem mensagem (**provisório**). Sem missão ativa ou com o objetivo completo, nada cai.
 
 ### Pegar item de coleta (`InteractWithEntity` numa entidade `Gatherable`)
 
@@ -146,12 +146,12 @@ O quadro de avisos da Vila de Tharn é o previsto em `docs/design/2026-12-01-reg
 - `tests/Valdren.Tests/Persistence/QuestPersistenceTests.cs` (Testcontainers): salvar e carregar ativas e concluídas, troca do conjunto, isolamento entre personagens, erro no meio sem gravação parcial, cascata e a entrada descartando id inválido com log.
 - Ajustes: `DialogDataLoaderTests` (ações e `questId`), `DialogRulesTests` (escolha com missão), `DialogActionRegistryTests` (quatro ações), `GameDataLoaderTests` (`quests` no fim de `DefaultSpecs`, `boss`), `GameDataContentTests` (a missão real e as escolhas da Capitã), `TmjZoneReaderTests`, `WorldLoaderTests` e `ServerZoneLoadingTests` (pontos `local` e `coleta` e as falhas de carga), `MessageCodecTests` e `ProtocolTests` (versão 14, tags e enums; versão 15, tag 138 e `InventoryFull` na 6.3), `MigrationTests` (tabelas, chaves e cascata), `CharacterServiceTests` (carga com missões) e `GameStepTests` (`ActiveQuests` no fim da entrada).
 - Quadro de avisos (6.5): `DialogDataLoaderTests` (`kind` ausente é `Person`, `quadro` é `NoticeBoard`, valor desconhecido e de outro tipo recusados); `QuestDataLoaderTests` (missão `principal` ou `secundaria` dada por `quadro` recusada, `repetivel` aceita); `QuestTests` (no quadro de teste, aceitar, completar, entregar e aceitar de novo três vezes, com progresso zerado, ativa e concluída ao mesmo tempo e a recompensa de novo a cada entrega; o quadro é uma entidade `Npc` comum; não repetível de NPC comum sem a escolha de aceitar depois de entregue e com `AlreadyCompleted` no aceite direto; marcador do quadro voltando a `Available` depois da entrega); `QuestPersistenceTests` (repetível ativa e concluída ao mesmo tempo e o ciclo aceitar → entregar → aceitar salvando a cada passo, com no máximo uma linha por tabela); `GameDataContentTests` (o quadro real, o nó dele, só repetíveis no quadro e a `javalis-nas-cercas`); `TharnDraftZonesTests` (o quadro em (76, 76), tile livre, fora de saída, entidade `Npc`); contagens de NPCs em `ServerZoneLoadingTests`, `ServerGameDataLoadingTests` e `WorldLoaderTests`.
+- Grupo (7.2): `tests/Valdren.Tests/PartyStepTests.cs` (`derrotar` e queda de item para cada membro elegível com a missão, na ordem dos elegíveis; membro fora do grupo não avança; a repetível `javalis-nas-cercas` avançando para dois membros pelo `GameStep`). Os testes de missão de antes passam sem mudança (jogo solo igual).
 - As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` (cinco tipos, pré-requisito, `repetivel`, queda, um chefe de teste e o quadro de teste `quadro-de-teste` com a repetível `teste-aviso`) e são somadas aos dados reais pelo `TestQuests`; nunca aparecem no jogo. O mapa de teste com `local` e `coleta` é `tests/Valdren.Tests/Zones/pontos-de-missao.tmj`.
 
 ## O que fica fora
 
-- Escolha entre recompensas e moeda (fora da 6.3); recompensa por classe e os sets dos níveis 5 e 10 (entram com o conteúdo, 8.x); experiência de missão em grupo (7.2).
+- Escolha entre recompensas e moeda (fora da 6.3); recompensa por classe e os sets dos níveis 5 e 10 (entram com o conteúdo, 8.x). A recompensa de missão não é dividida em grupo: cada um entrega a própria missão.
 - Limite diário ou semanal das repetíveis e contador de vezes (a regra de repetição atual é provisória).
-- Progresso de missão em grupo: tarefa 7.2.
 - Item de missão no chão (queda com inventário cheio se perde).
 - Pontos `local` e `coleta` nas zonas do jogo e os chefes reais (`boss`): entram com o conteúdo (8.x).

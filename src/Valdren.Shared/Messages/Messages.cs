@@ -29,6 +29,11 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(15, typeof(InteractWithEntity))]
 [MemoryPackUnion(16, typeof(ChooseDialogOption))]
 [MemoryPackUnion(17, typeof(AbandonQuest))]
+[MemoryPackUnion(18, typeof(PartyInvite))]
+[MemoryPackUnion(19, typeof(PartyInviteResponse))]
+[MemoryPackUnion(20, typeof(PartyLeave))]
+[MemoryPackUnion(21, typeof(PartyKick))]
+[MemoryPackUnion(22, typeof(PartyPromote))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -68,6 +73,11 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(136, typeof(NpcQuestMarker))]
 [MemoryPackUnion(137, typeof(GatherRejected))]
 [MemoryPackUnion(138, typeof(QuestRewarded))]
+[MemoryPackUnion(139, typeof(PartyInviteReceived))]
+[MemoryPackUnion(140, typeof(PartyInviteAnswered))]
+[MemoryPackUnion(141, typeof(PartyRejected))]
+[MemoryPackUnion(142, typeof(PartyState))]
+[MemoryPackUnion(143, typeof(PartyLeft))]
 public partial interface IMessage
 {
 }
@@ -1173,3 +1183,195 @@ public sealed partial record PlayerStatus(
     int AttackRangeTiles,
     int HpRegenTenths,
     int MpRegenTenths) : IServerMessage;
+
+/// <summary>
+/// Pedido de convidar um jogador para o grupo (ver <c>docs/tecnico/grupo.md</c>).
+/// Com <paramref name="EntityId"/> maior que 0, vale o jogador com esse id de
+/// entidade na mesma zona de quem convida; senão, o personagem em jogo com o
+/// nome (sem diferença de caixa), em qualquer zona. Aceito: o convidado recebe
+/// <see cref="PartyInviteReceived"/>; recusado: <see cref="PartyRejected"/> só
+/// a quem convidou.
+/// </summary>
+/// <param name="EntityId">Id da entidade do convidado; 0 para usar o nome.</param>
+/// <param name="Name">Nome do personagem convidado; usado só com <paramref name="EntityId"/> 0.</param>
+[MemoryPackable]
+public sealed partial record PartyInvite(int EntityId, string? Name) : IClientMessage;
+
+/// <summary>
+/// Resposta ao convite pendente do próprio jogador (só há um por vez). Sem
+/// convite: <see cref="PartyRejected"/> com <see cref="PartyRejectReason.NoInvite"/>.
+/// </summary>
+/// <param name="Accept"><c>true</c> aceita; <c>false</c> recusa.</param>
+[MemoryPackable]
+public sealed partial record PartyInviteResponse(bool Accept) : IClientMessage;
+
+/// <summary>
+/// Pedido de sair do grupo. Aceito: <see cref="PartyLeft"/> com
+/// <see cref="PartyLeftReason.Left"/>; fora de grupo: <see cref="PartyRejected"/>
+/// com <see cref="PartyRejectReason.NotInParty"/>.
+/// </summary>
+[MemoryPackable]
+public sealed partial record PartyLeave : IClientMessage;
+
+/// <summary>Pedido do líder para expulsar um membro do grupo.</summary>
+/// <param name="MemberEntityId">Id da entidade do membro.</param>
+[MemoryPackable]
+public sealed partial record PartyKick(int MemberEntityId) : IClientMessage;
+
+/// <summary>Pedido do líder para passar a liderança a outro membro.</summary>
+/// <param name="MemberEntityId">Id da entidade do membro.</param>
+[MemoryPackable]
+public sealed partial record PartyPromote(int MemberEntityId) : IClientMessage;
+
+/// <summary>O próprio jogador recebeu um convite para o grupo. Só o convidado recebe.</summary>
+/// <param name="InviterEntityId">Id da entidade de quem convidou.</param>
+/// <param name="InviterName">Nome de quem convidou.</param>
+/// <param name="ExpiresInSeconds">Segundos até o convite expirar.</param>
+[MemoryPackable]
+public sealed partial record PartyInviteReceived(int InviterEntityId, string InviterName, int ExpiresInSeconds) : IServerMessage;
+
+/// <summary>Como um convite terminou sem virar grupo.</summary>
+public enum PartyInviteOutcome : byte
+{
+    /// <summary>Desfecho não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>O convidado recusou.</summary>
+    Declined = 1,
+
+    /// <summary>O convite expirou sem resposta.</summary>
+    Expired = 2,
+}
+
+/// <summary>
+/// Um convite do próprio jogador (enviado ou recebido) terminou: recusa (só
+/// quem convidou recebe) ou expiração (os dois recebem).
+/// </summary>
+/// <param name="Name">Nome do outro lado do convite.</param>
+/// <param name="Outcome">Desfecho.</param>
+[MemoryPackable]
+public sealed partial record PartyInviteAnswered(string Name, PartyInviteOutcome Outcome) : IServerMessage;
+
+/// <summary>Motivo da recusa de um pedido de grupo.</summary>
+public enum PartyRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Convidado inexistente, fora do jogo, em outra zona (por entidade) ou que não é jogador.</summary>
+    TargetNotFound = 1,
+
+    /// <summary>O jogador tentou convidar a si mesmo.</summary>
+    CannotInviteSelf = 2,
+
+    /// <summary>O pedido é só do líder.</summary>
+    NotLeader = 3,
+
+    /// <summary>O convidado já está num grupo.</summary>
+    TargetInParty = 4,
+
+    /// <summary>O convidado já tem um convite pendente.</summary>
+    TargetHasInvite = 5,
+
+    /// <summary>O grupo já tem o máximo de membros.</summary>
+    PartyFull = 6,
+
+    /// <summary>Não há convite pendente para responder.</summary>
+    NoInvite = 7,
+
+    /// <summary>Quem convidou saiu do jogo ou entrou num grupo como membro comum.</summary>
+    InviterUnavailable = 8,
+
+    /// <summary>O jogador não está num grupo.</summary>
+    NotInParty = 9,
+
+    /// <summary>O alvo não é outro membro do grupo.</summary>
+    NotMember = 10,
+}
+
+/// <summary>O pedido de grupo foi recusado. Só quem pediu recebe; nada mudou.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record PartyRejected(PartyRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Um membro no <see cref="PartyState"/>. Não é uma mensagem: não entra na união.
+/// </summary>
+/// <param name="EntityId">Id da entidade do membro.</param>
+/// <param name="Name">Nome.</param>
+/// <param name="ClassId">Id da classe.</param>
+/// <param name="Level">Nível.</param>
+/// <param name="HpPermille">Vida em milésimos da máxima (0 a 1000).</param>
+/// <param name="MpPermille">Mana em milésimos da máxima (0 a 1000).</param>
+/// <param name="ZoneId">Id da zona em que o membro está.</param>
+/// <param name="X">Coluna do tile.</param>
+/// <param name="Y">Fileira do tile.</param>
+[MemoryPackable]
+public sealed partial record PartyMemberState(
+    int EntityId,
+    string Name,
+    string ClassId,
+    int Level,
+    int HpPermille,
+    int MpPermille,
+    string ZoneId,
+    int X,
+    int Y);
+
+/// <summary>
+/// Estado do grupo do próprio jogador, enviado a cada membro uma vez por
+/// segundo e na hora a cada mudança de membros ou de líder, fora da área de
+/// interesse (membros em outras zonas também aparecem).
+/// </summary>
+/// <param name="LeaderEntityId">Id da entidade do líder.</param>
+/// <param name="Members">Membros em ordem de entrada (o próprio jogador incluído).</param>
+[MemoryPackable]
+public sealed partial record PartyState(int LeaderEntityId, PartyMemberState[] Members) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos membros (em ordem).</summary>
+    public bool Equals(PartyState? other) =>
+        other is not null
+        && LeaderEntityId == other.LeaderEntityId
+        && (Members ?? []).SequenceEqual(other.Members ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(LeaderEntityId);
+        foreach (var member in Members ?? [])
+        {
+            hash.Add(member);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("LeaderEntityId = ").Append(LeaderEntityId)
+            .Append(", Members = [").AppendJoin<PartyMemberState>(", ", Members ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>Por que o próprio jogador deixou o grupo.</summary>
+public enum PartyLeftReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Saiu por pedido próprio.</summary>
+    Left = 1,
+
+    /// <summary>Foi expulso pelo líder.</summary>
+    Kicked = 2,
+
+    /// <summary>O grupo se desfez (sobrou só ele).</summary>
+    Disbanded = 3,
+}
+
+/// <summary>O próprio jogador deixou o grupo. Só ele recebe.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record PartyLeft(PartyLeftReason Reason) : IServerMessage;

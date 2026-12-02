@@ -57,8 +57,15 @@ public static class Protocol
     /// Versão 15: recompensas de missão; entra <c>QuestRewarded</c> (tag 138),
     /// enviado só ao jogador no passo da entrega, e <c>QuestRejectReason</c>
     /// ganha <c>InventoryFull</c> (11).
+    /// Versão 16: grupo; entram <c>PartyInvite</c> (tag 18),
+    /// <c>PartyInviteResponse</c> (19), <c>PartyLeave</c> (20),
+    /// <c>PartyKick</c> (21), <c>PartyPromote</c> (22),
+    /// <c>PartyInviteReceived</c> (139), <c>PartyInviteAnswered</c> (140),
+    /// <c>PartyRejected</c> (141), <c>PartyState</c> (142), enviado a cada
+    /// membro uma vez por segundo e a cada mudança de membros ou de líder, e
+    /// <c>PartyLeft</c> (143).
     /// </summary>
-    public const int Version = 15;
+    public const int Version = 16;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

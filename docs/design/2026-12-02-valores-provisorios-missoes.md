@@ -21,7 +21,7 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-12-01-regiao-campo
 | Entregar tira os itens de coleta | Tira `count` de cada item de `coletar` | Padrão do gênero; o item de missão não serve para mais nada. |
 | Abandonar tira os itens de coleta | Tira **todas** as unidades dos itens de `coletar` da missão | O item de missão só existe por causa dela. |
 | Um item de coleta por missão | O mesmo `itemId` não pode ser coletado em duas missões | Torna abandonar e entregar inequívocos; afrouxar depois é tirar a validação. |
-| Crédito de `derrotar`, `chefe` e da queda | Quem recebe a experiência do abate (regra atual de `docs/tecnico/progressao.md`) | O progresso em grupo é da 7.2. |
+| Crédito de `derrotar`, `chefe` e da queda | Quem recebe a experiência do abate (regra atual de `docs/tecnico/progressao.md`) e, em grupo, cada membro elegível com a missão ativa, cada um com o próprio sorteio de queda (7.2) | Valores do grupo em `docs/design/2026-12-02-valores-provisorios-grupo.md`; regras em `docs/tecnico/grupo.md`. |
 | Salvamento imediato | Aceitar, entregar e abandonar salvam; avanço de objetivo vai nos gatilhos de sempre | Igual ao tratamento da subida de nível. |
 | `QuestIdMaxLength` (coluna do banco) | 64 | Igual aos outros ids gravados (`ItemIdMaxLength`, `SkillIdMaxLength`). |
 
