@@ -10,6 +10,9 @@ namespace Valdren.Client;
 /// <c>docs/tecnico/personagens.md</c> e, para os textos da interface de
 /// combate (HUD, quadro do alvo e tela de morte), em
 /// <c>docs/design/2026-12-02-valores-provisorios-interface-de-combate.md</c>.
+/// Os textos das telas de itens ficam em <c>Valdren.Shared.Items.ItemTexts</c>
+/// e <c>ItemTooltip</c>; os títulos das janelas, aqui (ver
+/// <c>docs/design/2026-12-02-valores-provisorios-telas-de-itens.md</c>).
 /// </summary>
 public static class PlayerMessages
 {
@@ -103,4 +106,13 @@ public static class PlayerMessages
 
     /// <summary>PROVISÓRIO: texto da barra de experiência no nível 30 (teto).</summary>
     public const string ExperienceMax = "Experiência máxima";
+
+    /// <summary>PROVISÓRIO: título da janela de inventário.</summary>
+    public const string InventoryTitle = "Inventário";
+
+    /// <summary>PROVISÓRIO: título da janela de equipamento.</summary>
+    public const string EquipmentTitle = "Equipamento";
+
+    /// <summary>PROVISÓRIO: título do painel de atributos da janela de equipamento.</summary>
+    public const string AttributesTitle = "Atributos";
 }

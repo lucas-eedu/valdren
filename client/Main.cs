@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using Valdren.Client.Network;
 using Valdren.Client.Screens;
 using Valdren.Shared;
 using Valdren.Shared.Combat;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.World;
 
@@ -29,8 +31,12 @@ namespace Valdren.Client;
 /// <c>docs/tecnico/interface-de-combate.md</c>). Os jogadores são bonecos em
 /// camadas refeitos a cada <see cref="EntityAppearance"/>, com animação de
 /// ataque, skill (<see cref="SkillUsed"/>), dano e morte (ver
-/// <c>docs/tecnico/boneco-em-camadas.md</c>). A rede roda fora da thread
-/// principal; aqui os eventos dela são consumidos em <see cref="_Process"/>.
+/// <c>docs/tecnico/boneco-em-camadas.md</c>). As teclas I e C alternam as
+/// janelas de inventário e equipamento, espelhos do estado enviado pelo
+/// servidor; todo gesto nelas vira pedido (<see cref="ItemActions"/>) e Esc
+/// as fecha antes de limpar o alvo (ver <c>docs/tecnico/telas-de-itens.md</c>).
+/// A rede roda fora da thread principal; aqui os eventos dela são consumidos
+/// em <see cref="_Process"/>.
 /// </summary>
 public partial class Main : Control
 {
@@ -66,6 +72,12 @@ public partial class Main : Control
     private readonly Dictionary<int, string[]> _appearances = new();
     private readonly MovementInput _movement = new();
 
+    // Inventário e equipamento do próprio personagem, como o servidor os enviou.
+    private readonly ClientItemState _items = new();
+
+    // Personagens da última lista, para achar a classe de quem entrou.
+    private readonly List<CharacterSummary> _lastCharacters = new();
+
     private Node2D _world = null!;
     private Node2D _avatarLayer = null!;
     private ZoneView _zoneView = null!;
@@ -77,8 +89,15 @@ public partial class Main : Control
     private Minimap _minimap = null!;
     private CombatHud _hud = null!;
     private DeathScreen _deathScreen = null!;
+    private InventoryWindow _inventoryWindow = null!;
+    private EquipmentWindow _equipmentWindow = null!;
 
     private ServerConnection? _connection;
+
+    // Classe e nível do personagem em jogo e o último PlayerStatus, para as janelas de itens.
+    private string _selfClassId = string.Empty;
+    private int _selfLevel;
+    private PlayerStatus? _lastStatus;
 
     // Alvo escolhido localmente (o servidor guarda o dele).
     private int? _targetId;
@@ -143,6 +162,21 @@ public partial class Main : Control
         deathLayer.AddChild(_deathScreen);
         _deathScreen.RespawnRequested += RequestRespawn;
 
+        // As janelas de itens ficam acima do HUD e do minimapa e abaixo da
+        // tela de morte e da de carregamento.
+        var windowsLayer = new CanvasLayer { Name = "WindowsLayer", Layer = 6 };
+        AddChild(windowsLayer);
+        _inventoryWindow = GD.Load<PackedScene>("res://Screens/InventoryWindow.tscn").Instantiate<InventoryWindow>();
+        windowsLayer.AddChild(_inventoryWindow);
+        _equipmentWindow = GD.Load<PackedScene>("res://Screens/EquipmentWindow.tscn").Instantiate<EquipmentWindow>();
+        windowsLayer.AddChild(_equipmentWindow);
+        _inventoryWindow.SlotDoubleClicked += HandleSlotDoubleClick;
+        _inventoryWindow.ItemDropped += HandleItemDrop;
+        _inventoryWindow.CloseRequested += _inventoryWindow.Close;
+        _equipmentWindow.SlotDoubleClicked += HandleSlotDoubleClick;
+        _equipmentWindow.ItemDropped += HandleItemDrop;
+        _equipmentWindow.CloseRequested += _equipmentWindow.Close;
+
         ShowLoginScreen(string.Empty);
     }
 
@@ -204,14 +238,122 @@ public partial class Main : Control
             case Key.Tab:
                 CycleTarget();
                 break;
+            case Key.I:
+                ToggleWindow(_inventoryWindow);
+                break;
+            case Key.C:
+                ToggleWindow(_equipmentWindow);
+                break;
             case Key.Escape:
-                RequestClearTarget();
+                // Esc fecha primeiro as janelas abertas; sem janela aberta, limpa o alvo.
+                if (!CloseItemWindows())
+                {
+                    RequestClearTarget();
+                }
+
                 break;
             default:
                 return;
         }
 
         GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>
+    /// I ou C: abre a janela com o estado atual ou a fecha. Nada acontece com
+    /// a tela de carregamento visível.
+    /// </summary>
+    private void ToggleWindow(Control window)
+    {
+        if (_loadingScreen.Visible)
+        {
+            return;
+        }
+
+        if (window.Visible)
+        {
+            CloseWindow(window);
+            return;
+        }
+
+        RefreshItemWindows();
+        window.Visible = true;
+    }
+
+    private void CloseWindow(Control window)
+    {
+        if (window == _inventoryWindow)
+        {
+            _inventoryWindow.Close();
+        }
+        else if (window == _equipmentWindow)
+        {
+            _equipmentWindow.Close();
+        }
+    }
+
+    /// <summary>Fecha as janelas de itens abertas; devolve se havia alguma.</summary>
+    private bool CloseItemWindows()
+    {
+        var anyOpen = _inventoryWindow.Visible || _equipmentWindow.Visible;
+        _inventoryWindow.Close();
+        _equipmentWindow.Close();
+        return anyOpen;
+    }
+
+    /// <summary>Atualiza as duas janelas com o estado espelhado (abertas ou não).</summary>
+    private void RefreshItemWindows()
+    {
+        var data = ClientGameData.Data;
+        _inventoryWindow.Refresh(_items, _selfClassId, _selfLevel, data);
+        _equipmentWindow.Refresh(_items, _selfClassId, _selfLevel, _lastStatus, data);
+    }
+
+    /// <summary>Clique duplo num espaço: envia o pedido de <see cref="ItemActions"/>, se houver.</summary>
+    private void HandleSlotDoubleClick(ItemSlotRef at)
+    {
+        var message = at.Area switch
+        {
+            ItemArea.Inventory => ItemActions.InventoryDoubleClick(_items, at.Index, ClientGameData.Data),
+            ItemArea.Equipment => ItemActions.EquipmentDoubleClick(_items, (Valdren.Shared.Data.EquipmentSlot)at.Index),
+            _ => null,
+        };
+        SendItemAction(message);
+    }
+
+    /// <summary>Soltar um item arrastado: envia o pedido de <see cref="ItemActions"/>, se houver.</summary>
+    private void HandleItemDrop(ItemSlotRef from, ItemSlotRef to)
+    {
+        SendItemAction(ItemActions.Drop(from, to));
+    }
+
+    /// <summary>
+    /// Envia o pedido de item, só em jogo, conectado e sem a tela de
+    /// carregamento. A tela não muda aqui: só com a resposta do servidor.
+    /// </summary>
+    private void SendItemAction(IClientMessage? message)
+    {
+        if (message is null || !_inGame || _loadingScreen.Visible || _connection is null)
+        {
+            return;
+        }
+
+        _connection.Send(message);
+    }
+
+    /// <summary>Mostra a recusa nas janelas de itens abertas.</summary>
+    private void ShowEquipmentRejected(EquipmentRejected rejected)
+    {
+        var text = ItemTexts.ForReject(rejected.Reason);
+        if (_inventoryWindow.Visible)
+        {
+            _inventoryWindow.ShowNotice(text);
+        }
+
+        if (_equipmentWindow.Visible)
+        {
+            _equipmentWindow.ShowNotice(text);
+        }
     }
 
     /// <summary>
@@ -434,6 +576,8 @@ public partial class Main : Control
             return;
         }
 
+        _lastCharacters.Clear();
+        _lastCharacters.AddRange(list.Characters ?? []);
         _listScreen.SetCharacters(list.Characters ?? [], _selectOnNextList);
         _selectOnNextList = null;
         _listScreen.SetNotice(string.Empty);
@@ -446,6 +590,19 @@ public partial class Main : Control
         if (_connection is null)
         {
             return;
+        }
+
+        // A classe e o nível de quem entra vêm da lista (o PlayerStatus traz o nível, não a classe).
+        _selfClassId = string.Empty;
+        _selfLevel = 0;
+        foreach (var character in _lastCharacters)
+        {
+            if (character is not null && string.Equals(character.Name, name, StringComparison.Ordinal))
+            {
+                _selfClassId = character.ClassId ?? string.Empty;
+                _selfLevel = character.Level;
+                break;
+            }
         }
 
         _listScreen.SetBusy(true);
@@ -585,6 +742,17 @@ public partial class Main : Control
                 _hud.SetPlayerStatus(
                     status.Level, status.Experience, status.CurrentHp, status.MaxHp,
                     status.CurrentMp, status.MaxMp, ClientGameData.Data);
+                _lastStatus = status;
+                _selfLevel = status.Level;
+                RefreshItemWindows();
+                break;
+            case InventoryState inventory:
+                _items.Apply(inventory);
+                RefreshItemWindows();
+                break;
+            case InventorySlotChanged slotChanged:
+                _items.Apply(slotChanged);
+                RefreshItemWindows();
                 break;
             case EntityDamaged damaged:
                 ShowDamage(damaged);
@@ -595,8 +763,9 @@ public partial class Main : Control
             case SkillUsed skillUsed:
                 ShowSkill(skillUsed);
                 break;
-            case EquipmentRejected:
-                // Sem tela de equipamento ainda (tarefa 5.4): nada mudou no boneco.
+            case EquipmentRejected rejected:
+                // Nada mudou no servidor: só o aviso nas janelas abertas.
+                ShowEquipmentRejected(rejected);
                 break;
             case EntityDied died:
                 HandleDeath(died.EntityId);
@@ -702,6 +871,13 @@ public partial class Main : Control
         if (_avatars.TryGetValue(appearance.EntityId, out var avatar))
         {
             avatar.SetAppearance(slots);
+        }
+
+        // A aparência da própria entidade é o estado do equipamento dela.
+        if (appearance.EntityId == _selfId)
+        {
+            _items.SetEquipment(slots);
+            RefreshItemWindows();
         }
     }
 
@@ -1000,6 +1176,16 @@ public partial class Main : Control
         _selfId = null;
         _inGame = false;
         _movement.Reset();
+
+        // Inventário, equipamento e janelas começam do zero na próxima entrada;
+        // a troca de zona não passa por aqui (o inventário não é reenviado nela).
+        _items.Clear();
+        _lastStatus = null;
+        _selfClassId = string.Empty;
+        _selfLevel = 0;
+        _lastCharacters.Clear();
+        CloseItemWindows();
+        RefreshItemWindows();
 
         // A escolha da tecla M vale só para a sessão; a próxima começa com o minimapa ligado.
         _minimapEnabled = true;

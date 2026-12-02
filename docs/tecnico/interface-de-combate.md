@@ -20,13 +20,13 @@ Cliente (Godot, conferido à mão):
 - `client/FloatingNumber.cs`: número de dano.
 - `client/PlayerMessages.cs`: textos.
 
-Camadas presas à janela: HUD 4, minimapa 5, tela de morte 8, tela de carregamento 10.
+Camadas presas à janela: HUD 4, minimapa 5, janelas de inventário e equipamento 6 (desde a tarefa 5.4, ver `docs/tecnico/telas-de-itens.md`), tela de morte 8, tela de carregamento 10.
 
 ## Escolha de alvo
 
 - **Clique esquerdo** em jogo: o ponto vem de `GetGlobalMousePosition()` do nó `World`, que já aplica a câmera (tarefa 1.5). O `Main` (um `Control` de tela cheia) tem `MouseFilter = Ignore` e o clique é tratado em `_UnhandledInput`; os controles do HUD também ignoram o mouse. `EntityPicking.PickAt` escolhe a entidade cujo centro desenhado está a no máximo meio tile do ponto em X e em Y (com várias, a mais próxima; empate, o menor id). Vale para monstro, jogador ou NPC, menos o próprio boneco. Escolhida, o cliente marca o alvo e envia `SelectTarget`; clique no chão vazio não faz nada. Em build de depuração, o tile do clique vai para o log.
 - **Tab** (tecla física, sem eco): `TabTargeting.Next` com os monstros vivos conhecidos (vida > 0) e o tile do próprio boneco. Descarta quem está além do alcance (12 tiles, Chebyshev), ordena por Chebyshev, depois pela distância euclidiana e pelo id, e devolve o seguinte ao alvo atual, em ciclo; sem alvo atual na lista, o mais próximo. A lista é refeita a cada Tab, com as posições do momento.
-- **Esc**: limpa o alvo local e envia `ClearTarget`.
+- **Esc**: limpa o alvo local e envia `ClearTarget`. Desde a tarefa 5.4, se houver janela de inventário ou de equipamento aberta, Esc só fecha as janelas; o alvo é limpo no Esc seguinte, sem janela aberta.
 - Nada disso envia com o jogador morto, com a tela de carregamento visível, fora do jogo ou com um campo de texto em foco.
 - O alvo local é limpo quando a entidade sai da vista (`EntityDespawned`), quando o monstro chega a vida 0, quando o jogador alvo morre, na morte do próprio jogador e na troca de zona (o servidor já limpa o dele).
 

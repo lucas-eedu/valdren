@@ -35,7 +35,7 @@ Classe pura `Inventory` em `src/Valdren.Shared/Items/`, sem rede nem banco. No s
 - Ao entrar no mundo, o cliente recebe o `InventoryState` logo depois do `PlayerStatus`.
 - `MoveInventoryItem` de sessão em jogo aplica o `TryMove` e envia um `InventorySlotChanged` por espaço mudado. Pedido inválido (espaço fora do intervalo, origem vazia, origem igual ao destino) é ignorado sem resposta, como o `RespawnRequest` fora de hora.
 - Mover não salva na hora: a cópia sai nos gatilhos de sempre (ver `docs/tecnico/personagens.md`).
-- O cliente ainda ignora as mensagens de inventário; as telas vêm na tarefa 5.4.
+- Desde a tarefa 5.4, o cliente usa o `InventoryState` e o `InventorySlotChanged` na janela de inventário (tecla I); ver `docs/tecnico/telas-de-itens.md`.
 
 ## Carga ao entrar
 

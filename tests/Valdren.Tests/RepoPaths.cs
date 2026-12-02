@@ -15,6 +15,9 @@ public static class RepoPaths
     /// <summary>Pasta dos sprites LPC provisórios.</summary>
     public static string LpcDir => Path.Combine(Root, "client", "assets", "provisorio", "lpc");
 
+    /// <summary>Pasta dos ícones provisórios das telas de itens.</summary>
+    public static string IconsDir => Path.Combine(Root, "client", "assets", "provisorio", "icones");
+
     private static string FindRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
