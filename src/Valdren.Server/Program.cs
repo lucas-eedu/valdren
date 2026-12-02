@@ -1,7 +1,9 @@
 using System.Net.Sockets;
 using Valdren.Server;
 using Valdren.Server.Network;
+using Valdren.Server.World;
 using Valdren.Shared;
+using Valdren.Shared.World;
 
 if (!ServerOptions.TryParse(args, out var options, out var optionsError))
 {
@@ -36,24 +38,20 @@ try
 
     var clock = new SystemClock();
     var gate = new HandshakeGate(clock, server);
-    long messagesReceived = 0;
+    var zone = new Zone(
+        zoneId: 1,
+        TestZone.Grid,
+        TestZone.EntryX,
+        TestZone.EntryY,
+        clock,
+        server,
+        new ZoneOptions());
 
     // O passo do ciclo é o único consumidor da fila de comandos: a rede só
-    // enfileira, e todo efeito no jogo acontece aqui, na thread do ciclo.
-    // Cada item passa primeiro pelo handshake; o que sobra são mensagens de
-    // jogo de sessões dentro do jogo, que nesta etapa o passo só conta.
-    var loop = new FixedTickLoop(clock, () =>
-    {
-        while (commands.TryRead(out var command))
-        {
-            if (!gate.Handle(command))
-            {
-                messagesReceived++;
-            }
-        }
-
-        gate.ExpireTimedOut();
-    });
+    // enfileira, e todo efeito no jogo acontece no GameStep, na thread do
+    // ciclo (handshake, entrada e saída da zona, movimento).
+    var gameStep = new GameStep(commands, gate, zone);
+    var loop = new FixedTickLoop(clock, gameStep.Run);
 
     try
     {
@@ -77,7 +75,7 @@ try
 
     Console.WriteLine(
         $"Servidor Valdren parado. Passos executados: {loop.TotalSteps}. " +
-        $"Mensagens de jogo recebidas: {messagesReceived}.");
+        $"Mensagens de jogo recebidas: {gameStep.MessagesReceived}.");
 }
 finally
 {
