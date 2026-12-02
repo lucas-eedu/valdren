@@ -38,6 +38,7 @@ public partial class CharacterListScreen : VBoxContainer
         _noticeLabel = GetNode<Label>("NoticeLabel");
 
         _list.ItemSelected += _ => UpdateButtons();
+        _list.EmptyClicked += (_, _) => UpdateButtons();
         _list.ItemActivated += _ => SubmitEnter();
         _enterButton.Pressed += SubmitEnter;
         _createButton.Pressed += () =>

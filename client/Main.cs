@@ -385,7 +385,7 @@ public partial class Main : Control
             case ServerReject reject:
                 // Encerra já a conexão: a queda que o servidor faz logo depois
                 // não gera outro evento e não troca este texto.
-                EndSession(RejectReasonTexts.For(reject.Reason));
+                EndSession(RejectReasonTexts.For(reject.Reason), clearPassword: true);
                 break;
         }
     }
