@@ -134,6 +134,12 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>
+    /// Executa um pedido de troca: <see cref="Zone.Leave"/> tira a entidade da
+    /// zona de origem e dos setores dela (só quem a via recebe o
+    /// <see cref="EntityDespawned"/>), e <see cref="Zone.Arrive"/> a registra
+    /// nos setores da zona de destino.
+    /// </summary>
     private void Transfer(Zone from, ZoneExitRequest request)
     {
         if (!_sessionZone.TryGetValue(request.SessionId, out var current)
