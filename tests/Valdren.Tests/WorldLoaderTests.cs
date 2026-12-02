@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Valdren.Server.World;
+using Valdren.Shared.Data;
 using Valdren.Shared.World;
 
 namespace Valdren.Tests;
@@ -33,8 +34,8 @@ public sealed class WorldLoaderTests : IDisposable
         }
     }
 
-    private bool Load(string dir, out GameWorld? world, out string? error) =>
-        WorldLoader.TryLoadDirectory(dir, Vila, _clock, _sessions, null, _log, out world, out error);
+    private bool Load(string dir, out GameWorld? world, out string? error, GameData? gameData = null) =>
+        WorldLoader.TryLoadDirectory(dir, Vila, _clock, _sessions, gameData ?? TestGameData.Real, null, _log, out world, out error);
 
     private void CopyZone(string from, string toName) =>
         File.Copy(Path.Combine(DataZonesDir, from + ".tmj"), Path.Combine(_tempDir, toName));
@@ -159,6 +160,31 @@ public sealed class WorldLoaderTests : IDisposable
         Assert.False(Load(_tempDir, out _, out var error));
 
         Assert.Contains("bloqueado", error);
+    }
+
+    [Fact]
+    public void DataZones_PastosHaveMonstersAndVilaHasNone()
+    {
+        Assert.True(Load(DataZonesDir, out var world, out var error), error);
+
+        Assert.Empty(world!.Zones[Vila].MonsterIds);
+        Assert.Equal(6, world.Zones[Pastos].SpawnPoints.Count);
+        Assert.Equal(world.Zones[Pastos].SpawnPoints.Sum(p => p.Quantity), world.Zones[Pastos].MonsterIds.Count);
+    }
+
+    [Fact]
+    public void MonsterIdMissingFromData_FailsCitingZoneAndId()
+    {
+        CopyZone(Vila, Vila + ".tmj");
+        CopyZone(Pastos, Pastos + ".tmj");
+        var withoutMonsters = new GameData(TestGameData.Real.Classes, []);
+
+        Assert.False(Load(_tempDir, out var world, out var error, withoutMonsters));
+
+        Assert.Null(world);
+        Assert.Contains($"'{Pastos}'", error);
+        Assert.Contains("coelho-de-chifre", error);
+        Assert.Contains("não existe em data/monsters.json", error);
     }
 
     [Fact]

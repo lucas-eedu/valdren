@@ -25,4 +25,24 @@ public enum ZonePointType
 /// <see cref="ZonePointType.Monster"/> e <see cref="ZonePointType.Npc"/>;
 /// <c>null</c> quando ausente nos demais tipos.
 /// </param>
-public sealed record ZonePoint(int X, int Y, ZonePointType Type, string? Id);
+/// <param name="Quantity">
+/// Quantos monstros o ponto mantém (propriedade <c>quantidade</c>, ≥ 1). Só
+/// vale para <see cref="ZonePointType.Monster"/>; padrão 1.
+/// </param>
+/// <param name="Radius">
+/// Raio, em tiles (Chebyshev), em volta do ponto onde os monstros surgem
+/// (propriedade <c>raio</c>, ≥ 0). Só vale para <see cref="ZonePointType.Monster"/>; padrão 0.
+/// </param>
+/// <param name="Level">
+/// Nível dos monstros do ponto (propriedade <c>nivel</c>, ≥ 1). Só vale para
+/// <see cref="ZonePointType.Monster"/>; <c>null</c> é o menor nível da faixa
+/// do monstro, resolvido no servidor.
+/// </param>
+public sealed record ZonePoint(
+    int X,
+    int Y,
+    ZonePointType Type,
+    string? Id,
+    int Quantity = 1,
+    int Radius = 0,
+    int? Level = null);

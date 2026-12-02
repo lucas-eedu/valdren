@@ -66,17 +66,32 @@ Hoje: `dk`, `arqueiro`, `mago`, `healer`. O servidor só aceita criar personagem
 
 ## `data/monsters.json`
 
-Os monstros, ainda sem números de combate (vêm com a tarefa de combate). Faixas e comportamentos da tabela de monstros **decidida** de `docs/design/2026-12-01-regiao-campos-de-tharn.md`.
+Os monstros. Faixas e comportamentos da tabela de monstros **decidida** de `docs/design/2026-12-01-regiao-campos-de-tharn.md`; os números (tarefa 3.4) são provisórios: ver `docs/design/2026-12-02-valores-provisorios-monstros.md`.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
-| `id` | texto | Convenção de id. |
+| `id` | texto | Convenção de id; é o que o ponto `monstro` do `.tmj` referencia (ver `docs/tecnico/formato-de-zona.md`). |
 | `name` | texto | Não vazio. Nome de exibição. |
 | `minLevel` | inteiro | Pelo menos 1. |
 | `maxLevel` | inteiro | Pelo menos `minLevel`. |
 | `behavior` | texto | `passivo`, `defensivo` ou `agressivo` (`MonsterBehavior.Passive`, `Defensive`, `Aggressive`). |
+| `basicAttack` | texto | `fisico` ou `magico`, como nas classes: qual ataque do monstro e qual defesa do jogador entram no dano. |
+| `maxHp` / `maxHpPerLevel` | inteiro | Vida máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
+| `physicalAttack` / `physicalAttackPerLevel` | inteiro | Ataque físico (pelo menos 0) / ganho (pelo menos 0). |
+| `magicAttack` / `magicAttackPerLevel` | inteiro | Ataque mágico (pelo menos 0) / ganho (pelo menos 0). |
+| `physicalDefense` / `physicalDefensePerLevel` | inteiro | Defesa física (pelo menos 0) / ganho (pelo menos 0). |
+| `magicDefense` / `magicDefensePerLevel` | inteiro | Defesa mágica (pelo menos 0) / ganho (pelo menos 0). |
+| `attackIntervalMs` | inteiro | Intervalo do ataque básico em milissegundos (pelo menos 100); sem ganho por nível. |
+| `attackRangeTiles` | inteiro | Alcance do ataque básico em tiles, Chebyshev (pelo menos 1); sem ganho por nível. |
+| `stepDurationMs` | inteiro | Duração de um passo reto em milissegundos (pelo menos 50); a diagonal usa o fator da zona (1,4). |
+| `perceptionRadiusTiles` | inteiro | Raio em que o agressivo percebe um jogador, em tiles, Chebyshev (pelo menos 0; os outros comportamentos não leem). |
+| `chaseRadiusTiles` | inteiro | Distância máxima do ponto de surgimento até onde o monstro persegue ou foge, em tiles (pelo menos 1 e pelo menos `perceptionRadiusTiles`). |
+| `respawnMs` | inteiro | Tempo entre a morte e o reaparecimento, em milissegundos (pelo menos 1000). |
+| `experience` / `experiencePerLevel` | inteiro | Experiência dada no nível 1 / a mais por nível (pelo menos 0); só é usada a partir da tarefa 3.5. |
 
-Hoje: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`) e `saqueador` (2–7, `agressivo`). "Foge" e "anda em grupo" são comportamento da tarefa 3.4, não campos deste arquivo.
+Todos os campos são obrigatórios. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
+
+Hoje: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`) e `saqueador` (2–7, `agressivo`). "Foge" e "anda em grupo" são comportamento do código (`docs/tecnico/monstros.md`), não campos deste arquivo; o grupo vem da `quantidade` do ponto no mapa.
 
 ## Como a validação funciona
 
@@ -98,7 +113,8 @@ Recusa, cada caso com uma mensagem:
 - `id` ausente, fora da convenção ou repetido na coleção;
 - referência a id que não existe na coleção alvo (campo do tipo referência; nenhum arquivo atual usa, mas o mecanismo existe e é testado);
 - `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`;
-- atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`.
+- atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`;
+- número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`.
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 

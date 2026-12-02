@@ -82,7 +82,7 @@ try
 
     var clock = new SystemClock();
     if (!WorldLoader.TryLoadDirectory(
-            zonesDir, StartZoneId, clock, server, new ZoneOptions(), Console.Out, out var world, out var worldError))
+            zonesDir, StartZoneId, clock, server, gameData, new ZoneOptions(), Console.Out, out var world, out var worldError))
     {
         Console.Error.WriteLine(worldError);
         return 3;

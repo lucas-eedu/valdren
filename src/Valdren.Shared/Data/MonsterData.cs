@@ -1,13 +1,107 @@
+using Valdren.Shared.Combat;
+using Valdren.Shared.Stats;
+
 namespace Valdren.Shared.Data;
 
 /// <summary>
 /// Monstro, lido de <c>data/monsters.json</c>. Faixas de nível e comportamento
-/// da tabela de monstros em <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>;
-/// ainda sem números de combate.
+/// da tabela **decidida** de monstros em
+/// <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>; os números de
+/// combate, movimento, percepção, reaparecimento e experiência são
+/// provisórios (ver <c>docs/design/2026-12-02-valores-provisorios-monstros.md</c>).
 /// </summary>
+/// <remarks>
+/// Os campos depois de <paramref name="Behavior"/> têm padrão só para quem monta
+/// o monstro à mão (testes); o <see cref="GameDataLoader"/> exige todos.
+/// </remarks>
 /// <param name="Id">Id fixo (por exemplo <c>coelho-de-chifre</c>).</param>
 /// <param name="Name">Nome de exibição.</param>
 /// <param name="MinLevel">Menor nível em que aparece (pelo menos 1).</param>
 /// <param name="MaxLevel">Maior nível em que aparece (pelo menos <paramref name="MinLevel"/>).</param>
 /// <param name="Behavior">Comportamento diante do jogador.</param>
-public sealed record MonsterData(string Id, string Name, int MinLevel, int MaxLevel, MonsterBehavior Behavior);
+/// <param name="Level1">
+/// Atributos no nível 1: vida, ataques, defesas, intervalo e alcance do ataque.
+/// Mana e regeneração não são lidas (ver <see cref="StatsAt"/>). Nulo é
+/// <see cref="DefaultLevel1"/>.
+/// </param>
+/// <param name="PerLevel">Ganho de vida, ataques e defesas a cada nível acima do 1; nulo é nenhum.</param>
+/// <param name="BasicAttack">Tipo do ataque básico (<c>fisico</c> ou <c>magico</c>).</param>
+/// <param name="StepDurationMs">Duração de um passo reto, em milissegundos.</param>
+/// <param name="PerceptionRadiusTiles">
+/// Raio de percepção do agressivo, em tiles (Chebyshev); 0 é não perceber ninguém.
+/// </param>
+/// <param name="ChaseRadiusTiles">
+/// Distância máxima do ponto de surgimento (Chebyshev) até onde o monstro persegue ou foge.
+/// </param>
+/// <param name="RespawnMs">Tempo entre a morte e o reaparecimento, em milissegundos.</param>
+/// <param name="Experience">Experiência dada no nível 1 (usada a partir da tarefa 3.5).</param>
+/// <param name="ExperiencePerLevel">Experiência a mais a cada nível acima do 1.</param>
+public sealed record MonsterData(
+    string Id,
+    string Name,
+    int MinLevel,
+    int MaxLevel,
+    MonsterBehavior Behavior,
+    CharacterStats? Level1 = null,
+    CharacterStats? PerLevel = null,
+    AttackType BasicAttack = AttackType.Physical,
+    int StepDurationMs = MonsterData.DefaultStepDurationMs,
+    int PerceptionRadiusTiles = 0,
+    int ChaseRadiusTiles = MonsterData.DefaultChaseRadiusTiles,
+    int RespawnMs = MonsterData.DefaultRespawnMs,
+    int Experience = 0,
+    int ExperiencePerLevel = 0)
+{
+    /// <summary>Passo padrão de quem monta o monstro à mão, em milissegundos.</summary>
+    public const int DefaultStepDurationMs = 300;
+
+    /// <summary>Raio de perseguição padrão de quem monta o monstro à mão, em tiles.</summary>
+    public const int DefaultChaseRadiusTiles = 10;
+
+    /// <summary>Reaparecimento padrão de quem monta o monstro à mão, em milissegundos.</summary>
+    public const int DefaultRespawnMs = 30000;
+
+    /// <summary>
+    /// Atributos do nível 1 de quem monta o monstro à mão sem eles: vida 1,
+    /// sem ataque nem defesa, intervalo de 2000 ms e alcance 1.
+    /// </summary>
+    public static CharacterStats DefaultLevel1 { get; } = new(1, 1, 0, 0, 0, 0, 2000, 1, 0, 0);
+
+    /// <summary>
+    /// Atributos do monstro no nível: <c>Level1 + PerLevel × (nível − 1)</c>,
+    /// com vida máxima, intervalo e alcance com piso 1 e os demais com piso 0.
+    /// A mana máxima é sempre 1 e a regeneração sempre 0: o monstro não tem
+    /// mana nem regenera (o <see cref="Vitals"/> exige mana máxima ≥ 1).
+    /// </summary>
+    /// <param name="level">Nível, pelo menos 1.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Nível menor que 1.</exception>
+    public CharacterStats StatsAt(int level)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(level, 1);
+
+        var total = (Level1 ?? DefaultLevel1) + (PerLevel ?? CharacterStats.Zero).Times(level - 1);
+        return new CharacterStats(
+            Math.Max(1, total.MaxHp),
+            1,
+            Math.Max(0, total.PhysicalAttack),
+            Math.Max(0, total.MagicAttack),
+            Math.Max(0, total.PhysicalDefense),
+            Math.Max(0, total.MagicDefense),
+            Math.Max(1, total.AttackIntervalMs),
+            Math.Max(1, total.AttackRangeTiles),
+            0,
+            0);
+    }
+
+    /// <summary>
+    /// Experiência dada no nível: <c>Experience + ExperiencePerLevel × (nível − 1)</c>.
+    /// Só é usada a partir da tarefa 3.5.
+    /// </summary>
+    /// <param name="level">Nível, pelo menos 1.</param>
+    /// <exception cref="ArgumentOutOfRangeException">Nível menor que 1.</exception>
+    public long ExperienceAt(int level)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(level, 1);
+        return Experience + ((long)ExperiencePerLevel * (level - 1));
+    }
+}

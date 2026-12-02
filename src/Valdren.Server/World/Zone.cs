@@ -1,5 +1,6 @@
 using Valdren.Server.Network;
 using Valdren.Shared.Combat;
+using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
@@ -59,9 +60,12 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// executa. As saídas começam inativas; quem as ativa é o mundo, depois de
 /// conferir o destino.
 /// <para>
-/// Entidades de jogador são ligadas a uma sessão. Monstros e NPCs
-/// (<see cref="AddCreature"/>) não têm sessão: nunca recebem mensagem, não
-/// andam e não pisam em saída.
+/// Entidades de jogador são ligadas a uma sessão. Monstros e NPCs não têm
+/// sessão e nunca recebem mensagem. As criaturas de <see cref="AddCreature"/>
+/// não andam, não têm IA e não reaparecem. Os monstros de ponto (pontos
+/// <c>monstro</c> do mapa, ver <see cref="FromMap"/>) têm IA, atacam
+/// jogadores, morrem e reaparecem (ver <c>docs/tecnico/monstros.md</c>);
+/// nunca pisam em saída.
 /// </para>
 /// <para>
 /// Área de interesse: a zona é dividida em setores de
@@ -77,10 +81,11 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// movimento, cada jogador com alvo ataca se a zona não é segura, ele está
 /// vivo, o alvo é um monstro vivo, o intervalo do ataque passou, o alvo está a
 /// no máximo o alcance (distância de Chebyshev) e há linha de visão
-/// (<see cref="LineOfSight"/>).
+/// (<see cref="LineOfSight"/>). Monstro de ponto voltando ao ponto não pode
+/// ser atacado.
 /// </para>
 /// </remarks>
-public sealed class Zone
+public sealed partial class Zone
 {
     private readonly string _zoneId;
     private readonly ZoneGrid _grid;
@@ -98,6 +103,9 @@ public sealed class Zone
     private readonly SectorGrid _sectors;
     private readonly bool _isSafe;
     private readonly ICombatRandom _random;
+    private readonly ICombatRandom _behaviorRandom;
+    private readonly MonsterAiOptions _aiOptions;
+    private readonly double _diagonalFactor;
 
     // Lista para ordem estável de envio e de passo; dicionários para achar pela sessão e pelo id.
     private readonly List<Entity> _entities = [];
@@ -120,6 +128,10 @@ public sealed class Zone
     /// <param name="exits">Saídas da zona (começam inativas); padrão nenhuma.</param>
     /// <param name="isSafe">Zona segura: nenhum ataque acontece nela. Padrão <c>false</c>.</param>
     /// <param name="random">Sorteio do dano; padrão <see cref="SystemCombatRandom"/>.</param>
+    /// <param name="behaviorRandom">
+    /// Sorteio do comportamento dos monstros (tile de surgimento, passo e
+    /// pausa de vagar), separado do sorteio do dano; padrão <see cref="SystemCombatRandom"/>.
+    /// </param>
     /// <exception cref="ArgumentException">
     /// Id de zona fora do formato, ou ponto de entrada bloqueado ou fora da grade.
     /// </exception>
@@ -135,8 +147,9 @@ public sealed class Zone
         EntityIdAllocator? ids = null,
         IReadOnlyList<ZoneExit>? exits = null,
         bool isSafe = false,
-        ICombatRandom? random = null)
-        : this(zoneId, grid, (entryX, entryY), clock, sessions, options, ids, exits, isSafe, random)
+        ICombatRandom? random = null,
+        ICombatRandom? behaviorRandom = null)
+        : this(zoneId, grid, (entryX, entryY), clock, sessions, options, ids, exits, isSafe, random, behaviorRandom, null)
     {
     }
 
@@ -150,7 +163,9 @@ public sealed class Zone
         EntityIdAllocator? ids,
         IReadOnlyList<ZoneExit>? exits,
         bool isSafe,
-        ICombatRandom? random)
+        ICombatRandom? random,
+        ICombatRandom? behaviorRandom,
+        MonsterAiOptions? aiOptions)
     {
         ArgumentNullException.ThrowIfNull(zoneId);
         ArgumentNullException.ThrowIfNull(grid);
@@ -173,6 +188,8 @@ public sealed class Zone
 
         var effective = options ?? new ZoneOptions();
         effective.Validate();
+        var ai = aiOptions ?? new MonsterAiOptions();
+        ai.Validate();
 
         _zoneId = zoneId;
         _grid = grid;
@@ -190,13 +207,19 @@ public sealed class Zone
         _sectors = new SectorGrid(grid.Width, grid.Height, effective.SectorSize);
         _isSafe = isSafe;
         _random = random ?? new SystemCombatRandom();
+        _behaviorRandom = behaviorRandom ?? new SystemCombatRandom();
+        _aiOptions = ai;
+        _diagonalFactor = effective.DiagonalFactor;
     }
 
     /// <summary>
     /// Cria a zona a partir de um mapa lido do Tiled: a grade do mapa é a
     /// colisão, o primeiro ponto <c>entrada</c> (se houver) é o ponto de
     /// entrada, as saídas do mapa ficam guardadas, inativas, e a propriedade
-    /// <c>segura</c> do mapa marca a zona como segura.
+    /// <c>segura</c> do mapa marca a zona como segura. Cada ponto
+    /// <c>monstro</c> é resolvido contra os dados do jogo e faz surgir
+    /// <c>quantidade</c> monstros, cada um num tile livre sorteado a no máximo
+    /// <c>raio</c> (Chebyshev) do ponto, fora das saídas.
     /// </summary>
     /// <param name="zoneId">Id textual da zona (nome do arquivo sem extensão).</param>
     /// <param name="map">Mapa lido pelo <see cref="TmjZoneReader"/>.</param>
@@ -205,8 +228,16 @@ public sealed class Zone
     /// <param name="options">Valores do movimento e do combate; padrão <see cref="ZoneOptions"/> (provisórios).</param>
     /// <param name="ids">Alocador de ids compartilhado; sem ele, a zona usa um próprio.</param>
     /// <param name="random">Sorteio do dano; padrão <see cref="SystemCombatRandom"/>.</param>
+    /// <param name="gameData">Dados do jogo, obrigatórios quando o mapa tem ponto <c>monstro</c>.</param>
+    /// <param name="behaviorRandom">
+    /// Sorteio do comportamento dos monstros, separado do dano; padrão <see cref="SystemCombatRandom"/>.
+    /// </param>
+    /// <param name="aiOptions">Valores de sistema da IA; padrão <see cref="MonsterAiOptions"/> (provisórios).</param>
     /// <exception cref="ArgumentException">
-    /// Id fora do formato, ou ponto de entrada num tile bloqueado.
+    /// Id fora do formato; ponto de entrada num tile bloqueado; ponto
+    /// <c>monstro</c> sem dados do jogo, com id inexistente em
+    /// <c>data/monsters.json</c>, com nível fora da faixa do monstro, num tile
+    /// bloqueado, sem tile livre fora de saída no raio, ou numa zona segura.
     /// </exception>
     public static Zone FromMap(
         string zoneId,
@@ -215,14 +246,25 @@ public sealed class Zone
         ISessionControl sessions,
         ZoneOptions? options = null,
         EntityIdAllocator? ids = null,
-        ICombatRandom? random = null)
+        ICombatRandom? random = null,
+        GameData? gameData = null,
+        ICombatRandom? behaviorRandom = null,
+        MonsterAiOptions? aiOptions = null)
     {
         ArgumentNullException.ThrowIfNull(map);
 
         var entry = map.Points.FirstOrDefault(p => p.Type == ZonePointType.Entry);
         (int X, int Y)? entryTile = entry is null ? null : (entry.X, entry.Y);
+        var spawnPoints = ResolveMonsterPoints(zoneId, map, gameData);
 
-        return new Zone(zoneId, map.Grid, entryTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random);
+        var zone = new Zone(
+            zoneId, map.Grid, entryTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random, behaviorRandom, aiOptions);
+        foreach (var point in spawnPoints)
+        {
+            zone.AddSpawnPoint(point);
+        }
+
+        return zone;
     }
 
     /// <summary>Id textual da zona (nome do arquivo sem extensão).</summary>
@@ -631,12 +673,16 @@ public sealed class Zone
     /// de destino, quem deixou de vê-la recebe o <see cref="EntityDespawned"/>,
     /// e ela recebe o <see cref="EntitySpawned"/> de cada entidade que entrou
     /// no alcance e o <see cref="EntityDespawned"/> de cada uma que saiu.
-    /// Depois do movimento, aplica os ataques básicos (ver <see cref="Zone"/>).
+    /// Depois do movimento dos jogadores, nesta ordem: reaparecimentos
+    /// vencidos, IA e movimento dos monstros ativos, ataques dos jogadores,
+    /// ataques dos monstros e mortes dos monstros (ver
+    /// <c>docs/tecnico/monstros.md</c>).
     /// </summary>
     public void Step()
     {
         var now = _clock.Elapsed;
         _exitRequests.Clear();
+        _damagedSessions.Clear();
 
         foreach (var entity in _entities)
         {
@@ -692,20 +738,31 @@ public sealed class Zone
             SendStep(entity, fromX, fromY, moved, sectorChanged);
         }
 
+        ProcessRespawns(now);
+        RunMonsterAi(now);
+
         if (!_isSafe)
         {
             foreach (var entity in _entities)
             {
                 TryAttack(entity, now);
             }
+
+            foreach (var entity in _entities)
+            {
+                TryMonsterAttack(entity, now);
+            }
         }
+
+        RemoveDeadMonsters(now);
     }
 
     /// <summary>
     /// O ataque básico de um jogador, se tudo vale: tem perfil e alvo, está
-    /// vivo, o alvo é um monstro vivo, o intervalo passou, o alvo está no
-    /// alcance (Chebyshev) e há linha de visão. Fora disso nada acontece (o
-    /// jogador não anda sozinho).
+    /// vivo, o alvo é um monstro vivo (e, se for de ponto, não está voltando
+    /// ao ponto), o intervalo passou, o alvo está no alcance (Chebyshev) e há
+    /// linha de visão. Fora disso nada acontece (o jogador não anda sozinho).
+    /// O monstro de ponto golpeado reage (ver <see cref="Provoke"/>).
     /// </summary>
     private void TryAttack(Entity attacker, TimeSpan now)
     {
@@ -717,6 +774,7 @@ public sealed class Zone
             || now < attacker.NextAttackAt
             || !_byId.TryGetValue(targetId, out var target)
             || target.Kind != EntityKind.Monster
+            || target.Brain is { State: MonsterState.Return }
             || target.Stats is not { } targetStats
             || target.Vitals is not { IsDead: false } targetVitals
             || TileDistance.Chebyshev(attacker.X, attacker.Y, target.X, target.Y) > attackerStats.AttackRangeTiles
@@ -731,8 +789,23 @@ public sealed class Zone
         attacker.LastCombatAt = now;
         target.LastCombatAt = now;
 
-        var damaged = new EntityDamaged(attacker.Id, target.Id, damage, HpPermille(targetVitals));
-        var attackerNotified = false;
+        SendDamage(attacker, target, new EntityDamaged(attacker.Id, target.Id, damage, HpPermille(targetVitals)));
+
+        if (target.Brain is not null && !targetVitals.IsDead)
+        {
+            Provoke(target, attacker, now);
+        }
+    }
+
+    /// <summary>
+    /// Envia o <see cref="EntityDamaged"/> às sessões que veem o tile do alvo,
+    /// na ordem das entidades; o atacante e o alvo, se forem jogadores,
+    /// sempre recebem.
+    /// </summary>
+    private void SendDamage(Entity attacker, Entity target, EntityDamaged damaged)
+    {
+        var attackerNotified = !attacker.HasSession;
+        var targetNotified = !target.HasSession;
         foreach (var other in _entities)
         {
             if (!other.HasSession)
@@ -740,9 +813,12 @@ public sealed class Zone
                 continue;
             }
 
-            if (ReferenceEquals(other, attacker) || Sees(other, target.X, target.Y))
+            var isAttacker = ReferenceEquals(other, attacker);
+            var isTarget = ReferenceEquals(other, target);
+            if (isAttacker || isTarget || Sees(other, target.X, target.Y))
             {
-                attackerNotified |= ReferenceEquals(other, attacker);
+                attackerNotified |= isAttacker;
+                targetNotified |= isTarget;
                 Send(other, damaged);
             }
         }
@@ -750,6 +826,11 @@ public sealed class Zone
         if (!attackerNotified)
         {
             Send(attacker, damaged);
+        }
+
+        if (!targetNotified)
+        {
+            Send(target, damaged);
         }
     }
 
@@ -946,5 +1027,8 @@ public sealed class Zone
 
         /// <summary>Instante do último ataque dado ou recebido; bloqueia as saídas enquanto em combate.</summary>
         public TimeSpan? LastCombatAt { get; set; }
+
+        /// <summary>Estado da IA; só os monstros de ponto têm.</summary>
+        public MonsterBrain? Brain { get; init; }
     }
 }

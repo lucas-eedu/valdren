@@ -391,12 +391,13 @@ public class ZoneChangeTests
     {
         var zonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
         Assert.True(WorldLoader.TryLoadDirectory(
-            zonesDir, "vila-de-tharn", _clock, _sessions, null, _log, out var world, out var error), error);
+            zonesDir, "vila-de-tharn", _clock, _sessions, TestGameData.Real, null, _log, out var world, out var error), error);
         var vila = world.Zones["vila-de-tharn"];
         var pastos = world.Zones["pastos-do-moinho"];
         var exit = Assert.Single(vila.Exits);
 
-        world.Join(1, "Ana");
+        // Os monstros dos Pastos já usaram ids do alocador: o id da Ana vem do Join.
+        var ana = world.Join(1, "Ana");
         world.Join(2, "Brann");
         world.SetIntent(1, Direction.North);
         for (var i = 0; i < 400 && !pastos.HasSession(1); i++)
@@ -407,8 +408,8 @@ public class ZoneChangeTests
         Assert.False(vila.HasSession(1));
         Assert.True(pastos.TryGetEntity(1, out var arrived));
         Assert.Equal((exit.DestinationX, exit.DestinationY), (arrived.X, arrived.Y));
-        Assert.Equal(1, arrived.EntityId);
+        Assert.Equal(ana, arrived.EntityId);
         Assert.Contains(new ZoneChange("pastos-do-moinho", exit.DestinationX, exit.DestinationY), _sessions.SentTo(1));
-        Assert.Contains(new EntityDespawned(1), _sessions.SentTo(2));
+        Assert.Contains(new EntityDespawned(ana), _sessions.SentTo(2));
     }
 }

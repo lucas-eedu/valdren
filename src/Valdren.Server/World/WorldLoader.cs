@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.Network;
+using Valdren.Shared.Data;
 using Valdren.Shared.World;
 
 namespace Valdren.Server.World;
@@ -20,20 +21,24 @@ public static class WorldLoader
     /// <param name="startZoneId">Id da zona inicial; precisa existir e ter entrada livre.</param>
     /// <param name="clock">Relógio do ciclo.</param>
     /// <param name="sessions">Controle das sessões na rede.</param>
+    /// <param name="gameData">Dados do jogo, para resolver os pontos <c>monstro</c> dos mapas.</param>
     /// <param name="options">Valores do movimento; padrão <see cref="ZoneOptions"/> (provisórios).</param>
     /// <param name="log">Registro das saídas inativas; padrão <see cref="Console.Out"/>.</param>
     /// <param name="world">O mundo montado; <c>null</c> em caso de erro.</param>
     /// <param name="error">Mensagem em português para o console; <c>null</c> com sucesso.</param>
     /// <returns>
     /// <c>false</c> se a pasta não existe, um arquivo tem id fora de
-    /// <c>^[a-z0-9-]+$</c>, um mapa é inválido ou não pôde ser lido, ou a zona
-    /// inicial falta, não tem ponto <c>entrada</c> ou tem a entrada bloqueada.
+    /// <c>^[a-z0-9-]+$</c>, um mapa é inválido ou não pôde ser lido, um ponto
+    /// <c>monstro</c> não confere com os dados (id inexistente, nível fora da
+    /// faixa, tile bloqueado ou zona segura), ou a zona inicial falta, não tem
+    /// ponto <c>entrada</c> ou tem a entrada bloqueada.
     /// </returns>
     public static bool TryLoadDirectory(
         string zonesDir,
         string startZoneId,
         IClock clock,
         ISessionControl sessions,
+        GameData gameData,
         ZoneOptions? options,
         TextWriter? log,
         [NotNullWhen(true)] out GameWorld? world,
@@ -43,6 +48,7 @@ public static class WorldLoader
         ArgumentNullException.ThrowIfNull(startZoneId);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(sessions);
+        ArgumentNullException.ThrowIfNull(gameData);
 
         world = null;
 
@@ -124,7 +130,7 @@ public static class WorldLoader
         {
             try
             {
-                zones.Add(Zone.FromMap(id, map, clock, sessions, options, ids));
+                zones.Add(Zone.FromMap(id, map, clock, sessions, options, ids, gameData: gameData));
             }
             catch (ArgumentException ex)
             {

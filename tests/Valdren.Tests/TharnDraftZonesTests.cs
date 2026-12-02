@@ -345,6 +345,87 @@ public class TharnDraftZonesTests
         }
     }
 
+    [Fact]
+    public void Vila_HasNoMonsterPoint()
+    {
+        Assert.DoesNotContain(Load(Vila).Points, p => p.Type == ZonePointType.Monster);
+    }
+
+    [Fact]
+    public void Pastos_HasTheSixProvisionalMonsterPoints()
+    {
+        var points = Load(Pastos).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(110, 140, ZonePointType.Monster, "coelho-de-chifre", 3, 3, 1),
+                new ZonePoint(30, 138, ZonePointType.Monster, "coelho-de-chifre", 2, 3, 2),
+                new ZonePoint(40, 85, ZonePointType.Monster, "javali-do-campo", 2, 3, 2),
+                new ZonePoint(125, 70, ZonePointType.Monster, "javali-do-campo", 2, 3, 3),
+                new ZonePoint(60, 20, ZonePointType.Monster, "saqueador", 3, 2, 2),
+                new ZonePoint(110, 25, ZonePointType.Monster, "saqueador", 2, 2, 3),
+            },
+            points);
+    }
+
+    [Fact]
+    public void Pastos_MonsterPoints_MatchDataAndHaveFreeTilesInRadius()
+    {
+        var map = Load(Pastos);
+        var wanderExtra = new Valdren.Server.World.MonsterAiOptions().WanderExtraRadiusTiles;
+
+        foreach (var point in map.Points.Where(p => p.Type == ZonePointType.Monster))
+        {
+            Assert.True(TestGameData.Real.TryGetMonster(point.Id, out var monster), $"Id '{point.Id}' fora de data/monsters.json.");
+            Assert.NotNull(point.Level);
+            Assert.InRange(point.Level!.Value, monster.MinLevel, monster.MaxLevel);
+
+            // Todo o raio de vagar é livre e fora das saídas.
+            var reach = point.Radius + wanderExtra;
+            for (var y = point.Y - reach; y <= point.Y + reach; y++)
+            {
+                for (var x = point.X - reach; x <= point.X + reach; x++)
+                {
+                    Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) do ponto de '{point.Id}' está bloqueado.");
+                    Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(x, y, e) == 0);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Pastos_SaqueadoresComeInGroupsOfTwoOrThree()
+    {
+        var groups = Load(Pastos).Points.Where(p => p.Type == ZonePointType.Monster && p.Id == "saqueador").ToArray();
+
+        Assert.NotEmpty(groups);
+        Assert.All(groups, p => Assert.InRange(p.Quantity, 2, 3));
+    }
+
+    [Fact]
+    public void Pastos_MonsterPoints_AreOutsideTheAreaOfInterestOfTheArrival()
+    {
+        var map = Load(Pastos);
+        var arrival = ExitTo(Load(Vila), Pastos);
+        var sectors = new Valdren.Server.World.SectorGrid(map.Grid.Width, map.Grid.Height, Valdren.Server.World.ZoneOptions.DefaultSectorSize);
+        var wanderExtra = new Valdren.Server.World.MonsterAiOptions().WanderExtraRadiusTiles;
+
+        foreach (var point in map.Points.Where(p => p.Type == ZonePointType.Monster))
+        {
+            var reach = point.Radius + wanderExtra;
+            for (var y = point.Y - reach; y <= point.Y + reach; y++)
+            {
+                for (var x = point.X - reach; x <= point.X + reach; x++)
+                {
+                    Assert.False(
+                        sectors.IsInRange(arrival.DestinationX, arrival.DestinationY, x, y),
+                        $"Tile ({x}, {y}) do ponto de '{point.Id}' fica na área de interesse da chegada.");
+                }
+            }
+        }
+    }
+
     private static int ReadBigEndian(byte[] bytes, int offset) =>
         (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
 

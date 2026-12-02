@@ -95,17 +95,51 @@ public class GameDataContentTests
         Assert.Equal("healer", stats.OrderByDescending(s => s.Value.MaxMp).ElementAt(1).Key);
     }
 
+    /// <summary>
+    /// Os três monstros dos Pastos do Moinho com os números provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-monstros.md</c>.
+    /// </summary>
     [Fact]
     public void Monsters_AreThoseOfPastosDoMoinho()
     {
         Assert.Equal(
             new[]
             {
-                new MonsterData("coelho-de-chifre", "Coelho-de-chifre", 1, 2, MonsterBehavior.Passive),
-                new MonsterData("javali-do-campo", "Javali do campo", 2, 4, MonsterBehavior.Defensive),
-                new MonsterData("saqueador", "Saqueador", 2, 7, MonsterBehavior.Aggressive),
+                new MonsterData(
+                    "coelho-de-chifre", "Coelho-de-chifre", 1, 2, MonsterBehavior.Passive,
+                    new CharacterStats(30, 1, 2, 0, 2, 1, 2000, 1, 0, 0),
+                    new CharacterStats(6, 0, 1, 0, 1, 1, 0, 0, 0, 0),
+                    AttackType.Physical, 300, 0, 10, 20000, 6, 2),
+                new MonsterData(
+                    "javali-do-campo", "Javali do campo", 2, 4, MonsterBehavior.Defensive,
+                    new CharacterStats(50, 1, 10, 0, 3, 2, 1800, 1, 0, 0),
+                    new CharacterStats(10, 0, 3, 0, 1, 1, 0, 0, 0, 0),
+                    AttackType.Physical, 350, 0, 10, 30000, 15, 4),
+                new MonsterData(
+                    "saqueador", "Saqueador", 2, 7, MonsterBehavior.Aggressive,
+                    new CharacterStats(45, 1, 11, 0, 4, 3, 1600, 1, 0, 0),
+                    new CharacterStats(8, 0, 3, 0, 1, 1, 0, 0, 0, 0),
+                    AttackType.Physical, 300, 5, 12, 45000, 20, 5),
             },
             TestGameData.Real.Monsters);
+    }
+
+    [Theory]
+    [InlineData("coelho-de-chifre", 1, 30, 2, 2, 1, 6)]
+    [InlineData("javali-do-campo", 2, 60, 13, 4, 3, 19)]
+    [InlineData("saqueador", 2, 53, 14, 5, 4, 25)]
+    [InlineData("saqueador", 7, 93, 29, 10, 9, 50)]
+    public void Monsters_StatsAndExperienceAtLevel(
+        string id, int level, int maxHp, int physicalAttack, int physicalDefense, int magicDefense, long experience)
+    {
+        Assert.True(TestGameData.Real.TryGetMonster(id, out var monster));
+
+        var stats = monster.StatsAt(level);
+
+        Assert.Equal(
+            (maxHp, 1, physicalAttack, physicalDefense, magicDefense, 0, 0),
+            (stats.MaxHp, stats.MaxMp, stats.PhysicalAttack, stats.PhysicalDefense, stats.MagicDefense, stats.HpRegenTenths, stats.MpRegenTenths));
+        Assert.Equal(experience, monster.ExperienceAt(level));
     }
 
     [Theory]

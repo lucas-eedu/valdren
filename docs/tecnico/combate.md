@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: regras técnicas da tarefa 3.3 (issue #53). Aplica o que está **decidido**: combate por alvo selecionado, com o servidor validando alcance e linha de visão (`docs/design/2026-11-30-base-do-jogo.md`); Vila de Tharn como zona segura (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); sem PvP na base; servidor decide tudo e as regras ficam testáveis sem rede (plano técnico). Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-combate.md`.
 
-Monstros de verdade (surgimento, IA, morte e recompensa) são das tarefas 3.4 e 3.5. Aqui só entra a forma de pôr na zona uma entidade sem sessão (`Zone.AddCreature`), usada pelos testes e, depois, pela 3.4.
+Os monstros de ponto (surgimento, IA, ataque contra jogadores, morte e reaparecimento) entraram com a tarefa 3.4: as regras deles estão em `docs/tecnico/monstros.md`, e aqui ficam só os pontos em que mudam o combate. A recompensa e a morte do jogador são da 3.5. A forma de pôr na zona uma criatura parada, sem IA (`Zone.AddCreature`), continua igual, para os testes e, depois, para os NPCs.
 
 ## Onde está o código
 
@@ -18,6 +18,7 @@ Monstros de verdade (surgimento, IA, morte e recompensa) são das tarefas 3.4 e 
 | Vida e dano (`Vitals.TakeDamage`, `Vitals.IsDead`) | `src/Valdren.Shared/Stats/Vitals.cs` |
 | Alvo, ataque e estado em combate | `src/Valdren.Server/World/Zone.cs` |
 | Perfil de combate do jogador (`PlayerCombatant`) | `src/Valdren.Server/World/PlayerCombatant.cs` |
+| Monstros de ponto: IA, ataque contra jogador, morte e reaparecimento | `src/Valdren.Server/World/Zone.Monsters.cs` (ver `docs/tecnico/monstros.md`) |
 
 As classes da biblioteca compartilhada são puras (sem rede nem relógio), para o cliente poder usar as mesmas regras.
 
@@ -26,7 +27,8 @@ As classes da biblioteca compartilhada são puras (sem rede nem relógio), para 
 Toda entidade da zona tem tipo (`EntityKind`: `Player`, `Monster`, `Npc`) e nível, que vão no `EntitySpawned`.
 
 - **Jogador**: ligado a uma sessão. Entra com um `PlayerCombatant` (nível, atributos calculados, vida e mana e o tipo do ataque básico da classe). O `Vitals` é a **mesma instância** do personagem em jogo, para a zona e o personagem verem a mesma vida. Sem perfil (uso dos testes antigos), entra com nível 1, pode ser escolhido como alvo e não ataca.
-- **Monstro e NPC**: postos por `Zone.AddCreature(tipo, nome, nível, x, y, atributos, vida?)` num tile livre, parados. Não têm sessão: nunca recebem mensagem, não andam e não pisam em saída.
+- **Monstro de ponto**: criado pela zona a partir dos pontos `monstro` do mapa, com os números de `data/monsters.json` no nível do ponto. Não tem sessão (nunca recebe mensagem), anda pela IA, ataca jogadores, morre e reaparece; nunca pisa em saída (ver `docs/tecnico/monstros.md`).
+- **Criatura** (monstro ou NPC sem IA): posta por `Zone.AddCreature(tipo, nome, nível, x, y, atributos, vida?)` num tile livre, parada. Não tem sessão: nunca recebe mensagem, não anda, não pisa em saída, não ataca e, com vida 0, fica na zona morta, sem sumir nem reaparecer (como na 3.3).
 
 ## Escolha de alvo
 
@@ -41,7 +43,7 @@ A cada passo do ciclo, **depois do movimento**, na ordem estável das entidades 
 
 1. a zona não é segura;
 2. o atacante está vivo;
-3. o alvo é um monstro vivo;
+3. o alvo é um monstro vivo e, se for monstro de ponto, não está voltando ao ponto (voltando, ele ignora ataques: nenhum dano e nenhuma mensagem);
 4. o intervalo passou (`agora ≥ próximo ataque`);
 5. o alvo está no alcance: distância de Chebyshev (`max(|dx|, |dy|)`) ≤ `AttackRangeTiles` da classe;
 6. há linha de visão entre os tiles do atacante e do alvo.
@@ -51,7 +53,14 @@ Fora do alcance ou sem visão nada acontece, e o jogador **não anda sozinho** a
 Ao atacar: calcula o dano, tira da vida do alvo, marca o próximo ataque em `agora + AttackIntervalMs`, marca o último combate do atacante e do alvo e envia `EntityDamaged`.
 
 - **Ritmo**: o primeiro ataque sai assim que as condições valem (no mesmo passo em que o alvo é escolhido, se já estiver no alcance). Depois, a cada `AttackIntervalMs` da classe (DK: ataques em 0, 1500 e 3000 ms). Trocar ou limpar o alvo **não** zera o ritmo: escolher de novo não acelera.
-- **Alvo morto**: com vida 0 o monstro fica morto e deixa de ser atacado; o alvo continua escolhido. Morte, sumiço e recompensa são das tarefas 3.4 e 3.5.
+- **Alvo morto**: o monstro de ponto com vida 0 sai da zona no fim do mesmo passo, depois do `EntityDamaged`: quem o via recebe `EntityDespawned` e quem o tinha como alvo fica **sem alvo** (como quando uma entidade sai da zona); ele reaparece depois de `respawnMs` (ver `docs/tecnico/monstros.md`). A criatura de `AddCreature` com vida 0 fica morta na zona e deixa de ser atacada; o alvo continua escolhido. A recompensa é da tarefa 3.5.
+- **Reação**: o monstro de ponto golpeado reage conforme o comportamento (o passivo foge, o defensivo e o agressivo perseguem quem bateu) e o grupo do mesmo ponto entra junto (ver `docs/tecnico/monstros.md`).
+
+## Ataque dos monstros
+
+Na fase dos ataques do passo, **depois** dos ataques dos jogadores, cada monstro de ponto ataca o jogador que persegue se **tudo** vale: zona não segura; o monstro está vivo e perseguindo; o alvo é um jogador vivo com perfil de combate; o intervalo do monstro passou; o alvo está no alcance do monstro (Chebyshev) e há linha de visão. O dano usa o mesmo `DamageCalculator`, com o `basicAttack` do monstro e a defesa do mesmo tipo do jogador, e sai do `Vitals` do jogador, que é a mesma instância do personagem em jogo. O monstro e o jogador entram em combate (regeneração a um quarto e saídas bloqueadas, regras atuais). O `EntityDamaged` vai a toda sessão que vê o tile do jogador e sempre ao próprio jogador.
+
+A zona expõe em `Zone.DamagedSessions` as sessões cujo jogador levou dano no passo (lista refeita a cada passo); o `GameWorld` as junta em `GameWorld.DamagedSessions` e o `GameStep` marca o personagem como mudado, então o `PlayerStatus` com a vida nova sai **no mesmo passo**. Jogador com vida 0 não morre ainda (é da 3.5): deixa de ser percebido e atacado, e os monstros que o perseguiam voltam ao ponto; a regeneração continua como hoje.
 
 ## Dano
 
@@ -95,13 +104,14 @@ A propriedade de mapa `segura` (`bool` no Tiled; ver `docs/tecnico/formato-de-zo
 | `EntityDamaged` | 110 | servidor → cliente | id do atacante, id do alvo, dano e vida do alvo em milésimos |
 | `EntitySpawned` | 102 | servidor → cliente | ganhou `Kind` (tipo) e `Level` (nível) no fim, com padrão jogador e nível 1 |
 
-- `EntityDamaged` vai a toda sessão que vê o tile do alvo e **sempre** ao atacante. Sessões fora da área de interesse não recebem; criaturas nunca recebem.
+- `EntityDamaged` vai a toda sessão que vê o tile do alvo e **sempre** ao atacante e ao alvo, quando são jogadores. Sessões fora da área de interesse não recebem; monstros e criaturas nunca recebem.
+- Os monstros de ponto não mudaram o protocolo: usam `EntitySpawned` (com `Kind = Monster` e o nível do ponto), `EntityMoved`, `EntityDespawned`, `EntityDamaged` e `PlayerStatus`.
 - `TargetHpPermille` é a vida do alvo depois do dano em milésimos da vida máxima (0 a 1000), arredondada **para cima** enquanto houver vida: só a vida 0 dá 0, para o cliente nunca mostrar alvo vivo com barra vazia.
 - As tags 0 a 6 e 100 a 109 não mudaram.
 
 ## O que fica fora
 
-- Dano em jogadores (sem PvP na base; monstros atacando é da 3.4). Nada do combate é gravado no banco.
-- Morte, sumiço e recompensa do monstro (3.4 e 3.5).
+- Dano de jogador em jogador (sem PvP na base). Nada do combate é gravado no banco: a vida do jogador já é salva desde a 3.2.
+- Recompensa do monstro e morte do jogador (3.5).
 - Mostrar alvo, barra de vida e números de dano no cliente.
 - Habilidades e crítico.

@@ -38,11 +38,46 @@ public class GameDataLoaderTests
         }
         """;
 
-    private const string ValidMonsters = """
+    /// <summary>Os números de combate, movimento, percepção, reaparecimento e experiência, válidos, para completar os monstros dos testes.</summary>
+    private const string M =
+        "\"basicAttack\": \"fisico\", " +
+        "\"maxHp\": 45, \"maxHpPerLevel\": 8, \"physicalAttack\": 11, \"physicalAttackPerLevel\": 3, " +
+        "\"magicAttack\": 0, \"magicAttackPerLevel\": 0, \"physicalDefense\": 4, \"physicalDefensePerLevel\": 1, " +
+        "\"magicDefense\": 3, \"magicDefensePerLevel\": 1, \"attackIntervalMs\": 1600, \"attackRangeTiles\": 1, " +
+        "\"stepDurationMs\": 300, \"perceptionRadiusTiles\": 5, \"chaseRadiusTiles\": 12, \"respawnMs\": 45000, " +
+        "\"experience\": 20, \"experiencePerLevel\": 5";
+
+    private static readonly string[] MonsterNumberFields =
+    [
+        "maxHp", "maxHpPerLevel", "physicalAttack", "physicalAttackPerLevel",
+        "magicAttack", "magicAttackPerLevel", "physicalDefense", "physicalDefensePerLevel",
+        "magicDefense", "magicDefensePerLevel", "attackIntervalMs", "attackRangeTiles",
+        "stepDurationMs", "perceptionRadiusTiles", "chaseRadiusTiles", "respawnMs",
+        "experience", "experiencePerLevel",
+    ];
+
+    /// <summary>O saqueador de <see cref="ValidMonsters"/>, como o carregador o monta.</summary>
+    private static readonly MonsterData ExpectedSaqueador = new(
+        "saqueador",
+        "Saqueador",
+        2,
+        7,
+        MonsterBehavior.Aggressive,
+        new CharacterStats(45, 1, 11, 0, 4, 3, 1600, 1, 0, 0),
+        new CharacterStats(8, 0, 3, 0, 1, 1, 0, 0, 0, 0),
+        AttackType.Physical,
+        300,
+        5,
+        12,
+        45000,
+        20,
+        5);
+
+    private const string ValidMonsters = $$"""
         {
           "provisorio": true,
           "monsters": [
-            { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo" }
+            { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo", {{M}} }
           ]
         }
         """;
@@ -74,9 +109,7 @@ public class GameDataLoaderTests
         Assert.True(result.Success);
         Assert.Empty(result.Errors);
         Assert.Equal(["dk", "mago"], result.Data.Classes.Select(c => c.Id));
-        Assert.Equal(
-            new MonsterData("saqueador", "Saqueador", 2, 7, MonsterBehavior.Aggressive),
-            Assert.Single(result.Data.Monsters));
+        Assert.Equal(ExpectedSaqueador, Assert.Single(result.Data.Monsters));
     }
 
     [Fact]
@@ -186,7 +219,7 @@ public class GameDataLoaderTests
     {
         var result = Load(monsters: $$"""
             { "provisorio": true, "monsters": [
-              { "id": "saqueador", "name": "Saqueador", "minLevel": {{value}}, "maxLevel": 7, "behavior": "agressivo" } ] }
+              { "id": "saqueador", "name": "Saqueador", "minLevel": {{value}}, "maxLevel": 7, "behavior": "agressivo", {{M}} } ] }
             """);
 
         Assert.Equal($"monsters.json: saqueador: minLevel: {message}", SingleError(result));
@@ -217,9 +250,9 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_BehaviorOutsideAllowedValues_IsRefused()
     {
-        var result = Load(monsters: """
+        var result = Load(monsters: $$"""
             { "provisorio": true, "monsters": [
-              { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "bravo" } ] }
+              { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "bravo", {{M}} } ] }
             """);
 
         Assert.Equal(
@@ -302,7 +335,7 @@ public class GameDataLoaderTests
     {
         var result = Load(monsters: $$"""
             { "provisorio": true, "monsters": [
-              { "id": "saqueador", "name": "Saqueador", "minLevel": {{min}}, "maxLevel": {{max}}, "behavior": "agressivo" } ] }
+              { "id": "saqueador", "name": "Saqueador", "minLevel": {{min}}, "maxLevel": {{max}}, "behavior": "agressivo", {{M}} } ] }
             """);
 
         Assert.Equal($"monsters.json: saqueador: {message}", SingleError(result));
@@ -311,9 +344,9 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_SameMinAndMaxLevel_IsAccepted()
     {
-        var result = Load(monsters: """
+        var result = Load(monsters: $$"""
             { "provisorio": true, "monsters": [
-              { "id": "saqueador", "name": "Saqueador", "minLevel": 3, "maxLevel": 3, "behavior": "agressivo" } ] }
+              { "id": "saqueador", "name": "Saqueador", "minLevel": 3, "maxLevel": 3, "behavior": "agressivo", {{M}} } ] }
             """);
 
         Assert.True(result.Success);
@@ -447,6 +480,107 @@ public class GameDataLoaderTests
             Messages(result));
     }
 
+    /// <summary>Um <c>saqueador</c> com os números de <see cref="M"/>, trocando ou tirando campos.</summary>
+    private static string SaqueadorWith(string? omit = null, params (string Field, string Value)[] overrides)
+    {
+        var values = new[] { 45, 8, 11, 3, 0, 0, 4, 1, 3, 1, 1600, 1, 300, 5, 12, 45000, 20, 5 }
+            .Select((v, i) => (Field: MonsterNumberFields[i], Value: v.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            .Prepend((Field: "basicAttack", Value: "\"fisico\""))
+            .Where(f => f.Field != omit)
+            .Select(f => overrides.FirstOrDefault(x => x.Field == f.Field) is { Field: not null } hit ? hit : f)
+            .Select(f => $"\"{f.Field}\": {f.Value}");
+        return $$"""
+            { "provisorio": true, "monsters": [
+              { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo", {{string.Join(", ", values)}} } ] }
+            """;
+    }
+
+    [Fact]
+    public void MonstersSpec_HasTheNumberFieldsAsRequiredIntegers()
+    {
+        var integers = GameDataLoader.MonstersSpec.Fields
+            .Where(f => f.Kind == DataFieldKind.Integer && f.Name is not ("minLevel" or "maxLevel"))
+            .ToArray();
+
+        Assert.Equal(MonsterNumberFields, integers.Select(f => f.Name));
+        Assert.All(integers, f => Assert.True(f.Required));
+        var basicAttack = Assert.Single(GameDataLoader.MonstersSpec.Fields, f => f.Name == "basicAttack");
+        Assert.Equal(DataFieldKind.Choice, basicAttack.Kind);
+        Assert.True(basicAttack.Required);
+    }
+
+    [Fact]
+    public void Load_MonsterNumbers_BuildMonsterData()
+    {
+        var result = Load(monsters: SaqueadorWith(null, ("basicAttack", "\"magico\"")));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.Equal(ExpectedSaqueador with { BasicAttack = AttackType.Magic }, Assert.Single(result.Data.Monsters));
+    }
+
+    [Theory]
+    [InlineData("basicAttack")]
+    [InlineData("maxHp")]
+    [InlineData("magicDefensePerLevel")]
+    [InlineData("stepDurationMs")]
+    [InlineData("perceptionRadiusTiles")]
+    [InlineData("chaseRadiusTiles")]
+    [InlineData("respawnMs")]
+    [InlineData("experience")]
+    [InlineData("experiencePerLevel")]
+    public void Load_MissingMonsterField_IsRefused(string field)
+    {
+        var result = Load(monsters: SaqueadorWith(omit: field));
+
+        Assert.Equal($"monsters.json: saqueador: {field}: campo obrigatório ausente", SingleError(result));
+    }
+
+    [Theory]
+    [InlineData("maxHp", "0", "0 é menor que o mínimo 1")]
+    [InlineData("maxHpPerLevel", "-1", "-1 é menor que o mínimo 0")]
+    [InlineData("physicalAttack", "-1", "-1 é menor que o mínimo 0")]
+    [InlineData("magicDefensePerLevel", "-1", "-1 é menor que o mínimo 0")]
+    [InlineData("attackIntervalMs", "99", "99 é menor que o mínimo 100")]
+    [InlineData("attackRangeTiles", "0", "0 é menor que o mínimo 1")]
+    [InlineData("stepDurationMs", "49", "49 é menor que o mínimo 50")]
+    [InlineData("perceptionRadiusTiles", "-1", "-1 é menor que o mínimo 0")]
+    [InlineData("chaseRadiusTiles", "4", "4 é menor que perceptionRadiusTiles (5)")]
+    [InlineData("respawnMs", "999", "999 é menor que o mínimo 1000")]
+    [InlineData("experience", "-1", "-1 é menor que o mínimo 0")]
+    [InlineData("experiencePerLevel", "1.5", "esperado número inteiro, veio 1.5")]
+    [InlineData("basicAttack", "\"misto\"", "valor 'misto' não é fisico nem magico")]
+    public void Load_InvalidMonsterValue_IsRefused(string field, string value, string message)
+    {
+        var result = Load(monsters: SaqueadorWith(null, (field, value)));
+
+        Assert.Equal($"monsters.json: saqueador: {field}: {message}", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_ChaseRadiusZero_IsRefusedByMinimumOnly()
+    {
+        var result = Load(monsters: SaqueadorWith(null, ("perceptionRadiusTiles", "0"), ("chaseRadiusTiles", "0")));
+
+        Assert.Equal("monsters.json: saqueador: chaseRadiusTiles: 0 é menor que o mínimo 1", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_MonsterValuesAtTheMinimum_AreAccepted()
+    {
+        var result = Load(monsters: SaqueadorWith(
+            null,
+            ("maxHp", "1"),
+            ("attackIntervalMs", "100"),
+            ("attackRangeTiles", "1"),
+            ("stepDurationMs", "50"),
+            ("perceptionRadiusTiles", "0"),
+            ("chaseRadiusTiles", "1"),
+            ("respawnMs", "1000"),
+            ("experience", "0")));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+    }
+
     [Fact]
     public void Load_ManyProblems_ReportsAllInOneLoad()
     {
@@ -454,11 +588,11 @@ public class GameDataLoaderTests
         // mesmo elemento (coelho), mais erros no outro arquivo.
         var result = Load(
             classes: $$"""{ "classes": [ { "id": "dk", "name": "DK", "role": "Tanque", {{S}} } ] }""",
-            monsters: """
+            monsters: $$"""
                 { "provisorio": true, "monsters": [
-                  { "id": "coelho-de-chifre", "name": 1, "minLevel": 1, "maxLevel": 2 },
-                  { "id": "javali-do-campo", "name": "Javali", "minLevel": 2, "maxLevel": 4, "behavior": "manso" },
-                  { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo", "cor": "x" } ] }
+                  { "id": "coelho-de-chifre", "name": 1, "minLevel": 1, "maxLevel": 2, {{M}} },
+                  { "id": "javali-do-campo", "name": "Javali", "minLevel": 2, "maxLevel": 4, "behavior": "manso", {{M}} },
+                  { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo", "cor": "x", {{M}} } ] }
                 """);
 
         Assert.False(result.Success);

@@ -68,7 +68,17 @@ public static class GameDataLoader
             .. StatField("mpRegenTenths", 0),
         ]);
 
-    /// <summary>Especificação de <c>data/monsters.json</c>.</summary>
+    /// <summary>
+    /// Especificação de <c>data/monsters.json</c>: textos, faixa de nível,
+    /// comportamento, o tipo do ataque básico e os números de combate,
+    /// movimento, percepção, reaparecimento e experiência, todos obrigatórios.
+    /// Mínimos: <c>minLevel</c> ≥ 1, <c>maxLevel</c> ≥ <c>minLevel</c>,
+    /// <c>maxHp</c> ≥ 1, ataques, defesas e ganhos por nível ≥ 0,
+    /// <c>attackIntervalMs</c> ≥ 100, <c>attackRangeTiles</c> ≥ 1,
+    /// <c>stepDurationMs</c> ≥ 50, <c>perceptionRadiusTiles</c> ≥ 0,
+    /// <c>chaseRadiusTiles</c> ≥ 1 e ≥ <c>perceptionRadiusTiles</c>,
+    /// <c>respawnMs</c> ≥ 1000, <c>experience</c> e <c>experiencePerLevel</c> ≥ 0.
+    /// </summary>
     public static DataFileSpec MonstersSpec { get; } = new(
         "monsters",
         [
@@ -76,6 +86,21 @@ public static class GameDataLoader
             new DataFieldSpec("minLevel", DataFieldKind.Integer, MinValue: 1),
             new DataFieldSpec("maxLevel", DataFieldKind.Integer, AtLeastField: "minLevel"),
             new DataFieldSpec("behavior", DataFieldKind.Choice, AllowedValues: BehaviorNames),
+            new DataFieldSpec("basicAttack", DataFieldKind.Choice, AllowedValues: AttackTypeNames),
+            .. StatField("maxHp", 1),
+            .. StatField("physicalAttack", 0),
+            .. StatField("magicAttack", 0),
+            .. StatField("physicalDefense", 0),
+            .. StatField("magicDefense", 0),
+            new DataFieldSpec("attackIntervalMs", DataFieldKind.Integer, MinValue: 100),
+            new DataFieldSpec("attackRangeTiles", DataFieldKind.Integer, MinValue: 1),
+            new DataFieldSpec("stepDurationMs", DataFieldKind.Integer, MinValue: 50),
+            new DataFieldSpec("perceptionRadiusTiles", DataFieldKind.Integer, MinValue: 0),
+            new DataFieldSpec(
+                "chaseRadiusTiles", DataFieldKind.Integer, MinValue: 1, AtLeastField: "perceptionRadiusTiles"),
+            new DataFieldSpec("respawnMs", DataFieldKind.Integer, MinValue: 1000),
+            new DataFieldSpec("experience", DataFieldKind.Integer, MinValue: 0),
+            new DataFieldSpec("experiencePerLevel", DataFieldKind.Integer, MinValue: 0),
         ]);
 
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
@@ -228,12 +253,7 @@ public static class GameDataLoader
                 (AttackType)IndexOf(AttackTypeNames, i.Text("basicAttack"))))
             : [];
         var monsters = collections.TryGetValue(MonstersSpec.Collection, out var monsterItems)
-            ? monsterItems.Select(i => new MonsterData(
-                i.Id,
-                i.Text("name"),
-                i.Integer("minLevel"),
-                i.Integer("maxLevel"),
-                (MonsterBehavior)IndexOf(BehaviorNames, i.Text("behavior"))))
+            ? monsterItems.Select(ReadMonster)
             : [];
 
         return new GameDataLoadResult(new GameData(classes, monsters), []);
@@ -259,6 +279,46 @@ public static class GameDataLoader
         item.Integer("attackRangeTiles" + suffix),
         item.Integer("hpRegenTenths" + suffix),
         item.Integer("mpRegenTenths" + suffix));
+
+    /// <summary>
+    /// Monta o monstro: mana máxima 1 e regeneração 0 fixas, intervalo e
+    /// alcance do ataque sem ganho por nível.
+    /// </summary>
+    private static MonsterData ReadMonster(ParsedItem item) => new(
+        item.Id,
+        item.Text("name"),
+        item.Integer("minLevel"),
+        item.Integer("maxLevel"),
+        (MonsterBehavior)IndexOf(BehaviorNames, item.Text("behavior")),
+        new CharacterStats(
+            item.Integer("maxHp"),
+            1,
+            item.Integer("physicalAttack"),
+            item.Integer("magicAttack"),
+            item.Integer("physicalDefense"),
+            item.Integer("magicDefense"),
+            item.Integer("attackIntervalMs"),
+            item.Integer("attackRangeTiles"),
+            0,
+            0),
+        new CharacterStats(
+            item.Integer("maxHp" + PerLevelSuffix),
+            0,
+            item.Integer("physicalAttack" + PerLevelSuffix),
+            item.Integer("magicAttack" + PerLevelSuffix),
+            item.Integer("physicalDefense" + PerLevelSuffix),
+            item.Integer("magicDefense" + PerLevelSuffix),
+            0,
+            0,
+            0,
+            0),
+        (AttackType)IndexOf(AttackTypeNames, item.Text("basicAttack")),
+        item.Integer("stepDurationMs"),
+        item.Integer("perceptionRadiusTiles"),
+        item.Integer("chaseRadiusTiles"),
+        item.Integer("respawnMs"),
+        item.Integer("experience"),
+        item.Integer("experiencePerLevel"));
 
     private static void CheckSpecs(IReadOnlyList<DataFileSpec> specs)
     {
