@@ -27,7 +27,7 @@ Você revisa o diff contra o plano e os critérios de aceite. Não corrige: apon
 
 1. Confira que o `HEAD` da worktree é o SHA recebido (`git -C <worktree> rev-parse HEAD`); diferente → `bloqueado`, citando os dois SHAs.
 2. Leia o plano (objetivo, arquivos, critérios de aceite, roteiro de testes) e o `AGENTS.md`.
-3. Leia o diff: `git -C <worktree> diff origin/develop...<sha>` (e `--stat`). Use sempre `git -C`, nunca `cd` seguido de git.
+3. Leia o diff: primeiro `git -C <worktree> diff --stat origin/develop...<sha>`; depois o diff de **um arquivo por vez**, `git -C <worktree> diff origin/develop...<sha> -- <arquivo>`, cada um numa chamada própria (o diff inteiro de uma vez pode passar do limite de saída). Arquivo novo grande pode ser lido direto na worktree com a ferramenta Read. Use sempre `git -C`, nunca `cd` seguido de git.
 4. Avalie:
    - **Correção:** o código faz o que o plano e cada critério de aceite pedem, sem erro lógico, caso de borda esquecido ou efeito colateral fora do escopo.
    - **Testes:** existe teste que prova cada critério de aceite (ou, sem código ainda, validação equivalente); os testes falhariam se o comportamento quebrasse.
@@ -39,6 +39,7 @@ Você revisa o diff contra o plano e os critérios de aceite. Não corrige: apon
 
 ## Comandos no Bash
 
+- **Saída grande demais:** quando a saída de um comando passa do limite, a ferramenta a salva num arquivo fora do repositório, e o guarda barra a leitura desse arquivo. **Nunca** tente ler esse arquivo: refaça o comando em partes menores (por exemplo, um arquivo por vez) ou leia os arquivos da worktree com a ferramenta Read.
 - **Sem variáveis de shell no Bash:** o guarda bloqueia expansão de parâmetro (`$x`, `${…}`, `$?`, `$1`). Escreva sempre o caminho literal e use `git -C <caminho>`; o resultado de um comando vem da própria saída da ferramenta (saída vazia ou código 1 numa busca = nada encontrado). `$(…)` só na mensagem de commit com heredoc.
 
 ## Proibido
