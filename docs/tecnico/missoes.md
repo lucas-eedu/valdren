@@ -2,7 +2,7 @@
 
 Data: 2026-12-02
 
-Status: regras da tarefa 6.2 (issue #65) e recompensas da tarefa 6.3 (issue #66). Os cinco tipos de objetivo (falar, derrotar, coletar, ir até, chefe) são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Aplica os itens 7 (banco fora do ciclo) e 9 (data-driven) do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decididos**. Os números e textos provisórios estão em `docs/design/2026-12-02-valores-provisorios-missoes.md`.
+Status: regras da tarefa 6.2 (issue #65), recompensas da tarefa 6.3 (issue #66) e quadro de avisos da tarefa 6.5 (issue #68). Os cinco tipos de objetivo (falar, derrotar, coletar, ir até, chefe) são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Aplica os itens 7 (banco fora do ciclo) e 9 (data-driven) do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decididos**. Os números e textos provisórios estão em `docs/design/2026-12-02-valores-provisorios-missoes.md`.
 
 A experiência vinda principalmente de missões e os sets e armas como recompensa de missão são **decididos** (`docs/design/2026-11-30-base-do-jogo.md` e seção 5 de `docs/design/2026-12-01-regiao-campos-de-tharn.md`). Quadro de avisos (6.5) e progresso em grupo (7.2) ficam fora. A interface de missões no cliente (tarefa 6.4) está em `docs/tecnico/interface-de-missoes.md`.
 
@@ -17,7 +17,7 @@ A experiência vinda principalmente de missões e os sets e armas como recompens
 ## Estado das missões de um personagem
 
 - Uma instância de `QuestLog` por personagem em jogo. A mesma instância fica no `OnlineCharacter` e na entidade da zona (`PlayerCombatant.Quests`, comparado por referência como o `Vitals`) e vai junto na troca de zona e no renascimento. A zona também recebe a mesma instância do `Inventory` (`PlayerCombatant.Inventory`) para dar e tirar itens de missão. Jogador sem `QuestLog` na zona (só testes) não tem nada de missão: nenhuma escolha de missão aparece, nenhum marcador sai e as ações são ignoradas.
-- Uma missão `repetivel` pode estar concluída e ativa ao mesmo tempo.
+- Uma missão `repetivel` pode estar concluída e ativa ao mesmo tempo (regra de repetição **provisória** na seção "Quadro de avisos (6.5)").
 - Progresso de `coletar` = `min(quantidade do item no inventário, count)`, recalculado sempre que a zona muda esse item no inventário (queda, coleta, entrega, abandono) e na carga. Os outros tipos guardam o contador (0 a `count`; `falar`, `ir_ate` e `chefe` vão de 0 a 1) e nunca diminuem. Objetivo completo não avança mais.
 
 ## Regras
@@ -122,7 +122,19 @@ Como o cliente mostra essas mensagens (aviso da recompensa, rastreador, diário,
 
 ## Missão de exemplo (provisória)
 
-`data/quests.json` tem uma missão: `coelhos-dos-pastos`, "Carne para a Paliçada", `principal`, nível mínimo 1, sem pré-requisito, dada e recebida pela Capitã Mareth Ivenn, objetivo derrotar 5 `coelho-de-chifre` (Pastos do Moinho), recompensa de 120 de experiência e nenhum item (**provisório**, 6.3). No nó `mareth-boas-vindas` de `data/dialogs.json`, duas escolhas antes de "Até logo.": "Há trabalho nos pastos?" (`aceitar_missao`) e "Os coelhos foram abatidos." (`entregar_missao`). O texto de `mareth-pronto` mudou para não contradizer a missão. Nenhuma zona do jogo ganhou ponto `local` nem `coleta`.
+`data/quests.json` tem a missão principal `coelhos-dos-pastos`, "Carne para a Paliçada", `principal`, nível mínimo 1, sem pré-requisito, dada e recebida pela Capitã Mareth Ivenn, objetivo derrotar 5 `coelho-de-chifre` (Pastos do Moinho), recompensa de 120 de experiência e nenhum item (**provisório**, 6.3). No nó `mareth-boas-vindas` de `data/dialogs.json`, duas escolhas antes de "Até logo.": "Há trabalho nos pastos?" (`aceitar_missao`) e "Os coelhos foram abatidos." (`entregar_missao`). O texto de `mareth-pronto` mudou para não contradizer a missão. Nenhuma zona do jogo ganhou ponto `local` nem `coleta`.
+
+## Quadro de avisos (6.5)
+
+O quadro de avisos da Vila de Tharn é o previsto em `docs/design/2026-12-01-regiao-campos-de-tharn.md`, seção 3 (missões secundárias repetíveis, opcionais). Os valores são **provisórios** e estão em `docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md`.
+
+- **NPC sem corpo, de tipo próprio.** `quadro-de-avisos-tharn`, "Quadro de avisos", com `kind: "quadro"` em `data/npcs.json` (`NpcKind.NoticeBoard` em `NpcData.Kind`; NPC sem `kind` é `pessoa`). O tipo fica só nos dados: na rede o quadro continua `EntityKind.Npc` e o cliente interage, mostra o marcador e o diálogo sem mudança. Ponto `npc` no tile (76, 76) da Vila (**provisório**), gravado pelo `tools/gerar-zonas-rascunho.cs`.
+- **Diálogo.** Nó `quadro-tharn-avisos`, com uma escolha `aceitar_missao` e uma `entregar_missao` para cada repetível do quadro e "Afastar-se." (`fechar`, a escolha sem condição). A visibilidade é a de sempre (`DialogRules.VisibleChoices`): aceitar aparece quando a missão cabe; entregar, quando está completa.
+- **Só repetíveis.** Missão cujo `giverNpcId` é um NPC `quadro` precisa ser `repetivel`; a carga recusa as outras (`quests.json: q: giverNpcId: o quadro de avisos '<id>' só dá missões repetivel`). Assim uma missão não repetível nunca aparece no quadro.
+- **Missão de exemplo.** `javalis-nas-cercas`, "Javalis nas Cercas", `repetivel`, dada e recebida pelo quadro, nível mínimo 2, sem pré-requisito, derrotar 6 `javali-do-campo` (Pastos do Moinho), 90 de experiência e nenhum item (**provisório**).
+- **Regra de repetição (provisória).** Uma `repetivel` pode ser aceita de novo assim que entregue, sem limite diário nem semanal, quantas vezes o jogador quiser. É o comportamento da 6.2 (a regra 6 de aceitar só recusa concluída que **não** é `repetivel`); limite e reinício por horário ficam fora desta tarefa.
+- **Persistência da repetição.** Nada muda no banco (sem migração). A vez atual é a linha de `CharacterQuests` da missão, com o progresso zerado a cada novo aceite (`QuestLog.Start` substitui o progresso); as vezes anteriores ficam representadas por **uma** linha em `CharacterCompletedQuests` (chave `(CharacterId, QuestId)`), que não se repete a cada entrega. Por personagem e missão há no máximo uma linha em cada tabela, por mais que a missão se repita. Não há contador de vezes (se for preciso, é tarefa futura).
+- **Protocolo.** Sem mudança: versão 15.
 
 ## Testes
 
@@ -133,12 +145,13 @@ Como o cliente mostra essas mensagens (aviso da recompensa, rastreador, diário,
 - `tests/Valdren.Tests/QuestTests.cs`: zona e `GameStep` sem rede: aceitar pelo diálogo e as recusas, cada tipo de objetivo, pré-requisito, item que cai só com a missão ativa e o objetivo incompleto, coleta com reaparecimento, abandonar tirando os itens, limite de 20, entregar, repetível, marcadores (entrada, mudanças, saída da vista), `ActiveQuests` na entrada, `AbandonQuest` pelo passo, salvamento ao aceitar e entregar, as missões na troca de zona e na cópia de salvamento.
 - `tests/Valdren.Tests/Persistence/QuestPersistenceTests.cs` (Testcontainers): salvar e carregar ativas e concluídas, troca do conjunto, isolamento entre personagens, erro no meio sem gravação parcial, cascata e a entrada descartando id inválido com log.
 - Ajustes: `DialogDataLoaderTests` (ações e `questId`), `DialogRulesTests` (escolha com missão), `DialogActionRegistryTests` (quatro ações), `GameDataLoaderTests` (`quests` no fim de `DefaultSpecs`, `boss`), `GameDataContentTests` (a missão real e as escolhas da Capitã), `TmjZoneReaderTests`, `WorldLoaderTests` e `ServerZoneLoadingTests` (pontos `local` e `coleta` e as falhas de carga), `MessageCodecTests` e `ProtocolTests` (versão 14, tags e enums; versão 15, tag 138 e `InventoryFull` na 6.3), `MigrationTests` (tabelas, chaves e cascata), `CharacterServiceTests` (carga com missões) e `GameStepTests` (`ActiveQuests` no fim da entrada).
-- As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` (cinco tipos, pré-requisito, `repetivel`, queda e um chefe de teste) e são somadas aos dados reais pelo `TestQuests`; nunca aparecem no jogo. O mapa de teste com `local` e `coleta` é `tests/Valdren.Tests/Zones/pontos-de-missao.tmj`.
+- Quadro de avisos (6.5): `DialogDataLoaderTests` (`kind` ausente é `Person`, `quadro` é `NoticeBoard`, valor desconhecido e de outro tipo recusados); `QuestDataLoaderTests` (missão `principal` ou `secundaria` dada por `quadro` recusada, `repetivel` aceita); `QuestTests` (no quadro de teste, aceitar, completar, entregar e aceitar de novo três vezes, com progresso zerado, ativa e concluída ao mesmo tempo e a recompensa de novo a cada entrega; o quadro é uma entidade `Npc` comum; não repetível de NPC comum sem a escolha de aceitar depois de entregue e com `AlreadyCompleted` no aceite direto; marcador do quadro voltando a `Available` depois da entrega); `QuestPersistenceTests` (repetível ativa e concluída ao mesmo tempo e o ciclo aceitar → entregar → aceitar salvando a cada passo, com no máximo uma linha por tabela); `GameDataContentTests` (o quadro real, o nó dele, só repetíveis no quadro e a `javalis-nas-cercas`); `TharnDraftZonesTests` (o quadro em (76, 76), tile livre, fora de saída, entidade `Npc`); contagens de NPCs em `ServerZoneLoadingTests`, `ServerGameDataLoadingTests` e `WorldLoaderTests`.
+- As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` (cinco tipos, pré-requisito, `repetivel`, queda, um chefe de teste e o quadro de teste `quadro-de-teste` com a repetível `teste-aviso`) e são somadas aos dados reais pelo `TestQuests`; nunca aparecem no jogo. O mapa de teste com `local` e `coleta` é `tests/Valdren.Tests/Zones/pontos-de-missao.tmj`.
 
 ## O que fica fora
 
 - Escolha entre recompensas e moeda (fora da 6.3); recompensa por classe e os sets dos níveis 5 e 10 (entram com o conteúdo, 8.x); experiência de missão em grupo (7.2).
-- Quadro de avisos: tarefa 6.5.
+- Limite diário ou semanal das repetíveis e contador de vezes (a regra de repetição atual é provisória).
 - Progresso de missão em grupo: tarefa 7.2.
 - Item de missão no chão (queda com inventário cheio se perde).
 - Pontos `local` e `coleta` nas zonas do jogo e os chefes reais (`boss`): entram com o conteúdo (8.x).

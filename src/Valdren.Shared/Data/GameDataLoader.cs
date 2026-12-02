@@ -252,16 +252,24 @@ public static class GameDataLoader
             new DataFieldSpec(ChoicesField, DataFieldKind.ObjectList),
         ]);
 
+    /// <summary>Valores de <c>kind</c> dos NPCs no JSON, na ordem de <see cref="NpcKind"/>.</summary>
+    public static IReadOnlyList<string> NpcKindNames { get; } = ["pessoa", "quadro"];
+
     /// <summary>
-    /// Especificação de <c>data/npcs.json</c>: nome de exibição e o nó
-    /// inicial do diálogo (<c>dialog</c>, id de <c>dialogs.json</c>).
+    /// Especificação de <c>data/npcs.json</c>: nome de exibição, o nó
+    /// inicial do diálogo (<c>dialog</c>, id de <c>dialogs.json</c>) e o
+    /// tipo opcional (<c>kind</c>: <c>pessoa</c> ou <c>quadro</c>; ausente é
+    /// <c>pessoa</c>).
     /// </summary>
     public static DataFileSpec NpcsSpec { get; } = new(
         "npcs",
         [
             new DataFieldSpec("name", DataFieldKind.Text),
             new DataFieldSpec("dialog", DataFieldKind.Reference, ReferencedCollection: "dialogs"),
+            new DataFieldSpec(NpcKindField, DataFieldKind.Choice, Required: false, AllowedValues: NpcKindNames),
         ]);
+
+    private const string NpcKindField = "kind";
 
     /// <summary>Valores de <c>category</c> das missões no JSON, na ordem de <see cref="QuestCategory"/>.</summary>
     public static IReadOnlyList<string> QuestCategoryNames { get; } = ["principal", "secundaria", "repetivel"];
@@ -279,7 +287,8 @@ public static class GameDataLoader
     /// missão e sem ciclo; cada objetivo conferido pelo tipo; o mesmo item de
     /// <c>coletar</c> em uma só missão; a recompensa opcional (<c>rewards</c>)
     /// com <c>experience</c> (0 ou mais) e <c>items</c> (item existente, fora
-    /// do tipo <c>missao</c>, sem repetir, quantidade 1 ou mais).
+    /// do tipo <c>missao</c>, sem repetir, quantidade 1 ou mais); missão
+    /// dada por um NPC <c>quadro</c> só pode ser <c>repetivel</c>.
     /// </summary>
     public static DataFileSpec QuestsSpec { get; } = new(
         "quests",
@@ -533,7 +542,7 @@ public static class GameDataLoader
             : [];
 
         var npcs = collections.TryGetValue(NpcsSpec.Collection, out var npcList)
-            ? npcList.Select(i => new NpcData(i.Id, i.Text("name"), i.Text("dialog")))
+            ? npcList.Select(i => new NpcData(i.Id, i.Text("name"), i.Text("dialog"), ReadNpcKind(i)))
             : [];
 
         var quests = collections.TryGetValue(QuestsSpec.Collection, out var questList)
@@ -811,7 +820,8 @@ public static class GameDataLoader
     /// <c>minLevel</c> até o teto, pré-requisitos sem a própria missão e sem
     /// ciclo, cada objetivo conferido pelo tipo (campos, valores e
     /// referências, quando o arquivo alvo carregou) e o mesmo item de
-    /// <c>coletar</c> em uma só missão.
+    /// <c>coletar</c> em uma só missão; missão dada por NPC <c>quadro</c>
+    /// precisa ser <c>repetivel</c>.
     /// </summary>
     private static void ValidateQuests(
         List<ParsedItem> quests,
@@ -822,6 +832,12 @@ public static class GameDataLoader
     {
         var file = QuestsSpec.FileName;
         var npcIds = npcs is null ? null : new HashSet<string>(npcs.Select(n => n.Id), StringComparer.Ordinal);
+        var noticeBoards = npcs is null
+            ? null
+            : new HashSet<string>(
+                npcs.Where(n => TryChoice(n, NpcKindField, NpcKindNames, out var kind) && kind == (int)NpcKind.NoticeBoard)
+                    .Select(n => n.Id),
+                StringComparer.Ordinal);
         var monsterById = monsters?.ToDictionary(m => m.Id, StringComparer.Ordinal);
         var itemById = items?.ToDictionary(i => i.Id, StringComparer.Ordinal);
         var questIds = new HashSet<string>(quests.Select(q => q.Id), StringComparer.Ordinal);
@@ -833,6 +849,21 @@ public static class GameDataLoader
             if (TryInteger(quest, "minLevel", out var level) && level > StatCalculator.MaxLevel)
             {
                 errors.Add(new DataError(file, quest.Id, "minLevel", $"{level} é maior que o máximo {StatCalculator.MaxLevel}"));
+            }
+
+            // O quadro de avisos só dá repetíveis (docs/design/2026-12-01-regiao-campos-de-tharn.md, seção 3).
+            if (noticeBoards is not null
+                && quest.Values.TryGetValue("giverNpcId", out var giver)
+                && giver.ValueKind == JsonValueKind.String
+                && noticeBoards.Contains(giver.GetString()!)
+                && TryChoice(quest, "category", QuestCategoryNames, out var category)
+                && category != (int)QuestCategory.Repeatable)
+            {
+                errors.Add(new DataError(
+                    file,
+                    quest.Id,
+                    "giverNpcId",
+                    $"o quadro de avisos '{giver.GetString()}' só dá missões {QuestCategoryNames[(int)QuestCategory.Repeatable]}"));
             }
 
             var required = new List<string>();
@@ -1238,6 +1269,10 @@ public static class GameDataLoader
 
         return values;
     }
+
+    /// <summary>O tipo do NPC: <c>kind</c> ausente é <see cref="NpcKind.Person"/>.</summary>
+    private static NpcKind ReadNpcKind(ParsedItem item) =>
+        TryChoice(item, NpcKindField, NpcKindNames, out var kind) ? (NpcKind)kind : NpcKind.Person;
 
     private static QuestData ReadQuest(ParsedItem item) => new(
         item.Id,

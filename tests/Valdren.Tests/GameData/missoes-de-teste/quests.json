@@ -98,6 +98,21 @@
       "objectives": [
         { "type": "coletar", "itemId": "carta-do-comprador", "count": 1 }
       ]
+    },
+    {
+      "id": "teste-aviso",
+      "name": "Aviso de Teste",
+      "category": "repetivel",
+      "offerText": "Derrote um rato.",
+      "progressText": "O rato vive.",
+      "completionText": "Aviso cumprido.",
+      "giverNpcId": "quadro-de-teste",
+      "receiverNpcId": "quadro-de-teste",
+      "minLevel": 1,
+      "objectives": [
+        { "type": "derrotar", "monsterId": "rato-de-teste", "count": 1 }
+      ],
+      "rewards": { "experience": 30 }
     }
   ]
 }

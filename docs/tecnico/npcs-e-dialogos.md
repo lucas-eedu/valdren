@@ -8,7 +8,7 @@ Status: regras da tarefa 6.1 (issue #64). Aplica a decisão 9 do plano técnico 
 
 ## Dados
 
-- `data/npcs.json`: cada NPC tem `id`, `name` e `dialog` (o nó inicial). Formato em `docs/tecnico/formato-de-dados.md`.
+- `data/npcs.json`: cada NPC tem `id`, `name`, `dialog` (o nó inicial) e o tipo opcional `kind` (tarefa 6.5): `pessoa` (padrão, quando ausente) ou `quadro` (`NpcKind.Person` e `NpcKind.NoticeBoard` em `NpcData.Kind`). O exemplo de `quadro` é o quadro de avisos da Vila de Tharn (`quadro-de-avisos-tharn`, "Quadro de avisos", nó `quadro-tharn-avisos`), que só dá missões `repetivel` (ver `docs/tecnico/missoes.md`). Formato em `docs/tecnico/formato-de-dados.md`.
 - `data/dialogs.json`: um elemento por **nó**, com `text` (a fala do NPC) e `choices`. Cada escolha tem `text`, exatamente um de `next` (outro nó) ou `action` (id de ação), as condições opcionais `minLevel` e `classId`, só com a ação `ensinar-skill` o `skillId` (obrigatório nela) e só com as ações `aceitar_missao` e `entregar_missao` o `questId` (obrigatório nelas; tarefa 6.2). Todo nó precisa de pelo menos uma escolha sem condição (escolha com `questId` conta como com condição). Ciclos entre nós são permitidos.
 - Os ids de ação conhecidos ficam em `DialogActionIds` (`src/Valdren.Shared/Data/`), porque o cliente usa o mesmo carregador: `fechar`, `ensinar-skill`, `aceitar_missao` e `entregar_missao`.
 - Escolhas visíveis (`DialogRules.VisibleChoices`, biblioteca compartilhada): as do nó com `minLevel` até o nível do personagem e `classId` igual à classe dele (comparação exata), quando presentes, na ordem do arquivo, cada uma com o índice original. A escolha de missão só aparece com o contexto das missões (`QuestChoiceContext`: dados, estado das missões do personagem e o NPC do diálogo) e quando a missão cabe: `aceitar_missao` quando o NPC dá a missão, ela não está ativa, não foi concluída (ou é `repetivel`), o nível chega ao mínimo e os pré-requisitos estão concluídos (o limite de 20 ativas não esconde); `entregar_missao` quando o NPC recebe a missão, ela está ativa e todos os objetivos estão completos. Regras em `docs/tecnico/missoes.md`.
@@ -16,7 +16,7 @@ Status: regras da tarefa 6.1 (issue #64). Aplica a decisão 9 do plano técnico 
 ## NPC na zona
 
 - Cada ponto `npc` do mapa (`docs/tecnico/formato-de-zona.md`) é resolvido contra `data/npcs.json` em `Zone.FromMap`. Id inexistente, tile bloqueado ou dentro de saída falham na carga, com mensagem em português citando a zona, o tile e o id; o `WorldLoader` devolve o erro e o servidor sai com código 3, como nos monstros.
-- O NPC vira uma entidade `EntityKind.Npc`, parada, sem IA e sem perfil de combate, com nível 1 no `EntitySpawned`. Aparece e some pelas regras de setor como as outras entidades.
+- O NPC vira uma entidade `EntityKind.Npc`, parada, sem IA e sem perfil de combate, com nível 1 no `EntitySpawned`. Aparece e some pelas regras de setor como as outras entidades. O `kind` não muda isso: o quadro de avisos também é `EntityKind.Npc` na rede (o tipo fica só nos dados; sem mudança de protocolo nem no cliente).
 - NPC nunca recebe dano: o ataque básico só atinge monstro, a skill `inimigo` recusa o NPC com `InvalidTarget` e a área no chão só atinge monstros (`docs/tecnico/combate.md`). Vale também em zona não segura.
 
 ## Regras do diálogo

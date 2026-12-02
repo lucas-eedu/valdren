@@ -724,6 +724,30 @@
           "width": 0,
           "x": 2768,
           "y": 2768
+        },
+        {
+          "height": 0,
+          "id": 9,
+          "name": "quadro",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "quadro-de-avisos-tharn"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2448,
+          "y": 2448
         }
       ],
       "opacity": 1,
@@ -734,7 +758,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 9,
+  "nextobjectid": 10,
   "orientation": "orthogonal",
   "properties": [
     {

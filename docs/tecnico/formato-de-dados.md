@@ -261,18 +261,21 @@ Os NPCs (tarefa 6.1). A posição vem dos pontos `npc` das zonas (`docs/tecnico/
 | `id` | texto | Id do NPC, na convenção; é o `id` do ponto `npc`. |
 | `name` | texto | Nome de exibição, não vazio (vai no `EntitySpawned` e no `DialogShown`). |
 | `dialog` | referência | Id do nó inicial em `dialogs.json`, por exemplo `npcs.json: ferreira: dialog: id 'sumido' não existe em dialogs.json`. |
+| `kind` | texto | **Opcional** (tarefa 6.5): `pessoa` ou `quadro` (`NpcKind.Person`, `NoticeBoard`; lista em `GameDataLoader.NpcKindNames`); ausente é `pessoa`. Valor desconhecido: `npcs.json: aviso: kind: valor 'placa' não é pessoa nem quadro`; de outro tipo: `npcs.json: aviso: kind: esperado texto, veio número`. Fica só nos dados e no `NpcData.Kind`: na rede todo NPC continua `EntityKind.Npc`. |
 
-Hoje o arquivo tem a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`) e os quatro mestres de classe. O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
+Missão dada por um NPC `quadro` precisa ser `repetivel` (ver `data/quests.json` abaixo).
+
+Hoje o arquivo tem a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`), os quatro mestres de classe e o quadro de avisos da Vila de Tharn (`quadro-de-avisos-tharn`, "Quadro de avisos", `kind: "quadro"`, nó inicial `quadro-tharn-avisos`; valores provisórios em `docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md`). O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
 
 ## `data/quests.json`
 
-As missões (tarefa 6.2). As regras de jogo (aceitar, entregar, abandonar, avanço dos objetivos, coleta, marcadores, protocolo e gravação) estão em `docs/tecnico/missoes.md`; os cinco tipos de objetivo são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Hoje o arquivo tem só a missão de exemplo provisória `coelhos-dos-pastos` (a Capitã dá e recebe; derrotar 5 `coelho-de-chifre`; recompensa de 120 de experiência), ver `docs/design/2026-12-02-valores-provisorios-missoes.md`. As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` e nunca aparecem no jogo.
+As missões (tarefa 6.2). As regras de jogo (aceitar, entregar, abandonar, avanço dos objetivos, coleta, marcadores, protocolo e gravação) estão em `docs/tecnico/missoes.md`; os cinco tipos de objetivo são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Hoje o arquivo tem a missão de exemplo provisória `coelhos-dos-pastos` (a Capitã dá e recebe; derrotar 5 `coelho-de-chifre`; recompensa de 120 de experiência), ver `docs/design/2026-12-02-valores-provisorios-missoes.md`, e a repetível provisória do quadro de avisos `javalis-nas-cercas` (o quadro dá e recebe; derrotar 6 `javali-do-campo`; nível mínimo 2; 90 de experiência), ver `docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md`. As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` e nunca aparecem no jogo.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
 | `id` | texto | Convenção de id; é o que o banco grava (`CharacterQuests.QuestId`) e o `questId` das escolhas referencia. |
 | `name` | texto | Não vazio. |
-| `category` | texto | `principal`, `secundaria` ou `repetivel` (`QuestCategory.Main`, `Side`, `Repeatable`). Só a `repetivel` pode ser aceita de novo depois de entregue. |
+| `category` | texto | `principal`, `secundaria` ou `repetivel` (`QuestCategory.Main`, `Side`, `Repeatable`). Só a `repetivel` pode ser aceita de novo depois de entregue. Regra de repetição **provisória** (6.5): a `repetivel` pode ser aceita de novo assim que entregue, sem limite diário nem semanal, quantas vezes quiser (ver `docs/tecnico/missoes.md`). |
 | `offerText` / `progressText` / `completionText` | texto | Não vazios: oferta, andamento e conclusão (campos de primeiro nível porque o carregador valida campos de primeiro nível). |
 | `giverNpcId` / `receiverNpcId` | referência | Ids de `npcs.json`: quem dá e quem recebe. |
 | `minLevel` | inteiro | Obrigatório, de 1 a 30. |
@@ -295,6 +298,7 @@ Cada objetivo tem `type` e só os campos do tipo, todos obrigatórios salvo onde
 - categoria desconhecida: `quests.json: q: category: valor 'diaria' não é principal, secundaria nem repetivel`;
 - nível acima de 30: `quests.json: q: minLevel: 31 é maior que o máximo 30`;
 - NPC inexistente: `quests.json: q: giverNpcId: id 'sumido' não existe em npcs.json`;
+- missão não `repetivel` dada por NPC `quadro` (6.5): `quests.json: q: giverNpcId: o quadro de avisos 'quadro-de-teste' só dá missões repetivel`;
 - tipo de objetivo: `quests.json: q: objectives[0].type: valor 'escoltar' não é falar, derrotar, coletar, ir_ate nem chefe` (ou `campo obrigatório ausente`);
 - campo ausente, de outro tipo ou repetido: `quests.json: q: objectives[0].count: campo obrigatório ausente`, `objectives[0].count: campo desconhecido` e `objectives[0].npcId: campo repetido`;
 - referência inexistente: `quests.json: q: objectives[0].monsterId: id 'sumido' não existe em monsters.json` (vale para `npcId`, `itemId` e `drops[n].monsterId`);

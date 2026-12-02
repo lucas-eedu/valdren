@@ -27,6 +27,15 @@
         { "text": "Entregar falar ao vigia.", "action": "entregar_missao", "questId": "teste-falar" },
         { "text": "Até logo.", "action": "fechar" }
       ]
+    },
+    {
+      "id": "quadro-de-teste-inicio",
+      "text": "Avisos pregados.",
+      "choices": [
+        { "text": "Aceitar aviso.", "action": "aceitar_missao", "questId": "teste-aviso" },
+        { "text": "Entregar aviso.", "action": "entregar_missao", "questId": "teste-aviso" },
+        { "text": "Afastar-se.", "action": "fechar" }
+      ]
     }
   ]
 }

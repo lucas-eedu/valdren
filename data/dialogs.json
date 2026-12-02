@@ -67,6 +67,15 @@
         { "text": "Aprender Guarda Partilhada (nível 10).", "action": "ensinar-skill", "skillId": "guarda-partilhada", "classId": "healer" },
         { "text": "Até logo.", "action": "fechar" }
       ]
+    },
+    {
+      "id": "quadro-tharn-avisos",
+      "text": "Folhas pregadas na madeira, umas sobre as outras, algumas já desbotadas pela chuva. A guarda da paliçada paga a quem faz o serviço.",
+      "choices": [
+        { "text": "Aviso: javalis nas cercas.", "action": "aceitar_missao", "questId": "javalis-nas-cercas" },
+        { "text": "Entregar: javalis nas cercas.", "action": "entregar_missao", "questId": "javalis-nas-cercas" },
+        { "text": "Afastar-se.", "action": "fechar" }
+      ]
     }
   ]
 }

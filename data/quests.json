@@ -15,6 +15,21 @@
         { "type": "derrotar", "monsterId": "coelho-de-chifre", "count": 5 }
       ],
       "rewards": { "experience": 120 }
+    },
+    {
+      "id": "javalis-nas-cercas",
+      "name": "Javalis nas Cercas",
+      "category": "repetivel",
+      "offerText": "Aviso da guarda: javalis do campo reviram as cercas dos Pastos do Moinho e espantam quem trabalha a terra. Abata seis e volte a este quadro. Paga-se sempre que o serviço for feito.",
+      "progressText": "O aviso continua pregado: seis javalis nos Pastos do Moinho.",
+      "completionText": "A guarda risca seu nome ao pé do aviso e deixa o pagamento. O aviso continua pregado: os javalis sempre voltam.",
+      "giverNpcId": "quadro-de-avisos-tharn",
+      "receiverNpcId": "quadro-de-avisos-tharn",
+      "minLevel": 2,
+      "objectives": [
+        { "type": "derrotar", "monsterId": "javali-do-campo", "count": 6 }
+      ],
+      "rewards": { "experience": 90 }
     }
   ]
 }

@@ -141,7 +141,7 @@ public class GameDataContentTests
     [Fact]
     public void Quests_AreTheProvisionalExample()
     {
-        var quest = Assert.Single(TestGameData.Real.Quests);
+        var quest = Assert.Single(TestGameData.Real.Quests, q => q.Id == "coelhos-dos-pastos");
 
         Assert.Equal("coelhos-dos-pastos", quest.Id);
         Assert.Equal("Carne para a Paliçada", quest.Name);
@@ -202,11 +202,80 @@ public class GameDataContentTests
     }
 
     [Fact]
-    public void Npcs_AreTheCaptainAndTheFourMasters()
+    public void Npcs_AreTheCaptainTheFourMastersAndTheNoticeBoard()
     {
         Assert.Equal(
-            ["mareth-ivenn", "mestre-bram", "mestra-kaela", "mestre-velmor", "irma-ilsa"],
+            ["mareth-ivenn", "mestre-bram", "mestra-kaela", "mestre-velmor", "irma-ilsa", "quadro-de-avisos-tharn"],
             TestGameData.Real.Npcs.Select(n => n.Id));
+        Assert.All(
+            TestGameData.Real.Npcs.Where(n => n.Id != "quadro-de-avisos-tharn"),
+            n => Assert.Equal(NpcKind.Person, n.Kind));
+    }
+
+    /// <summary>
+    /// O quadro de avisos da Vila de Tharn (previsto em
+    /// <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>, seção 3), com os
+    /// valores provisórios de <c>docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md</c>.
+    /// </summary>
+    [Fact]
+    public void Npcs_NoticeBoard_IsABoardWithTheNoticesDialog()
+    {
+        Assert.True(TestGameData.Real.TryGetNpc("quadro-de-avisos-tharn", out var npc));
+        Assert.Equal(
+            new NpcData("quadro-de-avisos-tharn", "Quadro de avisos", "quadro-tharn-avisos", NpcKind.NoticeBoard),
+            npc);
+
+        Assert.True(TestGameData.Real.TryGetDialog(npc.DialogId, out var node));
+        Assert.Equal(
+            "Folhas pregadas na madeira, umas sobre as outras, algumas já desbotadas pela chuva. A guarda da paliçada paga a quem faz o serviço.",
+            node.Text);
+        Assert.Equal(
+            new[]
+            {
+                new DialogChoiceData(
+                    "Aviso: javalis nas cercas.", ActionId: DialogActionIds.AcceptQuest, QuestId: "javalis-nas-cercas"),
+                new DialogChoiceData(
+                    "Entregar: javalis nas cercas.", ActionId: DialogActionIds.DeliverQuest, QuestId: "javalis-nas-cercas"),
+                new DialogChoiceData("Afastar-se.", ActionId: DialogActionIds.Close),
+            },
+            node.Choices);
+    }
+
+    [Fact]
+    public void Quests_FromTheNoticeBoard_AreAllRepeatable()
+    {
+        var boards = TestGameData.Real.Npcs.Where(n => n.Kind == NpcKind.NoticeBoard).Select(n => n.Id).ToHashSet();
+        var fromBoards = TestGameData.Real.Quests.Where(q => boards.Contains(q.GiverNpcId)).ToArray();
+
+        Assert.NotEmpty(fromBoards);
+        Assert.All(fromBoards, q => Assert.Equal(QuestCategory.Repeatable, q.Category));
+    }
+
+    /// <summary>A repetível de exemplo do quadro (valores provisórios).</summary>
+    [Fact]
+    public void Quests_BoarsAtTheFences_IsTheProvisionalRepeatable()
+    {
+        Assert.True(TestGameData.Real.TryGetQuest("javalis-nas-cercas", out var quest));
+
+        Assert.Equal("Javalis nas Cercas", quest.Name);
+        Assert.Equal(QuestCategory.Repeatable, quest.Category);
+        Assert.True(quest.IsRepeatable);
+        Assert.Equal("quadro-de-avisos-tharn", quest.GiverNpcId);
+        Assert.Equal("quadro-de-avisos-tharn", quest.ReceiverNpcId);
+        Assert.Equal(2, quest.MinLevel);
+        Assert.Empty(quest.RequiredQuests);
+        Assert.Equal(
+            "Aviso da guarda: javalis do campo reviram as cercas dos Pastos do Moinho e espantam quem trabalha a terra. Abata seis e volte a este quadro. Paga-se sempre que o serviço for feito.",
+            quest.OfferText);
+        Assert.Equal("O aviso continua pregado: seis javalis nos Pastos do Moinho.", quest.ProgressText);
+        Assert.Equal(
+            "A guarda risca seu nome ao pé do aviso e deixa o pagamento. O aviso continua pregado: os javalis sempre voltam.",
+            quest.CompletionText);
+        Assert.Equal(
+            new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: "javali-do-campo", Count: 6),
+            Assert.Single(quest.Objectives));
+        Assert.Equal(90, quest.RewardsOrNone.Experience);
+        Assert.Empty(quest.RewardsOrNone.Items);
     }
 
     [Fact]

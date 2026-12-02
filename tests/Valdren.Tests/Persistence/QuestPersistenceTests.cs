@@ -121,6 +121,76 @@ public sealed class QuestPersistenceTests
         Assert.Equal((0, 0), await CountAsync(factory));
     }
 
+    /// <summary>Linhas de <c>CharacterQuests</c> e de <c>CharacterCompletedQuests</c> de uma missão de um personagem.</summary>
+    private static async Task<(int Active, int Completed)> CountAsync(
+        IDbContextFactory<ValdrenDbContext> factory, long characterId, string questId)
+    {
+        await using var context = await factory.CreateDbContextAsync();
+        return (
+            await context.CharacterQuests.CountAsync(q => q.CharacterId == characterId && q.QuestId == questId),
+            await context.CharacterCompletedQuests.CountAsync(q => q.CharacterId == characterId && q.QuestId == questId));
+    }
+
+    [Fact]
+    public async Task Repeatable_ActiveAndCompletedAtTheSameTime_RoundTrips()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var id = await AddCharacterAsync(repository, await AddAccountAsync(factory), "Aldric");
+
+        Assert.True(await repository.SaveSnapshotAsync(
+            Snapshot(id, 1, [new QuestProgressEntry("teste-aviso", [0])], ["teste-aviso"]), CancellationToken.None));
+
+        var loaded = await repository.LoadQuestsAsync(id, CancellationToken.None);
+        Assert.Equal([new QuestProgressEntry("teste-aviso", [0])], loaded.Active);
+        Assert.Equal(["teste-aviso"], loaded.Completed);
+        Assert.Equal((1, 1), await CountAsync(factory, id, "teste-aviso"));
+    }
+
+    /// <summary>
+    /// Repetível aceita, entregue e aceita de novo várias vezes, com a cópia
+    /// salva a cada passo: a vez atual fica em <c>CharacterQuests</c> (progresso
+    /// zerado no novo aceite) e as anteriores numa só linha de
+    /// <c>CharacterCompletedQuests</c>, sem crescer com as repetições.
+    /// </summary>
+    [Fact]
+    public async Task Repeatable_AcceptDeliverCycle_KeepsAtMostOneRowPerTable()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var id = await AddCharacterAsync(repository, await AddAccountAsync(factory), "Aldric");
+        var log = new QuestLog();
+
+        async Task SaveAndCheckAsync(int expectedActive, int expectedCompleted)
+        {
+            Assert.True(await repository.SaveSnapshotAsync(
+                Snapshot(id, 1, log.ActiveEntries(), log.CompletedIds), CancellationToken.None));
+            var loaded = await repository.LoadQuestsAsync(id, CancellationToken.None);
+            Assert.Equal(log.ActiveEntries(), loaded.Active);
+            Assert.Equal(log.CompletedIds, loaded.Completed);
+            Assert.Equal((expectedActive, expectedCompleted), await CountAsync(factory, id, "teste-aviso"));
+        }
+
+        // aceitar → (completar) → entregar → aceitar → entregar → aceitar
+        log.Start("teste-aviso", [0]);
+        await SaveAndCheckAsync(1, 0);
+        for (var round = 0; round < 2; round++)
+        {
+            Assert.True(log.SetProgress("teste-aviso", 0, 1));
+            await SaveAndCheckAsync(1, round == 0 ? 0 : 1);
+            Assert.True(log.Complete("teste-aviso"));
+            await SaveAndCheckAsync(0, 1);
+            log.Start("teste-aviso", [0]);
+            await SaveAndCheckAsync(1, 1);
+        }
+
+        // A vez atual é a carregada: progresso zerado depois do novo aceite.
+        var final = await repository.LoadQuestsAsync(id, CancellationToken.None);
+        Assert.Equal([new QuestProgressEntry("teste-aviso", [0])], final.Active);
+        Assert.Equal(["teste-aviso"], final.Completed);
+        Assert.Equal((1, 1), await CountAsync(factory));
+    }
+
     [Fact]
     public async Task QuestsOfOneCharacter_DoNotTouchTheOther()
     {

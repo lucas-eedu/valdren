@@ -77,7 +77,10 @@ public class QuestDataLoaderTests
         var data = TestQuests.Data;
 
         Assert.Equal(
-            ["coelhos-dos-pastos", "teste-falar", "teste-derrotar", "teste-coletar", "teste-ir-ate", "teste-chefe", "teste-carta"],
+            [
+                "coelhos-dos-pastos", "javalis-nas-cercas", "teste-falar", "teste-derrotar", "teste-coletar", "teste-ir-ate",
+                "teste-chefe", "teste-carta", "teste-aviso",
+            ],
             data.Quests.Select(q => q.Id));
         Assert.Equal(
             Enum.GetValues<QuestObjectiveType>(),
@@ -161,6 +164,27 @@ public class QuestDataLoaderTests
         Assert.Equal(
             "quests.json: q: giverNpcId: id 'sumido' não existe em npcs.json",
             SingleError(Load(Quest(giver: "\"sumido\""))));
+    }
+
+    [Theory]
+    [InlineData("principal")]
+    [InlineData("secundaria")]
+    public void NoticeBoardGiver_NotRepeatable_IsRefused(string category)
+    {
+        Assert.Equal(
+            "quests.json: q: giverNpcId: o quadro de avisos 'quadro-de-teste' só dá missões repetivel",
+            SingleError(Load(Quest(category: $"\"{category}\"", giver: "\"quadro-de-teste\""))));
+    }
+
+    [Fact]
+    public void NoticeBoardGiver_Repeatable_IsAccepted()
+    {
+        var result = Load(Quest(category: "\"repetivel\"", giver: "\"quadro-de-teste\""));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.True(result.Data.TryGetQuest("q", out var quest));
+        Assert.Equal("quadro-de-teste", quest.GiverNpcId);
+        Assert.True(quest.IsRepeatable);
     }
 
     [Fact]

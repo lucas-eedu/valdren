@@ -45,10 +45,14 @@ public class QuestTests
         new(30, 10, ZonePointType.Local, "marco-de-teste", Radius: 1),
     ];
 
-    private Zone CreateZone(int dropRoll = 10, string id = ZoneId) =>
+    /// <summary>Os pontos de <see cref="Points"/> com o quadro de avisos de teste em (20, 7).</summary>
+    private static ZonePoint[] PointsWithBoard { get; } =
+        [.. Points, new(20, 7, ZonePointType.Npc, "quadro-de-teste")];
+
+    private Zone CreateZone(int dropRoll = 10, string id = ZoneId, ZonePoint[]? points = null) =>
         Zone.FromMap(
             id,
-            MonsterTestWorld.Map(MonsterTestWorld.Open(80, 20), Points),
+            MonsterTestWorld.Map(MonsterTestWorld.Open(80, 20), points ?? Points),
             _clock,
             _sessions,
             ids: _ids,
@@ -715,6 +719,106 @@ public class QuestTests
 
         Assert.True(log.IsCompleted("teste-carta"));
         Assert.Equal([0], Progress(log, "teste-carta"));
+    }
+
+    // Quadro de avisos (repetível sem limite; regra PROVISÓRIA)
+
+    private static int Board(Zone zone) => Npc(zone, "quadro-de-teste");
+
+    /// <summary>As escolhas mostradas ao abrir o diálogo com o NPC.</summary>
+    private string[] ChoicesOf(Zone zone, long sessionId, int npc)
+    {
+        zone.Interact(sessionId, npc);
+        return Sent<DialogShown>(sessionId)[^1].Choices;
+    }
+
+    [Fact]
+    public void NoticeBoard_RepeatableCanBeAcceptedAndDeliveredAgainWithoutLimit()
+    {
+        var zone = CreateZone(points: PointsWithBoard);
+        var (combat, log, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var board = Board(zone);
+
+        Assert.Equal(["Aceitar aviso.", "Afastar-se."], ChoicesOf(zone, 1, board));
+
+        for (var round = 1; round <= 3; round++)
+        {
+            Choose(zone, 1, board, "Aceitar aviso.");
+            Assert.True(log.IsActive("teste-aviso"));
+            Assert.Equal([0], Progress(log, "teste-aviso"));
+            Assert.Equal(round > 1, log.IsCompleted("teste-aviso"));
+            Assert.Equal(["Afastar-se."], ChoicesOf(zone, 1, board));
+
+            Kill(zone, 1, "rato-de-teste");
+            Assert.Equal([1], Progress(log, "teste-aviso"));
+            Assert.Equal(["Entregar aviso.", "Afastar-se."], ChoicesOf(zone, 1, board));
+            zone.TakeQuestRewards();
+
+            Choose(zone, 1, board, "Entregar aviso.");
+            Assert.True(log.IsCompleted("teste-aviso"));
+            Assert.False(log.IsActive("teste-aviso"));
+            var reward = Assert.Single(zone.TakeQuestRewards());
+            Assert.Equal((1L, "teste-aviso", 30L), (reward.SessionId, reward.QuestId, reward.Experience));
+
+            // Entregue: a escolha de aceitar aparece de novo.
+            Assert.Equal(["Aceitar aviso.", "Afastar-se."], ChoicesOf(zone, 1, board));
+        }
+    }
+
+    [Fact]
+    public void NoticeBoard_IsAnOrdinaryNpcEntity()
+    {
+        var zone = CreateZone(points: PointsWithBoard);
+        zone.JoinAt(1, "Ana", 19, 10, Player().Combat);
+
+        Assert.True(zone.TryGetEntityById(Board(zone), out var info));
+        Assert.Equal(("Quadro de Teste", 20, 7, EntityKind.Npc), (info.Name, info.X, info.Y, info.Kind));
+    }
+
+    [Fact]
+    public void NotRepeatable_AfterDelivery_TheAcceptChoiceIsGoneAndAcceptingIsAlreadyCompleted()
+    {
+        var zone = CreateZone();
+        var (combat, log, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+
+        Choose(zone, 1, giver, "Aceitar derrotar.");
+        Kill(zone, 1, "rato-de-teste");
+        Kill(zone, 1, "rato-de-teste");
+        Choose(zone, 1, giver, "Entregar derrotar.");
+        Assert.True(log.IsCompleted("teste-derrotar"));
+
+        Assert.DoesNotContain("Aceitar derrotar.", ChoicesOf(zone, 1, giver));
+        _sessions.Sends.Clear();
+        Assert.False(zone.AcceptQuest(1, giver, "teste-derrotar"));
+        Assert.Equal(new QuestRejected("teste-derrotar", QuestRejectReason.AlreadyCompleted), Sent<QuestRejected>(1).Single());
+        Assert.False(log.IsActive("teste-derrotar"));
+    }
+
+    [Fact]
+    public void NoticeBoard_MarkerGoesBackToAvailableAfterDelivery()
+    {
+        var zone = CreateZone(points: PointsWithBoard);
+        var (combat, _, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var board = Board(zone);
+        Assert.Equal(QuestMarker.Available, zone.MarkerSentTo(1, board));
+        _sessions.Sends.Clear();
+
+        Assert.True(zone.AcceptQuest(1, board, "teste-aviso"));
+        Kill(zone, 1, "rato-de-teste");
+        Assert.True(zone.DeliverQuest(1, board, "teste-aviso"));
+
+        Assert.Equal(
+            [
+                new NpcQuestMarker(board, QuestMarker.None),
+                new NpcQuestMarker(board, QuestMarker.Deliverable),
+                new NpcQuestMarker(board, QuestMarker.Available),
+            ],
+            Sent<NpcQuestMarker>(1).Where(m => m.NpcEntityId == board).ToArray());
+        Assert.Equal(QuestMarker.Available, zone.MarkerSentTo(1, board));
     }
 
     // Marcadores
