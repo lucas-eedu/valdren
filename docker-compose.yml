@@ -1,0 +1,23 @@
+# Banco PostgreSQL local do Valdren, só para desenvolvimento.
+# A senha padrão "valdren_dev" é senha só de desenvolvimento: troque-a com a
+# variável VALDREN_DB_PASSWORD. A porta fica publicada apenas em 127.0.0.1.
+# Subir: docker compose up -d   Parar: docker compose down
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: valdren
+      POSTGRES_USER: valdren
+      POSTGRES_PASSWORD: ${VALDREN_DB_PASSWORD:-valdren_dev}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - valdren-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U valdren -d valdren"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  valdren-pgdata:

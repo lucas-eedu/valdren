@@ -1,6 +1,7 @@
 using System.Net.Sockets;
 using Valdren.Server;
 using Valdren.Server.Network;
+using Valdren.Server.Persistence;
 using Valdren.Server.World;
 using Valdren.Shared;
 
@@ -38,6 +39,26 @@ Console.CancelKeyPress += cancelHandler;
 
 try
 {
+    // Banco: aplica as migrações pendentes antes de aceitar conexões. O banco
+    // nunca é chamado no GameStep nem no FixedTickLoop (thread do ciclo); cada
+    // operação futura abre um DbContext curto pela fábrica de DatabaseSetup.
+    bool migrated;
+    try
+    {
+        migrated = await DatabaseSetup.TryMigrateAsync(
+            options!.DatabaseConnectionString, Console.Error, cancellation.Token);
+    }
+    catch (OperationCanceledException)
+    {
+        Console.WriteLine("Servidor Valdren parado antes de subir.");
+        return 0;
+    }
+
+    if (!migrated)
+    {
+        return 4;
+    }
+
     var commands = new CommandQueue();
     await using var server = new TcpServer(options!, commands);
 

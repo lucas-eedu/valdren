@@ -17,10 +17,123 @@ public class ServerOptionsTests
     [Fact]
     public void TryParse_NoArguments_UsesDefaults()
     {
-        Assert.True(ServerOptions.TryParse([], out var options, out var error));
+        Assert.True(ServerOptions.TryParse([], NoEnvironment, out var options, out var error));
 
         Assert.Null(error);
         Assert.Equal(new ServerOptions(), options);
+    }
+
+    private static string? NoEnvironment(string name) => null;
+
+    private static Func<string, string?> Environment(string? databaseValue) =>
+        name => name == "VALDREN_DB" ? databaseValue : null;
+
+    [Fact]
+    public void Defaults_DatabaseIsLocalComposeDatabase()
+    {
+        Assert.Equal(
+            "Host=127.0.0.1;Port=5432;Database=valdren;Username=valdren;Password=valdren_dev",
+            ServerOptions.DefaultDatabaseConnectionString);
+        Assert.Equal(ServerOptions.DefaultDatabaseConnectionString, new ServerOptions().DatabaseConnectionString);
+    }
+
+    [Fact]
+    public void TryParse_DbSeparateValue_Overrides()
+    {
+        const string connection = "Host=db;Port=6000;Database=outro;Username=u;Password=valdren_dev";
+
+        Assert.True(ServerOptions.TryParse(["--db", connection], NoEnvironment, out var options, out _));
+
+        Assert.NotNull(options);
+        Assert.Equal(connection, options.DatabaseConnectionString);
+        Assert.Equal(ServerOptions.DefaultPort, options.Port);
+    }
+
+    [Fact]
+    public void TryParse_DbEqualsForm_KeepsEqualsAndSemicolonsInValue()
+    {
+        const string connection = "Host=db;Port=6000;Database=outro;Options=-c search_path=public";
+
+        Assert.True(ServerOptions.TryParse(["--db=" + connection, "--port=0"], NoEnvironment, out var options, out _));
+
+        Assert.NotNull(options);
+        Assert.Equal(connection, options.DatabaseConnectionString);
+        Assert.Equal(0, options.Port);
+    }
+
+    [Fact]
+    public void TryParse_EnvironmentVariable_UsedWithoutDb()
+    {
+        const string connection = "Host=env;Database=valdren";
+
+        Assert.True(ServerOptions.TryParse([], Environment(connection), out var options, out _));
+
+        Assert.NotNull(options);
+        Assert.Equal(connection, options.DatabaseConnectionString);
+    }
+
+    [Fact]
+    public void TryParse_DbWinsOverEnvironmentVariable()
+    {
+        Assert.True(ServerOptions.TryParse(
+            ["--db", "Host=arg"], Environment("Host=env"), out var options, out _));
+
+        Assert.NotNull(options);
+        Assert.Equal("Host=arg", options.DatabaseConnectionString);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void TryParse_EmptyEnvironmentVariable_UsesDefault(string value)
+    {
+        Assert.True(ServerOptions.TryParse([], Environment(value), out var options, out _));
+
+        Assert.NotNull(options);
+        Assert.Equal(ServerOptions.DefaultDatabaseConnectionString, options.DatabaseConnectionString);
+    }
+
+    [Fact]
+    public void TryParse_RepeatedDb_IsRejected()
+    {
+        Assert.False(ServerOptions.TryParse(
+            ["--db", "Host=a", "--db=Host=b"], NoEnvironment, out var options, out var error));
+
+        Assert.Null(options);
+        Assert.Contains("mais de uma vez", error);
+    }
+
+    [Theory]
+    [InlineData("--db", null)]
+    [InlineData("--db=", null)]
+    [InlineData("--db", "")]
+    public void TryParse_DbWithoutValue_IsRejected(string first, string? second)
+    {
+        string[] args = second is null ? [first] : [first, second];
+
+        Assert.False(ServerOptions.TryParse(args, NoEnvironment, out var options, out var error));
+
+        Assert.Null(options);
+        Assert.Equal("argumento --db sem valor.", error);
+    }
+
+    [Fact]
+    public void TryParse_DbOnlySpaces_IsRejected()
+    {
+        Assert.False(ServerOptions.TryParse(["--db", "   "], NoEnvironment, out var options, out var error));
+
+        Assert.Null(options);
+        Assert.Contains("conexão do banco", error);
+    }
+
+    [Fact]
+    public void TryParse_UnknownArgumentWithEquals_DoesNotEchoTheValue()
+    {
+        Assert.False(ServerOptions.TryParse(
+            ["--banco=Host=a;Password=valdren_dev"], NoEnvironment, out _, out var error));
+
+        Assert.Contains("desconhecido", error);
+        Assert.DoesNotContain("valdren_dev", error);
     }
 
     [Fact]
@@ -90,5 +203,6 @@ public class ServerOptionsTests
     {
         Assert.Contains("porta", new ServerOptions { Port = 70000 }.Validate());
         Assert.Contains("limite", new ServerOptions { MaxConnections = 0 }.Validate());
+        Assert.Contains("conexão do banco", new ServerOptions { DatabaseConnectionString = " " }.Validate());
     }
 }
