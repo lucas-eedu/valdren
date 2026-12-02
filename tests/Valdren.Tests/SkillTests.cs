@@ -47,12 +47,24 @@ public class SkillTests
             gameData: MonsterTestWorld.Data(monster),
             behaviorRandom: new FixedCombatRandom(0));
 
-    private static PlayerCombatant Combatant(string classId, int level = 1, int? hp = null, int? mp = null)
+    /// <summary>Jogador da classe que já aprendeu todas as skills de teste dela (salvo <paramref name="learned"/>).</summary>
+    private static PlayerCombatant Combatant(
+        string classId, int level = 1, int? hp = null, int? mp = null, string[]? learned = null)
     {
         Assert.True(TestSkills.Data.TryGetClass(classId, out var cls));
         var stats = StatCalculator.Compute(cls, level);
-        return new PlayerCombatant(level, stats, Vitals.FromStats(stats, hp, mp), cls.BasicAttack, cls.Id);
+        return new PlayerCombatant(
+            level,
+            stats,
+            Vitals.FromStats(stats, hp, mp),
+            cls.BasicAttack,
+            cls.Id,
+            LearnedSkills: learned ?? AllOfClass(cls.Id));
     }
+
+    /// <summary>Ids de todas as skills de teste da classe.</summary>
+    private static string[] AllOfClass(string classId) =>
+        TestSkills.Data.Skills.Where(s => s.ClassId == classId).Select(s => s.Id).ToArray();
 
     private static SkillData? Skill(string id) => TestSkills.Data.TryGetSkill(id, out var skill) ? skill : null;
 
@@ -519,6 +531,18 @@ public class SkillTests
     // Recusas
 
     [Fact]
+    public void UnlockedButNotLearned_IsUnknownSkill_AndLearnedIsAccepted()
+    {
+        var zone = CreateZone();
+        zone.Join(1, "Ana", Combatant("dk", learned: []));
+        zone.JoinAt(2, "Bo", 5, 6, Combatant("dk", learned: ["forca-teste"]));
+
+        Assert.Equal(SkillRejectReason.UnknownSkill, Try(zone, 1, () => Use(zone, 1, "forca-teste")));
+        Assert.Null(Try(zone, 2, () => Use(zone, 2, "forca-teste")));
+        Assert.Single(Sent<SkillUsed>(2));
+    }
+
+    [Fact]
     public void UnknownSkill_IsRefused()
     {
         var zone = CreateZone();
@@ -838,7 +862,7 @@ public class SkillTests
             step.Run();
         }
 
-        characters.Seed(accounts.IdOf("Ana"), "Ana", "campo", 5, 5);
+        characters.Seed(accounts.IdOf("Ana"), "Ana", "campo", 5, 5, learnedSkills: AllOfClass("dk"));
         Assert.True(commands.TryWrite(IncomingCommand.Connected(1)));
         Send(new ClientHello(Protocol.Version));
         Send(new LoginRequest("Ana", FakeAccountAuthenticator.GoodPassword));

@@ -35,15 +35,65 @@ public sealed class MigrationTests
         Assert.Empty(pending);
 
         // A migração da vida e da mana vem depois da dos personagens, a dos
-        // itens do inventário depois da vida e da mana, e a do equipamento é a
-        // última, depois da dos itens.
-        Assert.Equal("20261202170000_AddCharacterEquipment", known[^1]);
+        // itens do inventário depois da vida e da mana, a do equipamento
+        // depois da dos itens, e a das skills aprendidas é a última, depois
+        // da do equipamento.
+        Assert.Equal("20261202180000_AddCharacterSkills", known[^1]);
         Assert.True(
             known.IndexOf("20261202140000_AddCharacters") < known.IndexOf("20261202150000_AddCharacterVitals"));
         Assert.True(
             known.IndexOf("20261202150000_AddCharacterVitals") < known.IndexOf("20261202160000_AddCharacterItems"));
         Assert.True(
             known.IndexOf("20261202160000_AddCharacterItems") < known.IndexOf("20261202170000_AddCharacterEquipment"));
+        Assert.True(
+            known.IndexOf("20261202170000_AddCharacterEquipment") < known.IndexOf("20261202180000_AddCharacterSkills"));
+    }
+
+    [Fact]
+    public async Task TryMigrate_CharacterSkillsHaveTheKeyColumnsAndCascade()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        Assert.True(await DatabaseSetup.TryMigrateAsync(connectionString, new StringWriter(), CancellationToken.None));
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT column_name, data_type, character_maximum_length, is_nullable FROM information_schema.columns " +
+            "WHERE table_name = 'CharacterSkills' ORDER BY column_name";
+        var columns = new List<(string, string, int?, string)>();
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                columns.Add((
+                    reader.GetString(0),
+                    reader.GetString(1),
+                    reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                    reader.GetString(3)));
+            }
+        }
+
+        Assert.Equal(
+            new (string, string, int?, string)[]
+            {
+                ("CharacterId", "bigint", null, "NO"),
+                ("SkillId", "character varying", 64, "NO"),
+            },
+            columns);
+
+        await using var fk = connection.CreateCommand();
+        fk.CommandText =
+            "SELECT rc.delete_rule FROM information_schema.referential_constraints rc " +
+            "WHERE rc.constraint_name = 'FK_CharacterSkills_Characters_CharacterId'";
+        Assert.Equal("CASCADE", (string?)await fk.ExecuteScalarAsync());
+
+        await using var pk = connection.CreateCommand();
+        pk.CommandText =
+            "SELECT string_agg(k.column_name, ',' ORDER BY k.ordinal_position) " +
+            "FROM information_schema.key_column_usage k " +
+            "WHERE k.constraint_name = 'PK_CharacterSkills'";
+        Assert.Equal("CharacterId,SkillId", (string?)await pk.ExecuteScalarAsync());
     }
 
     [Fact]

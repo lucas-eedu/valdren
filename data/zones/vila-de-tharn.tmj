@@ -628,6 +628,102 @@
           "width": 0,
           "x": 2704,
           "y": 2448
+        },
+        {
+          "height": 0,
+          "id": 5,
+          "name": "bram",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "mestre-bram"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2384,
+          "y": 2768
+        },
+        {
+          "height": 0,
+          "id": 6,
+          "name": "kaela",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "mestra-kaela"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2480,
+          "y": 2768
+        },
+        {
+          "height": 0,
+          "id": 7,
+          "name": "velmor",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "mestre-velmor"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2672,
+          "y": 2768
+        },
+        {
+          "height": 0,
+          "id": 8,
+          "name": "ilsa",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "irma-ilsa"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2768,
+          "y": 2768
         }
       ],
       "opacity": 1,
@@ -638,7 +734,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 5,
+  "nextobjectid": 9,
   "orientation": "orthogonal",
   "properties": [
     {

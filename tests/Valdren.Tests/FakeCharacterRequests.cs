@@ -41,7 +41,7 @@ public sealed class FakeCharacterRequests : ICharacterRequests
 
     /// <summary>
     /// Cria o personagem direto, sem pedido; devolve o id. Padrão: DK nível 1,
-    /// vida e mana nulas (cheias), inventário vazio e nada equipado.
+    /// vida e mana nulas (cheias), inventário vazio, nada equipado e nenhuma skill aprendida.
     /// </summary>
     public long Seed(
         long accountId,
@@ -54,12 +54,14 @@ public sealed class FakeCharacterRequests : ICharacterRequests
         string classId = "dk",
         int level = 1,
         IReadOnlyList<InventoryEntry>? inventory = null,
-        IReadOnlyList<EquipmentEntry>? equipment = null)
+        IReadOnlyList<EquipmentEntry>? equipment = null,
+        IReadOnlyList<string>? learnedSkills = null)
     {
         var id = _characters.Count + 1;
         _characters.Add((
             accountId,
-            new LoadedCharacter(id, name, classId, level, 0, zoneId, x, y, currentHp, currentMp, inventory, equipment)));
+            new LoadedCharacter(
+                id, name, classId, level, 0, zoneId, x, y, currentHp, currentMp, inventory, equipment, learnedSkills)));
         return id;
     }
 

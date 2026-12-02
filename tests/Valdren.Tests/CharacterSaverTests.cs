@@ -59,6 +59,30 @@ public class CharacterSaverTests
     }
 
     [Fact]
+    public async Task Submit_SavesTheLearnedSkills()
+    {
+        var id = await AddCharacter("Ana");
+
+        _saver.Submit(At(id, 5) with { LearnedSkills = ["postura-de-muralha", "talho-firme"] });
+        Assert.Equal(0, await _saver.FlushAsync(Wait));
+
+        Assert.Equal(["postura-de-muralha", "talho-firme"], _repository.SkillsOf(id));
+    }
+
+    [Fact]
+    public void Snapshot_EqualityIncludesTheLearnedSkills_WithNullAsEmpty()
+    {
+        var plain = At(1, 5);
+        var withSkills = plain with { LearnedSkills = ["talho-firme"] };
+
+        Assert.Equal(plain with { LearnedSkills = [] }, plain);
+        Assert.Equal((plain with { LearnedSkills = [] }).GetHashCode(), plain.GetHashCode());
+        Assert.NotEqual(plain, withSkills);
+        Assert.Equal(withSkills, plain with { LearnedSkills = new[] { "talho-firme" } });
+        Assert.Contains("LearnedSkills = [talho-firme]", withSkills.ToString());
+    }
+
+    [Fact]
     public async Task NewestWins_SnapshotWaitingIsReplacedAndOnlyFirstAndLastAreWritten()
     {
         var id = await AddCharacter("Ana");

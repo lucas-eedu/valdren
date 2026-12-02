@@ -356,7 +356,7 @@ public class TharnDraftZonesTests
     {
         var map = Load(Vila);
 
-        var npc = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc);
+        var npc = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == "mareth-ivenn");
         Assert.Equal(new ZonePoint(84, 76, ZonePointType.Npc, "mareth-ivenn"), npc);
         Assert.False(map.Grid.IsBlocked(npc.X, npc.Y));
         Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(npc.X, npc.Y, e) == 0);
@@ -365,11 +365,43 @@ public class TharnDraftZonesTests
 
         var zone = Valdren.Server.World.Zone.FromMap(
             Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
-        var entity = Assert.Single(zone.NpcEntityIds);
+        var entity = Assert.Single(zone.NpcEntityIds, id => zone.TryGetNpcId(id, out var npcId) && npcId == "mareth-ivenn");
         Assert.True(zone.TryGetEntityById(entity, out var info));
         Assert.Equal(
             ("Capitã Mareth Ivenn", 84, 76, Valdren.Shared.Messages.EntityKind.Npc),
             (info.Name, info.X, info.Y, info.Kind));
+    }
+
+    /// <summary>
+    /// Os quatro mestres de classe na fileira 86 do terreiro (posições
+    /// provisórias de
+    /// <c>docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md</c>).
+    /// </summary>
+    [Fact]
+    public void Vila_HasTheFourClassMastersOnFreeTilesOutsideExits()
+    {
+        var map = Load(Vila);
+
+        var masters = map.Points.Where(p => p.Type == ZonePointType.Npc && p.Id != "mareth-ivenn").ToArray();
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(74, 86, ZonePointType.Npc, "mestre-bram"),
+                new ZonePoint(77, 86, ZonePointType.Npc, "mestra-kaela"),
+                new ZonePoint(83, 86, ZonePointType.Npc, "mestre-velmor"),
+                new ZonePoint(86, 86, ZonePointType.Npc, "irma-ilsa"),
+            },
+            masters);
+        Assert.All(masters, p =>
+        {
+            Assert.False(map.Grid.IsBlocked(p.X, p.Y), p.Id);
+            Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(p.X, p.Y, e) == 0);
+            Assert.True(TestGameData.Real.TryGetNpc(p.Id, out _), $"Id '{p.Id}' fora de data/npcs.json.");
+        });
+
+        var zone = Valdren.Server.World.Zone.FromMap(
+            Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
+        Assert.Equal(5, zone.NpcEntityIds.Count);
     }
 
     [Fact]

@@ -35,7 +35,8 @@ namespace Valdren.Server;
 /// <para>
 /// Ordem depois de avançar o mundo (ver <c>docs/tecnico/progressao.md</c>):
 /// dano de monstro, mudanças por skill (atributos efetivos copiados da
-/// zona), abates (experiência e subida), mortes (perda e
+/// zona), skills aprendidas com os mestres (copiadas para o personagem em
+/// jogo), abates (experiência e subida), mortes (perda e
 /// salvamento), trocas de zona, regeneração, salvamento periódico e o
 /// <see cref="PlayerStatus"/> de quem mudou.
 /// </para>
@@ -246,6 +247,16 @@ public sealed class GameStep
             }
         }
 
+        // Skills aprendidas com o mestre: passam ao personagem em jogo e vão
+        // na próxima cópia (sem salvar na hora).
+        foreach (var learned in _world.LearnedSkills)
+        {
+            if (_online.TryGet(learned.SessionId, out var learner))
+            {
+                learner.Learn(learned.SkillId);
+            }
+        }
+
         foreach (var kill in _world.Kills)
         {
             ApplyKill(kill);
@@ -297,9 +308,10 @@ public sealed class GameStep
     /// <summary>
     /// Põe a sessão no mundo, monta o inventário e o equipamento, calcula os
     /// atributos (classe, nível e bônus do equipamento), monta a vida e a mana
-    /// (cheias se nulas, cortadas no máximo), passa a aparência à zona e envia o
-    /// <see cref="PlayerStatus"/> logo depois do <see cref="ServerWelcome"/> e
-    /// o <see cref="InventoryState"/> logo depois dele. Personagem salvo com
+    /// (cheias se nulas, cortadas no máximo), passa a aparência e as skills
+    /// aprendidas à zona e envia o <see cref="PlayerStatus"/> logo depois do
+    /// <see cref="ServerWelcome"/>, o <see cref="LearnedSkills"/> logo depois
+    /// dele e então o <see cref="InventoryState"/>. Personagem salvo com
     /// vida 0 (desconectou morto) entra direto no ponto de renascimento, com
     /// vida e mana cheias, sem nova perda. Classe, nível, inventário ou
     /// equipamento inválidos (o serviço já recusa, mas o ciclo nunca deixa exceção
@@ -329,6 +341,7 @@ public sealed class GameStep
         // A base é classe, nível e equipamento; os efeitos de skill entram na zona.
         var stats = StatCalculator.Compute(cls, character.Level, [equipment.TotalBonuses()]);
         var vitals = Vitals.FromStats(stats, character.CurrentHp, character.CurrentMp);
+        var learned = (character.LearnedSkills ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var online = new OnlineCharacter(
             character.Id,
             character.Name,
@@ -338,11 +351,12 @@ public sealed class GameStep
             stats,
             vitals,
             inventory,
-            equipment);
+            equipment,
+            learned);
 
         // A zona recebe a mesma instância de vida e mana do personagem em jogo.
         var combat = new PlayerCombatant(
-            character.Level, stats, vitals, cls.BasicAttack, cls.Id, equipment.AppearanceIds());
+            character.Level, stats, vitals, cls.BasicAttack, cls.Id, equipment.AppearanceIds(), learned);
         if (vitals.IsDead)
         {
             vitals.RestoreFull();
@@ -356,6 +370,7 @@ public sealed class GameStep
 
         _online.Add(sessionId, online);
         _sessions.TrySend(sessionId, online.ToStatus());
+        _sessions.TrySend(sessionId, new LearnedSkills(learned));
         _sessions.TrySend(
             sessionId,
             new InventoryState(

@@ -31,16 +31,52 @@ public static class TestSkills
     /// <summary>
     /// Os arquivos reais de <c>classes.json</c>, <c>monsters.json</c>,
     /// <c>levels.json</c>, <c>items.json</c>, <c>dialogs.json</c> e
-    /// <c>npcs.json</c>, com o <c>skills.json</c> dado.
+    /// <c>npcs.json</c>, com o <c>skills.json</c> dado. Os nós com a ação
+    /// <c>ensinar-skill</c> (os dos mestres) e os NPCs que começam neles saem,
+    /// porque o <c>skillId</c> deles aponta para as skills reais.
     /// </summary>
-    public static Dictionary<string, string> Files(string skillsJson) => new(StringComparer.Ordinal)
+    public static Dictionary<string, string> Files(string skillsJson)
     {
-        ["classes.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "classes.json")),
-        ["monsters.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "monsters.json")),
-        ["levels.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "levels.json")),
-        ["skills.json"] = skillsJson,
-        ["items.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "items.json")),
-        ["dialogs.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "dialogs.json")),
-        ["npcs.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "npcs.json")),
-    };
+        var (dialogs, npcs) = WithoutMasters(
+            File.ReadAllText(Path.Combine(TestGameData.DataDir, "dialogs.json")),
+            File.ReadAllText(Path.Combine(TestGameData.DataDir, "npcs.json")));
+        return new(StringComparer.Ordinal)
+        {
+            ["classes.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "classes.json")),
+            ["monsters.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "monsters.json")),
+            ["levels.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "levels.json")),
+            ["skills.json"] = skillsJson,
+            ["items.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "items.json")),
+            ["dialogs.json"] = dialogs,
+            ["npcs.json"] = npcs,
+        };
+    }
+
+    /// <summary>Tira os nós com <c>ensinar-skill</c> e os NPCs que começam neles.</summary>
+    private static (string Dialogs, string Npcs) WithoutMasters(string dialogsJson, string npcsJson)
+    {
+        var dialogs = System.Text.Json.Nodes.JsonNode.Parse(dialogsJson)!.AsObject();
+        var nodes = dialogs["dialogs"]!.AsArray();
+        var removed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var node in nodes.ToArray())
+        {
+            if (node!["choices"]!.AsArray().Any(c => (string?)c!["action"] == DialogActionIds.TeachSkill))
+            {
+                removed.Add((string)node["id"]!);
+                nodes.Remove(node);
+            }
+        }
+
+        var npcs = System.Text.Json.Nodes.JsonNode.Parse(npcsJson)!.AsObject();
+        var npcList = npcs["npcs"]!.AsArray();
+        foreach (var npc in npcList.ToArray())
+        {
+            if (removed.Contains((string)npc!["dialog"]!))
+            {
+                npcList.Remove(npc);
+            }
+        }
+
+        return (dialogs.ToJsonString(), npcs.ToJsonString());
+    }
 }

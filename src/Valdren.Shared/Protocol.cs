@@ -42,8 +42,13 @@ public static class Protocol
     /// diálogo; entram <c>InteractWithEntity</c> (tag 15),
     /// <c>ChooseDialogOption</c> (tag 16), <c>DialogShown</c> (tag 124),
     /// <c>DialogClosed</c> (tag 125) e <c>DialogRejected</c> (tag 126).
+    /// Versão 13: mestres de classe e skills aprendidas; entram
+    /// <c>SkillLearned</c> (tag 127), <c>SkillLearnRejected</c> (tag 128) e
+    /// <c>LearnedSkills</c> (tag 129), enviado ao entrar no mundo logo depois
+    /// do <c>PlayerStatus</c> (o <c>InventoryState</c> vem logo depois dele);
+    /// o <c>UseSkill</c> passa a exigir skill aprendida.
     /// </summary>
-    public const int Version = 12;
+    public const int Version = 13;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

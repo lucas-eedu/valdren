@@ -100,14 +100,27 @@ public class SkillDataLoaderTests
     }
 
     [Fact]
-    public void KnownSkills_AreTheClassSkillsUpToTheLevelInFileOrder()
+    public void UnlockedSkills_AreTheClassSkillsUpToTheLevelInFileOrder()
     {
-        Assert.Equal(["golpe-teste", "forca-teste"], TestSkills.Data.KnownSkills("dk", 1).Select(s => s.Id));
-        Assert.Equal(["cura-teste"], TestSkills.Data.KnownSkills("healer", 4).Select(s => s.Id));
-        Assert.Equal(["cura-teste", "protecao-teste"], TestSkills.Data.KnownSkills("healer", 5).Select(s => s.Id));
-        Assert.Empty(TestSkills.Data.KnownSkills("arqueiro", 30));
-        Assert.Empty(TestSkills.Data.KnownSkills(null, 30));
-        Assert.Empty(TestSkills.Data.KnownSkills("DK", 30));
+        Assert.Equal(["golpe-teste", "forca-teste"], TestSkills.Data.UnlockedSkills("dk", 1).Select(s => s.Id));
+        Assert.Equal(["cura-teste"], TestSkills.Data.UnlockedSkills("healer", 4).Select(s => s.Id));
+        Assert.Equal(["cura-teste", "protecao-teste"], TestSkills.Data.UnlockedSkills("healer", 5).Select(s => s.Id));
+        Assert.Empty(TestSkills.Data.UnlockedSkills("arqueiro", 30));
+        Assert.Empty(TestSkills.Data.UnlockedSkills(null, 30));
+        Assert.Empty(TestSkills.Data.UnlockedSkills("DK", 30));
+    }
+
+    [Fact]
+    public void IsUnlocked_NeedsTheClassAndTheLevel()
+    {
+        var cura = TestSkills.Get("cura-teste");
+        var protecao = TestSkills.Get("protecao-teste");
+
+        Assert.True(GameData.IsUnlocked(cura, "healer", 1));
+        Assert.False(GameData.IsUnlocked(protecao, "healer", 4));
+        Assert.True(GameData.IsUnlocked(protecao, "healer", 5));
+        Assert.False(GameData.IsUnlocked(cura, "dk", 30));
+        Assert.False(GameData.IsUnlocked(cura, null, 30));
     }
 
     [Fact]

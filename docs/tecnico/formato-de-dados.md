@@ -7,7 +7,7 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
 - `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`), `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`), `DialogNodeData` (com `DialogChoiceData`) e `NpcData`: um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`). `DialogActionIds` lista as ações de diálogo conhecidas e `DialogRules.VisibleChoices` é a regra das escolhas visíveis.
-- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `KnownSkills(classe, nível)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
+- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `UnlockedSkills(classe, nível)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
 - `DataError`: um erro, com arquivo, id (ou posição) e campo.
@@ -171,7 +171,7 @@ O campo `effects` usa o tipo de campo `DataFieldKind.ObjectList` (lista não vaz
 - cura sem quantidade: `skills.json: golpe: effects[0]: power + attackPercent precisa ser pelo menos 1, veio 0`;
 - efeito incompatível com o alvo: `skills.json: cura-teste: effects[0].type: efeito 'dano' não serve para o alvo aliado`.
 
-O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetSkill(id)` e `KnownSkills(classe, nível)`: as skills da classe com `requiredLevel` até o nível, na ordem do arquivo (regra provisória até a tarefa 4.3, que traz o mestre de skills). Quem monta o `GameData` à mão (testes) pode deixar as skills vazias (parâmetro opcional).
+O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetSkill(id)`, `UnlockedSkills(classe, nível)` (as skills da classe com `requiredLevel` até o nível, na ordem do arquivo: **liberadas**, não conhecidas; desde a tarefa 4.3 o personagem só usa a que aprendeu com o mestre, ver `docs/tecnico/mestres-e-barra-de-skills.md`) e `InBarOrder(ids)` (a ordem da barra: `requiredLevel`, empate pela ordem do arquivo). Quem monta o `GameData` à mão (testes) pode deixar as skills vazias (parâmetro opcional).
 
 ## `data/items.json`
 
@@ -209,7 +209,7 @@ O `GameData` guarda os itens em `Items` (ordem do arquivo) e responde `TryGetIte
 
 ## `data/dialogs.json`
 
-Os nós de diálogo dos NPCs (tarefa 6.1). Um elemento por **nó**: a fala do NPC e as escolhas do jogador. O comportamento (quando abre, quando fecha, o que cada ação faz) fica no código, ligado pelo id (decisão 9 do plano técnico); ver `docs/tecnico/npcs-e-dialogos.md`. Hoje o arquivo tem os três nós provisórios da Capitã Mareth Ivenn (`docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md`).
+Os nós de diálogo dos NPCs (tarefa 6.1). Um elemento por **nó**: a fala do NPC e as escolhas do jogador. O comportamento (quando abre, quando fecha, o que cada ação faz) fica no código, ligado pelo id (decisão 9 do plano técnico); ver `docs/tecnico/npcs-e-dialogos.md`. Hoje o arquivo tem os três nós provisórios da Capitã Mareth Ivenn (`docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md`) e um nó por mestre de classe (`docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md`).
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
@@ -223,14 +223,19 @@ Cada escolha:
 | --- | --- | --- |
 | `text` | texto | Obrigatório, não vazio. |
 | `next` | texto | Id de outro nó de `dialogs.json` (ciclos são permitidos, como o "Voltar."). |
-| `action` | texto | Id de ação conhecida: hoje só `fechar` (`DialogActionIds.All`). |
+| `action` | texto | Id de ação conhecida: `fechar` ou `ensinar-skill` (`DialogActionIds.All`). |
 | `minLevel` | inteiro | Opcional, de 1 a 30: a escolha só aparece a partir desse nível. |
 | `classId` | texto | Opcional, id de `classes.json`: a escolha só aparece para essa classe. |
+| `skillId` | texto | Só com `action` `ensinar-skill`, e obrigatório nela: id de `skills.json`, a skill que o mestre ensina. |
 
 Exatamente um de `next` ou `action`. A escolha com `minLevel` ou `classId` é **com condição**; todo nó precisa de pelo menos uma escolha **sem condição**, para o jogador sempre ter como sair. A validação extra (`ValidateDialogs`) roda depois da especificação; mensagens, uma por caso:
 
 - `next` inexistente: `dialogs.json: a: choices[0].next: id 'sumido' não existe em dialogs.json`;
-- `action` desconhecida: `dialogs.json: a: choices[0].action: valor 'curar' não é fechar`;
+- `action` desconhecida: `dialogs.json: a: choices[0].action: valor 'curar' não é fechar nem ensinar-skill`;
+- `ensinar-skill` sem `skillId`: `dialogs.json: a: choices[0].skillId: a ação ensinar-skill precisa de skillId`;
+- `skillId` com outra ação ou com `next`: `dialogs.json: a: choices[0].skillId: skillId só vale com a ação ensinar-skill`;
+- `skillId` inexistente: `dialogs.json: a: choices[0].skillId: id 'golpe-sumido' não existe em skills.json`;
+- `skillId` que não é texto: `dialogs.json: a: choices[0].skillId: esperado texto, veio número`;
 - `next` e `action` juntos: `dialogs.json: a: choices[0]: a escolha precisa de next ou action, não dos dois`;
 - nenhum dos dois: `dialogs.json: a: choices[0]: a escolha precisa de next ou action`;
 - `minLevel` fora de 1 a 30: `dialogs.json: a: choices[0].minLevel: 0 é menor que o mínimo 1` e `31 é maior que o máximo 30`;
@@ -284,7 +289,7 @@ Recusa, cada caso com uma mensagem:
 - skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo;
 - item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
 - equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos;
-- nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, campo desconhecido, ou nó sem escolha sem condição.
+- nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, `skillId` ausente com `ensinar-skill`, presente em outra escolha ou inexistente, campo desconhecido, ou nó sem escolha sem condição.
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 

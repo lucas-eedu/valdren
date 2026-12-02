@@ -1,6 +1,10 @@
 {
   "provisorio": true,
   "npcs": [
-    { "id": "mareth-ivenn", "name": "Capitã Mareth Ivenn", "dialog": "mareth-boas-vindas" }
+    { "id": "mareth-ivenn", "name": "Capitã Mareth Ivenn", "dialog": "mareth-boas-vindas" },
+    { "id": "mestre-bram", "name": "Bram, mestre de armas", "dialog": "bram-inicio" },
+    { "id": "mestra-kaela", "name": "Kaela, mestra do arco", "dialog": "kaela-inicio" },
+    { "id": "mestre-velmor", "name": "Velmor, mestre de magia", "dialog": "velmor-inicio" },
+    { "id": "irma-ilsa", "name": "Irmã Ilsa, mestra curandeira", "dialog": "ilsa-inicio" }
   ]
 }

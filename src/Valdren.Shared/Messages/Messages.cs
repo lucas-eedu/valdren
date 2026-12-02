@@ -55,6 +55,9 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(124, typeof(DialogShown))]
 [MemoryPackUnion(125, typeof(DialogClosed))]
 [MemoryPackUnion(126, typeof(DialogRejected))]
+[MemoryPackUnion(127, typeof(SkillLearned))]
+[MemoryPackUnion(128, typeof(SkillLearnRejected))]
+[MemoryPackUnion(129, typeof(LearnedSkills))]
 public partial interface IMessage
 {
 }
@@ -446,7 +449,7 @@ public enum SkillRejectReason : byte
     /// <summary>Motivo não especificado.</summary>
     Unknown = 0,
 
-    /// <summary>Skill inexistente, de outra classe ou acima do nível do personagem.</summary>
+    /// <summary>Skill inexistente, de outra classe, acima do nível do personagem ou não aprendida.</summary>
     UnknownSkill = 1,
 
     /// <summary>Alvo, tile ou forma do pedido que não servem para a skill.</summary>
@@ -551,7 +554,7 @@ public sealed partial record InventorySlotState(int Slot, string ItemId, int Qua
 
 /// <summary>
 /// Inventário inteiro do próprio personagem, enviado ao entrar no mundo logo
-/// depois do <see cref="PlayerStatus"/>.
+/// depois do <see cref="LearnedSkills"/> (que vem logo depois do <see cref="PlayerStatus"/>).
 /// </summary>
 /// <param name="SlotCount">Quantidade de espaços do inventário.</param>
 /// <param name="Slots">Só os espaços ocupados, em ordem de espaço; vazio se não há item.</param>
@@ -756,6 +759,78 @@ public enum DialogRejectReason : byte
 /// <param name="Reason">Motivo.</param>
 [MemoryPackable]
 public sealed partial record DialogRejected(DialogRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Motivo da recusa de aprender uma skill com o mestre (<see cref="SkillLearnRejected"/>).
+/// </summary>
+public enum SkillLearnRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Skill inexistente em <c>data/skills.json</c>.</summary>
+    UnknownSkill = 1,
+
+    /// <summary>Mestre longe demais (mesmo alcance da conversa).</summary>
+    OutOfRange = 2,
+
+    /// <summary>Skill de outra classe.</summary>
+    WrongClass = 3,
+
+    /// <summary>Nível do personagem abaixo do exigido pela skill.</summary>
+    LevelTooLow = 4,
+
+    /// <summary>O personagem já conhece a skill.</summary>
+    AlreadyKnown = 5,
+}
+
+/// <summary>
+/// O próprio jogador aprendeu uma skill com o mestre. Só ele recebe; o
+/// diálogo fecha em seguida (<see cref="DialogClosed"/>).
+/// </summary>
+/// <param name="SkillId">Id da skill em <c>data/skills.json</c>.</param>
+[MemoryPackable]
+public sealed partial record SkillLearned(string SkillId) : IServerMessage;
+
+/// <summary>
+/// O pedido de aprender a skill foi recusado. Só quem pediu recebe; nada
+/// mudou e o diálogo continua aberto no mesmo nó.
+/// </summary>
+/// <param name="SkillId">Id da skill pedida.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record SkillLearnRejected(string SkillId, SkillLearnRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Skills aprendidas do próprio personagem, enviadas ao entrar no mundo logo
+/// depois do primeiro <see cref="PlayerStatus"/>.
+/// </summary>
+/// <param name="SkillIds">Ids das skills aprendidas, em ordem ordinal; vazio se nenhuma.</param>
+[MemoryPackable]
+public sealed partial record LearnedSkills(string[] SkillIds) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo (em ordem).</summary>
+    public bool Equals(LearnedSkills? other) =>
+        other is not null && (SkillIds ?? []).SequenceEqual(other.SkillIds ?? [], StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var id in SkillIds ?? [])
+        {
+            hash.Add(id, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("SkillIds = [").AppendJoin(", ", SkillIds ?? []).Append(']');
+        return true;
+    }
+}
 
 /// <summary>
 /// Estado do próprio personagem: nível, experiência, vida e mana e os demais

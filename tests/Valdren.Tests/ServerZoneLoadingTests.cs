@@ -98,8 +98,9 @@ public class ServerZoneLoadingTests
         Assert.False(zone.HasEntry);
         var ex = Assert.Throws<InvalidOperationException>(() => zone.Join(10, "Ana"));
         Assert.Contains("entrada", ex.Message);
-        Assert.Equal(1, zone.Count);
-        Assert.Single(zone.NpcEntityIds);
+        // Só os NPCs da Vila (a Capitã e os quatro mestres).
+        Assert.Equal(5, zone.Count);
+        Assert.Equal(5, zone.NpcEntityIds.Count);
         Assert.Empty(_sessions.Sends);
     }
 

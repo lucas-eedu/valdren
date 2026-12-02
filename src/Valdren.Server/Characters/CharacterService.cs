@@ -170,6 +170,8 @@ public sealed class CharacterService
     /// Nome fora das regras, inexistente ou de outra conta:
     /// <see cref="RejectReason.CharacterNotFound"/>. Classe, nível,
     /// inventário ou equipamento salvo inválidos: <see cref="RejectReason.Unknown"/>, com log.
+    /// Skill aprendida inexistente em <c>data/skills.json</c> ou de outra classe
+    /// é descartada com uma linha de log, sem recusar a entrada.
     /// </summary>
     public async Task<CharacterOutcome> EnterAsync(long accountId, string? name, CancellationToken cancellationToken = default)
     {
@@ -225,6 +227,24 @@ public sealed class CharacterService
                 return CharacterOutcome.Failed(kind, RejectReason.Unknown);
             }
 
+            // Skills aprendidas: id que sumiu de data/skills.json ou de outra
+            // classe é descartado com log, sem recusar a entrada (mudar data/
+            // não pode trancar o personagem). A próxima gravação o apaga.
+            var learned = new List<string>();
+            foreach (var skillId in await _repository.LoadSkillsAsync(fresh.Id, cancellationToken))
+            {
+                if (_gameData.TryGetSkill(skillId, out var skill)
+                    && string.Equals(skill.ClassId, fresh.ClassId, StringComparison.Ordinal))
+                {
+                    learned.Add(skillId);
+                }
+                else
+                {
+                    await _log.WriteLineAsync(
+                        $"Skill '{skillId}' do personagem {fresh.Id} descartada: não existe em data/skills.json ou é de outra classe.");
+                }
+            }
+
             await _repository.MarkLastSeenAsync(fresh.Id, _utcNow(), cancellationToken);
 
             return CharacterOutcome.Entered(new LoadedCharacter(
@@ -239,7 +259,8 @@ public sealed class CharacterService
                 fresh.CurrentHp,
                 fresh.CurrentMp,
                 inventory.ToArray(),
-                equipment.ToArray()));
+                equipment.ToArray(),
+                learned.Order(StringComparer.Ordinal).ToArray()));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {

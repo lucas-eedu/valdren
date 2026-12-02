@@ -33,11 +33,14 @@ public interface ICharacterRepository
     /// <summary>
     /// Grava a cópia numa única transação: zona, tile, nível, experiência,
     /// vida e mana atuais e último acesso (<see cref="CharacterSnapshot.TakenAt"/>),
-    /// pelo id, e troca o inventário e o equipamento inteiros pelos da cópia. Qualquer erro
-    /// desfaz tudo (nada fica gravado pela metade) e sobe para quem chamou.
+    /// pelo id, e troca o inventário, o equipamento e as skills aprendidas inteiros pelos da cópia.
+    /// Qualquer erro desfaz tudo (nada fica gravado pela metade) e sobe para quem chamou.
     /// </summary>
     /// <returns><c>false</c> se o personagem não existe (nada é gravado).</returns>
     Task<bool> SaveSnapshotAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken);
+
+    /// <summary>Ids das skills aprendidas do personagem, em ordem ordinal.</summary>
+    Task<IReadOnlyList<string>> LoadSkillsAsync(long characterId, CancellationToken cancellationToken);
 
     /// <summary>Espaços ocupados do inventário do personagem, em ordem de espaço.</summary>
     Task<IReadOnlyList<InventoryEntry>> LoadInventoryAsync(long characterId, CancellationToken cancellationToken);

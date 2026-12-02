@@ -16,10 +16,11 @@ public class DialogActionRegistryTests
     }
 
     [Fact]
-    public void KnownIds_AreTodayOnlyFechar()
+    public void KnownIds_AreFecharAndEnsinarSkill()
     {
-        Assert.Equal(["fechar"], DialogActionIds.All);
+        Assert.Equal(["fechar", "ensinar-skill"], DialogActionIds.All);
         Assert.Equal("fechar", DialogActionIds.Close);
+        Assert.Equal("ensinar-skill", DialogActionIds.TeachSkill);
     }
 
     [Fact]
@@ -28,7 +29,19 @@ public class DialogActionRegistryTests
         Assert.True(DialogActionRegistry.Default.TryGet(DialogActionIds.Close, out var close));
         var zone = new Zone("zona", ZoneGrid(), 0, 0, new FakeClock(), new RecordingSessionControl());
 
-        Assert.True(close(new DialogActionContext(zone, 1, 2)));
+        Assert.True(close(new DialogActionContext(zone, 1, 2, new DialogChoiceData("Até logo.", ActionId: "fechar"))));
+    }
+
+    [Fact]
+    public void EnsinarSkill_PlayerOutsideTheZone_IsIgnoredAndKeepsTheDialog()
+    {
+        Assert.True(DialogActionRegistry.Default.TryGet(DialogActionIds.TeachSkill, out var teach));
+        var sessions = new RecordingSessionControl();
+        var zone = new Zone("zona", ZoneGrid(), 0, 0, new FakeClock(), sessions);
+        var choice = new DialogChoiceData("Aprender.", ActionId: DialogActionIds.TeachSkill, SkillId: "golpe-teste");
+
+        Assert.False(teach(new DialogActionContext(zone, 1, 2, choice)));
+        Assert.Empty(sessions.Sends);
     }
 
     [Theory]

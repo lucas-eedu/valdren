@@ -4,13 +4,13 @@ Data: 2026-12-02
 
 Status: regras da tarefa 6.1 (issue #64). Aplica a decisão 9 do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decidida**: o conteúdo fica em `data/` e o comportamento em código, ligado pelo id. Os números e textos marcados como provisórios estão em `docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md`.
 
-É a base dos mestres de classe (4.3), das missões (6.2) e dos NPCs da vila (8.2). O exemplo é a Capitã Mareth Ivenn, na Vila de Tharn.
+É a base dos mestres de classe (4.3, ver `docs/tecnico/mestres-e-barra-de-skills.md`), das missões (6.2) e dos NPCs da vila (8.2). Os exemplos são a Capitã Mareth Ivenn e os quatro mestres de classe, na Vila de Tharn.
 
 ## Dados
 
 - `data/npcs.json`: cada NPC tem `id`, `name` e `dialog` (o nó inicial). Formato em `docs/tecnico/formato-de-dados.md`.
-- `data/dialogs.json`: um elemento por **nó**, com `text` (a fala do NPC) e `choices`. Cada escolha tem `text`, exatamente um de `next` (outro nó) ou `action` (id de ação), e as condições opcionais `minLevel` e `classId`. Todo nó precisa de pelo menos uma escolha sem condição. Ciclos entre nós são permitidos.
-- Os ids de ação conhecidos ficam em `DialogActionIds` (`src/Valdren.Shared/Data/`), porque o cliente usa o mesmo carregador; hoje só `fechar`.
+- `data/dialogs.json`: um elemento por **nó**, com `text` (a fala do NPC) e `choices`. Cada escolha tem `text`, exatamente um de `next` (outro nó) ou `action` (id de ação), as condições opcionais `minLevel` e `classId` e, só com a ação `ensinar-skill`, o `skillId` (obrigatório nela). Todo nó precisa de pelo menos uma escolha sem condição. Ciclos entre nós são permitidos.
+- Os ids de ação conhecidos ficam em `DialogActionIds` (`src/Valdren.Shared/Data/`), porque o cliente usa o mesmo carregador: `fechar` e `ensinar-skill`.
 - Escolhas visíveis (`DialogRules.VisibleChoices`, biblioteca compartilhada): as do nó com `minLevel` até o nível do personagem e `classId` igual à classe dele (comparação exata), quando presentes, na ordem do arquivo, cada uma com o índice original.
 
 ## NPC na zona
@@ -39,7 +39,7 @@ Vale em zona segura e fora dela.
 3. NPC a mais do alcance na hora (ou fora da zona): fecha com `DialogClosed`, sem olhar o índice. Na prática não acontece, porque o passo já fecha antes (abaixo).
 4. Índice fora da lista visível (negativo ou grande demais): `DialogRejected(InvalidChoice)`, e o diálogo continua aberto no mesmo nó.
 5. Escolha com `next`: vai ao nó e envia `DialogShown` com as escolhas visíveis recalculadas.
-6. Escolha com `action`: executa a ação do registro; se ela pede, fecha com `DialogClosed`. `fechar` só fecha.
+6. Escolha com `action`: executa a ação do registro; se ela pede, fecha com `DialogClosed`. `fechar` só fecha. `ensinar-skill` fecha só quando o jogador aprende; na recusa (`SkillLearnRejected`) o diálogo continua aberto no mesmo nó.
 
 ### Fechar sem escolher
 
@@ -49,11 +49,16 @@ Vale em zona segura e fora dela.
 
 ## Registro de ações
 
-`DialogActionRegistry` (`src/Valdren.Server/World/`) é um dicionário id → `DialogAction`, que recebe o contexto (`DialogActionContext`: a zona, a sessão e a entidade do NPC) e devolve se o diálogo fecha. `DialogActionRegistry.Default` cobre exatamente `DialogActionIds.All` (teste em `DialogActionRegistryTests`). Hoje só `fechar`.
+`DialogActionRegistry` (`src/Valdren.Server/World/`) é um dicionário id → `DialogAction`, que recebe o contexto (`DialogActionContext`: a zona, a sessão, a entidade do NPC e a escolha feita, `DialogChoiceData`, com os campos extras da ação como o `skillId`) e devolve se o diálogo fecha. `DialogActionRegistry.Default` cobre exatamente `DialogActionIds.All` (teste em `DialogActionRegistryTests`):
 
-Para criar uma ação (por exemplo ensinar skill na 4.3, aceitar missão na 6.2, curar na 8.2): acrescente o id em `DialogActionIds.All`, o manipulador em `DialogActionRegistry.Default`, e use o id no `action` de `data/dialogs.json`.
+- `fechar`: só fecha.
+- `ensinar-skill`: chama `Zone.TeachSkill` com o `skillId` da escolha (regras em `docs/tecnico/mestres-e-barra-de-skills.md`) e fecha só quando o jogador aprende.
 
-## Protocolo, versão 12
+Para criar uma ação (por exemplo aceitar missão na 6.2, curar na 8.2): acrescente o id em `DialogActionIds.All`, o manipulador em `DialogActionRegistry.Default`, e use o id no `action` de `data/dialogs.json`. Campo extra que a ação precise vai na escolha, validado pelo carregador (como o `skillId`).
+
+## Protocolo, versão 12 (atual: 13)
+
+A versão 13 acrescenta as mensagens do aprendizado (`SkillLearned`, `SkillLearnRejected`, `LearnedSkills`, tags 127 a 129), descritas em `docs/tecnico/mestres-e-barra-de-skills.md`; as do diálogo não mudaram.
 
 | Mensagem | Tag | Direção | Conteúdo |
 | --- | --- | --- | --- |
@@ -65,19 +70,24 @@ Para criar uma ação (por exemplo ensinar skill na 4.3, aceitar missão na 6.2,
 
 `DialogRejectReason : byte`: `Unknown = 0`, `InvalidTarget = 1`, `OutOfRange = 2`, `NoDialogOpen = 3`, `InvalidChoice = 4`. Nenhuma tag antiga mudou.
 
-O `GameStep` repassa os dois pedidos ao `GameWorld`, que entrega à zona da sessão (como o `SelectTarget`). O cliente ainda ignora as mensagens novas: a janela de diálogo é a tarefa 6.4.
+O `GameStep` repassa os dois pedidos ao `GameWorld`, que entrega à zona da sessão (como o `SelectTarget`).
+
+## Janela mínima no cliente
+
+Desde a 4.3 o cliente tem uma **janela de diálogo mínima** (`client/Screens/DialogWindow.cs`), o bastante para aprender com os mestres: o clique esquerdo num NPC o escolhe como alvo e já manda `InteractWithEntity`; o `DialogShown` abre a janela no centro inferior da tela, com o nome do NPC, a fala e um botão por escolha; o clique num botão manda `ChooseDialogOption` com o índice da lista. `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela; Esc a esconde só no cliente. `DialogRejected` vira um aviso curto na tela. Marcadores de NPC, rastreador de missões e o resto da interface de diálogo continuam na tarefa 6.4, que parte desta janela.
 
 ## Testes
 
 - `tests/Valdren.Tests/DialogDataLoaderTests.cs`: carga de `dialogs.json` e `npcs.json` e cada recusa, com a mensagem exata.
 - `tests/Valdren.Tests/DialogRulesTests.cs`: escolhas visíveis por nível e classe.
 - `tests/Valdren.Tests/NpcDialogTests.cs`: NPC de ponto `npc` na zona; interagir perto, a exatamente 3 e longe; alvos inválidos; navegar entre nós; condição esconde a escolha e os índices seguem a lista visível; `fechar`; afastar-se fecha no passo do movimento; morte fecha; escolha sem diálogo e índice inexistente; NPC sem dano (ataque básico, skill `inimigo` e área) em zona não segura; `DialogShown` só para o próprio jogador.
-- `tests/Valdren.Tests/DialogActionRegistryTests.cs`: o registro cobre exatamente `DialogActionIds.All`.
+- `tests/Valdren.Tests/DialogActionRegistryTests.cs`: o registro cobre exatamente `DialogActionIds.All` (`fechar` e `ensinar-skill`).
+- `tests/Valdren.Tests/SkillLearningTests.cs`: a ação `ensinar-skill` na zona e pelo diálogo (ver `docs/tecnico/mestres-e-barra-de-skills.md`).
 - `tests/Valdren.Tests/MessageCodecTests.cs`, `GameStepTests.cs`, `TharnDraftZonesTests.cs` e `WorldLoaderTests.cs`: tags e ida e volta das mensagens, o repasse do `GameStep`, a Capitã na Vila e as falhas de carga dos pontos `npc`.
 
 ## O que fica fora
 
-- Janela de diálogo no cliente: tarefa 6.4 (hoje o NPC aparece como círculo verde com o nome e pode virar alvo).
+- Interface completa de diálogo no cliente (marcadores, rastreador de missões): tarefa 6.4, a partir da janela mínima da 4.3.
 - Missões e ações de missão: tarefa 6.2.
-- NPCs que andam, loja e outras ações (ensinar skill, curar): tarefas seguintes, pelo registro de ações.
+- NPCs que andam, loja e outras ações (curar): tarefas seguintes, pelo registro de ações.
 - Linha de visão para conversar e tempo máximo de conversa.

@@ -601,7 +601,14 @@ public sealed partial class Zone
         }
 
         combat = entity.BaseStats is { } stats && entity.Vitals is { } vitals && entity.Attack is { } attack
-            ? new PlayerCombatant(entity.Level, stats, vitals, attack, entity.ClassId, entity.Appearance.ToArray())
+            ? new PlayerCombatant(
+                entity.Level,
+                stats,
+                vitals,
+                attack,
+                entity.ClassId,
+                entity.Appearance.ToArray(),
+                entity.LearnedSkills.Order(StringComparer.Ordinal).ToArray())
             : null;
         lastCombatAt = entity.LastCombatAt;
         skills = SkillStateOf(entity, _clock.Elapsed);
@@ -843,6 +850,7 @@ public sealed partial class Zone
         _kills.Clear();
         _deaths.Clear();
         _statusChangedSessions.Clear();
+        RollLearnedSkills();
 
         ExpireEffects(now);
 
@@ -1185,6 +1193,11 @@ public sealed partial class Zone
             LastCombatAt = lastCombatAt,
             Appearance = NormalizeAppearance(combat?.Appearance),
         };
+        foreach (var skillId in combat?.LearnedSkills ?? [])
+        {
+            entity.LearnedSkills.Add(skillId);
+        }
+
         Register(entity);
         _bySession.Add(sessionId, entity);
         return entity;
@@ -1266,8 +1279,11 @@ public sealed partial class Zone
         /// </summary>
         public CharacterStats? Stats { get; set; }
 
-        /// <summary>Classe do jogador (para saber que skills conhece); <c>null</c> em criaturas.</summary>
+        /// <summary>Classe do jogador (para saber que skills estão liberadas); <c>null</c> em criaturas.</summary>
         public string? ClassId { get; init; }
+
+        /// <summary>Ids das skills aprendidas com o mestre da classe; vazio em criaturas.</summary>
+        public HashSet<string> LearnedSkills { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Efeitos com duração ativos, na ordem em que entraram.</summary>
         public List<ActiveEffect> Effects { get; } = [];

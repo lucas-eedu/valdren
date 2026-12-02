@@ -4,12 +4,12 @@ Data: 2026-12-02
 
 Status: regras técnicas da tarefa 4.1 (issue #57). Aplica o que está **decidido** em `docs/design/2026-11-30-base-do-jogo.md` (5 skills por classe nos níveis 1, 5, 10, 15 e 20; área lançada num ponto do chão; o servidor valida alcance, recarga, custo de mana e linha de visão), o item 9 do plano técnico (dados em `data/`, comportamento em código) e as regras da issue (sem PvP, zona segura, estado em combate). Os números e as fórmulas são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. O formato de `data/skills.json` está em `docs/tecnico/formato-de-dados.md`.
 
-`data/skills.json` tem as 12 skills da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`). Os testes de comportamento continuam usando as skills de teste de `tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, que o `TestSkills` põe no lugar das reais. O mestre de skills e a barra no cliente, da 4.3. O cliente não muda: ele ignora as mensagens que não trata.
+`data/skills.json` tem as 12 skills da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`). Os testes de comportamento continuam usando as skills de teste de `tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, que o `TestSkills` põe no lugar das reais. Os mestres de classe, as skills aprendidas e a barra no cliente são da tarefa 4.3: ver `docs/tecnico/mestres-e-barra-de-skills.md`.
 
 ## Onde está o código
 
 - `src/Valdren.Shared/Data/SkillData.cs`: `SkillData`, `SkillEffectData` e os enums do formato; `SkillData.IsOffensive` (alvo `inimigo` ou `area_no_chao`) e `SkillData.Fits` (efeito × alvo).
-- `src/Valdren.Shared/Data/GameData.cs`: `Skills`, `TryGetSkill`, `KnownSkills(classe, nível)` e `GameData.Knows`.
+- `src/Valdren.Shared/Data/GameData.cs`: `Skills`, `TryGetSkill`, `UnlockedSkills(classe, nível)`, `GameData.IsUnlocked` e `InBarOrder` (ordem da barra).
 - `src/Valdren.Shared/Stats/StatModifier.cs`: modificador de atributo (valor ou porcentagem), atributos efetivos e duração efetiva do passo.
 - `src/Valdren.Shared/Stats/StatCalculator.cs`: `WithModifiers`, os pisos dos atributos, usados também pelos efeitos.
 - `src/Valdren.Shared/Combat/SkillFormulas.cs`: dano e cura de skill.
@@ -19,7 +19,7 @@ Status: regras técnicas da tarefa 4.1 (issue #57). Aplica o que está **decidid
 
 ## Quem conhece a skill
 
-Regra **provisória** até a 4.3: o personagem conhece todas as skills da própria classe com `requiredLevel` até o nível dele (`GameData.KnownSkills`). A classe chega à zona no perfil de combate (`PlayerCombatant.ClassId`); jogador sem classe não conhece nenhuma.
+Desde a 4.3, o personagem conhece só as skills que **aprendeu** com o mestre da própria classe (ver `docs/tecnico/mestres-e-barra-de-skills.md`). Para usar, a skill precisa estar aprendida **e** liberada: da classe do personagem e com `requiredLevel` até o nível dele (`GameData.IsUnlocked`; a lista é `GameData.UnlockedSkills`). A classe e as aprendidas chegam à zona no perfil de combate (`PlayerCombatant.ClassId` e `PlayerCombatant.LearnedSkills`); jogador sem classe ou sem nenhuma aprendida não conhece nenhuma. Personagens novos e antigos começam sem skill aprendida.
 
 ## Pedido e fase das skills
 
@@ -33,7 +33,7 @@ Regra **provisória** até a 4.3: o personagem conhece todas as skills da própr
 A primeira regra que falha decide. A recusa manda `SkillRejected` (com o id como veio e o motivo) **só a quem pediu** e não gasta mana nem inicia a recarga.
 
 1. Sessão fora da zona, sem perfil de combate ou jogador morto: ignorado, sem resposta (como os outros comandos de jogador morto).
-2. Skill desconhecida, de outra classe ou com `requiredLevel` acima do nível → `UnknownSkill`.
+2. Skill desconhecida: inexistente, não aprendida, de outra classe ou com `requiredLevel` acima do nível → `UnknownSkill`.
 3. Forma do pedido incompatível com o tipo de alvo (`UseSkillAtPoint` com skill que não é de área, `UseSkill` com skill de área) → `InvalidTarget`.
 4. Skill ofensiva (`inimigo` ou `area_no_chao`) em zona segura → `SafeZone`.
 5. Recarga que ainda não venceu → `OnCooldown`.
@@ -49,7 +49,7 @@ A primeira regra que falha decide. A recusa manda `SkillRejected` (com o id como
 ## Uso aceito
 
 1. Gasta a mana (`Vitals.TrySpendMp`) e marca a recarga em `agora + cooldownMs`. Recarga 0 não bloqueia o próximo uso.
-2. Envia `SkillUsed` a quem vê quem usou e sempre a ele (serve para a 4.3 marcar a recarga na barra).
+2. Envia `SkillUsed` a quem vê quem usou e sempre a ele (o cliente marca a recarga na barra com o `SkillUsed` próprio).
 3. Aplica os efeitos **em ordem** em cada alvo. Num alvo que morreu por um efeito, os efeitos seguintes da mesma skill não se aplicam.
 
 Alvos da área: todos os monstros vivos, que não estão voltando ao ponto, a no máximo `areaRadiusTiles` (Chebyshev) do tile central e com linha de visão **a partir do tile central**, na ordem das entidades da zona. Jogadores e NPCs nunca são atingidos por dano nem por debuff (sem PvP). Área sem ninguém dentro vale igual: gasta mana, inicia a recarga e põe quem usou em combate.
@@ -81,9 +81,9 @@ Alvos da área: todos os monstros vivos, que não estão voltando ao ponto, a no
 - A morte do jogador limpa todos os efeitos dele (com `EffectRemoved` para quem vê) e recalcula os atributos. A morte do monstro limpa os efeitos dele (quem o via recebe o `EntityDespawned`).
 - Monstro voltando ao ponto não pode ser alvo de skill e perde os efeitos ao chegar ao ponto (com `EffectRemoved`).
 - **Recargas não zeram** na morte.
-- Na troca de zona (e no renascimento), os efeitos ativos e as recargas vão junto, com o tempo restante (`Zone.TryGetTransferState` e `Zone.Arrive`, `PlayerSkillState`). O perfil de combate transferido leva os atributos **base**; a zona de destino recalcula os efetivos.
+- Na troca de zona (e no renascimento), os efeitos ativos e as recargas vão junto, com o tempo restante (`Zone.TryGetTransferState` e `Zone.Arrive`, `PlayerSkillState`). O perfil de combate transferido leva os atributos **base** e as skills aprendidas; a zona de destino recalcula os efetivos.
 - Na subida de nível, a zona recebe os atributos base novos (`SetPlayerProgress`), recalcula os efetivos com os efeitos ativos e ajusta as máximas; o `GameStep` usa os efetivos devolvidos.
-- Efeitos e recargas **não são gravados** no banco: somem ao desconectar. Sem migração.
+- Efeitos e recargas **não são gravados** no banco: somem ao desconectar. As skills aprendidas são gravadas (tabela `CharacterSkills`, ver `docs/tecnico/banco.md`).
 
 ## Status do jogador
 
@@ -107,4 +107,5 @@ A zona expõe `StatusChangedSessions`: sessões cujo jogador gastou mana, foi cu
 
 - `SkillDataLoaderTests`: carga das skills de teste e cada recusa do formato.
 - `SkillFormulasTests`: dano e cura, modificadores em valor e porcentagem, pisos e passo efetivo.
-- `SkillTests`: uso na zona sem rede (cada efeito, cada recusa, área, duração, renovação, morte, recarga, custo, combate, monstros, troca de zona e o `PlayerStatus` pelo `GameStep`), com as skills de teste carregadas junto com os dados reais (`TestSkills`).
+- `SkillTests`: uso na zona sem rede (cada efeito, cada recusa, área, duração, renovação, morte, recarga, custo, combate, monstros, troca de zona e o `PlayerStatus` pelo `GameStep`), com as skills de teste carregadas junto com os dados reais (`TestSkills`). Os jogadores de teste já aprenderam todas as skills de teste da classe; o caso "liberada mas não aprendida → `UnknownSkill`" fica em `UnlockedButNotLearned_IsUnknownSkill_AndLearnedIsAccepted`.
+- `SkillLearningTests`, `SkillBarTests`, `SkillTextsTests`, `SkillIconsTests` e `Persistence/SkillPersistenceTests`: ver `docs/tecnico/mestres-e-barra-de-skills.md`.

@@ -73,12 +73,12 @@ public class GameDataContentTests
     [InlineData("arqueiro")]
     [InlineData("mago")]
     [InlineData("healer")]
-    public void KnownSkills_AtLevel10_AreTheThreeOfTheClass(string classId)
+    public void UnlockedSkills_AtLevel10_AreTheThreeOfTheClass(string classId)
     {
         var ofClass = TestGameData.Real.Skills.Where(s => s.ClassId == classId).ToArray();
 
-        Assert.Equal(ofClass, TestGameData.Real.KnownSkills(classId, 10));
-        var atLevel4 = Assert.Single(TestGameData.Real.KnownSkills(classId, 4));
+        Assert.Equal(ofClass, TestGameData.Real.UnlockedSkills(classId, 10));
+        var atLevel4 = Assert.Single(TestGameData.Real.UnlockedSkills(classId, 4));
         Assert.Equal(1, atLevel4.RequiredLevel);
         Assert.Equal(classId, atLevel4.ClassId);
     }
@@ -91,7 +91,7 @@ public class GameDataContentTests
     [Fact]
     public void Npcs_MarethIvenn_HasTheWelcomeDialog()
     {
-        var npc = Assert.Single(TestGameData.Real.Npcs);
+        Assert.True(TestGameData.Real.TryGetNpc("mareth-ivenn", out var npc));
         Assert.Equal(new NpcData("mareth-ivenn", "Capitã Mareth Ivenn", "mareth-boas-vindas"), npc);
 
         Assert.True(TestGameData.Real.TryGetDialog(npc.DialogId, out var welcome));
@@ -117,10 +117,49 @@ public class GameDataContentTests
                 node.Choices);
         }
 
+        var captainNodes = new[] { "mareth-boas-vindas", "mareth-sobre-tharn", "mareth-pronto" };
+        Assert.Equal(captainNodes, TestGameData.Real.Dialogs.Select(d => d.Id).Take(3));
+        Assert.All(
+            TestGameData.Real.Dialogs.Where(d => captainNodes.Contains(d.Id)).SelectMany(d => d.Choices),
+            c => Assert.False(c.HasCondition));
+    }
+
+    /// <summary>
+    /// Os quatro mestres de classe da Vila de Tharn (decididos em
+    /// <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>), com os nomes e
+    /// as falas provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("mestre-bram", "Bram, mestre de armas", "bram-inicio", "dk")]
+    [InlineData("mestra-kaela", "Kaela, mestra do arco", "kaela-inicio", "arqueiro")]
+    [InlineData("mestre-velmor", "Velmor, mestre de magia", "velmor-inicio", "mago")]
+    [InlineData("irma-ilsa", "Irmã Ilsa, mestra curandeira", "ilsa-inicio", "healer")]
+    public void Npcs_Masters_TeachTheThreeSkillsOfTheirClass(string npcId, string name, string nodeId, string classId)
+    {
+        Assert.True(TestGameData.Real.TryGetNpc(npcId, out var npc));
+        Assert.Equal(new NpcData(npcId, name, nodeId), npc);
+        Assert.True(TestGameData.Real.TryGetDialog(nodeId, out var node));
+        Assert.StartsWith("Só ensino a quem", node.Text);
+
+        var skills = SkillsOf(classId).OrderBy(s => s.RequiredLevel).ToArray();
+        var expected = skills
+            .Select(s => new DialogChoiceData(
+                $"Aprender {s.Name} (nível {s.RequiredLevel}).",
+                ActionId: DialogActionIds.TeachSkill,
+                ClassId: classId,
+                SkillId: s.Id))
+            .Append(new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close))
+            .ToArray();
+        Assert.Equal(expected, node.Choices);
+    }
+
+    [Fact]
+    public void Npcs_AreTheCaptainAndTheFourMasters()
+    {
         Assert.Equal(
-            ["mareth-boas-vindas", "mareth-sobre-tharn", "mareth-pronto"],
-            TestGameData.Real.Dialogs.Select(d => d.Id));
-        Assert.All(TestGameData.Real.Dialogs.SelectMany(d => d.Choices), c => Assert.False(c.HasCondition));
+            ["mareth-ivenn", "mestre-bram", "mestra-kaela", "mestre-velmor", "irma-ilsa"],
+            TestGameData.Real.Npcs.Select(n => n.Id));
     }
 
     [Fact]

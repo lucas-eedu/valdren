@@ -112,8 +112,61 @@ public class DialogDataLoaderTests
     public void Choice_UnknownAction_IsRefused()
     {
         Assert.Equal(
-            "dialogs.json: a: choices[0].action: valor 'curar' não é fechar",
+            "dialogs.json: a: choices[0].action: valor 'curar' não é fechar nem ensinar-skill",
             SingleError(LoadChoice("""{ "text": "Curar", "action": "curar" }""")));
+    }
+
+    [Fact]
+    public void Choice_TeachSkill_ReadsTheSkillId()
+    {
+        var result = LoadChoice(
+            """{ "text": "Aprender", "action": "ensinar-skill", "skillId": "talho-firme", "classId": "dk" }""");
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.True(result.Data.TryGetDialog("a", out var node));
+        Assert.Equal(
+            new DialogChoiceData("Aprender", ActionId: DialogActionIds.TeachSkill, ClassId: "dk", SkillId: "talho-firme"),
+            node.Choices[0]);
+    }
+
+    [Fact]
+    public void Choice_TeachSkillWithoutSkillId_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].skillId: a ação ensinar-skill precisa de skillId",
+            SingleError(LoadChoice("""{ "text": "Aprender", "action": "ensinar-skill" }""")));
+    }
+
+    [Fact]
+    public void Choice_SkillIdWithAnotherAction_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].skillId: skillId só vale com a ação ensinar-skill",
+            SingleError(LoadChoice("""{ "text": "Sair", "action": "fechar", "skillId": "talho-firme" }""")));
+    }
+
+    [Fact]
+    public void Choice_SkillIdWithNext_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].skillId: skillId só vale com a ação ensinar-skill",
+            SingleError(LoadChoice("""{ "text": "Ir", "next": "a", "skillId": "talho-firme" }""")));
+    }
+
+    [Fact]
+    public void Choice_SkillIdThatDoesNotExist_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].skillId: id 'golpe-sumido' não existe em skills.json",
+            SingleError(LoadChoice("""{ "text": "Aprender", "action": "ensinar-skill", "skillId": "golpe-sumido" }""")));
+    }
+
+    [Fact]
+    public void Choice_SkillIdNotText_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].skillId: esperado texto, veio número",
+            SingleError(LoadChoice("""{ "text": "Aprender", "action": "ensinar-skill", "skillId": 3 }""")));
     }
 
     [Fact]

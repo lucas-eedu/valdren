@@ -9,7 +9,7 @@ namespace Valdren.Server.Characters;
 /// <summary>
 /// Estado de um personagem dentro do jogo que não fica na zona: id no banco,
 /// nome, classe, nível, experiência, atributos calculados, vida e mana
-/// atuais, o inventário e o equipamento. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
+/// atuais, o inventário, o equipamento e as skills aprendidas. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
 /// de zona não precisa levar nada daqui.
 /// </summary>
 public sealed class OnlineCharacter
@@ -24,6 +24,7 @@ public sealed class OnlineCharacter
     /// <param name="vitals">Vida e mana atuais.</param>
     /// <param name="inventory">Inventário do personagem.</param>
     /// <param name="equipment">Equipamento do personagem.</param>
+    /// <param name="learnedSkills">Ids das skills aprendidas; nulo é nenhuma.</param>
     public OnlineCharacter(
         long characterId,
         string name,
@@ -33,7 +34,8 @@ public sealed class OnlineCharacter
         CharacterStats stats,
         Vitals vitals,
         Inventory inventory,
-        Equipment equipment)
+        Equipment equipment,
+        IEnumerable<string>? learnedSkills = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(classId);
@@ -51,6 +53,23 @@ public sealed class OnlineCharacter
         Vitals = vitals;
         Inventory = inventory;
         Equipment = equipment;
+        foreach (var skillId in learnedSkills ?? [])
+        {
+            _learnedSkills.Add(skillId);
+        }
+    }
+
+    private readonly HashSet<string> _learnedSkills = new(StringComparer.Ordinal);
+
+    /// <summary>Ids das skills aprendidas com o mestre (sem ordem; só na thread do ciclo).</summary>
+    public IReadOnlyCollection<string> LearnedSkills => _learnedSkills;
+
+    /// <summary>Acrescenta uma skill aprendida (copiada da zona no passo).</summary>
+    /// <returns><c>false</c> se ela já estava aprendida.</returns>
+    public bool Learn(string skillId)
+    {
+        ArgumentNullException.ThrowIfNull(skillId);
+        return _learnedSkills.Add(skillId);
     }
 
     /// <summary>Inventário do personagem (mutável, só na thread do ciclo).</summary>
@@ -182,6 +201,16 @@ public sealed class OnlineCharacters
             return null;
         }
 
+        // As aprendidas na zona ainda não copiadas (aprendeu e saiu no mesmo
+        // passo) entram também: o personagem em jogo nunca perde uma skill.
+        if (zone.TryGetLearnedSkills(sessionId, out var inZone))
+        {
+            foreach (var skillId in inZone)
+            {
+                character.Learn(skillId);
+            }
+        }
+
         return new CharacterSnapshot(
             character.CharacterId,
             zone.ZoneId,
@@ -193,7 +222,8 @@ public sealed class OnlineCharacters
             character.Vitals.CurrentMp,
             takenAt,
             character.Inventory.ToEntries(),
-            character.Equipment.ToEntries());
+            character.Equipment.ToEntries(),
+            character.LearnedSkills.Order(StringComparer.Ordinal).ToArray());
     }
 
     /// <summary>Monta a cópia de todos os personagens dentro do jogo.</summary>

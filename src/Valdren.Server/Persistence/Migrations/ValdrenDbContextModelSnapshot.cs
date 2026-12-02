@@ -159,6 +159,20 @@ namespace Valdren.Server.Persistence.Migrations
                     b.ToTable("CharacterItems");
                 });
 
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterSkill", b =>
+                {
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SkillId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("CharacterId", "SkillId");
+
+                    b.ToTable("CharacterSkills");
+                });
+
             modelBuilder.Entity("Valdren.Server.Persistence.Character", b =>
                 {
                     b.HasOne("Valdren.Server.Persistence.Account", null)
@@ -178,6 +192,15 @@ namespace Valdren.Server.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Valdren.Server.Persistence.CharacterItem", b =>
+                {
+                    b.HasOne("Valdren.Server.Persistence.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterSkill", b =>
                 {
                     b.HasOne("Valdren.Server.Persistence.Character", null)
                         .WithMany()

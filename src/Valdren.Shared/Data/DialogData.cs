@@ -12,12 +12,17 @@ namespace Valdren.Shared.Data;
 /// <param name="ActionId">Id da ação, ou <c>null</c>.</param>
 /// <param name="MinLevel">Nível mínimo para a escolha aparecer, ou <c>null</c> (sem condição).</param>
 /// <param name="ClassId">Classe exigida (id de <c>data/classes.json</c>), ou <c>null</c> (sem condição).</param>
+/// <param name="SkillId">
+/// Skill ensinada (id de <c>data/skills.json</c>), só com a ação
+/// <see cref="DialogActionIds.TeachSkill"/>; <c>null</c> nas outras escolhas.
+/// </param>
 public sealed record DialogChoiceData(
     string Text,
     string? NextNodeId = null,
     string? ActionId = null,
     int? MinLevel = null,
-    string? ClassId = null)
+    string? ClassId = null,
+    string? SkillId = null)
 {
     /// <summary>Se a escolha tem alguma condição (<see cref="MinLevel"/> ou <see cref="ClassId"/>).</summary>
     public bool HasCondition => MinLevel is not null || ClassId is not null;

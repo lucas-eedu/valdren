@@ -125,6 +125,7 @@ public class GameStepTests
                 new EntitySpawned(1, "Ana", 5, 4),
                 TestAppearance.Empty(1),
                 FullDkLevel1,
+                new LearnedSkills([]),
                 new InventoryState(30, []),
             },
             _sessions.SentTo(1));
