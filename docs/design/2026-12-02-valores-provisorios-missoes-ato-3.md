@@ -123,5 +123,10 @@ Nenhuma bloqueia o jogo; todas se trocam editando `data/` ou o script das zonas.
 - As 4 missões recebidas pela Capitã, sem passar pelo Tobias ou pelo Irmão Doran.
 - Os pontos (40, 74), (37, 71), (140, 20) e (56, 92), os textos, os itens novos e a experiência (8 800 no ato).
 - A experiência da região com todas as opcionais passa do nível 11 no fim do ato 3: cabe rever a experiência das secundárias e repetíveis das Colinas, Granjas e Orla ou a dos monstros dos níveis 7 a 10, que já dão mais que os 55 e 60 estimados na 3.5.
-- A força do Arauto para um jogador sozinho. O que o teste mostrou: o percurso solo precisou do nível 20 e da cura do Doran antes de cada missão de combate (ver "O teste do percurso"). É esperado, porque ele é feito para grupo de 2 a 4, mas fica registrado como sinal da força dele. O Arauto entra como monstro comum de ponto; quando a tarefa 8.7 (issue #84) mudar o comportamento dele, o teste do percurso pode precisar de ajuste no auxiliar de abate, sem mudar os dados.
-- O mago morreu nos mortos das Granjas no nível 15 mesmo com a vida cheia no começo da missão: como no acampamento do Vau (pendência do ato 2), cabe olhar se os grupos de mortos pesam demais para o mago na faixa 6–8.
+- A força do Arauto e dos grupos de mortos para um jogador sozinho (ver "O teste do percurso"). O que o teste mostrou:
+  - o percurso solo usou o **nível 20**, contra a faixa 7–10 do ato;
+  - mesmo assim, precisou da cura do Irmão Doran antes de cada uma das três missões de combate;
+  - no nível 15, com a cura, o mago morreu nos mortos das Granjas (com a vida cheia no começo da missão, como no acampamento do Vau, pendência do ato 2), e o DK e o arqueiro morreram no Arauto Cinzento;
+  - o teste é mais duro que um jogador de verdade: sem regeneração entre os abates, só com o ataque básico e com o jogador sozinho. O Arauto é feito para grupo de 2 a 4 e entra aqui como monstro comum de ponto; quando a tarefa 8.7 (issue #84) mudar o comportamento dele, o teste pode precisar de ajuste no auxiliar de abate, sem mudar os dados.
+
+  Pergunta ao Lucas: o Arauto e os grupos de mortos (em especial para o mago nas Granjas, na faixa 6–8) estão fortes demais para um jogador sozinho no nível do ato, ou isso fica assim até a 8.7 e o jogo em grupo?

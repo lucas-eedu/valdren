@@ -216,16 +216,16 @@ internal sealed class QuestWalkthrough
     /// <summary>
     /// Abate um monstro do tipo dado: fica ao lado dele (de novo, se ele
     /// sair de perto) e ataca até ele sumir da zona, em até
-    /// <paramref name="maxSteps"/> passos.
+    /// <see cref="DefaultKillSteps"/> passos.
     /// </summary>
-    public void Kill(string monsterId, int maxSteps = DefaultKillSteps)
+    public void Kill(string monsterId)
     {
         Advance(1000);
         var monster = _current.MonsterIds
             .Where(id => _current.TryGetMonster(id, out var info) && info.MonsterId == monsterId)
             .Order()
             .First();
-        for (var i = 0; i < maxSteps && _current.TryGetMonster(monster, out var info); i++)
+        for (var i = 0; i < DefaultKillSteps &&_current.TryGetMonster(monster, out var info); i++)
         {
             var me = Me();
             Assert.True(me.CurrentHp > 0, $"O personagem morreu lutando contra '{monsterId}'.");
