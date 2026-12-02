@@ -199,7 +199,7 @@ public class EquipmentSetsTests
     {
         Assert.Equal(100, TestGameData.Real.Items.Count);
         Assert.Equal(87, TestGameData.Real.Items.Count(i => i.Type == ItemType.Equipment));
-        Assert.Equal(13,TestGameData.Real.Items.Count(i => i.Type == ItemType.Quest));
+        Assert.Equal(13, TestGameData.Real.Items.Count(i => i.Type == ItemType.Quest));
     }
 
     [Fact]
