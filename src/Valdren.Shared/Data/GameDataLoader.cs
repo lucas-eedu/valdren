@@ -306,7 +306,8 @@ public static class GameDataLoader
     /// missão e sem ciclo; cada objetivo conferido pelo tipo; o mesmo item de
     /// <c>coletar</c> em uma só missão; a recompensa opcional (<c>rewards</c>)
     /// com <c>experience</c> (0 ou mais) e <c>items</c> (item existente, fora
-    /// do tipo <c>missao</c>, sem repetir, quantidade 1 ou mais); missão
+    /// do tipo <c>missao</c>, sem repetir, quantidade 1 ou mais, <c>classId</c>
+    /// opcional de uma classe que pode usar o item); missão
     /// dada por um NPC <c>quadro</c> só pode ser <c>repetivel</c>.
     /// </summary>
     public static DataFileSpec QuestsSpec { get; } = new(
@@ -523,6 +524,7 @@ public static class GameDataLoader
                 collections.TryGetValue(NpcsSpec.Collection, out var questNpcs) ? questNpcs : null,
                 collections.TryGetValue(MonstersSpec.Collection, out var questMonsters) ? questMonsters : null,
                 collections.TryGetValue(ItemsSpec.Collection, out var questItemList) ? questItemList : null,
+                collections.TryGetValue(ClassesSpec.Collection, out var questClasses) ? questClasses : null,
                 errors);
 
             // O questId das escolhas só é conferido quando os dois arquivos não
@@ -833,6 +835,7 @@ public static class GameDataLoader
     private static readonly DataFieldSpec RewardItems = new("items", DataFieldKind.ObjectList, Required: false);
     private static readonly DataFieldSpec RewardItemId = new("itemId", DataFieldKind.Text);
     private static readonly DataFieldSpec RewardQuantity = new("quantity", DataFieldKind.Integer, MinValue: 1);
+    private static readonly DataFieldSpec RewardClassId = new("classId", DataFieldKind.Text, Required: false);
 
     /// <summary>Maior chance de queda aceita, em porcentagem.</summary>
     private const int MaxDropChancePercent = 100;
@@ -860,9 +863,11 @@ public static class GameDataLoader
         List<ParsedItem>? npcs,
         List<ParsedItem>? monsters,
         List<ParsedItem>? items,
+        List<ParsedItem>? classes,
         List<DataError> errors)
     {
         var file = QuestsSpec.FileName;
+        var classIds = classes is null ? null : new HashSet<string>(classes.Select(c => c.Id), StringComparer.Ordinal);
         var npcIds = npcs is null ? null : new HashSet<string>(npcs.Select(n => n.Id), StringComparer.Ordinal);
         var noticeBoards = npcs is null
             ? null
@@ -954,7 +959,7 @@ public static class GameDataLoader
 
             if (quest.Values.TryGetValue(RewardsField, out var rewards) && rewards.ValueKind == JsonValueKind.Object)
             {
-                ValidateRewards(file, quest.Id, rewards, itemById, errors);
+                ValidateRewards(file, quest.Id, rewards, itemById, classIds, errors);
             }
         }
 
@@ -1188,13 +1193,16 @@ public static class GameDataLoader
     /// Confere a recompensa (<c>rewards</c>, já um objeto): só
     /// <c>experience</c> (inteiro 0 ou mais) e <c>items</c> (lista não vazia);
     /// cada item com <c>itemId</c> existente em <c>items.json</c>, fora do
-    /// tipo <c>missao</c> e sem repetir, e <c>quantity</c> 1 ou mais.
+    /// tipo <c>missao</c> e sem repetir, <c>quantity</c> 1 ou mais e
+    /// <c>classId</c> opcional (classe existente em <c>classes.json</c> e,
+    /// num equipamento, entre as classes permitidas do item).
     /// </summary>
     private static void ValidateRewards(
         string file,
         string quest,
         JsonElement rewards,
         Dictionary<string, ParsedItem>? items,
+        HashSet<string>? classIds,
         List<DataError> errors)
     {
         var values = ReadObjectFields(file, quest, RewardsField, rewards, errors);
@@ -1233,12 +1241,13 @@ public static class GameDataLoader
             var fields = ReadObjectFields(file, quest, entryPath, entry, errors);
             foreach (var name in fields.Keys)
             {
-                if (name != RewardItemId.Name && name != RewardQuantity.Name)
+                if (name != RewardItemId.Name && name != RewardQuantity.Name && name != RewardClassId.Name)
                 {
                     errors.Add(new DataError(file, quest, $"{entryPath}.{name}", "campo desconhecido"));
                 }
             }
 
+            string? validItemId = null;
             foreach (var field in new[] { RewardItemId, RewardQuantity })
             {
                 var fieldPath = $"{entryPath}.{field.Name}";
@@ -1269,7 +1278,63 @@ public static class GameDataLoader
                     // Sem items.json carregado, o erro dele já foi registrado.
                     errors.Add(new DataError(file, quest, fieldPath, itemProblem));
                 }
+                else
+                {
+                    validItemId = id;
+                }
             }
+
+            if (fields.TryGetValue(RewardClassId.Name, out var classValue))
+            {
+                ValidateRewardClass(file, quest, $"{entryPath}.{RewardClassId.Name}", classValue, validItemId, items, classIds, errors);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Confere o <c>classId</c> de um item de recompensa: texto, classe
+    /// existente (quando <c>classes.json</c> carregou) e, num equipamento
+    /// válido, classe entre as permitidas do item.
+    /// </summary>
+    private static void ValidateRewardClass(
+        string file,
+        string quest,
+        string path,
+        JsonElement value,
+        string? itemId,
+        Dictionary<string, ParsedItem>? items,
+        HashSet<string>? classIds,
+        List<DataError> errors)
+    {
+        if (ValidateValue(RewardClassId, value, out _) is { } problem)
+        {
+            errors.Add(new DataError(file, quest, path, problem));
+            return;
+        }
+
+        var classId = value.GetString()!;
+        if (classIds is not null && !classIds.Contains(classId))
+        {
+            errors.Add(new DataError(file, quest, path, $"id '{classId}' não existe em {ClassesSpec.FileName}"));
+            return;
+        }
+
+        if (itemId is null
+            || items is null
+            || !items.TryGetValue(itemId, out var item)
+            || !TryChoice(item, "type", ItemTypeNames, out var itemType)
+            || itemType != (int)ItemType.Equipment)
+        {
+            return;
+        }
+
+        if (item.Values.TryGetValue("allowedClasses", out var allowed)
+            && allowed.ValueKind == JsonValueKind.Array
+            && !allowed.EnumerateArray().Any(a =>
+                a.ValueKind == JsonValueKind.String && string.Equals(a.GetString(), classId, StringComparison.Ordinal)))
+        {
+            errors.Add(new DataError(
+                file, quest, path, $"a classe '{classId}' não está nas classes permitidas do item '{itemId}'"));
         }
     }
 
@@ -1328,7 +1393,8 @@ public static class GameDataLoader
             ? items.EnumerateArray()
                 .Select(i => new QuestRewardItemData(
                     i.GetProperty(RewardItemId.Name).GetString()!,
-                    i.GetProperty(RewardQuantity.Name).GetInt32()))
+                    i.GetProperty(RewardQuantity.Name).GetInt32(),
+                    i.TryGetProperty(RewardClassId.Name, out var classId) ? classId.GetString() : null))
                 .ToArray()
             : []);
 

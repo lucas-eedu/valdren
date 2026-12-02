@@ -49,7 +49,7 @@ public class QuestTests
     private static ZonePoint[] PointsWithBoard { get; } =
         [.. Points, new(20, 7, ZonePointType.Npc, "quadro-de-teste")];
 
-    private Zone CreateZone(int dropRoll = 10, string id = ZoneId, ZonePoint[]? points = null) =>
+    private Zone CreateZone(int dropRoll = 10, string id = ZoneId, ZonePoint[]? points = null, GameData? data = null) =>
         Zone.FromMap(
             id,
             MonsterTestWorld.Map(MonsterTestWorld.Open(80, 20), points ?? Points),
@@ -57,7 +57,7 @@ public class QuestTests
             _sessions,
             ids: _ids,
             random: new FixedCombatRandom(dropRoll),
-            gameData: TestQuests.Data,
+            gameData: data ?? TestQuests.Data,
             behaviorRandom: new FixedCombatRandom(0));
 
     /// <summary>Um DK com missões e inventário próprios (as mesmas instâncias ficam com o teste).</summary>
@@ -703,6 +703,109 @@ public class QuestTests
         Assert.True(log.IsCompleted("teste-coletar"));
     }
 
+    // Recompensa por classe (tarefa 8.4a)
+
+    private const string DkMail = "cota-da-palicada";
+    private const string ArcherJerkin = "gibao-do-rastreador";
+
+    /// <summary>
+    /// Os dados de teste com a recompensa da <c>teste-coletar</c> por classe:
+    /// o escudo para todos, a cota do DK e o gibão do arqueiro.
+    /// </summary>
+    private static readonly Lazy<GameData> ClassRewardData = new(() =>
+    {
+        var files = TestQuests.Files();
+        var root = System.Text.Json.Nodes.JsonNode.Parse(files["quests.json"])!.AsObject();
+        var quest = root["quests"]!.AsArray().Single(q => (string?)q!["id"] == "teste-coletar")!;
+        quest["rewards"] = System.Text.Json.Nodes.JsonNode.Parse(
+            $$"""
+            { "items": [
+              { "itemId": "{{Shield}}", "quantity": 1 },
+              { "itemId": "{{DkMail}}", "quantity": 1, "classId": "dk" },
+              { "itemId": "{{ArcherJerkin}}", "quantity": 1, "classId": "arqueiro" }
+            ] }
+            """);
+        files["quests.json"] = root.ToJsonString();
+        var result = GameDataLoader.Load(files);
+        return result.Data ?? throw new InvalidOperationException(string.Join(Environment.NewLine, result.Errors));
+    });
+
+    private static PlayerCombatant ClassPlayer(string classId, QuestLog log, Inventory inventory)
+    {
+        Assert.True(ClassRewardData.Value.TryGetClass(classId, out var cls));
+        var stats = StatCalculator.Compute(cls, 1);
+        return new PlayerCombatant(1, stats, Vitals.FromStats(stats), cls.BasicAttack, cls.Id, Quests: log, Inventory: inventory);
+    }
+
+    [Theory]
+    [InlineData("dk", DkMail, ArcherJerkin)]
+    [InlineData("arqueiro", ArcherJerkin, DkMail)]
+    public void Deliver_RewardByClass_GivesOnlyTheItemsWithoutClassAndOfTheClass(string classId, string own, string other)
+    {
+        var zone = CreateZone(data: ClassRewardData.Value);
+        var log = new QuestLog();
+        var inventory = new Inventory(ClassRewardData.Value);
+        Assert.True(inventory.TryAdd(Stone, 3).Success);
+        zone.JoinAt(1, "Ana", 19, 10, ClassPlayer(classId, log, inventory));
+        var giver = Giver(zone);
+        Assert.True(zone.AcceptQuest(1, giver, "teste-coletar"));
+        zone.Interact(1, giver);
+        _sessions.Sends.Clear();
+
+        Assert.True(zone.DeliverQuest(1, giver, "teste-coletar"));
+
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new InventorySlotChanged(0, Shield, 1),
+                new InventorySlotChanged(1, own, 1),
+                new QuestCompleted("teste-coletar"),
+                new DialogClosed(giver),
+            },
+            _sessions.SentTo(1).Where(m => m is not NpcQuestMarker).ToArray());
+        Assert.Equal((0, 1, 1, 0), (inventory.CountOf(Stone), inventory.CountOf(Shield), inventory.CountOf(own), inventory.CountOf(other)));
+        var reward = Assert.Single(zone.TakeQuestRewards());
+        Assert.Equal([new QuestRewardItemData(Shield, 1), new QuestRewardItemData(own, 1, classId)], reward.Items);
+        Assert.True(log.IsCompleted("teste-coletar"));
+    }
+
+    /// <summary>
+    /// O inventário só precisa comportar o que de fato entra: o DK recebe 2
+    /// dos 3 itens, então 2 espaços livres depois da saída das pedras bastam,
+    /// e 1 espaço só recusa.
+    /// </summary>
+    [Fact]
+    public void Deliver_RewardByClass_InventoryRoomCountsOnlyWhatEnters()
+    {
+        InventoryEntry[] TwoFree() =>
+            FullOfCloaksExcept(new InventoryEntry(7, Stone, 3)).Where(e => e.Slot != 8).ToArray();
+
+        var zone = CreateZone(data: ClassRewardData.Value);
+        Assert.True(Inventory.TryFromEntries(TwoFree(), ClassRewardData.Value, out var roomy, out _));
+        var log = new QuestLog();
+        zone.JoinAt(1, "Ana", 19, 10, ClassPlayer("dk", log, roomy));
+        var giver = Giver(zone);
+        Assert.True(zone.AcceptQuest(1, giver, "teste-coletar"));
+        zone.Interact(1, giver);
+
+        Assert.True(zone.DeliverQuest(1, giver, "teste-coletar"));
+        Assert.Equal((1, 1, 0), (roomy.CountOf(Shield), roomy.CountOf(DkMail), roomy.CountOf(ArcherJerkin)));
+        Assert.True(log.IsCompleted("teste-coletar"));
+
+        Assert.True(Inventory.TryFromEntries(
+            FullOfCloaksExcept(new InventoryEntry(7, Stone, 3)), ClassRewardData.Value, out var tight, out _));
+        var tightLog = new QuestLog();
+        zone.JoinAt(2, "Bia", 19, 10, ClassPlayer("dk", tightLog, tight));
+        Assert.True(zone.AcceptQuest(2, giver, "teste-coletar"));
+        zone.Interact(2, giver);
+        var before = tight.ToEntries();
+
+        Assert.False(zone.DeliverQuest(2, giver, "teste-coletar"));
+        Assert.Equal(QuestRejectReason.InventoryFull, Sent<QuestRejected>(2).Single().Reason);
+        Assert.Equal(before, tight.ToEntries());
+        Assert.True(tightLog.IsActive("teste-coletar"));
+    }
+
     [Fact]
     public void Repeatable_CanBeAcceptedAgainAfterDelivery()
     {
@@ -917,13 +1020,13 @@ public class QuestTests
 
     private sealed class StepHarness
     {
-        public StepHarness(FakeClock clock, RecordingSessionControl sessions, Zone zone)
+        public StepHarness(FakeClock clock, RecordingSessionControl sessions, Zone zone, GameData? data = null)
         {
             Accounts = new FakeAccountAuthenticator(Commands);
             Characters = new FakeCharacterRequests(Commands);
             var gate = new HandshakeGate(clock, sessions, Accounts, Characters);
             Step = new GameStep(
-                Commands, gate, new GameWorld([zone], zone.ZoneId, TextWriter.Null), Saver, clock, TestQuests.Data, sessions);
+                Commands, gate, new GameWorld([zone], zone.ZoneId, TextWriter.Null), Saver, clock, data ?? TestQuests.Data, sessions);
         }
 
         public CommandQueue Commands { get; } = new();
@@ -937,7 +1040,7 @@ public class QuestTests
         public GameStep Step { get; }
     }
 
-    private StepHarness Harness(Zone zone) => new(_clock, _sessions, zone);
+    private StepHarness Harness(Zone zone, GameData? data = null) => new(_clock, _sessions, zone, data);
 
     private void Run(StepHarness harness)
     {
@@ -956,7 +1059,8 @@ public class QuestTests
         IReadOnlyList<QuestProgressEntry>? active = null,
         IReadOnlyList<string>? completed = null,
         int level = 1,
-        int? currentHp = null)
+        int? currentHp = null,
+        string classId = "dk")
     {
         harness.Characters.Seed(
             harness.Accounts.IdOf(name),
@@ -965,6 +1069,7 @@ public class QuestTests
             19,
             10,
             currentHp: currentHp,
+            classId: classId,
             level: level,
             inventory: inventory,
             activeQuests: active,
@@ -1149,6 +1254,32 @@ public class QuestTests
         Assert.Equal([new InventoryEntry(0, Sword, 1)], saved.Inventory);
         Assert.Empty(saved.ActiveQuestsOrEmpty);
         Assert.Equal(["teste-derrotar"], saved.CompletedQuestsOrEmpty);
+    }
+
+    /// <summary>O <see cref="QuestRewarded"/> lista só os itens que entraram: os sem classe e os da classe.</summary>
+    [Fact]
+    public void Deliver_RewardByClass_QuestRewardedListsOnlyTheItemsThatEntered()
+    {
+        var zone = CreateZone(data: ClassRewardData.Value);
+        var harness = Harness(zone, ClassRewardData.Value);
+        Enter(
+            harness,
+            1,
+            "Ana",
+            inventory: [new InventoryEntry(0, Stone, 3)],
+            active: [new QuestProgressEntry("teste-coletar", [3])],
+            classId: "arqueiro");
+        var giver = Giver(zone);
+        var choice = OpenAndFind(harness, giver, "Entregar coletar.");
+
+        Send(harness, 1, new ChooseDialogOption(choice));
+        Run(harness);
+
+        Assert.Equal(
+            new QuestRewarded("teste-coletar", 0, [new QuestRewardItemState(Shield, 1), new QuestRewardItemState(ArcherJerkin, 1)]),
+            Assert.Single(_sessions.SentTo(1).OfType<QuestRewarded>()));
+        Assert.True(harness.Step.Online.TryGet(1, out var character));
+        Assert.Equal((1, 1, 0), (character.Inventory.CountOf(Shield), character.Inventory.CountOf(ArcherJerkin), character.Inventory.CountOf(DkMail)));
     }
 
     [Fact]

@@ -24,6 +24,8 @@ public sealed class WorldLoaderTests : IDisposable
     /// Os dados reais sem as missões com <c>ir_ate</c> (e as escolhas delas):
     /// as cargas de pasta temporária com só parte das zonas não têm os pontos
     /// <c>local</c> dessas missões, que ficam nos Pastos, no Vau e nas Granjas.
+    /// Saem junto as que exigem uma delas: a <c>ferro-e-pedra</c> exige a
+    /// <c>a-carroca-roubada</c>.
     /// </summary>
     private static readonly Lazy<GameData> RealWithoutGoTo = new(() =>
     {
@@ -34,7 +36,8 @@ public sealed class WorldLoaderTests : IDisposable
 
     /// <summary>
     /// Os dados de <see cref="TestQuests"/> sem as missões reais com <c>ir_ate</c>:
-    /// a única missão com <c>ir_ate</c> que fica é a <c>teste-ir-ate</c>.
+    /// a única missão com <c>ir_ate</c> que fica é a <c>teste-ir-ate</c> (a
+    /// <c>ferro-e-pedra</c> sai junto com a <c>a-carroca-roubada</c>, que ela exige).
     /// </summary>
     private static readonly Lazy<GameData> TestQuestsWithoutRealGoTo = new(() =>
     {
@@ -68,6 +71,28 @@ public sealed class WorldLoaderTests : IDisposable
         {
             Directory.Delete(_tempDir, recursive: true);
         }
+    }
+
+    /// <summary>
+    /// Tirar as missões com <c>ir_ate</c> leva junto as que as exigem: a
+    /// <c>ferro-e-pedra</c> sai com a <c>a-carroca-roubada</c>, e as duas
+    /// primeiras principais ficam.
+    /// </summary>
+    [Fact]
+    public void WithoutGoTo_TheQuestsThatRequireThemLeaveToo()
+    {
+        foreach (var data in new[] { RealWithoutGoTo.Value, TestQuestsWithoutRealGoTo.Value })
+        {
+            Assert.False(data.TryGetQuest("a-carroca-roubada", out _));
+            Assert.False(data.TryGetQuest("ferro-e-pedra", out _));
+            Assert.True(data.TryGetQuest("chegada-a-tharn", out _));
+            Assert.True(data.TryGetQuest("coelhos-dos-pastos", out _));
+            Assert.DoesNotContain(
+                data.Dialogs.SelectMany(d => d.Choices),
+                c => c.QuestId is "a-carroca-roubada" or "ferro-e-pedra");
+        }
+
+        Assert.True(TestQuestsWithoutRealGoTo.Value.TryGetQuest("teste-ir-ate", out _));
     }
 
     /// <summary>

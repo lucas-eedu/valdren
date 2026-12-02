@@ -157,9 +157,19 @@ public class GameDataContentTests
                 new DialogChoiceData("O que aconteceu com este lugar?", NextNodeId: "mareth-sobre-tharn"),
                 new DialogChoiceData("Estou pronto para servir.", NextNodeId: "mareth-pronto"),
                 new DialogChoiceData(
+                    "Cheguei com a leva do sul.", ActionId: DialogActionIds.AcceptQuest, QuestId: "chegada-a-tharn"),
+                new DialogChoiceData(
+                    "Falei com o templo e com a forja.", ActionId: DialogActionIds.DeliverQuest, QuestId: "chegada-a-tharn"),
+                new DialogChoiceData(
                     "Há trabalho nos pastos?", ActionId: DialogActionIds.AcceptQuest, QuestId: "coelhos-dos-pastos"),
                 new DialogChoiceData(
                     "Os coelhos foram abatidos.", ActionId: DialogActionIds.DeliverQuest, QuestId: "coelhos-dos-pastos"),
+                new DialogChoiceData(
+                    "O que houve com as carroças?", ActionId: DialogActionIds.AcceptQuest, QuestId: "a-carroca-roubada"),
+                new DialogChoiceData(
+                    "Achei a carroça.", ActionId: DialogActionIds.DeliverQuest, QuestId: "a-carroca-roubada"),
+                new DialogChoiceData(
+                    "O que a carroça levava?", ActionId: DialogActionIds.AcceptQuest, QuestId: "ferro-e-pedra"),
                 new DialogChoiceData("Quem são os Desbravadores?", NextNodeId: "mareth-desbravadores"),
                 new DialogChoiceData("Do que o posto precisa?", NextNodeId: "mareth-suprimentos"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
@@ -206,6 +216,7 @@ public class GameDataContentTests
     /// <summary>
     /// A missão de exemplo de <c>docs/design/2026-12-02-valores-provisorios-missoes.md</c>:
     /// a Capitã dá e recebe, derrotar 5 coelhos-de-chifre, 120 de experiência.
+    /// Desde a 8.4a é a 2ª missão principal do ato 1 e exige a <c>chegada-a-tharn</c>.
     /// </summary>
     [Fact]
     public void Quests_AreTheProvisionalExample()
@@ -218,7 +229,7 @@ public class GameDataContentTests
         Assert.Equal("mareth-ivenn", quest.GiverNpcId);
         Assert.Equal("mareth-ivenn", quest.ReceiverNpcId);
         Assert.Equal(1, quest.MinLevel);
-        Assert.Empty(quest.RequiredQuests);
+        Assert.Equal(["chegada-a-tharn"], quest.RequiredQuests);
         Assert.StartsWith("A vila come o que a paliçada protege", quest.OfferText);
         Assert.StartsWith("Cinco coelhos, Desbravador.", quest.ProgressText);
         Assert.StartsWith("Carne de verdade, enfim.", quest.CompletionText);
@@ -356,6 +367,7 @@ public class GameDataContentTests
                 Deliver("Trouxe o ferro dos saqueadores.", "ferro-roubado"),
                 Accept("Pedra que anda?", "pedra-que-anda"),
                 Deliver("Trouxe os núcleos dos guardiões.", "pedra-que-anda"),
+                Deliver("A Capitã mandou mostrar estas pedras.", "ferro-e-pedra"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
@@ -406,7 +418,9 @@ public class GameDataContentTests
     /// <summary>
     /// Os nós de Doran, Olna e Tobias: todos têm saída <c>fechar</c>; as únicas
     /// escolhas com condição são as de missão, só no nó inicial de cada um e
-    /// todas de secundárias dadas e recebidas por aquele NPC (tarefa 8.5).
+    /// todas de secundárias dadas e recebidas por aquele NPC (tarefa 8.5),
+    /// menos a entrega da principal <c>ferro-e-pedra</c> à Olna (tarefa 8.4a),
+    /// dada pela Capitã.
     /// </summary>
     [Fact]
     public void Npcs_VillageFolk_OnlySideQuestsInTheStartNodeAndAlwaysAWayOut()
@@ -440,6 +454,14 @@ public class GameDataContentTests
                 Assert.Null(choice.MinLevel);
                 Assert.Null(choice.ClassId);
                 Assert.True(TestGameData.Real.TryGetQuest(choice.QuestId!, out var quest), choice.QuestId);
+                if (quest.Id == "ferro-e-pedra")
+                {
+                    Assert.Equal(("olna-inicio", DialogActionIds.DeliverQuest), (node.Id, choice.ActionId));
+                    Assert.Equal(QuestCategory.Main, quest.Category);
+                    Assert.Equal(("mareth-ivenn", npcId), (quest.GiverNpcId, quest.ReceiverNpcId));
+                    continue;
+                }
+
                 Assert.Equal(QuestCategory.Side, quest.Category);
                 Assert.Equal(npcId, quest.GiverNpcId);
                 Assert.Equal(npcId, quest.ReceiverNpcId);

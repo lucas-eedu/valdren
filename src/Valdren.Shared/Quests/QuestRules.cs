@@ -88,14 +88,16 @@ public static class QuestRules
     /// <summary>
     /// A troca de itens da entrega (regra 7, depois de <see cref="CheckDeliver"/>):
     /// as retiradas são a quantidade pedida de cada item de <c>coletar</c>, na
-    /// ordem dos objetivos; as adições são os itens da recompensa, na ordem do
-    /// arquivo. A entrega só acontece se o inventário comporta as duas juntas
+    /// ordem dos objetivos; as adições são os itens da recompensa para a
+    /// classe (<see cref="RewardItemsFor"/>), na ordem do arquivo. A entrega
+    /// só acontece se o inventário comporta as duas juntas
     /// (<c>Inventory.TryExchange</c>); senão a recusa é
     /// <see cref="QuestRejectReason.InventoryFull"/>.
     /// </summary>
     /// <param name="quest">A missão.</param>
+    /// <param name="classId">Classe do personagem; nula é personagem sem classe.</param>
     public static (IReadOnlyList<(string ItemId, int Quantity)> Remove, IReadOnlyList<(string ItemId, int Quantity)> Add)
-        DeliveryExchange(QuestData quest)
+        DeliveryExchange(QuestData quest, string? classId)
     {
         ArgumentNullException.ThrowIfNull(quest);
 
@@ -108,8 +110,24 @@ public static class QuestRules
             }
         }
 
-        var add = quest.RewardsOrNone.Items.Select(i => (i.ItemId, i.Quantity)).ToArray();
+        var add = RewardItemsFor(quest, classId).Select(i => (i.ItemId, i.Quantity)).ToArray();
         return (remove, add);
+    }
+
+    /// <summary>
+    /// Os itens da recompensa que a classe recebe, na ordem do arquivo: os
+    /// sem <c>classId</c> e os com <c>classId</c> igual (ordinal) ao da
+    /// classe. Personagem sem classe recebe só os sem <c>classId</c>.
+    /// </summary>
+    /// <param name="quest">A missão.</param>
+    /// <param name="classId">Classe do personagem; nula é personagem sem classe.</param>
+    public static IReadOnlyList<QuestRewardItemData> RewardItemsFor(QuestData quest, string? classId)
+    {
+        ArgumentNullException.ThrowIfNull(quest);
+
+        return quest.RewardsOrNone.Items
+            .Where(i => i.ClassId is null || (classId is not null && string.Equals(i.ClassId, classId, StringComparison.Ordinal)))
+            .ToArray();
     }
 
     /// <summary>

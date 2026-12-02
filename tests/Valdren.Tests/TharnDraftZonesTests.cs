@@ -619,7 +619,10 @@ public class TharnDraftZonesTests
     public void Pastos_HasTheHerbsAroundTheMillAndTheMillLocal()
     {
         var map = Load(Pastos);
-        var points = map.Points.Where(p => p.Type is ZonePointType.Local or ZonePointType.Gather).ToArray();
+        var points = map.Points
+            .Where(p => p.Type is ZonePointType.Local or ZonePointType.Gather)
+            .Where(p => p.Id is "erva-de-cicatriz" or "moinho-abandonado")
+            .ToArray();
 
         Assert.Equal(
             new[]
@@ -642,6 +645,51 @@ public class TharnDraftZonesTests
             Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto em ({p.X}, {p.Y}) bloqueado.");
             Assert.True(reachable[p.Y, p.X], $"Ponto em ({p.X}, {p.Y}) fora de alcance.");
             Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(p.X, p.Y, e) >= 1, $"Ponto em ({p.X}, {p.Y}) dentro de saída."));
+        });
+    }
+
+    /// <summary>
+    /// Pontos das missões principais do ato 1 nos Pastos (tarefa 8.4a, valores
+    /// de <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-1.md</c>):
+    /// a carroça roubada (bloco de madeira) a noroeste, o local dela e quatro
+    /// pedras trabalhadas em volta, em tiles livres, fora de saída, alcançáveis
+    /// da chegada da Vila e sem sobrepor nenhum outro ponto.
+    /// </summary>
+    [Fact]
+    public void Pastos_HasTheStolenCartWithItsLocalAndTheWorkedStones()
+    {
+        var map = Load(Pastos);
+        var points = map.Points.Where(p => p.Id is "carroca-roubada" or "pedra-trabalhada").ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(45, 30, ZonePointType.Local, "carroca-roubada", Radius: 3),
+                new ZonePoint(42, 27, ZonePointType.Gather, "pedra-trabalhada", RespawnSeconds: 30),
+                new ZonePoint(49, 27, ZonePointType.Gather, "pedra-trabalhada", RespawnSeconds: 30),
+                new ZonePoint(42, 30, ZonePointType.Gather, "pedra-trabalhada", RespawnSeconds: 30),
+                new ZonePoint(49, 30, ZonePointType.Gather, "pedra-trabalhada", RespawnSeconds: 30),
+            },
+            points);
+
+        // A carroça: bloco de madeira de 4 × 2 tiles, ao norte da cerca caída da fileira 40.
+        var gid = CollisionGids(Pastos);
+        for (var x = 44; x <= 47; x++)
+        {
+            for (var y = 27; y <= 28; y++)
+            {
+                Assert.True(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) da carroça livre.");
+                Assert.Equal(5u, gid[y, x]);
+            }
+        }
+
+        var reachable = Reachable(map.Grid, 79, 155);
+        Assert.All(points, p =>
+        {
+            Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto em ({p.X}, {p.Y}) bloqueado.");
+            Assert.True(reachable[p.Y, p.X], $"Ponto em ({p.X}, {p.Y}) fora de alcance.");
+            Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(p.X, p.Y, e) >= 1, $"Ponto em ({p.X}, {p.Y}) dentro de saída."));
+            Assert.Single(map.Points, o => o.X == p.X && o.Y == p.Y);
         });
     }
 

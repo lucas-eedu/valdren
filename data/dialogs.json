@@ -7,8 +7,13 @@
       "choices": [
         { "text": "O que aconteceu com este lugar?", "next": "mareth-sobre-tharn" },
         { "text": "Estou pronto para servir.", "next": "mareth-pronto" },
+        { "text": "Cheguei com a leva do sul.", "action": "aceitar_missao", "questId": "chegada-a-tharn" },
+        { "text": "Falei com o templo e com a forja.", "action": "entregar_missao", "questId": "chegada-a-tharn" },
         { "text": "Há trabalho nos pastos?", "action": "aceitar_missao", "questId": "coelhos-dos-pastos" },
         { "text": "Os coelhos foram abatidos.", "action": "entregar_missao", "questId": "coelhos-dos-pastos" },
+        { "text": "O que houve com as carroças?", "action": "aceitar_missao", "questId": "a-carroca-roubada" },
+        { "text": "Achei a carroça.", "action": "entregar_missao", "questId": "a-carroca-roubada" },
+        { "text": "O que a carroça levava?", "action": "aceitar_missao", "questId": "ferro-e-pedra" },
         { "text": "Quem são os Desbravadores?", "next": "mareth-desbravadores" },
         { "text": "Do que o posto precisa?", "next": "mareth-suprimentos" },
         { "text": "Até logo.", "action": "fechar" }
@@ -149,6 +154,7 @@
         { "text": "Trouxe o ferro dos saqueadores.", "action": "entregar_missao", "questId": "ferro-roubado" },
         { "text": "Pedra que anda?", "action": "aceitar_missao", "questId": "pedra-que-anda" },
         { "text": "Trouxe os núcleos dos guardiões.", "action": "entregar_missao", "questId": "pedra-que-anda" },
+        { "text": "A Capitã mandou mostrar estas pedras.", "action": "entregar_missao", "questId": "ferro-e-pedra" },
         { "text": "Até logo.", "action": "fechar" }
       ]
     },

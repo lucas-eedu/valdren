@@ -63,7 +63,9 @@ public static class TestGameData
 
     /// <summary>
     /// Tira de <c>quests.json</c> as missões em que <paramref name="remove"/> é
-    /// verdadeiro e, de <c>dialogs.json</c>, as escolhas que citam essas missões.
+    /// verdadeiro, junto com as que exigem (em <c>requiredQuests</c>, de forma
+    /// transitiva) uma missão tirada, e, de <c>dialogs.json</c>, as escolhas
+    /// que citam essas missões.
     /// </summary>
     public static void RemoveQuests(Dictionary<string, string> files, Func<System.Text.Json.Nodes.JsonNode, bool> remove)
     {
@@ -73,12 +75,22 @@ public static class TestGameData
         var quests = System.Text.Json.Nodes.JsonNode.Parse(files["quests.json"])!.AsObject();
         var list = quests["quests"]!.AsArray();
         var removed = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var quest in list.ToArray())
+        bool RequiresRemoved(System.Text.Json.Nodes.JsonNode quest) =>
+            quest["requiredQuests"] is System.Text.Json.Nodes.JsonArray required
+            && required.Any(r => (string?)r is { } id && removed.Contains(id));
+
+        var changed = true;
+        while (changed)
         {
-            if (remove(quest!))
+            changed = false;
+            foreach (var quest in list.ToArray())
             {
-                removed.Add((string)quest!["id"]!);
-                list.Remove(quest);
+                if (remove(quest!) || RequiresRemoved(quest!))
+                {
+                    removed.Add((string)quest!["id"]!);
+                    list.Remove(quest);
+                    changed = true;
+                }
             }
         }
 

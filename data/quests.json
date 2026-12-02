@@ -2,6 +2,22 @@
   "provisorio": true,
   "quests": [
     {
+      "id": "chegada-a-tharn",
+      "name": "A Leva do Sul",
+      "category": "principal",
+      "offerText": "Mais uma leva do sul, e mais bocas do que a paliçada alimenta. Sou a Capitã Mareth Ivenn; comando este posto pela Regência. Antes de servir, apresente-se ao Irmão Doran, no templo, e à Olna, na forja. Quem cai nos campos acorda com ele; quem quer voltar inteiro passa por ela.",
+      "progressText": "O templo e a forja, Desbravador. Depois volte a mim.",
+      "completionText": "Agora Tharn sabe o seu nome. Não é muito, mas é por onde se começa. Há trabalho, e ele não espera.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 1,
+      "objectives": [
+        { "type": "falar", "npcId": "irmao-doran" },
+        { "type": "falar", "npcId": "olna-ferreira" }
+      ],
+      "rewards": { "experience": 50 }
+    },
+    {
       "id": "coelhos-dos-pastos",
       "name": "Carne para a Paliçada",
       "category": "principal",
@@ -11,10 +27,72 @@
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
       "minLevel": 1,
+      "requiredQuests": ["chegada-a-tharn"],
       "objectives": [
         { "type": "derrotar", "monsterId": "coelho-de-chifre", "count": 5 }
       ],
       "rewards": { "experience": 120 }
+    },
+    {
+      "id": "a-carroca-roubada",
+      "name": "A Carroça Roubada",
+      "category": "principal",
+      "offerText": "A carroça de suprimento que vinha do sul não chegou. Os saqueadores a tomaram nos Pastos do Moinho, a noroeste, além da cerca caída. A vila precisa do grão e da madeira que ela trazia. Abata seis desses ladrões e encontre a carroça.",
+      "progressText": "Seis saqueadores e a carroça, a noroeste dos Pastos do Moinho. Eles andam em dois ou três: não enfrente todos de uma vez.",
+      "completionText": "O grão espalhado no capim e a madeira queimada, e a carroça carregada de outra coisa? Saqueador com fome leva comida. Isso não me cheira a fome.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 2,
+      "requiredQuests": ["coelhos-dos-pastos"],
+      "objectives": [
+        { "type": "derrotar", "monsterId": "saqueador", "count": 6 },
+        { "type": "ir_ate", "localId": "carroca-roubada" }
+      ],
+      "rewards": { "experience": 320 }
+    },
+    {
+      "id": "ferro-e-pedra",
+      "name": "Ferro e Pedra",
+      "category": "principal",
+      "offerText": "Os saqueadores jogaram fora o grão e encheram a carroça de pedra e ferro tirados das ruínas. Volte aos Pastos e traga três dessas pedras trabalhadas que ficaram junto da carroça. Leve-as à Olna: ninguém aqui conhece pedra e ferro como ela.",
+      "progressText": "Três pedras trabalhadas, junto da carroça nos Pastos do Moinho. Depois, a forja da Olna.",
+      "completionText": "Pedra de cantaria, cortada por mestre, e ferro de forja do reino. Ninguém rouba isso para comer; rouba para vender a quem paga bem. Conte à Capitã. E leve isto: ela mandou separar para quem trouxesse a carroça de volta. É a armadura do posto. Vista quando estiver pronto.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "olna-ferreira",
+      "minLevel": 3,
+      "requiredQuests": ["a-carroca-roubada"],
+      "objectives": [
+        { "type": "coletar", "itemId": "pedra-trabalhada", "count": 3 }
+      ],
+      "rewards": {
+        "experience": 600,
+        "items": [
+          { "itemId": "elmo-da-palicada", "quantity": 1, "classId": "dk" },
+          { "itemId": "cota-da-palicada", "quantity": 1, "classId": "dk" },
+          { "itemId": "perneiras-da-palicada", "quantity": 1, "classId": "dk" },
+          { "itemId": "luvas-da-palicada", "quantity": 1, "classId": "dk" },
+          { "itemId": "botas-da-palicada", "quantity": 1, "classId": "dk" },
+          { "itemId": "capa-da-palicada", "quantity": 1, "classId": "dk" },
+          { "itemId": "capuz-do-rastreador", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "gibao-do-rastreador", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "calcas-do-rastreador", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "luvas-do-rastreador", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "botas-do-rastreador", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "capa-do-rastreador", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "capuz-do-erudito", "quantity": 1, "classId": "mago" },
+          { "itemId": "tunica-do-erudito", "quantity": 1, "classId": "mago" },
+          { "itemId": "calcas-do-erudito", "quantity": 1, "classId": "mago" },
+          { "itemId": "luvas-do-erudito", "quantity": 1, "classId": "mago" },
+          { "itemId": "botas-do-erudito", "quantity": 1, "classId": "mago" },
+          { "itemId": "manto-do-erudito", "quantity": 1, "classId": "mago" },
+          { "itemId": "capuz-do-peregrino", "quantity": 1, "classId": "healer" },
+          { "itemId": "tunica-do-peregrino", "quantity": 1, "classId": "healer" },
+          { "itemId": "calcas-do-peregrino", "quantity": 1, "classId": "healer" },
+          { "itemId": "luvas-do-peregrino", "quantity": 1, "classId": "healer" },
+          { "itemId": "botas-do-peregrino", "quantity": 1, "classId": "healer" },
+          { "itemId": "manto-do-peregrino", "quantity": 1, "classId": "healer" }
+        ]
+      }
     },
     {
       "id": "javalis-nas-cercas",

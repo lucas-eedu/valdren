@@ -10,6 +10,6 @@ namespace Valdren.Server.World;
 /// <param name="SessionId">Sessão do jogador que entregou.</param>
 /// <param name="QuestId">Id da missão.</param>
 /// <param name="Experience">Experiência da recompensa, sem redução.</param>
-/// <param name="Items">Itens da recompensa, na ordem do arquivo.</param>
+/// <param name="Items">Itens da recompensa que entraram (os da classe do personagem e os sem classe), na ordem do arquivo.</param>
 public readonly record struct QuestReward(
     long SessionId, string QuestId, long Experience, IReadOnlyList<QuestRewardItemData> Items);

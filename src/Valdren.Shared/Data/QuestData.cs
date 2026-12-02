@@ -75,7 +75,11 @@ public sealed record QuestObjectiveData(
 /// <summary>Um item de recompensa de missão (<c>rewards.items</c>).</summary>
 /// <param name="ItemId">Id do item em <c>data/items.json</c> (nunca do tipo <c>missao</c>).</param>
 /// <param name="Quantity">Quantidade, pelo menos 1.</param>
-public sealed record QuestRewardItemData(string ItemId, int Quantity);
+/// <param name="ClassId">
+/// Classe que recebe o item (id de <c>data/classes.json</c>); <c>null</c> é
+/// toda classe. Na entrega só entram os itens sem classe ou da classe do personagem.
+/// </param>
+public sealed record QuestRewardItemData(string ItemId, int Quantity, string? ClassId = null);
 
 /// <summary>
 /// Recompensa de uma missão (<c>rewards</c> em <c>data/quests.json</c>),

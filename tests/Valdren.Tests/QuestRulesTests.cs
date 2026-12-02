@@ -256,4 +256,73 @@ public class QuestRulesTests
         Assert.False(log.IsCompleted("b"));
         Assert.Equal(0, log.ActiveCount);
     }
+
+    /// <summary>Missão de recompensa por classe (tarefa 8.4a), montada à mão.</summary>
+    private static QuestData ClassRewardQuest() => new(
+        "por-classe",
+        "Por Classe",
+        QuestCategory.Main,
+        "Oferta.",
+        "Andamento.",
+        "Conclusão.",
+        Giver,
+        Giver,
+        1,
+        [],
+        [new QuestObjectiveData(QuestObjectiveType.Collect, ItemId: "pedra-com-marca", Count: 2)],
+        new QuestRewardData(
+            10,
+            [
+                new QuestRewardItemData("cota-da-palicada", 1, "dk"),
+                new QuestRewardItemData("gibao-de-tharn", 1),
+                new QuestRewardItemData("gibao-do-rastreador", 1, "arqueiro"),
+                new QuestRewardItemData("capa-da-palicada", 1, "dk"),
+                new QuestRewardItemData("calcas-de-lavrador", 2),
+            ]));
+
+    [Fact]
+    public void RewardItemsFor_GivesTheClassItemsAndTheOnesWithoutClass_InFileOrder()
+    {
+        var quest = ClassRewardQuest();
+
+        Assert.Equal(
+            ["cota-da-palicada", "gibao-de-tharn", "capa-da-palicada", "calcas-de-lavrador"],
+            QuestRules.RewardItemsFor(quest, "dk").Select(i => i.ItemId));
+        Assert.Equal(
+            ["gibao-de-tharn", "gibao-do-rastreador", "calcas-de-lavrador"],
+            QuestRules.RewardItemsFor(quest, "arqueiro").Select(i => i.ItemId));
+        Assert.Equal(
+            ["gibao-de-tharn", "calcas-de-lavrador"],
+            QuestRules.RewardItemsFor(quest, "mago").Select(i => i.ItemId));
+
+        // Comparação ordinal: outra caixa não é a mesma classe.
+        Assert.Equal(
+            ["gibao-de-tharn", "calcas-de-lavrador"],
+            QuestRules.RewardItemsFor(quest, "DK").Select(i => i.ItemId));
+
+        // Sem classe: só os itens sem classId.
+        Assert.Equal(
+            ["gibao-de-tharn", "calcas-de-lavrador"],
+            QuestRules.RewardItemsFor(quest, null).Select(i => i.ItemId));
+    }
+
+    [Fact]
+    public void DeliveryExchange_AddsOnlyTheClassRewards()
+    {
+        var quest = ClassRewardQuest();
+
+        var (remove, add) = QuestRules.DeliveryExchange(quest, "arqueiro");
+        Assert.Equal([("pedra-com-marca", 2)], remove);
+        Assert.Equal([("gibao-de-tharn", 1), ("gibao-do-rastreador", 1), ("calcas-de-lavrador", 2)], add);
+
+        var (removeNone, addNone) = QuestRules.DeliveryExchange(quest, null);
+        Assert.Equal([("pedra-com-marca", 2)], removeNone);
+        Assert.Equal([("gibao-de-tharn", 1), ("calcas-de-lavrador", 2)], addNone);
+
+        // Sem classId em nenhum item, todas as classes recebem tudo.
+        var plain = Quest("teste-derrotar");
+        Assert.Equal(
+            plain.RewardsOrNone.Items.Select(i => (i.ItemId, i.Quantity)),
+            QuestRules.DeliveryExchange(plain, "mago").Add);
+    }
 }
