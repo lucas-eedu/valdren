@@ -27,6 +27,7 @@ public sealed partial class Zone
     private readonly List<GatherPoint> _gatherPoints = [];
     private readonly List<QuestLocal> _locals = [];
     private readonly List<long> _pendingQuestSaves = [];
+    private readonly List<QuestReward> _pendingRewards = [];
     private long[] _questSavesInStep = [];
 
     /// <summary>
@@ -92,12 +93,18 @@ public sealed partial class Zone
     /// <summary>
     /// Ação <c>entregar_missao</c>. Mesmo tratamento de
     /// <see cref="AcceptQuest"/>, com as regras de
-    /// <see cref="QuestRules.CheckDeliver"/>. Aceito: sai do inventário a
-    /// quantidade pedida de cada item de <c>coletar</c> (um
-    /// <see cref="InventorySlotChanged"/> por espaço mudado), a missão vai
-    /// para as concluídas, o jogador recebe o <see cref="QuestCompleted"/>, o
-    /// diálogo fecha, os marcadores são recalculados e a sessão vai para
-    /// <see cref="QuestSaveSessions"/>. Sem recompensa (tarefa 6.3).
+    /// <see cref="QuestRules.CheckDeliver"/> e a regra 7: a troca de
+    /// <see cref="QuestRules.DeliveryExchange"/> (itens de <c>coletar</c>
+    /// saindo, itens de recompensa entrando) tem de caber no inventário
+    /// (<see cref="Valdren.Shared.Items.Inventory.TryExchange"/>); senão,
+    /// <see cref="QuestRejected"/> com <see cref="QuestRejectReason.InventoryFull"/>,
+    /// o diálogo continua e nada muda. Aceito: um
+    /// <see cref="InventorySlotChanged"/> por espaço mudado, o recálculo de
+    /// <c>coletar</c> dos itens retirados, a missão vai para as concluídas,
+    /// o jogador recebe o <see cref="QuestCompleted"/>, o diálogo fecha, os
+    /// marcadores são recalculados, a sessão vai para
+    /// <see cref="QuestSaveSessions"/> e a recompensa fica pendente em
+    /// <see cref="TakeQuestRewards"/> (a experiência é do passo).
     /// </summary>
     /// <returns><c>true</c> quando entregou (o diálogo fechou); <c>false</c> na recusa ou quando ignorado.</returns>
     public bool DeliverQuest(long sessionId, int npcEntityId, string? questId)
@@ -116,20 +123,55 @@ public sealed partial class Zone
             return false;
         }
 
-        foreach (var objective in quest!.Objectives)
+        var (remove, add) = QuestRules.DeliveryExchange(quest!);
+        IReadOnlyList<int> changedSlots = [];
+        if (remove.Count > 0 || add.Count > 0)
         {
-            if (objective.Type == QuestObjectiveType.Collect && objective.ItemId is { } itemId)
+            var change = player.Inventory?.TryExchange(remove, add);
+            if (change is not { Success: true })
             {
-                RemoveItem(player, itemId, objective.Count);
+                Send(player, new QuestRejected(quest!.Id, QuestRejectReason.InventoryFull));
+                return false;
             }
+
+            changedSlots = change.ChangedSlots;
         }
 
-        log.Complete(quest.Id);
+        // A missão sai das ativas antes da recontagem: só as outras ativas
+        // recebem QuestProgress pelos itens que saíram.
+        log.Complete(quest!.Id);
+        SendSlots(player, changedSlots);
+        foreach (var itemId in remove.Select(r => r.ItemId).Distinct(StringComparer.Ordinal))
+        {
+            RecountCollect(player, itemId);
+        }
+
         Send(player, new QuestCompleted(quest.Id));
         CloseDialog(player);
         RefreshMarkers(player);
         MarkQuestSave(player);
+
+        var rewards = quest.RewardsOrNone;
+        _pendingRewards.Add(new QuestReward(sessionId, quest.Id, rewards.Experience, rewards.Items));
         return true;
+    }
+
+    /// <summary>
+    /// Tira e devolve as recompensas de missão pendentes (entregas aceitas
+    /// desde a última chamada), na ordem das entregas. O
+    /// <see cref="Valdren.Server.GameStep"/> chama logo depois de cada
+    /// escolha de diálogo.
+    /// </summary>
+    public IReadOnlyList<QuestReward> TakeQuestRewards()
+    {
+        if (_pendingRewards.Count == 0)
+        {
+            return [];
+        }
+
+        var taken = _pendingRewards.ToArray();
+        _pendingRewards.Clear();
+        return taken;
     }
 
     /// <summary>

@@ -176,6 +176,55 @@ public sealed class QuestPersistenceTests
     }
 
     [Fact]
+    public async Task ErrorInTheMiddleOfTheDeliveryTransaction_LeavesNothingHalfSaved()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var id = await AddCharacterAsync(repository, await AddAccountAsync(factory), "Aldric");
+
+        // Antes da entrega: nível 1, missão ativa com as 3 pedras no inventário.
+        InventoryEntry[] before = [new(0, "pedra-com-marca", 3)];
+        Assert.True(await repository.SaveSnapshotAsync(
+            new CharacterSnapshot(
+                id, "vila-de-tharn", 3, 2, 1, 40, 100, 20, Now, before, [], null, [new QuestProgressEntry("teste-coletar", [3])], []),
+            CancellationToken.None));
+
+        // Cópia da entrega (nível e experiência novos, pedras fora, escudo dentro,
+        // missão concluída) com uma concluída a mais com id maior que a coluna:
+        // falha na última tabela.
+        InventoryEntry[] after = [new(0, "escudo-de-tabuas", 1)];
+        CharacterSnapshot Delivery(params string[] completed) => new(
+            id, "vila-de-tharn", 3, 2, 3, 50, 100, 20, Now, after, [], null, [], completed);
+        var bad = Delivery("teste-coletar", new string('x', ValdrenDbContext.QuestIdMaxLength + 1));
+        await Assert.ThrowsAnyAsync<Exception>(() => repository.SaveSnapshotAsync(bad, CancellationToken.None));
+
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            var saved = await context.Characters.AsNoTracking().SingleAsync(c => c.Id == id);
+            Assert.Equal((1, 40L), (saved.Level, saved.Experience));
+        }
+
+        Assert.Equal(before, await repository.LoadInventoryAsync(id, CancellationToken.None));
+        var quests = await repository.LoadQuestsAsync(id, CancellationToken.None);
+        Assert.Equal([new QuestProgressEntry("teste-coletar", [3])], quests.Active);
+        Assert.Empty(quests.Completed);
+
+        // A cópia correta grava tudo junto.
+        Assert.True(await repository.SaveSnapshotAsync(Delivery("teste-coletar"), CancellationToken.None));
+
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            var saved = await context.Characters.AsNoTracking().SingleAsync(c => c.Id == id);
+            Assert.Equal((3, 50L), (saved.Level, saved.Experience));
+        }
+
+        Assert.Equal(after, await repository.LoadInventoryAsync(id, CancellationToken.None));
+        quests = await repository.LoadQuestsAsync(id, CancellationToken.None);
+        Assert.Empty(quests.Active);
+        Assert.Equal(["teste-coletar"], quests.Completed);
+    }
+
+    [Fact]
     public async Task DeletingTheCharacter_DeletesTheQuestsInCascade()
     {
         var factory = await MigratedFactoryAsync();

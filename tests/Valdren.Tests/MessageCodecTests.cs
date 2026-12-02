@@ -121,6 +121,7 @@ public class MessageCodecTests
             (new QuestRejected("coelhos-dos-pastos", QuestRejectReason.WrongNpc), 135),
             (new NpcQuestMarker(1, QuestMarker.Available), 136),
             (new GatherRejected(1, GatherRejectReason.NotNeeded), 137),
+            (new QuestRewarded("coelhos-dos-pastos", 120, []), 138),
         ];
 
         foreach (var (message, tag) in expected)
@@ -248,6 +249,12 @@ public class MessageCodecTests
             new NpcQuestMarker(7, QuestMarker.None),
             new GatherRejected(9, GatherRejectReason.InventoryFull),
             new EntitySpawned(9, "Pedra com Marca do Reino", 4, 5, EntityKind.Gatherable, 1),
+            new QuestRejected("x", QuestRejectReason.InventoryFull),
+            new QuestRewarded("coelhos-dos-pastos", 120, []),
+            new QuestRewarded(
+                "x",
+                0,
+                [new QuestRewardItemState("espada-de-desbravador", 1), new QuestRewardItemState("escudo-de-tabuas", 2)]),
         ];
 
         foreach (var original in originals)
@@ -257,10 +264,24 @@ public class MessageCodecTests
     }
 
     [Fact]
+    public void QuestRewarded_EqualityIsByContent()
+    {
+        var a = new QuestRewarded("x", 5, [new QuestRewardItemState("espada-de-desbravador", 1)]);
+        var b = new QuestRewarded("x", 5, [new QuestRewardItemState("espada-de-desbravador", 1)]);
+
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.NotEqual(a, new QuestRewarded("x", 6, [new QuestRewardItemState("espada-de-desbravador", 1)]));
+        Assert.NotEqual(a, new QuestRewarded("x", 5, [new QuestRewardItemState("espada-de-desbravador", 2)]));
+        Assert.NotEqual(a, new QuestRewarded("x", 5, []));
+        Assert.Contains("Items = [QuestRewardItemState { ItemId = espada-de-desbravador, Quantity = 1 }]", a.ToString());
+    }
+
+    [Fact]
     public void QuestEnums_ValuesAreFixed()
     {
         Assert.Equal(
-            Enumerable.Range(0, 11).Select(i => (byte)i),
+            Enumerable.Range(0, 12).Select(i => (byte)i),
             new[]
             {
                 QuestRejectReason.Unknown,
@@ -274,8 +295,10 @@ public class MessageCodecTests
                 QuestRejectReason.TooManyActive,
                 QuestRejectReason.NotActive,
                 QuestRejectReason.ObjectivesIncomplete,
+                QuestRejectReason.InventoryFull,
             }.Select(r => (byte)r));
-        Assert.Equal(11, Enum.GetValues<QuestRejectReason>().Length);
+        Assert.Equal(12, Enum.GetValues<QuestRejectReason>().Length);
+        Assert.Equal(11, (byte)QuestRejectReason.InventoryFull);
         Assert.Equal(
             new byte[] { 0, 1, 2 },
             new[] { QuestMarker.None, QuestMarker.Available, QuestMarker.Deliverable }.Select(m => (byte)m));

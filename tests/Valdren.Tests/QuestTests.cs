@@ -4,6 +4,7 @@ using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
 using Valdren.Shared.Combat;
+using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Quests;
@@ -24,6 +25,9 @@ public class QuestTests
     private const string ZoneId = "zona-de-missoes";
     private const string Stone = "pedra-com-marca";
     private const string Letter = "carta-do-comprador";
+    private const string Sword = "espada-de-desbravador";
+    private const string Shield = "escudo-de-tabuas";
+    private const string Cloak = "capa-de-viagem";
     private const int Tick = 50;
 
     private readonly FakeClock _clock = new();
@@ -576,15 +580,22 @@ public class QuestTests
 
         Assert.True(zone.DeliverQuest(1, giver, "teste-coletar"));
 
+        // A recompensa da missão de teste (um escudo) entra no primeiro espaço vazio.
         Assert.Equal(
             new IServerMessage[]
             {
                 new InventorySlotChanged(0, Stone, 1),
+                new InventorySlotChanged(1, Shield, 1),
                 new QuestCompleted("teste-coletar"),
                 new DialogClosed(giver),
             },
             _sessions.SentTo(1).Where(m => m is not NpcQuestMarker).ToArray());
         Assert.Equal(1, inventory.CountOf(Stone));
+        Assert.Equal(1, inventory.CountOf(Shield));
+        var reward = Assert.Single(zone.TakeQuestRewards());
+        Assert.Equal((1L, "teste-coletar", 0L), (reward.SessionId, reward.QuestId, reward.Experience));
+        Assert.Equal([new QuestRewardItemData(Shield, 1)], reward.Items);
+        Assert.Empty(zone.TakeQuestRewards());
         Assert.True(log.IsCompleted("teste-coletar"));
         Assert.False(zone.AcceptQuest(1, giver, "teste-coletar"));
         Assert.Equal(QuestRejectReason.AlreadyCompleted, Sent<QuestRejected>(1).Single().Reason);
@@ -610,6 +621,82 @@ public class QuestTests
                 new QuestRejected("teste-derrotar", QuestRejectReason.OutOfRange),
             ],
             Sent<QuestRejected>(1));
+    }
+
+    /// <summary>Todos os espaços com capas (não empilham), menos os dados.</summary>
+    private static InventoryEntry[] FullOfCloaksExcept(params InventoryEntry[] others)
+    {
+        var used = others.Select(o => o.Slot).ToHashSet();
+        return
+        [
+            .. others,
+            .. Enumerable.Range(0, Inventory.SlotCount).Where(s => !used.Contains(s)).Select(s => new InventoryEntry(s, Cloak, 1)),
+        ];
+    }
+
+    [Fact]
+    public void Deliver_InventoryFull_IsRefusedAndNothingChanges()
+    {
+        var zone = CreateZone();
+        Assert.True(Inventory.TryFromEntries(
+            FullOfCloaksExcept(new InventoryEntry(0, Stone, 4)), TestQuests.Data, out var inventory, out _));
+        Assert.True(TestQuests.Data.TryGetClass("dk", out var cls));
+        var stats = StatCalculator.Compute(cls, 1);
+        var log = new QuestLog();
+        var combat = new PlayerCombatant(1, stats, Vitals.FromStats(stats), cls.BasicAttack, cls.Id, Quests: log, Inventory: inventory);
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+        Assert.True(zone.AcceptQuest(1, giver, "teste-coletar"));
+        Advance(zone);
+        var before = inventory.ToEntries();
+        _sessions.Sends.Clear();
+
+        // A escolha continua visível: o motivo chega ao escolher.
+        Choose(zone, 1, giver, "Entregar coletar.");
+
+        Assert.Equal(
+            new IServerMessage[] { new QuestRejected("teste-coletar", QuestRejectReason.InventoryFull) },
+            _sessions.SentTo(1).Where(m => m is not DialogShown).ToArray());
+        Assert.Equal(before, inventory.ToEntries());
+        Assert.True(log.IsActive("teste-coletar"));
+        Assert.False(log.IsCompleted("teste-coletar"));
+        Assert.Equal([3], Progress(log, "teste-coletar"));
+        Assert.True(zone.TryGetOpenDialog(1, out _));
+        Assert.Equal(QuestMarker.Deliverable, zone.MarkerSentTo(1, giver));
+        Assert.Empty(zone.TakeQuestRewards());
+        Advance(zone);
+        Assert.Empty(zone.QuestSaveSessions);
+    }
+
+    [Fact]
+    public void Deliver_FitsOnlyBecauseTheCollectItemsLeave()
+    {
+        var zone = CreateZone();
+        Assert.True(Inventory.TryFromEntries(
+            FullOfCloaksExcept(new InventoryEntry(7, Stone, 3)), TestQuests.Data, out var inventory, out _));
+        Assert.True(TestQuests.Data.TryGetClass("dk", out var cls));
+        var stats = StatCalculator.Compute(cls, 1);
+        var log = new QuestLog();
+        var combat = new PlayerCombatant(1, stats, Vitals.FromStats(stats), cls.BasicAttack, cls.Id, Quests: log, Inventory: inventory);
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        var giver = Giver(zone);
+        Assert.True(zone.AcceptQuest(1, giver, "teste-coletar"));
+        zone.Interact(1, giver);
+        _sessions.Sends.Clear();
+
+        Assert.True(zone.DeliverQuest(1, giver, "teste-coletar"));
+
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new InventorySlotChanged(7, Shield, 1),
+                new QuestCompleted("teste-coletar"),
+                new DialogClosed(giver),
+            },
+            _sessions.SentTo(1).Where(m => m is not NpcQuestMarker).ToArray());
+        Assert.Equal(new InventorySlot(Shield, 1), inventory[7]);
+        Assert.Equal(0, inventory.CountOf(Stone));
+        Assert.True(log.IsCompleted("teste-coletar"));
     }
 
     [Fact]
@@ -763,7 +850,9 @@ public class QuestTests
         string name,
         IReadOnlyList<InventoryEntry>? inventory = null,
         IReadOnlyList<QuestProgressEntry>? active = null,
-        IReadOnlyList<string>? completed = null)
+        IReadOnlyList<string>? completed = null,
+        int level = 1,
+        int? currentHp = null)
     {
         harness.Characters.Seed(
             harness.Accounts.IdOf(name),
@@ -771,6 +860,8 @@ public class QuestTests
             ZoneId,
             19,
             10,
+            currentHp: currentHp,
+            level: level,
             inventory: inventory,
             activeQuests: active,
             completedQuests: completed);
@@ -897,5 +988,200 @@ public class QuestTests
         Assert.Equal(
             new CharacterSnapshot(1, ZoneId, 1, 1, 1, 0, 10, 10, at, [], []),
             new CharacterSnapshot(1, ZoneId, 1, 1, 1, 0, 10, 10, at, [], [], [], [], []));
+    }
+
+    // Recompensas (passo do ciclo)
+
+    /// <summary>
+    /// Abre o diálogo com o contratante num passo e devolve o índice da escolha
+    /// visível com o texto; limpa as mensagens e as cópias antes de escolher.
+    /// </summary>
+    private int OpenAndFind(StepHarness harness, int giver, string text)
+    {
+        Send(harness, 1, new InteractWithEntity(giver));
+        Run(harness);
+        var choices = _sessions.SentTo(1).OfType<DialogShown>().Last().Choices;
+        var index = Array.IndexOf(choices, text);
+        Assert.True(index >= 0, $"A escolha '{text}' não está visível: {string.Join(" | ", choices)}");
+        harness.Saver.Submitted.Clear();
+        _sessions.Sends.Clear();
+        return index;
+    }
+
+    private static bool IsRewardFlow(IServerMessage m) =>
+        m is InventorySlotChanged or QuestProgress or QuestCompleted or QuestRejected or DialogClosed or NpcQuestMarker
+            or QuestRewarded or EntityLevelUp or ExperienceGained or PlayerStatus;
+
+    [Fact]
+    public void Deliver_WithExperienceAndItem_GivesBoth_AndSendsQuestRewarded()
+    {
+        var zone = CreateZone();
+        var harness = Harness(zone);
+        Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-derrotar", [2])]);
+        var giver = Giver(zone);
+        var choice = OpenAndFind(harness, giver, "Entregar derrotar.");
+
+        Send(harness, 1, new ChooseDialogOption(choice));
+        Run(harness);
+
+        Assert.True(harness.Step.Online.TryGet(1, out var character));
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new InventorySlotChanged(0, Sword, 1),
+                new QuestCompleted("teste-derrotar"),
+                new DialogClosed(giver),
+                new NpcQuestMarker(giver, QuestMarker.Available),
+                new QuestRewarded("teste-derrotar", 50, [new QuestRewardItemState(Sword, 1)]),
+                character.ToStatus(),
+            },
+            _sessions.SentTo(1).Where(IsRewardFlow).ToArray());
+        Assert.Equal((1, 50L), (character.Level, character.Experience));
+        Assert.Equal(1, character.Inventory.CountOf(Sword));
+
+        // Uma só cópia, com nível, experiência, inventário e missão concluída juntos.
+        var saved = Assert.Single(harness.Saver.Submitted);
+        Assert.Equal((1, 50L), (saved.Level, saved.Experience));
+        Assert.Equal([new InventoryEntry(0, Sword, 1)], saved.Inventory);
+        Assert.Empty(saved.ActiveQuestsOrEmpty);
+        Assert.Equal(["teste-derrotar"], saved.CompletedQuestsOrEmpty);
+    }
+
+    [Fact]
+    public void Deliver_RewardThatClimbsSeveralLevels_LevelsUpWithFullLife()
+    {
+        var zone = CreateZone();
+        var harness = Harness(zone);
+        Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-falar", [1])], currentHp: 10);
+        var giver = Giver(zone);
+        Assert.True(zone.TryGetEntity(1, out var info));
+        var choice = OpenAndFind(harness, giver, "Entregar falar.");
+
+        Send(harness, 1, new ChooseDialogOption(choice));
+        Run(harness);
+
+        // 600 de experiência no nível 1: 150 até o 2, 400 até o 3 e sobram 50.
+        Assert.True(harness.Step.Online.TryGet(1, out var character));
+        Assert.Equal((3, 50L), (character.Level, character.Experience));
+        Assert.True(TestQuests.Data.TryGetClass("dk", out var cls));
+        var expected = StatCalculator.Compute(cls, 3);
+        Assert.Equal(expected.MaxHp, character.Stats.MaxHp);
+        Assert.Equal(expected.MaxHp, character.Vitals.CurrentHp);
+        Assert.Equal(expected.MaxMp, character.Vitals.CurrentMp);
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new QuestCompleted("teste-falar"),
+                new DialogClosed(giver),
+                new QuestRewarded("teste-falar", 600, []),
+                new EntityLevelUp(info.EntityId, 3),
+                character.ToStatus(),
+            },
+            _sessions.SentTo(1).Where(m => IsRewardFlow(m) && m is not NpcQuestMarker).ToArray());
+        Assert.Empty(_sessions.SentTo(1).OfType<ExperienceGained>());
+        Assert.Equal(3, zone.TryGetEntity(1, out var after) ? after.Level : 0);
+
+        var saved = Assert.Single(harness.Saver.Submitted);
+        Assert.Equal((3, 50L, expected.MaxHp), (saved.Level, saved.Experience, saved.CurrentHp));
+        Assert.Equal(["teste-falar"], saved.CompletedQuestsOrEmpty);
+    }
+
+    [Fact]
+    public void Deliver_AtLevelThirty_GivesTheItemsAndZeroExperience()
+    {
+        var zone = CreateZone();
+        var harness = Harness(zone);
+        Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-derrotar", [2])], level: 30);
+        var choice = OpenAndFind(harness, Giver(zone), "Entregar derrotar.");
+
+        Send(harness, 1, new ChooseDialogOption(choice));
+        Run(harness);
+
+        Assert.Equal(
+            new QuestRewarded("teste-derrotar", 0, [new QuestRewardItemState(Sword, 1)]),
+            Assert.Single(_sessions.SentTo(1).OfType<QuestRewarded>()));
+        Assert.Empty(_sessions.SentTo(1).OfType<EntityLevelUp>());
+        Assert.True(harness.Step.Online.TryGet(1, out var character));
+        Assert.Equal((30, 0L), (character.Level, character.Experience));
+        Assert.Equal(1, character.Inventory.CountOf(Sword));
+        var saved = Assert.Single(harness.Saver.Submitted);
+        Assert.Equal((30, 0L), (saved.Level, saved.Experience));
+        Assert.Equal([new InventoryEntry(0, Sword, 1)], saved.Inventory);
+    }
+
+    [Fact]
+    public void Deliver_InventoryFull_ByTheStep_ChangesNothingAndSavesNothing()
+    {
+        var zone = CreateZone();
+        var harness = Harness(zone);
+        var inventory = FullOfCloaksExcept(new InventoryEntry(0, Stone, 4));
+        Enter(harness, 1, "Ana", inventory: inventory, active: [new QuestProgressEntry("teste-coletar", [3])]);
+        var choice = OpenAndFind(harness, Giver(zone), "Entregar coletar.");
+
+        Send(harness, 1, new ChooseDialogOption(choice));
+        Run(harness);
+
+        Assert.Equal(
+            new IServerMessage[] { new QuestRejected("teste-coletar", QuestRejectReason.InventoryFull) },
+            _sessions.SentTo(1).Where(IsRewardFlow).ToArray());
+        Assert.True(zone.TryGetOpenDialog(1, out _));
+        Assert.True(harness.Step.Online.TryGet(1, out var character));
+        Assert.Equal((1, 0L), (character.Level, character.Experience));
+        Assert.Equal(inventory.OrderBy(e => e.Slot), character.Inventory.ToEntries());
+        Assert.True(character.Quests.IsActive("teste-coletar"));
+        Assert.Empty(character.Quests.CompletedIds);
+        Assert.Empty(harness.Saver.Submitted);
+    }
+
+    [Fact]
+    public void Deliver_FitsBecauseTheCollectItemsLeave_ByTheStep()
+    {
+        var zone = CreateZone();
+        var harness = Harness(zone);
+        Enter(
+            harness,
+            1,
+            "Ana",
+            inventory: FullOfCloaksExcept(new InventoryEntry(0, Stone, 3)),
+            active: [new QuestProgressEntry("teste-coletar", [3])]);
+        var giver = Giver(zone);
+        var choice = OpenAndFind(harness, giver, "Entregar coletar.");
+
+        Send(harness, 1, new ChooseDialogOption(choice));
+        Run(harness);
+
+        var sent = _sessions.SentTo(1).Where(m => IsRewardFlow(m) && m is not NpcQuestMarker).ToArray();
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new InventorySlotChanged(0, Shield, 1),
+                new QuestCompleted("teste-coletar"),
+                new DialogClosed(giver),
+                new QuestRewarded("teste-coletar", 0, [new QuestRewardItemState(Shield, 1)]),
+            },
+            sent);
+        var saved = Assert.Single(harness.Saver.Submitted);
+        Assert.Contains(new InventoryEntry(0, Shield, 1), saved.Inventory);
+        Assert.DoesNotContain(saved.Inventory, e => e.ItemId == Stone);
+        Assert.Equal(["teste-coletar"], saved.CompletedQuestsOrEmpty);
+    }
+
+    [Fact]
+    public void Deliver_ThenDisconnectInTheSameStep_SavesTheCopyWithTheExperience()
+    {
+        var zone = CreateZone();
+        var harness = Harness(zone);
+        Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-falar", [1])]);
+        var choice = OpenAndFind(harness, Giver(zone), "Entregar falar.");
+
+        Send(harness, 1, new ChooseDialogOption(choice));
+        Assert.True(harness.Commands.TryWrite(IncomingCommand.Disconnected(1, "saiu")));
+        Run(harness);
+
+        var saved = Assert.Single(harness.Saver.Submitted);
+        Assert.Equal((3, 50L), (saved.Level, saved.Experience));
+        Assert.Empty(saved.ActiveQuestsOrEmpty);
+        Assert.Equal(["teste-falar"], saved.CompletedQuestsOrEmpty);
+        Assert.False(harness.Step.Online.TryGet(1, out _));
     }
 }

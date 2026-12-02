@@ -2,16 +2,16 @@
 
 Data: 2026-12-02
 
-Status: regras da tarefa 6.2 (issue #65). Os cinco tipos de objetivo (falar, derrotar, coletar, ir até, chefe) são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Aplica os itens 7 (banco fora do ciclo) e 9 (data-driven) do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decididos**. Os números e textos provisórios estão em `docs/design/2026-12-02-valores-provisorios-missoes.md`.
+Status: regras da tarefa 6.2 (issue #65) e recompensas da tarefa 6.3 (issue #66). Os cinco tipos de objetivo (falar, derrotar, coletar, ir até, chefe) são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Aplica os itens 7 (banco fora do ciclo) e 9 (data-driven) do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decididos**. Os números e textos provisórios estão em `docs/design/2026-12-02-valores-provisorios-missoes.md`.
 
-Recompensas (6.3), interface de missões no cliente (6.4), quadro de avisos (6.5) e progresso em grupo (7.2) ficam fora.
+A experiência vinda principalmente de missões e os sets e armas como recompensa de missão são **decididos** (`docs/design/2026-11-30-base-do-jogo.md` e seção 5 de `docs/design/2026-12-01-regiao-campos-de-tharn.md`). Interface de missões no cliente (6.4), quadro de avisos (6.5) e progresso em grupo (7.2) ficam fora.
 
 ## Onde fica cada coisa
 
 - **Dados**: `data/quests.json` (formato e recusas em `docs/tecnico/formato-de-dados.md`); o campo opcional `boss` de `data/monsters.json`; as ações `aceitar_missao` e `entregar_missao` com o `questId` nas escolhas de `data/dialogs.json`; os pontos `local` e `coleta` do `.tmj` (`docs/tecnico/formato-de-zona.md`).
 - **Regras puras** (biblioteca compartilhada, sem relógio, rede nem banco): `src/Valdren.Shared/Quests/`. `QuestLog` guarda as missões ativas (id → progresso por objetivo, na ordem de `objectives`) e o conjunto das concluídas; `QuestRules` tem aceitar e entregar (ordem das recusas), a visibilidade das escolhas, o marcador do NPC, o avanço dos objetivos, o progresso de `coletar` pelo inventário, a normalização do progresso carregado e o limite `MaxActive` (20, **provisório**). `DialogRules.VisibleChoices` recebe o contexto das missões (`QuestChoiceContext`).
 - **Zona**: `src/Valdren.Server/World/Zone.Quests.cs` aplica as regras: aceitar, entregar, abandonar, falar, ir até, abate e queda, coleta e marcadores. Tudo na thread do ciclo.
-- **Passo do ciclo**: o `GameStep` manda o `ActiveQuests` na entrada, repassa o `AbandonQuest` ao `GameWorld` (que entrega à zona da sessão, como o `SelectTarget`) e salva quem aceitou, entregou ou abandonou.
+- **Passo do ciclo**: o `GameStep` manda o `ActiveQuests` na entrada, repassa o `AbandonQuest` ao `GameWorld` (que entrega à zona da sessão, como o `SelectTarget`), aplica a experiência das recompensas logo depois de cada `ChooseDialogOption` e salva quem aceitou, entregou ou abandonou.
 - **Banco**: tabelas `CharacterQuests` e `CharacterCompletedQuests` (migração `AddCharacterQuests`, ver `docs/tecnico/banco.md`).
 
 ## Estado das missões de um personagem
@@ -40,7 +40,17 @@ Aceito: a missão entra nas ativas com o progresso inicial (o de `coletar` vem d
 
 ### Entregar (`entregar_missao`, `Zone.DeliverQuest`)
 
-Regras 1 a 3 iguais; 4: o NPC não é o `receiverNpcId` → `WrongNpc`; 5: não está ativa → `NotActive`; 6: algum objetivo incompleto → `ObjectivesIncomplete`. Aceito: sai do inventário `count` de cada item de `coletar` da missão (`InventorySlotChanged` por espaço mudado), a missão sai das ativas e entra nas concluídas, o jogador recebe `QuestCompleted(questId)`, o diálogo fecha, os marcadores são recalculados e a sessão entra nos salvamentos. Sem recompensa (6.3).
+Regras 1 a 3 iguais; 4: o NPC não é o `receiverNpcId` → `WrongNpc`; 5: não está ativa → `NotActive`; 6: algum objetivo incompleto → `ObjectivesIncomplete`; 7: o inventário não comporta o resultado final → `InventoryFull` (ver Recompensas). Aceito: sai do inventário `count` de cada item de `coletar` da missão e entram os itens de recompensa (`InventorySlotChanged` por espaço mudado), a missão sai das ativas e entra nas concluídas, o jogador recebe `QuestCompleted(questId)`, o diálogo fecha, os marcadores são recalculados, a sessão entra nos salvamentos e a recompensa fica pendente para o passo do ciclo.
+
+### Recompensas (6.3)
+
+A recompensa vem do campo opcional `rewards` de `data/quests.json` (`experience` e `items`; formato em `docs/tecnico/formato-de-dados.md`). Missão sem `rewards` não dá nada (`QuestData.RewardsOrNone`).
+
+- **Tudo ou nada (regra 7 da entrega).** Depois das regras 1 a 6 (sem mudar a ordem nem a visibilidade), `QuestRules.DeliveryExchange` monta as retiradas (`count` de cada item de `coletar`) e as adições (`rewards.items`), e `Inventory.TryExchange` aplica as duas de uma vez (ver `docs/tecnico/inventario.md`): o espaço liberado pelos itens de missão que saem conta para caber a recompensa. Se não cabe, `QuestRejected(questId, InventoryFull)` só ao jogador, o diálogo continua aberto no mesmo nó e nada muda (inventário, missões, marcadores, salvamentos, recompensas pendentes). A escolha `entregar_missao` continua visível com o inventário cheio: o jogador recebe o motivo ao escolher, como o `TooManyActive` no aceitar.
+- **Itens.** Entram no inventário pela troca atômica, com as regras do `TryAdd` (pilhas existentes primeiro, depois espaços vazios na ordem). Equipamento é item: vai para o inventário e não é equipado sozinho. Depois da troca, os objetivos `coletar` das **outras** missões ativas são recontados pelos itens que saíram (a missão entregue já saiu das ativas).
+- **Experiência.** A zona guarda a recompensa pendente (`QuestReward(SessionId, QuestId, Experience, Items)`), e o `GameStep`, logo depois de tratar cada `ChooseDialogOption`, a drena (`GameWorld.TakeQuestRewards`) e soma a experiência por `ExperienceRules.ApplyGain` **sem redução por nível** (a redução da 3.5 é só do abate). Pode subir vários níveis: o mesmo método do abate (`ApplyGainedExperience`) recalcula os atributos com os bônus do equipamento, enche vida e mana com as máximas novas e manda `EntityLevelUp` a quem vê. No nível 30 (ou com a curva vazia) a experiência é ignorada e os itens vêm mesmo assim. Não sai `ExperienceGained` (ele identifica o monstro de origem); o `PlayerStatus` do fim do passo atualiza a barra. Drenar logo depois do comando garante que uma desconexão no mesmo passo salve a cópia já com a experiência.
+- **Aviso.** O jogador recebe `QuestRewarded(questId, experiência efetivamente ganha, itens)`: 0 de experiência no teto.
+- **Ordem das mensagens na entrega aceita:** `InventorySlotChanged` (espaços mudados), `QuestProgress` de recontagem quando houver, `QuestCompleted`, `DialogClosed`, os `NpcQuestMarker` que mudaram; em seguida, no mesmo passo, `QuestRewarded` e, se subiu, `EntityLevelUp` (e os marcadores que mudam com o nível); `PlayerStatus` no fim do passo.
 
 ### Escolhas visíveis
 
@@ -81,9 +91,9 @@ Aceito: 1 unidade no inventário, `InventorySlotChanged`, `QuestProgress`, o ite
 
 A zona guarda por jogador o último marcador enviado de cada NPC à vista. Quando um NPC entra na vista do jogador, manda `NpcQuestMarker(npc, marcador)` logo depois do `EntitySpawned` dele, só se não for `None`. Depois de aceitar, entregar, abandonar, progresso que completa ou desfaz objetivo e subida de nível (`Zone.SetPlayerProgress`), recalcula os NPCs à vista e manda só os que mudaram (inclusive para `None`). NPC que sai da vista sai da tabela.
 
-## Protocolo, versão 14
+## Protocolo, versão 15
 
-`Protocol.Version` subiu de 13 para 14. Nenhuma tag antiga mudou.
+`Protocol.Version` subiu de 13 para 14 na 6.2 e de 14 para 15 na 6.3 (`QuestRewarded`, tag 138, e `QuestRejectReason.InventoryFull = 11`). Nenhuma tag antiga mudou.
 
 | Mensagem | Tag | Direção | Conteúdo |
 | --- | --- | --- | --- |
@@ -93,9 +103,12 @@ A zona guarda por jogador o último marcador enviado de cada NPC à vista. Quand
 | `QuestProgress` | 132 | servidor → só o jogador | `QuestId`, `ObjectiveIndex`, `Value` |
 | `QuestCompleted` | 133 | servidor → só o jogador | `QuestId` (entregue) |
 | `QuestAbandoned` | 134 | servidor → só o jogador | `QuestId` |
-| `QuestRejected` | 135 | servidor → só o jogador | `QuestId`, `Reason` (`QuestRejectReason : byte`: `Unknown = 0`, `UnknownQuest = 1`, `OutOfRange = 2`, `WrongNpc = 3`, `AlreadyActive = 4`, `AlreadyCompleted = 5`, `LevelTooLow = 6`, `MissingPrerequisite = 7`, `TooManyActive = 8`, `NotActive = 9`, `ObjectivesIncomplete = 10`) |
+| `QuestRejected` | 135 | servidor → só o jogador | `QuestId`, `Reason` (`QuestRejectReason : byte`: `Unknown = 0`, `UnknownQuest = 1`, `OutOfRange = 2`, `WrongNpc = 3`, `AlreadyActive = 4`, `AlreadyCompleted = 5`, `LevelTooLow = 6`, `MissingPrerequisite = 7`, `TooManyActive = 8`, `NotActive = 9`, `ObjectivesIncomplete = 10`, `InventoryFull = 11`) |
 | `NpcQuestMarker` | 136 | servidor → só o jogador | `NpcEntityId`, `Marker` (`QuestMarker`) |
 | `GatherRejected` | 137 | servidor → só o jogador | `EntityId`, `Reason` (`GatherRejectReason : byte`: `Unknown = 0`, `OutOfRange = 1`, `NotNeeded = 2`, `InventoryFull = 3`) |
+| `QuestRewarded` | 138 | servidor → só o jogador | `QuestId`, `Experience` (`long`, efetivamente ganha; 0 no nível 30), `Items`: lista de `QuestRewardItemState(ItemId, Quantity)` na ordem do arquivo; igualdade pelo conteúdo |
+
+O cliente não muda na 6.3: o `QuestRewarded` cai no `default` do `switch` de `client/Main.cs` (a interface da recompensa é da 6.4).
 
 `EntityKind` ganhou `Gatherable = 3`. Na entrada no mundo, a ordem passou a ser `ServerWelcome`, os `EntitySpawned` (cada NPC seguido do seu `NpcQuestMarker` quando não é `None`), `PlayerStatus`, `LearnedSkills`, `InventoryState` e **`ActiveQuests`** (sempre enviada, vazia sem missão). O cliente não mudou nesta tarefa (6.4): a `EntityKind` nova cai no `_` dos `switch` que já existem e as mensagens novas são ignoradas.
 
@@ -104,25 +117,28 @@ A zona guarda por jogador o último marcador enviado de cada NPC à vista. Quand
 - Tabela `CharacterQuests` (ativas): `CharacterId` (FK para `Characters`, apaga em cascata), `QuestId` (até 64, `ValdrenDbContext.QuestIdMaxLength`), `Progress` (`integer[]`, não nulo); chave `(CharacterId, QuestId)`. Tabela `CharacterCompletedQuests`: `CharacterId` (FK, cascata), `QuestId` (até 64); chave `(CharacterId, QuestId)`. Migração `20261202190000_AddCharacterQuests`, gerada pelo `dotnet-ef` e com o id ajustado para ordenar depois da `AddCharacterSkills`.
 - `CharacterSnapshot` ganhou dois parâmetros opcionais no fim, `ActiveQuests` (cópias de `QuestProgressEntry`, em ordem ordinal) e `CompletedQuests` (ids em ordem ordinal), com nulo igual a nenhuma; os dois entram na igualdade, no hash e no `ToString`. `EfCharacterRepository.SaveSnapshotAsync` troca as linhas das duas tabelas na **mesma transação** do personagem, do inventário, do equipamento e das skills.
 - Carga: `ICharacterRepository.LoadQuestsAsync` devolve `SavedQuests` (ativas e concluídas, em ordem ordinal). `CharacterService.EnterAsync` descarta, com uma linha de log, missão (ativa ou concluída) que não existe em `data/quests.json`, sem recusar a entrada (mudar `data/` não tranca o personagem; a próxima gravação apaga as linhas); ativa com tamanho de progresso diferente do número de objetivos volta a zero, com log; valores fora de 0 a `count` são limitados; o progresso de `coletar` é recalculado pelo inventário (`QuestRules.Normalize`).
+- Recompensa: não tem tabela própria (nenhuma migração na 6.3). Nível, experiência, inventário e missões da entrega vão numa **só** cópia, gravada pela transação única de `SaveSnapshotAsync`: a experiência é aplicada logo depois do comando, e a sessão é salva depois do passo do mundo pelo `QuestSaveSessions` (a subida de nível pela recompensa não salva à parte). Erro no meio da gravação não deixa estado parcial (teste com Testcontainers).
 - Gatilhos: aceitar, entregar e abandonar **salvam** no passo em que acontecem (`Zone.QuestSaveSessions`, juntados em `GameWorld.QuestSaveSessions`, como a subida de nível); o avanço de objetivo vai nos gatilhos de sempre (`docs/tecnico/personagens.md`). O banco nunca é chamado na thread do ciclo.
 
 ## Missão de exemplo (provisória)
 
-`data/quests.json` tem uma missão: `coelhos-dos-pastos`, "Carne para a Paliçada", `principal`, nível mínimo 1, sem pré-requisito, dada e recebida pela Capitã Mareth Ivenn, objetivo derrotar 5 `coelho-de-chifre` (Pastos do Moinho). No nó `mareth-boas-vindas` de `data/dialogs.json`, duas escolhas antes de "Até logo.": "Há trabalho nos pastos?" (`aceitar_missao`) e "Os coelhos foram abatidos." (`entregar_missao`). O texto de `mareth-pronto` mudou para não contradizer a missão. Nenhuma zona do jogo ganhou ponto `local` nem `coleta`.
+`data/quests.json` tem uma missão: `coelhos-dos-pastos`, "Carne para a Paliçada", `principal`, nível mínimo 1, sem pré-requisito, dada e recebida pela Capitã Mareth Ivenn, objetivo derrotar 5 `coelho-de-chifre` (Pastos do Moinho), recompensa de 120 de experiência e nenhum item (**provisório**, 6.3). No nó `mareth-boas-vindas` de `data/dialogs.json`, duas escolhas antes de "Até logo.": "Há trabalho nos pastos?" (`aceitar_missao`) e "Os coelhos foram abatidos." (`entregar_missao`). O texto de `mareth-pronto` mudou para não contradizer a missão. Nenhuma zona do jogo ganhou ponto `local` nem `coleta`.
 
 ## Testes
 
-- `tests/Valdren.Tests/QuestDataLoaderTests.cs`: carga de `quests.json` e cada recusa, com a mensagem exata (categoria, nível, NPC, tipo de objetivo, campo de outro tipo, `count`, referências, item que não é de missão, chefe sem `boss`, quedas, pré-requisito inexistente, a própria missão, ciclo e item coletado em duas missões).
+- `tests/Valdren.Tests/QuestDataLoaderTests.cs`: carga de `quests.json` e cada recusa, com a mensagem exata (categoria, nível, NPC, tipo de objetivo, campo de outro tipo, `count`, referências, item que não é de missão, chefe sem `boss`, quedas, pré-requisito inexistente, a própria missão, ciclo e item coletado em duas missões); na 6.3, a carga de `rewards` e as recusas novas (experiência negativa, item inexistente, item do tipo `missao`, quantidade menor que 1, lista vazia, item repetido, campo desconhecido ou repetido).
+- `tests/Valdren.Tests/InventoryTests.cs`: `TryExchange` (cabe só pela retirada, recusa `Full` e `NotEnough` sem mudar nada, espaços mudados sem repetição, listas vazias).
+- Recompensas em `tests/Valdren.Tests/QuestTests.cs`: entrega com experiência e item (inventário, `QuestRewarded`, `PlayerStatus`, ordem das mensagens e uma só cópia com tudo), recusa por inventário cheio sem mudar nada, entrega que cabe só pelo item de `coletar` que sai, subida de vários níveis (`EntityLevelUp`, atributos e vida cheia), nível 30 (experiência 0 e itens entregues) e desconexão no mesmo passo salvando com a experiência. `QuestPersistenceTests` ganhou o erro no meio da transação da entrega.
 - `tests/Valdren.Tests/QuestRulesTests.cs`: regras puras (ordem das recusas, visibilidade, marcador, avanço, `coletar` pelo inventário, normalização, limite).
 - `tests/Valdren.Tests/QuestTests.cs`: zona e `GameStep` sem rede: aceitar pelo diálogo e as recusas, cada tipo de objetivo, pré-requisito, item que cai só com a missão ativa e o objetivo incompleto, coleta com reaparecimento, abandonar tirando os itens, limite de 20, entregar, repetível, marcadores (entrada, mudanças, saída da vista), `ActiveQuests` na entrada, `AbandonQuest` pelo passo, salvamento ao aceitar e entregar, as missões na troca de zona e na cópia de salvamento.
 - `tests/Valdren.Tests/Persistence/QuestPersistenceTests.cs` (Testcontainers): salvar e carregar ativas e concluídas, troca do conjunto, isolamento entre personagens, erro no meio sem gravação parcial, cascata e a entrada descartando id inválido com log.
-- Ajustes: `DialogDataLoaderTests` (ações e `questId`), `DialogRulesTests` (escolha com missão), `DialogActionRegistryTests` (quatro ações), `GameDataLoaderTests` (`quests` no fim de `DefaultSpecs`, `boss`), `GameDataContentTests` (a missão real e as escolhas da Capitã), `TmjZoneReaderTests`, `WorldLoaderTests` e `ServerZoneLoadingTests` (pontos `local` e `coleta` e as falhas de carga), `MessageCodecTests` e `ProtocolTests` (versão 14, tags e enums), `MigrationTests` (tabelas, chaves e cascata), `CharacterServiceTests` (carga com missões) e `GameStepTests` (`ActiveQuests` no fim da entrada).
+- Ajustes: `DialogDataLoaderTests` (ações e `questId`), `DialogRulesTests` (escolha com missão), `DialogActionRegistryTests` (quatro ações), `GameDataLoaderTests` (`quests` no fim de `DefaultSpecs`, `boss`), `GameDataContentTests` (a missão real e as escolhas da Capitã), `TmjZoneReaderTests`, `WorldLoaderTests` e `ServerZoneLoadingTests` (pontos `local` e `coleta` e as falhas de carga), `MessageCodecTests` e `ProtocolTests` (versão 14, tags e enums; versão 15, tag 138 e `InventoryFull` na 6.3), `MigrationTests` (tabelas, chaves e cascata), `CharacterServiceTests` (carga com missões) e `GameStepTests` (`ActiveQuests` no fim da entrada).
 - As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` (cinco tipos, pré-requisito, `repetivel`, queda e um chefe de teste) e são somadas aos dados reais pelo `TestQuests`; nunca aparecem no jogo. O mapa de teste com `local` e `coleta` é `tests/Valdren.Tests/Zones/pontos-de-missao.tmj`.
 
 ## O que fica fora
 
-- Recompensas de missão (experiência, itens): tarefa 6.3.
-- Interface de missões no cliente (janela de oferta, rastreador, marcadores na tela): tarefa 6.4.
+- Interface de missões no cliente (janela de oferta, rastreador, marcadores na tela, aviso da recompensa): tarefa 6.4.
+- Escolha entre recompensas e moeda (fora da 6.3); recompensa por classe e os sets dos níveis 5 e 10 (entram com o conteúdo, 8.x); experiência de missão em grupo (7.2).
 - Quadro de avisos: tarefa 6.5.
 - Progresso de missão em grupo: tarefa 7.2.
 - Item de missão no chão (queda com inventário cheio se perde).

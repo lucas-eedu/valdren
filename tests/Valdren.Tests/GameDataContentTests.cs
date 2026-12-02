@@ -136,7 +136,7 @@ public class GameDataContentTests
 
     /// <summary>
     /// A missão de exemplo de <c>docs/design/2026-12-02-valores-provisorios-missoes.md</c>:
-    /// a Capitã dá e recebe, derrotar 5 coelhos-de-chifre.
+    /// a Capitã dá e recebe, derrotar 5 coelhos-de-chifre, 120 de experiência.
     /// </summary>
     [Fact]
     public void Quests_AreTheProvisionalExample()
@@ -156,6 +156,11 @@ public class GameDataContentTests
         Assert.Equal(
             new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: "coelho-de-chifre", Count: 5),
             Assert.Single(quest.Objectives));
+
+        // Recompensa provisória da 6.3: 120 de experiência, sem itens.
+        Assert.NotNull(quest.Rewards);
+        Assert.Equal(120, quest.RewardsOrNone.Experience);
+        Assert.Empty(quest.RewardsOrNone.Items);
         Assert.True(TestGameData.Real.TryGetQuest("coelhos-dos-pastos", out _));
         Assert.False(TestGameData.Real.TryGetQuest("Coelhos-dos-pastos", out _));
     }

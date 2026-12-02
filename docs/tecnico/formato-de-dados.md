@@ -266,7 +266,7 @@ Hoje o arquivo tem a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-b
 
 ## `data/quests.json`
 
-As missões (tarefa 6.2). As regras de jogo (aceitar, entregar, abandonar, avanço dos objetivos, coleta, marcadores, protocolo e gravação) estão em `docs/tecnico/missoes.md`; os cinco tipos de objetivo são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Hoje o arquivo tem só a missão de exemplo provisória `coelhos-dos-pastos` (a Capitã dá e recebe; derrotar 5 `coelho-de-chifre`), ver `docs/design/2026-12-02-valores-provisorios-missoes.md`. As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` e nunca aparecem no jogo.
+As missões (tarefa 6.2). As regras de jogo (aceitar, entregar, abandonar, avanço dos objetivos, coleta, marcadores, protocolo e gravação) estão em `docs/tecnico/missoes.md`; os cinco tipos de objetivo são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Hoje o arquivo tem só a missão de exemplo provisória `coelhos-dos-pastos` (a Capitã dá e recebe; derrotar 5 `coelho-de-chifre`; recompensa de 120 de experiência), ver `docs/design/2026-12-02-valores-provisorios-missoes.md`. As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` e nunca aparecem no jogo.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
@@ -278,6 +278,7 @@ As missões (tarefa 6.2). As regras de jogo (aceitar, entregar, abandonar, avan�
 | `minLevel` | inteiro | Obrigatório, de 1 a 30. |
 | `requiredQuests` | lista de referências | Opcional: ids de `quests.json` que precisam estar concluídos; lista não vazia, sem repetição, sem a própria missão e sem ciclo. |
 | `objectives` | lista de objetos | Não vazia; cada objeto é um objetivo, conferido pelo tipo (abaixo). |
+| `rewards` | objeto | **Opcional** (tarefa 6.3); ausente é sem recompensa (`QuestData.RewardsOrNone`). Recompensa dada na entrega (regras em `docs/tecnico/missoes.md`): `experience` opcional (inteiro 0 ou mais; ausente é 0) e `items` opcional (lista não vazia de `{ "itemId", "quantity" }`: `itemId` obrigatório, id de `items.json` que **não** é do tipo `missao`, sem repetir na lista; `quantity` obrigatório, pelo menos 1). Só esses campos. |
 
 Cada objetivo tem `type` e só os campos do tipo, todos obrigatórios salvo onde dito:
 
@@ -303,7 +304,8 @@ Cada objetivo tem `type` e só os campos do tipo, todos obrigatórios salvo onde
 - lugar fora da convenção: `quests.json: q: objectives[0].localId: id 'Marco' fora da convenção (…)`;
 - quedas: `objectives[0].drops[0].chancePercent: 0 é menor que o mínimo 1`, `101 é maior que o máximo 100`, `objectives[0].drops[1].monsterId: monstro 'rato-de-teste' repetido em drops`, `objectives[0].drops[0].quantidade: campo desconhecido` e `objectives[0].drops: lista vazia`;
 - item coletado em duas missões: `quests.json: b: objectives[0].itemId: o item 'pedra-com-marca' já é coletado na missão 'a'`;
-- pré-requisitos: `quests.json: q: requiredQuests[0]: id 'sumida' não existe em quests.json`, `requiredQuests[0]: a missão não pode exigir a si mesma`, `requiredQuests: lista vazia`, `requiredQuests[1]: id 'a' repetido` e, em cada missão de um ciclo, `quests.json: a: requiredQuests: pré-requisitos em ciclo: a missão acaba exigindo a si mesma`.
+- pré-requisitos: `quests.json: q: requiredQuests[0]: id 'sumida' não existe em quests.json`, `requiredQuests[0]: a missão não pode exigir a si mesma`, `requiredQuests: lista vazia`, `requiredQuests[1]: id 'a' repetido` e, em cada missão de um ciclo, `quests.json: a: requiredQuests: pré-requisitos em ciclo: a missão acaba exigindo a si mesma`;
+- recompensa (6.3): `quests.json: q: rewards: esperado objeto, veio número`, `rewards.experience: -1 é menor que o mínimo 0`, `rewards.items: lista vazia`, `rewards.items[0].itemId: id 'sumido' não existe em items.json`, `rewards.items[0].itemId: o item 'pedra-com-marca' é do tipo missao e não pode ser recompensa`, `rewards.items[0].quantity: 0 é menor que o mínimo 1`, `rewards.items[1].itemId: id 'espada-de-desbravador' repetido`, `rewards.items[0].quantity: campo obrigatório ausente`, `rewards.gold: campo desconhecido`, `rewards.items[0].chance: campo desconhecido` e `rewards.experience: campo repetido`.
 
 O `GameData` guarda as missões em `Quests` (ordem do arquivo) e responde `TryGetQuest(id)`. Quem monta o `GameData` à mão (testes) pode deixar as missões vazias (parâmetro opcional).
 
@@ -338,7 +340,7 @@ Recusa, cada caso com uma mensagem:
 - item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
 - equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos;
 - nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, `skillId` ausente com `ensinar-skill`, presente em outra escolha ou inexistente, `questId` ausente com `aceitar_missao` ou `entregar_missao`, presente em outra escolha ou inexistente, campo desconhecido, ou nó sem escolha sem condição;
-- missão fora das regras de `data/quests.json` (seção acima): categoria, nível, NPC, objetivo (tipo, campos, valores, referências, item que não é de missão, chefe sem `boss`, quedas), item coletado em duas missões, pré-requisito inexistente, da própria missão ou em ciclo.
+- missão fora das regras de `data/quests.json` (seção acima): categoria, nível, NPC, objetivo (tipo, campos, valores, referências, item que não é de missão, chefe sem `boss`, quedas), item coletado em duas missões, pré-requisito inexistente, da própria missão ou em ciclo, recompensa inválida (experiência negativa, item inexistente, do tipo `missao` ou repetido, quantidade menor que 1, lista vazia, campo desconhecido).
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 

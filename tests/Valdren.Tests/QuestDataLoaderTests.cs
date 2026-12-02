@@ -318,6 +318,74 @@ public class QuestDataLoaderTests
             SingleError(Load(Quest(extra: "\"recompensa\": 10,"))));
     }
 
+    // Recompensas
+
+    [Fact]
+    public void Rewards_AreReadWithExperienceAndItems()
+    {
+        var result = Load(
+            Quest("sem"),
+            Quest("so-xp", extra: """ "rewards": { "experience": 120 }, """),
+            Quest("vazia", extra: """ "rewards": { }, """),
+            Quest(
+                "completa",
+                extra: """ "rewards": { "experience": 0, "items": [ { "itemId": "espada-de-desbravador", "quantity": 1 }, { "itemId": "escudo-de-tabuas", "quantity": 2 } ] }, """));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.True(result.Data.TryGetQuest("sem", out var none));
+        Assert.Null(none.Rewards);
+        Assert.Equal(0, none.RewardsOrNone.Experience);
+        Assert.Empty(none.RewardsOrNone.Items);
+
+        Assert.True(result.Data.TryGetQuest("so-xp", out var onlyXp));
+        Assert.Equal(120, onlyXp.RewardsOrNone.Experience);
+        Assert.Empty(onlyXp.RewardsOrNone.Items);
+
+        Assert.True(result.Data.TryGetQuest("vazia", out var empty));
+        Assert.Equal(0, empty.RewardsOrNone.Experience);
+        Assert.Empty(empty.RewardsOrNone.Items);
+
+        Assert.True(result.Data.TryGetQuest("completa", out var full));
+        Assert.Equal(0, full.RewardsOrNone.Experience);
+        Assert.Equal(
+            [new QuestRewardItemData("espada-de-desbravador", 1), new QuestRewardItemData("escudo-de-tabuas", 2)],
+            full.RewardsOrNone.Items);
+    }
+
+    [Fact]
+    public void TestQuests_HaveRewards()
+    {
+        Assert.Equal(600, TestQuests.Get("teste-falar").RewardsOrNone.Experience);
+        Assert.Equal(
+            [new QuestRewardItemData("espada-de-desbravador", 1)],
+            TestQuests.Get("teste-derrotar").RewardsOrNone.Items);
+        Assert.Equal(
+            [new QuestRewardItemData("escudo-de-tabuas", 1)],
+            TestQuests.Get("teste-coletar").RewardsOrNone.Items);
+        Assert.Null(TestQuests.Get("teste-carta").Rewards);
+    }
+
+    [Theory]
+    [InlineData("""{ "experience": -1 }""", "rewards.experience: -1 é menor que o mínimo 0")]
+    [InlineData("""{ "experience": "muita" }""", "rewards.experience: esperado número inteiro, veio texto")]
+    [InlineData("""{ "items": [] }""", "rewards.items: lista vazia")]
+    [InlineData("""{ "items": 3 }""", "rewards.items: esperado lista de objetos, veio número")]
+    [InlineData("""{ "items": [ { "itemId": "sumido", "quantity": 1 } ] }""", "rewards.items[0].itemId: id 'sumido' não existe em items.json")]
+    [InlineData("""{ "items": [ { "itemId": "pedra-com-marca", "quantity": 1 } ] }""", "rewards.items[0].itemId: o item 'pedra-com-marca' é do tipo missao e não pode ser recompensa")]
+    [InlineData("""{ "items": [ { "itemId": "espada-de-desbravador", "quantity": 0 } ] }""", "rewards.items[0].quantity: 0 é menor que o mínimo 1")]
+    [InlineData("""{ "items": [ { "itemId": "espada-de-desbravador" } ] }""", "rewards.items[0].quantity: campo obrigatório ausente")]
+    [InlineData("""{ "items": [ { "quantity": 1 } ] }""", "rewards.items[0].itemId: campo obrigatório ausente")]
+    [InlineData("""{ "items": [ { "itemId": "espada-de-desbravador", "quantity": 1 }, { "itemId": "espada-de-desbravador", "quantity": 2 } ] }""", "rewards.items[1].itemId: id 'espada-de-desbravador' repetido")]
+    [InlineData("""{ "items": [ { "itemId": "espada-de-desbravador", "quantity": 1, "chance": 5 } ] }""", "rewards.items[0].chance: campo desconhecido")]
+    [InlineData("""{ "experience": 10, "gold": 5 }""", "rewards.gold: campo desconhecido")]
+    [InlineData("""{ "experience": 10, "experience": 20 }""", "rewards.experience: campo repetido")]
+    [InlineData("""{ "items": [ { "itemId": "espada-de-desbravador", "quantity": 1, "quantity": 2 } ] }""", "rewards.items[0].quantity: campo repetido")]
+    [InlineData("10", "rewards: esperado objeto, veio número")]
+    public void Rewards_Invalid_AreRefused(string rewards, string message)
+    {
+        Assert.Equal($"quests.json: q: {message}", SingleError(Load(Quest(extra: $"\"rewards\": {rewards},"))));
+    }
+
     [Fact]
     public void ManualGameData_HasNoQuestsByDefault()
     {

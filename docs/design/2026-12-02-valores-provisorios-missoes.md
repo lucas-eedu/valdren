@@ -37,3 +37,21 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-12-01-regiao-campo
 | Texto novo de `mareth-pronto` | "Servir é fazer o que é pedido, quando é pedido. Quando eu tiver trabalho para você, vai saber." | O texto anterior ("Ainda não...") contradizia a missão disponível. |
 
 Nenhum desses valores contradiz o decidido. As zonas de rascunho não ganham ponto `local` nem `coleta` nesta tarefa; os testes usam mapas e missões próprios (`tests/Valdren.Tests/GameData/missoes-de-teste/` e `tests/Valdren.Tests/Zones/pontos-de-missao.tmj`).
+
+## Recompensas (6.3)
+
+Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 6.3 (issue #66). A recompensa fica no campo `rewards` de `data/quests.json` (arquivo com `"provisorio": true`); trocar é editar só `data/`. Já **decidido** e aplicado aqui: experiência principalmente de missões (`docs/design/2026-11-30-base-do-jogo.md`) e sets e armas como recompensa de missão (seção 5 de `docs/design/2026-12-01-regiao-campos-de-tharn.md`). Regras técnicas em `docs/tecnico/missoes.md`.
+
+| Valor | Escolha | Motivo |
+| --- | --- | --- |
+| Experiência de `coelhos-dos-pastos` | 120 | Somada aos 5 coelhos da missão (5 × 6 = 30), dá exatamente os 150 do nível 1 para o 2: a primeira missão leva ao nível 2. A média da região é cerca de 450 por missão (`2026-12-02-valores-provisorios-progressao.md`), e a primeira missão do ato 1 fica abaixo da média. |
+| Itens de `coelhos-dos-pastos` | Nenhum | Não há consumível em `data/items.json`; o set e a arma iniciais já vêm equipados na criação e o set do nível 5 é da missão do fim do ato 1 (**decidido** na região), que ainda não existe. |
+| `rewards` em `quests.json` | Opcional; `experience` padrão 0; `items` opcional e não vazio | Missão sem recompensa continua válida; trocar é editar `data/`. |
+| Item de recompensa do tipo `missao` | Recusado na carga | Item de missão só existe para `coletar`; evita um item de missão sem missão no inventário. |
+| Recompensa de equipamento | Vai para o inventário, não é equipada sozinha | "Equipamento é item" (issue); o jogador equipa pela tela da 5.x. |
+| Redução por nível na experiência de missão | Nenhuma | A redução da 3.5 é para abate de monstro abaixo do nível; a missão já tem nível mínimo. |
+| Inventário cheio na entrega | Recusa com `InventoryFull`, a escolha de entregar continua visível | Tudo ou nada (issue); o jogador vê o motivo, como o `TooManyActive` no aceitar. |
+| Experiência no nível 30 | Ignorada, `QuestRewarded` com 0; itens entregues | Mesmo teto da 3.5. |
+| Aviso de experiência de missão | Só `QuestRewarded`, sem `ExperienceGained` | O `ExperienceGained` identifica o monstro de origem; o cliente atual não mostra nada nele. |
+
+Fica para depois (não bloqueia a 6.3): quando os sets dos níveis 5 e 10 entrarem como recompensa (8.x), decidir se a recompensa varia por classe (cada classe recebe o seu set) ou se o jogador escolhe. A escolha entre recompensas e a moeda estão fora do escopo da 6.3. Nenhum desses valores contradiz o decidido.
