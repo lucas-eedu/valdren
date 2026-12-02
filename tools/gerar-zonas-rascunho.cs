@@ -476,10 +476,15 @@ static class Draft
             // Ponto das missões da região (PROVISÓRIO, tarefa 8.5): a insígnia do vigia na
             // trilha, ao pé da rampa sul da elevação, fora da torre.
             GatherPoint(15, "insignia_rampa_sul", 40, 100, "insignia-do-vigia", respawnSeconds: 30),
+
+            // Pontos das missões principais do ato 3 (PROVISÓRIO, tarefa 8.4c): o local da
+            // torre no centro do interior e o sinal do culto no canto noroeste dele.
+            LocalPoint(16, "local_torre", 40, 74, "torre-de-vigia", radius: 3),
+            GatherPoint(17, "sinal_torre", 37, 71, "sinal-do-culto", respawnSeconds: 30),
         };
 
         // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 16);
+        return map.ToJson(exits, points, nextObjectId: 18);
     }
 
     public static Obj GranjasQueimadas()
@@ -593,10 +598,14 @@ static class Draft
             GatherPoint(23, "espiga_campo_sul_2", 78, 92, "espiga-das-granjas", respawnSeconds: 30),
             GatherPoint(24, "espiga_campo_sul_3", 66, 120, "espiga-das-granjas", respawnSeconds: 30),
             GatherPoint(25, "espiga_campo_sul_4", 78, 122, "espiga-das-granjas", respawnSeconds: 30),
+
+            // Ponto das missões principais do ato 3 (PROVISÓRIO, tarefa 8.4c): o local do
+            // cemitério no interior, entre os dois grupos de mortos e ao norte do portão.
+            LocalPoint(26, "local_cemiterio", 140, 20, "cemiterio-das-granjas", radius: 3),
         };
 
         // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 26);
+        return map.ToJson(exits, points, nextObjectId: 27);
     }
 
     public static Obj OrlaDaMata()
@@ -690,10 +699,14 @@ static class Draft
             MonsterPoint(14, "guardiao_anel_sudoeste", 70, 106, "guardiao-de-pedra", quantity: 1, radius: 0, level: 8),
             MonsterPoint(15, "guardiao_anel_sudeste", 90, 106, "guardiao-de-pedra", quantity: 1, radius: 0, level: 8),
             MonsterPoint(16, "arauto_cinzento", 80, 90, "arauto-cinzento", quantity: 1, radius: 0, level: 10),
+
+            // Ponto das missões principais do ato 3 (PROVISÓRIO, tarefa 8.4c): o local do
+            // santuário na clareira, logo depois da boca do corredor escondido, fora do muro.
+            LocalPoint(17, "local_santuario", 56, 92, "santuario-da-orla", radius: 2),
         };
 
         // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 17);
+        return map.ToJson(exits, points, nextObjectId: 18);
     }
 
     public static Obj Property(string name, string type, object value) => new()

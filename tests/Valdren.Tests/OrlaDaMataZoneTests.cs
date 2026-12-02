@@ -335,8 +335,7 @@ public class OrlaDaMataZoneTests
     [Fact]
     public void HasTheThirteenMonsterPoints()
     {
-        var points = Load(Orla).Points;
-        Assert.All(points, p => Assert.Equal(ZonePointType.Monster, p.Type));
+        var points = Load(Orla).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
 
         Assert.Equal(
             new[]
@@ -356,6 +355,34 @@ public class OrlaDaMataZoneTests
                 new ZonePoint(80, 90, ZonePointType.Monster, "arauto-cinzento", 1, 0, 10),
             },
             points);
+    }
+
+    /// <summary>
+    /// Ponto das missões principais do ato 3 (tarefa 8.4c, valores de
+    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md</c>): o
+    /// <c>local</c> do santuário na clareira, fora do muro, em tile livre, fora de
+    /// saída e alcançável da chegada das Colinas só pelo corredor escondido. É o
+    /// único ponto que não é de monstro na Orla.
+    /// </summary>
+    [Fact]
+    public void HasTheAct3ShrineLocalInTheClearing()
+    {
+        var map = Load(Orla);
+        var local = Assert.Single(map.Points, p => p.Type != ZonePointType.Monster);
+
+        Assert.Equal(new ZonePoint(56, 92, ZonePointType.Local, "santuario-da-orla", Radius: 2), local);
+        Assert.False(map.Grid.IsBlocked(local.X, local.Y), "O local do santuário está bloqueado.");
+        Assert.True(ShrineClearing.Contains(local.X, local.Y), "O local fora da clareira do santuário.");
+        Assert.False(ShrineWall.Contains(local.X, local.Y), "O local dentro do muro do santuário.");
+        Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(local.X, local.Y, e) >= 1, "O local do santuário está dentro de saída."));
+
+        Assert.True(Reachable(map.Grid, 40, 155, (_, _) => false)[local.Y, local.X], "O local do santuário fica fora de alcance.");
+        Assert.False(Reachable(map.Grid, 40, 155, HiddenCorridor.Contains)[local.Y, local.X], "Sem o corredor, o local do santuário ainda é alcançável.");
+
+        // O percurso chega a raio + 1 tiles ao sul do ponto, ainda na clareira e fora do muro.
+        var (sx, sy) = (local.X, local.Y + local.Radius + 1);
+        Assert.True(ShrineClearing.Contains(sx, sy) && !ShrineWall.Contains(sx, sy), "A chegada do percurso fora da clareira.");
+        Assert.False(map.Grid.IsBlocked(sx, sy), "A chegada do percurso está bloqueada.");
     }
 
     [Fact]

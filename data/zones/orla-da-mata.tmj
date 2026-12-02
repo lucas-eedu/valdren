@@ -1064,6 +1064,35 @@
           "width": 0,
           "x": 2576,
           "y": 2896
+        },
+        {
+          "height": 0,
+          "id": 17,
+          "name": "local_santuario",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "santuario-da-orla"
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "local"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1808,
+          "y": 2960
         }
       ],
       "opacity": 1,
@@ -1074,7 +1103,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 17,
+  "nextobjectid": 18,
   "orientation": "orthogonal",
   "properties": [
     {

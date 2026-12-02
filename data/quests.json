@@ -168,6 +168,115 @@
       "rewards": { "experience": 900 }
     },
     {
+      "id": "o-sinal-nas-colinas",
+      "name": "O Sinal nas Colinas",
+      "category": "principal",
+      "offerText": "O Tobias reconheceu as marcas: são da torre de vigia das Colinas do Vigia. Quem desmonta aquela torre pedra por pedra não faz isso por acaso. Suba as colinas, entre na torre e veja quem anda por lá. Se deixaram alguma coisa, traga para mim.",
+      "progressText": "A torre fica em cima da elevação, a oeste das Colinas do Vigia. Sobe-se pela rampa sul ou pela rampa leste. Procure lá dentro o que não for pedra do rei.",
+      "completionText": "Uma pedra da torre, raspada e pintada de novo com cinza. Esse sinal não é do rei nem de saqueador. Os nossos falaram de gente de capuz rezando entre as ruínas, gente que não foge de ninguém. Um culto, então, e ele procura alguma coisa naquelas pedras. Se é ele quem paga pelas pedras, ainda não sei.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 7,
+      "requiredQuests": ["as-marcas-da-carta"],
+      "objectives": [
+        { "type": "ir_ate", "localId": "torre-de-vigia" },
+        { "type": "coletar", "itemId": "sinal-do-culto", "count": 1 }
+      ],
+      "rewards": { "experience": 1500 }
+    },
+    {
+      "id": "os-mortos-das-granjas",
+      "name": "Os Mortos das Granjas",
+      "category": "principal",
+      "offerText": "Quem volta das Granjas Queimadas conta a mesma coisa: os mortos andam. Não são saqueadores nem bichos; são os que caíram ali na Noite das Cinzas, e agora não descansam. Derrube seis deles e chegue ao cemitério, no canto nordeste das Granjas. Quero saber de onde eles saem.",
+      "progressText": "Seis mortos nas Granjas Queimadas, e depois o cemitério do canto nordeste, atrás do muro de pedra. Eles são lentos, mas não param.",
+      "completionText": "Covas abertas, e as lápides com a marca do antigo reino. São os primeiros mortos do reino que se levantam, e ninguém sabe por quê. No muro do cemitério, o mesmo sinal de cinza da torre, e pegadas que saem dali para o norte, na direção da Orla da Mata. Se foi o culto que os acordou, ninguém sabe dizer.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 7,
+      "requiredQuests": ["o-sinal-nas-colinas"],
+      "objectives": [
+        { "type": "derrotar", "monsterId": "morto-das-granjas", "count": 6 },
+        { "type": "ir_ate", "localId": "cemiterio-das-granjas" }
+      ],
+      "rewards": { "experience": 2000 }
+    },
+    {
+      "id": "o-rastro-ate-a-mata",
+      "name": "O Rastro até a Mata",
+      "category": "principal",
+      "offerText": "As pegadas do cemitério vão para a Orla da Mata, onde começa o Bosque de Ysmer. Os acólitos do culto andam pelas trilhas de lá, sempre em dois. Abata seis deles e siga o rastro até onde ele levar. Um culto que se esconde no mato tem o que esconder.",
+      "progressText": "Seis acólitos nas trilhas da Orla da Mata. O rastro some na mata a oeste: procure uma passagem estreita entre as árvores.",
+      "completionText": "Um santuário escondido na mata, de muro de pedra, com guardiões de pedra na entrada. Lá dentro reza um sacerdote de cinza que já não respira; os acólitos o chamam de Arauto Cinzento. Se alguém sabe o que o culto procura nas ruínas, é ele.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 8,
+      "requiredQuests": ["os-mortos-das-granjas"],
+      "objectives": [
+        { "type": "derrotar", "monsterId": "acolito-do-culto", "count": 6 },
+        { "type": "ir_ate", "localId": "santuario-da-orla" }
+      ],
+      "rewards": { "experience": 2300 }
+    },
+    {
+      "id": "o-arauto-cinzento",
+      "name": "O Arauto Cinzento",
+      "category": "principal",
+      "offerText": "O Arauto Cinzento é um morto que reza, e o culto inteiro obedece a ele. Sozinho, ninguém volta daquele santuário. Junte quem puder, entre e derrube-o. O que ele guardar, traga para mim.",
+      "progressText": "O Arauto, no centro do santuário escondido da Orla da Mata. Leve companhia: ele não cai fácil.",
+      "completionText": "Metal escuro, frio mesmo ao sol, com a marca da coroa. Era isto que o Arauto guardava, e talvez seja isto que o culto procura nas ruínas. Pode haver outros pedaços, e quem paga pelas pedras talvez também os procure. Isto vai para a Regência. Você vai para o norte: apresente-se no Posto Ardun, no Bosque de Ysmer. E leve o que a Olna forjou para você; ela não saiu da forja desde que você partiu para as colinas.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 9,
+      "requiredQuests": ["o-rastro-ate-a-mata"],
+      "objectives": [
+        { "type": "chefe", "monsterId": "arauto-cinzento" },
+        {
+          "type": "coletar",
+          "itemId": "fragmento-de-metal-escuro",
+          "count": 1,
+          "drops": [
+            { "monsterId": "arauto-cinzento", "chancePercent": 100 }
+          ]
+        }
+      ],
+      "rewards": {
+        "experience": 3000,
+        "items": [
+          { "itemId": "elmo-da-vigilia", "quantity": 1, "classId": "dk" },
+          { "itemId": "couraca-da-vigilia", "quantity": 1, "classId": "dk" },
+          { "itemId": "grevas-da-vigilia", "quantity": 1, "classId": "dk" },
+          { "itemId": "manoplas-da-vigilia", "quantity": 1, "classId": "dk" },
+          { "itemId": "botas-da-vigilia", "quantity": 1, "classId": "dk" },
+          { "itemId": "manto-da-vigilia", "quantity": 1, "classId": "dk" },
+          { "itemId": "espada-da-vigilia", "quantity": 1, "classId": "dk" },
+          { "itemId": "escudo-da-vigilia", "quantity": 1, "classId": "dk" },
+          { "itemId": "elmo-da-orla", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "cota-da-orla", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "perneiras-da-orla", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "bracadeiras-da-orla", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "botas-da-orla", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "capa-da-orla", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "arco-da-orla", "quantity": 1, "classId": "arqueiro" },
+          { "itemId": "capuz-da-brasa", "quantity": 1, "classId": "mago" },
+          { "itemId": "veste-da-brasa", "quantity": 1, "classId": "mago" },
+          { "itemId": "calcas-da-brasa", "quantity": 1, "classId": "mago" },
+          { "itemId": "luvas-da-brasa", "quantity": 1, "classId": "mago" },
+          { "itemId": "botas-da-brasa", "quantity": 1, "classId": "mago" },
+          { "itemId": "manto-da-brasa", "quantity": 1, "classId": "mago" },
+          { "itemId": "cajado-da-brasa", "quantity": 1, "classId": "mago" },
+          { "itemId": "elmo-do-relicario", "quantity": 1, "classId": "healer" },
+          { "itemId": "cota-do-relicario", "quantity": 1, "classId": "healer" },
+          { "itemId": "perneiras-do-relicario", "quantity": 1, "classId": "healer" },
+          { "itemId": "luvas-do-relicario", "quantity": 1, "classId": "healer" },
+          { "itemId": "botas-do-relicario", "quantity": 1, "classId": "healer" },
+          { "itemId": "manto-do-relicario", "quantity": 1, "classId": "healer" },
+          { "itemId": "cetro-do-relicario", "quantity": 1, "classId": "healer" },
+          { "itemId": "escudo-do-relicario", "quantity": 1, "classId": "healer" }
+        ]
+      }
+    },
+    {
       "id": "javalis-nas-cercas",
       "name": "Javalis nas Cercas",
       "category": "repetivel",
