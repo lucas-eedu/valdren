@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Valdren.Server.Persistence;
+using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 
 namespace Valdren.Server.Characters;
@@ -39,22 +40,37 @@ public sealed class EfCharacterRepository : ICharacterRepository
     }
 
     /// <inheritdoc />
-    public async Task<bool> TryAddAsync(Character character, CancellationToken cancellationToken)
+    public async Task<bool> TryAddAsync(
+        Character character, IReadOnlyList<EquipmentEntry> equipment, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(character);
+        ArgumentNullException.ThrowIfNull(equipment);
 
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+
+        // Uma transação para o personagem e o equipamento inicial: sem o
+        // CommitAsync, o descarte da transação desfaz tudo.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         context.Characters.Add(character);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
-            return true;
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // Duas criações do mesmo nome ao mesmo tempo: o índice único decide.
             return false;
         }
+
+        context.CharacterEquipment.AddRange(equipment.Select(e => new CharacterEquipment
+        {
+            CharacterId = character.Id,
+            Slot = (int)e.Slot,
+            ItemId = e.ItemId,
+        }));
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     /// <inheritdoc />
@@ -111,6 +127,17 @@ public sealed class EfCharacterRepository : ICharacterRepository
             ItemId = e.ItemId,
             Quantity = e.Quantity,
         }));
+
+        // O equipamento também é trocado inteiro, na mesma transação.
+        await context.CharacterEquipment
+            .Where(e => e.CharacterId == snapshot.CharacterId)
+            .ExecuteDeleteAsync(cancellationToken);
+        context.CharacterEquipment.AddRange(snapshot.Equipment.Select(e => new CharacterEquipment
+        {
+            CharacterId = snapshot.CharacterId,
+            Slot = (int)e.Slot,
+            ItemId = e.ItemId,
+        }));
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
@@ -126,6 +153,19 @@ public sealed class EfCharacterRepository : ICharacterRepository
             .OrderBy(i => i.Slot)
             .Select(i => new InventoryEntry(i.Slot, i.ItemId, i.Quantity))
             .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<EquipmentEntry>> LoadEquipmentAsync(long characterId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var rows = await context.CharacterEquipment
+            .AsNoTracking()
+            .Where(e => e.CharacterId == characterId)
+            .OrderBy(e => e.Slot)
+            .Select(e => new { e.Slot, e.ItemId })
+            .ToListAsync(cancellationToken);
+        return rows.Select(r => new EquipmentEntry((EquipmentSlot)r.Slot, r.ItemId)).ToArray();
     }
 
     /// <inheritdoc />

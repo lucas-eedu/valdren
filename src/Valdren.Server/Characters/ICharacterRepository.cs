@@ -15,10 +15,15 @@ public interface ICharacterRepository
     Task<int> CountByAccountAsync(long accountId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Grava o personagem novo e preenche o <see cref="Character.Id"/>.
+    /// Grava o personagem novo e o equipamento inicial numa única transação e
+    /// preenche o <see cref="Character.Id"/>. Qualquer erro desfaz tudo.
     /// </summary>
-    /// <returns><c>false</c> se o nome normalizado já existe (índice único).</returns>
-    Task<bool> TryAddAsync(Character character, CancellationToken cancellationToken);
+    /// <param name="character">Personagem novo.</param>
+    /// <param name="equipment">Equipamento inicial (espaços ocupados); vazio é nenhum.</param>
+    /// <param name="cancellationToken">Cancelamento.</param>
+    /// <returns><c>false</c> se o nome normalizado já existe (índice único); nada é gravado.</returns>
+    Task<bool> TryAddAsync(
+        Character character, IReadOnlyList<EquipmentEntry> equipment, CancellationToken cancellationToken);
 
     /// <summary>Acha o personagem da conta pelo nome normalizado.</summary>
     /// <returns><c>null</c> se não existe ou é de outra conta.</returns>
@@ -28,7 +33,7 @@ public interface ICharacterRepository
     /// <summary>
     /// Grava a cópia numa única transação: zona, tile, nível, experiência,
     /// vida e mana atuais e último acesso (<see cref="CharacterSnapshot.TakenAt"/>),
-    /// pelo id, e troca o inventário inteiro pelo da cópia. Qualquer erro
+    /// pelo id, e troca o inventário e o equipamento inteiros pelos da cópia. Qualquer erro
     /// desfaz tudo (nada fica gravado pela metade) e sobe para quem chamou.
     /// </summary>
     /// <returns><c>false</c> se o personagem não existe (nada é gravado).</returns>
@@ -36,6 +41,9 @@ public interface ICharacterRepository
 
     /// <summary>Espaços ocupados do inventário do personagem, em ordem de espaço.</summary>
     Task<IReadOnlyList<InventoryEntry>> LoadInventoryAsync(long characterId, CancellationToken cancellationToken);
+
+    /// <summary>Espaços ocupados do equipamento do personagem, em ordem de espaço.</summary>
+    Task<IReadOnlyList<EquipmentEntry>> LoadEquipmentAsync(long characterId, CancellationToken cancellationToken);
 
     /// <summary>Marca o último acesso do personagem.</summary>
     Task MarkLastSeenAsync(long characterId, DateTimeOffset at, CancellationToken cancellationToken);

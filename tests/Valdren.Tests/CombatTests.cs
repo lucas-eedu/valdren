@@ -616,8 +616,11 @@ public class CombatTests
 
         Assert.Contains(new EntitySpawned(javali, "Javali", 6, 5, EntityKind.Monster, 3), _sessions.SentTo(2));
         Assert.Equal(
-            new IServerMessage[] { new EntitySpawned(brann, "Brann", 7, 5, EntityKind.Player, 9) },
+            new IServerMessage[] { new EntitySpawned(brann, "Brann", 7, 5, EntityKind.Player, 9), TestAppearance.Empty(brann) },
             _sessions.SentTo(1));
+
+        // Criatura não tem aparência.
+        Assert.DoesNotContain(_sessions.SentTo(2), m => m is EntityAppearance a && a.EntityId == javali);
     }
 
     [Fact]

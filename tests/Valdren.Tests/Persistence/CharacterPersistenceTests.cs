@@ -73,9 +73,9 @@ public sealed class CharacterPersistenceTests
             LastSeenAt = DateTimeOffset.UtcNow,
         };
 
-        Assert.True(await repository.TryAddAsync(New(ana, "Ana"), CancellationToken.None));
-        Assert.False(await repository.TryAddAsync(New(outra, "ANA"), CancellationToken.None));
-        Assert.True(await repository.TryAddAsync(New(outra, "Brann"), CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(New(ana, "Ana"), [], CancellationToken.None));
+        Assert.False(await repository.TryAddAsync(New(outra, "ANA"), [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(New(outra, "Brann"), [], CancellationToken.None));
         Assert.Equal(1, await repository.CountByAccountAsync(ana, CancellationToken.None));
         Assert.Equal(["Brann"], (await repository.ListByAccountAsync(outra, CancellationToken.None)).Select(c => c.Name));
         Assert.Null(await repository.FindByAccountAndNormalizedNameAsync(outra, "ANA", CancellationToken.None));
@@ -108,7 +108,8 @@ public sealed class CharacterPersistenceTests
         var created = await ReadAsync(factory, "Ana");
         Assert.Equal((1, 0L, "vila-de-tharn", 12, 34), (created.Level, created.Experience, created.ZoneId, created.X, created.Y));
         Assert.Equal("healer", created.ClassId);
-        Assert.Equal((85, 70), (created.CurrentHp, created.CurrentMp));
+        // Vida e mana do Healer no nível 1 com o equipamento inicial (gibão +10 de vida, cetro +5 de mana).
+        Assert.Equal((95, 75), (created.CurrentHp, created.CurrentMp));
         Assert.Equal(TimeSpan.Zero, created.CreatedAt.Offset);
         Assert.Equal(TimeSpan.Zero, created.LastSeenAt.Offset);
     }
@@ -125,7 +126,7 @@ public sealed class CharacterPersistenceTests
         var id = (await ReadAsync(factory, "Aldric")).Id;
 
         Assert.True(await repository.SaveSnapshotAsync(
-            new CharacterSnapshot(id, "vila-de-tharn", 12, 34, 1, 0, 47, 9, DateTimeOffset.UtcNow, []), CancellationToken.None));
+            new CharacterSnapshot(id, "vila-de-tharn", 12, 34, 1, 0, 47, 9, DateTimeOffset.UtcNow, [], []), CancellationToken.None));
 
         var saved = await ReadAsync(factory, "Aldric");
         Assert.Equal((47, 9), (saved.CurrentHp, saved.CurrentMp));
@@ -151,6 +152,7 @@ public sealed class CharacterPersistenceTests
                 CreatedAt = DateTimeOffset.UtcNow,
                 LastSeenAt = DateTimeOffset.UtcNow,
             },
+            [],
             CancellationToken.None));
 
         var found = await repository.FindByAccountAndNormalizedNameAsync(ana, "VELHO", CancellationToken.None);

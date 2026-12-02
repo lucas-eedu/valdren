@@ -64,10 +64,13 @@ public class AreaOfInterestTests
         zone.Arrive(2, 100, "Brann", 100, 100, inCombat: false);
 
         Assert.Equal(
-            new IServerMessage[] { new ServerWelcome(1, "campo"), new EntitySpawned(1, "Ana", 5, 5) },
+            new IServerMessage[] { new ServerWelcome(1, "campo"), new EntitySpawned(1, "Ana", 5, 5), TestAppearance.Empty(1) },
             _sessions.SentTo(1));
         Assert.Equal(
-            new IServerMessage[] { new ZoneChange("campo", 100, 100), new EntitySpawned(100, "Brann", 100, 100) },
+            new IServerMessage[]
+            {
+                new ZoneChange("campo", 100, 100), new EntitySpawned(100, "Brann", 100, 100), TestAppearance.Empty(100),
+            },
             _sessions.SentTo(2));
         Assert.False(zone.IsVisibleTo(1, 2));
         Assert.False(zone.IsVisibleTo(2, 1));
@@ -90,12 +93,15 @@ public class AreaOfInterestTests
             {
                 new ServerWelcome(2, "campo"),
                 new EntitySpawned(1, "Ana", 5, 5),
+                TestAppearance.Empty(1),
                 new EntitySpawned(101, "Cael", 31, 31),
+                TestAppearance.Empty(101),
                 new EntitySpawned(2, "Dora", 5, 5),
+                TestAppearance.Empty(2),
             },
             _sessions.SentTo(4));
-        Assert.Equal(new IServerMessage[] { new EntitySpawned(2, "Dora", 5, 5) }, _sessions.SentTo(1));
-        Assert.Equal(new IServerMessage[] { new EntitySpawned(2, "Dora", 5, 5) }, _sessions.SentTo(3));
+        Assert.Equal(new IServerMessage[] { new EntitySpawned(2, "Dora", 5, 5), TestAppearance.Empty(2) }, _sessions.SentTo(1));
+        Assert.Equal(new IServerMessage[] { new EntitySpawned(2, "Dora", 5, 5), TestAppearance.Empty(2) }, _sessions.SentTo(3));
         Assert.Empty(_sessions.SentTo(2));
     }
 
@@ -165,9 +171,10 @@ public class AreaOfInterestTests
 
         Assert.True(zone.IsVisibleTo(1, 2));
         Assert.True(zone.IsVisibleTo(2, 1));
-        Assert.Equal(new IServerMessage[] { new EntitySpawned(100, "Brann", 31, 5) }, _sessions.SentTo(1));
         Assert.Equal(
-            new IServerMessage[] { new EntitySpawned(1, "Ana", 5, 5), new EntityMoved(100, 31, 5, Step) },
+            new IServerMessage[] { new EntitySpawned(100, "Brann", 31, 5), TestAppearance.Empty(100) }, _sessions.SentTo(1));
+        Assert.Equal(
+            new IServerMessage[] { new EntitySpawned(1, "Ana", 5, 5), TestAppearance.Empty(1), new EntityMoved(100, 31, 5, Step) },
             _sessions.SentTo(2));
     }
 
@@ -209,10 +216,10 @@ public class AreaOfInterestTests
         Tick(zone); // (32,5) -> (33,5)
 
         Assert.Equal(
-            new IServerMessage[] { new EntitySpawned(100, "Brann", 31, 5), new EntityDespawned(100) },
+            new IServerMessage[] { new EntitySpawned(100, "Brann", 31, 5), TestAppearance.Empty(100), new EntityDespawned(100) },
             _sessions.SentTo(1));
         Assert.Equal(
-            new IServerMessage[] { new EntitySpawned(1, "Ana", 5, 5), new EntityDespawned(1) },
+            new IServerMessage[] { new EntitySpawned(1, "Ana", 5, 5), TestAppearance.Empty(1), new EntityDespawned(1) },
             _sessions.SentTo(2).Where(m => m is not EntityMoved).ToArray());
     }
 
@@ -318,7 +325,8 @@ public class AreaOfInterestTests
             new IServerMessage[] { new EntityMoved(ana, 6, 5, Step), new EntityDespawned(ana) },
             _sessions.SentTo(2));
         Assert.Empty(_sessions.SentTo(3));
-        Assert.Equal(new IServerMessage[] { new EntitySpawned(ana, "Ana", 100, 100) }, _sessions.SentTo(4));
+        Assert.Equal(
+            new IServerMessage[] { new EntitySpawned(ana, "Ana", 100, 100), TestAppearance.Empty(ana) }, _sessions.SentTo(4));
         Assert.Empty(_sessions.SentTo(5));
         Assert.Equal(
             new IServerMessage[]
@@ -326,7 +334,9 @@ public class AreaOfInterestTests
                 new EntityMoved(ana, 6, 5, Step),
                 new ZoneChange("b", 100, 100),
                 new EntitySpawned(101, "Dora", 101, 101),
+                TestAppearance.Empty(101),
                 new EntitySpawned(ana, "Ana", 100, 100),
+                TestAppearance.Empty(ana),
             },
             _sessions.SentTo(1));
     }

@@ -9,7 +9,7 @@ namespace Valdren.Server.Characters;
 /// <summary>
 /// Estado de um personagem dentro do jogo que não fica na zona: id no banco,
 /// nome, classe, nível, experiência, atributos calculados, vida e mana
-/// atuais e o inventário. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
+/// atuais, o inventário e o equipamento. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
 /// de zona não precisa levar nada daqui.
 /// </summary>
 public sealed class OnlineCharacter
@@ -23,6 +23,7 @@ public sealed class OnlineCharacter
     /// <param name="stats">Atributos calculados (classe, nível e modificadores).</param>
     /// <param name="vitals">Vida e mana atuais.</param>
     /// <param name="inventory">Inventário do personagem.</param>
+    /// <param name="equipment">Equipamento do personagem.</param>
     public OnlineCharacter(
         long characterId,
         string name,
@@ -31,13 +32,15 @@ public sealed class OnlineCharacter
         long experience,
         CharacterStats stats,
         Vitals vitals,
-        Inventory inventory)
+        Inventory inventory,
+        Equipment equipment)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(classId);
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(vitals);
         ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(equipment);
 
         CharacterId = characterId;
         Name = name;
@@ -47,10 +50,14 @@ public sealed class OnlineCharacter
         Stats = stats;
         Vitals = vitals;
         Inventory = inventory;
+        Equipment = equipment;
     }
 
     /// <summary>Inventário do personagem (mutável, só na thread do ciclo).</summary>
     public Inventory Inventory { get; }
+
+    /// <summary>Equipamento do personagem (mutável, só na thread do ciclo).</summary>
+    public Equipment Equipment { get; }
 
     /// <summary>Id do personagem no banco.</summary>
     public long CharacterId { get; }
@@ -71,7 +78,7 @@ public sealed class OnlineCharacter
     public long Experience { get; private set; }
 
     /// <summary>
-    /// Atributos efetivos: classe e nível mais os efeitos de skill ativos
+    /// Atributos efetivos: classe, nível e equipamento mais os efeitos de skill ativos
     /// (mudam na subida de nível e com os efeitos, só na thread do ciclo).
     /// </summary>
     public CharacterStats Stats { get; private set; }
@@ -185,7 +192,8 @@ public sealed class OnlineCharacters
             character.Vitals.CurrentHp,
             character.Vitals.CurrentMp,
             takenAt,
-            character.Inventory.ToEntries());
+            character.Inventory.ToEntries(),
+            character.Equipment.ToEntries());
     }
 
     /// <summary>Monta a cópia de todos os personagens dentro do jogo.</summary>

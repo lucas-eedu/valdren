@@ -17,9 +17,11 @@ namespace Valdren.Server;
 /// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>), os
 /// pedidos de renascimento (<see cref="RespawnRequest"/>), os pedidos de skill
 /// (<see cref="UseSkill"/> e <see cref="UseSkillAtPoint"/>, com o id resolvido
-/// em <see cref="GameData"/>) e os de mover item no inventário
-/// (<see cref="MoveInventoryItem"/>) e, no fim, avança o mundo (todas as zonas e as
-/// trocas de zona).
+/// em <see cref="GameData"/>), os de mover item no inventário
+/// (<see cref="MoveInventoryItem"/>) e os de equipar e desequipar
+/// (<see cref="EquipItem"/> e <see cref="UnequipItem"/>, respondidos com
+/// <see cref="EquipmentRejected"/> na recusa) e, no fim, avança o mundo (todas
+/// as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
@@ -188,6 +190,18 @@ public sealed class GameStep
                         case MoveInventoryItem move:
                             MoveItem(command.SessionId, move.FromSlot, move.ToSlot);
                             break;
+
+                        case EquipItem equip:
+                            ChangeEquipment(
+                                command.SessionId,
+                                c => c.Equipment.TryEquip(
+                                    c.Inventory, equip.InventorySlot, equip.Slot, c.ClassId, c.Level));
+                            break;
+
+                        case UnequipItem unequip:
+                            ChangeEquipment(
+                                command.SessionId, c => c.Equipment.TryUnequip(c.Inventory, unequip.Slot));
+                            break;
                     }
 
                     break;
@@ -271,13 +285,14 @@ public sealed class GameStep
     }
 
     /// <summary>
-    /// Põe a sessão no mundo, calcula os atributos, monta a vida e a mana
-    /// (cheias se nulas, cortadas no máximo) e o inventário, e envia o
+    /// Põe a sessão no mundo, monta o inventário e o equipamento, calcula os
+    /// atributos (classe, nível e bônus do equipamento), monta a vida e a mana
+    /// (cheias se nulas, cortadas no máximo), passa a aparência à zona e envia o
     /// <see cref="PlayerStatus"/> logo depois do <see cref="ServerWelcome"/> e
     /// o <see cref="InventoryState"/> logo depois dele. Personagem salvo com
     /// vida 0 (desconectou morto) entra direto no ponto de renascimento, com
-    /// vida e mana cheias, sem nova perda. Classe, nível ou inventário
-    /// inválidos (o serviço já recusa, mas o ciclo nunca deixa exceção
+    /// vida e mana cheias, sem nova perda. Classe, nível, inventário ou
+    /// equipamento inválidos (o serviço já recusa, mas o ciclo nunca deixa exceção
     /// escapar): a sessão é fechada sem entrar.
     /// </summary>
     private void EnterWorld(long sessionId, LoadedCharacter character)
@@ -295,13 +310,29 @@ public sealed class GameStep
             return;
         }
 
-        var stats = StatCalculator.Compute(cls, character.Level);
+        if (!Equipment.TryFromEntries(character.Equipment ?? [], _gameData, out var equipment, out var equipmentProblem))
+        {
+            _sessions.Disconnect(sessionId, $"personagem {character.Id} com equipamento inválido: {equipmentProblem}");
+            return;
+        }
+
+        // A base é classe, nível e equipamento; os efeitos de skill entram na zona.
+        var stats = StatCalculator.Compute(cls, character.Level, [equipment.TotalBonuses()]);
         var vitals = Vitals.FromStats(stats, character.CurrentHp, character.CurrentMp);
         var online = new OnlineCharacter(
-            character.Id, character.Name, character.ClassId, character.Level, character.Experience, stats, vitals, inventory);
+            character.Id,
+            character.Name,
+            character.ClassId,
+            character.Level,
+            character.Experience,
+            stats,
+            vitals,
+            inventory,
+            equipment);
 
         // A zona recebe a mesma instância de vida e mana do personagem em jogo.
-        var combat = new PlayerCombatant(character.Level, stats, vitals, cls.BasicAttack, cls.Id);
+        var combat = new PlayerCombatant(
+            character.Level, stats, vitals, cls.BasicAttack, cls.Id, equipment.AppearanceIds());
         if (vitals.IsDead)
         {
             vitals.RestoreFull();
@@ -354,6 +385,59 @@ public sealed class GameStep
     }
 
     /// <summary>
+    /// Pedido de equipar ou desequipar (ver <c>docs/tecnico/equipamento.md</c>).
+    /// Sessão fora do jogo: ignorado. Jogador morto: <see cref="EquipmentRejected"/>
+    /// com <see cref="EquipmentRejectReason.Dead"/>. Recusa da regra:
+    /// <see cref="EquipmentRejected"/> com o motivo, sem mudar nada. Sucesso:
+    /// um <see cref="InventorySlotChanged"/> por espaço do inventário mudado,
+    /// base recalculada com os bônus (a zona recalcula os efetivos, envia o
+    /// <see cref="EntityAppearance"/> a quem vê e acerta as máximas sem curar)
+    /// e o <see cref="PlayerStatus"/> no fim do passo. Não salva na hora: a
+    /// cópia sai nos gatilhos de sempre.
+    /// </summary>
+    private void ChangeEquipment(long sessionId, Func<OnlineCharacter, EquipmentChange> apply)
+    {
+        if (!_online.TryGet(sessionId, out var character))
+        {
+            return;
+        }
+
+        if (character.Vitals.IsDead)
+        {
+            _sessions.TrySend(sessionId, new EquipmentRejected(EquipmentRejectReason.Dead));
+            return;
+        }
+
+        var change = apply(character);
+        if (!change.Success)
+        {
+            _sessions.TrySend(sessionId, new EquipmentRejected(change.Reason));
+            return;
+        }
+
+        foreach (var slot in change.ChangedInventorySlots)
+        {
+            var content = character.Inventory[slot];
+            _sessions.TrySend(
+                sessionId,
+                content.IsEmpty
+                    ? new InventorySlotChanged(slot, string.Empty, 0)
+                    : new InventorySlotChanged(slot, content.ItemId, content.Quantity));
+        }
+
+        // A classe existe: a entrada já conferiu. Sem ela, os atributos ficam como estão.
+        var baseStats = _gameData.TryGetClass(character.ClassId, out var cls)
+            ? StatCalculator.Compute(cls, character.Level, [character.Equipment.TotalBonuses()])
+            : character.Stats;
+        _world.SetPlayerEquipment(sessionId, baseStats, character.Equipment.AppearanceIds(), out var effective);
+        character.SetStats(effective);
+
+        // A zona sem perfil de combate não mexe na vida: as máximas acompanham aqui, sem curar.
+        character.Vitals.SetMax(effective.MaxHp, effective.MaxMp);
+        character.StatusChanged = true;
+    }
+
+    /// <summary>
     /// Experiência de um abate para quem a zona escolheu: redução por
     /// diferença de nível, <see cref="ExperienceGained"/> só para ele, subida
     /// de um ou vários níveis (atributos recalculados, vida e mana cheias com
@@ -392,7 +476,7 @@ public sealed class GameStep
         }
 
         // A zona recebe a base e devolve os efetivos (com os efeitos ativos).
-        var baseStats = StatCalculator.Compute(cls, gain.Level);
+        var baseStats = StatCalculator.Compute(cls, gain.Level, [character.Equipment.TotalBonuses()]);
         _world.SetPlayerProgress(kill.SessionId, gain.Level, baseStats, out var stats);
         character.SetProgress(gain.Level, gain.Experience, stats);
         character.Vitals.SetMax(stats.MaxHp, stats.MaxMp);

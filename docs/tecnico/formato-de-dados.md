@@ -49,6 +49,7 @@ As classes jogáveis, na ordem em que aparecem na tela de criação (a primeira 
 | `role` | texto | Não vazio. Papel no grupo. |
 | `weapon` | texto | Não vazio. Arma da classe. |
 | `basicAttack` | texto | `fisico` ou `magico` (`AttackType.Physical`, `Magic`). Tipo do ataque básico: qual ataque da classe e qual defesa do alvo entram no dano (ver `docs/tecnico/combate.md`). |
+| `startingEquipment` | lista de referências | Opcional. Ids de `items.json` que o personagem novo já nasce vestindo, cada um no espaço do próprio `slot` (`ClassData.StartingEquipment`; ausente é nenhum). Lista não vazia e sem repetição. |
 | `maxHp` / `maxHpPerLevel` | inteiro | Vida máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `maxMp` / `maxMpPerLevel` | inteiro | Mana máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `physicalAttack` / `physicalAttackPerLevel` | inteiro | Ataque físico (pelo menos 0) / ganho (pelo menos 0). |
@@ -63,6 +64,16 @@ As classes jogáveis, na ordem em que aparecem na tela de criação (a primeira 
 Os 20 campos de atributos (tarefa 3.2) são todos obrigatórios. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `StatCalculator` (`src/Valdren.Shared/Stats/`), que vira um `CharacterStats` (`ClassData.Level1` e `ClassData.PerLevel`). O formato é plano porque o carregador só valida campos de primeiro nível. A regeneração fica em décimos para o ganho por nível ser inteiro, sem ponto flutuante. Os números são provisórios: ver `docs/design/2026-12-02-valores-provisorios-atributos.md`.
 
 O campo `basicAttack` (tarefa 3.3) também é obrigatório. Hoje DK e Arqueiro são `fisico`, Mago e Healer `magico` (provisório: ver `docs/design/2026-12-02-valores-provisorios-combate.md`). Valor fora dos dois é recusado, por exemplo `classes.json: dk: basicAttack: valor 'misto' não é fisico nem magico`.
+
+O campo `startingEquipment` (tarefa 5.2) é uma lista de referências para `items.json`. Além das regras de toda lista de referências (id existente, sem repetição, lista não vazia), a validação extra, feita depois de resolver as referências, exige:
+
+- cada item do tipo `equipamento`: `classes.json: dk: startingEquipment[0]: item 'pedra' não é equipamento`;
+- a classe nas `allowedClasses` do item: `classes.json: dk: startingEquipment[0]: a classe 'dk' não está nas classes permitidas do item 'cajado'`;
+- `requiredLevel` 1: `classes.json: dk: startingEquipment[0]: item 'elmo-alto' exige o nível 3; o equipamento inicial precisa ser do nível 1`;
+- no máximo um item por espaço: `classes.json: dk: startingEquipment[1]: item 'couraca' no espaço torso, já ocupado por 'gibao'`;
+- nada na mão secundária quando a lista tem arma de duas mãos: `classes.json: dk: startingEquipment[0]: item 'escudo' na mao_secundaria com a arma de duas mãos 'montante'`.
+
+Hoje as quatro classes têm `startingEquipment` (arma, e escudo no DK e no Healer, mais gibão, calças e botas); os itens são provisórios: ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`. O uso na criação do personagem está em `docs/tecnico/equipamento.md`. Quem troca `items.json` por itens de teste precisa tirar o campo das classes reais, senão as referências quebram.
 
 Hoje: `dk`, `arqueiro`, `mago`, `healer`. O servidor só aceita criar personagem com um desses ids (`InvalidClass` para o resto); o cliente monta a tela de criação e o nome da classe na lista de personagens a partir deste arquivo.
 
@@ -164,7 +175,7 @@ O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetS
 
 ## `data/items.json`
 
-Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md`; os itens de exemplo são provisórios: ver `docs/design/2026-12-02-valores-provisorios-itens.md`. Hoje: sete equipamentos e dois itens de missão.
+Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md`; os itens de exemplo são provisórios: ver `docs/design/2026-12-02-valores-provisorios-itens.md`. Hoje: nove equipamentos e dois itens de missão (as calças e as botas entraram na tarefa 5.2, para o set inicial; ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`).
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
@@ -190,7 +201,7 @@ Os campos `slot` a `bonuses` são opcionais na especificação (`GameDataLoader.
 - classes: `items.json: espada-x: allowedClasses[1]: id 'guerreiro' não existe em classes.json`, `items.json: espada-x: allowedClasses: lista vazia`, `items.json: espada-x: allowedClasses[2]: id 'dk' repetido`, `allowedClasses: esperado lista de ids, veio texto` e `allowedClasses[1]: esperado texto, veio número`;
 - bônus: `items.json: espada-x: bonuses.sorte: campo desconhecido`, `bonuses.physicalAttack: 0 não muda o atributo`, `bonuses.maxHp: esperado número inteiro, veio texto`, `bonuses.maxHp: campo repetido` e `bonuses: esperado objeto, veio lista`.
 
-O `GameData` guarda os itens em `Items` (ordem do arquivo) e responde `TryGetItem(id)`. Somar os bônus aos atributos fica para a tarefa 5.2 (equipar). Quem monta o `GameData` à mão (testes) pode deixar os itens vazios (parâmetro opcional).
+O `GameData` guarda os itens em `Items` (ordem do arquivo) e responde `TryGetItem(id)`. Os bônus dos itens equipados são somados aos atributos pelo `Equipment.TotalBonuses` (tarefa 5.2, ver `docs/tecnico/equipamento.md`). Quem monta o `GameData` à mão (testes) pode deixar os itens vazios (parâmetro opcional).
 
 ## Como a validação funciona
 
@@ -211,16 +222,17 @@ Recusa, cada caso com uma mensagem:
 - booleano (`stackable`, `twoHanded`) que não é `true` nem `false` (tipo de campo `DataFieldKind.Boolean`);
 - objeto (`bonuses`) que não é objeto (tipo de campo `DataFieldKind.Object`; a forma do objeto fica numa validação extra do arquivo);
 - lista de objetos (`effects`) vazia, que não é lista ou com elemento que não é objeto;
-- lista de referências (`allowedClasses`, tipo de campo `DataFieldKind.ReferenceList`) que não é lista, vazia, com elemento que não é texto, vazio ou repetido; cada elemento vira uma referência, com erro no campo `<nome>[n]`;
+- lista de referências (`allowedClasses` e `startingEquipment`, tipo de campo `DataFieldKind.ReferenceList`) que não é lista, vazia, com elemento que não é texto, vazio ou repetido; cada elemento vira uma referência, com erro no campo `<nome>[n]`;
 - campo desconhecido, no envelope ou no elemento, e campo repetido no mesmo objeto;
 - `id` ausente, fora da convenção ou repetido na coleção;
-- referência a id que não existe na coleção alvo (campo do tipo referência ou lista de referências: o `classId` de `skills.json` e o `allowedClasses` de `items.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
+- referência a id que não existe na coleção alvo (campo do tipo referência ou lista de referências: o `classId` de `skills.json`, o `allowedClasses` de `items.json` e o `startingEquipment` de `classes.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
 - `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`;
 - atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`;
 - número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`;
 - curva de níveis fora das regras de `data/levels.json` (seção acima);
 - skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo;
-- item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30 ou bônus inválido.
+- item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30 ou bônus inválido;
+- equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos.
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 

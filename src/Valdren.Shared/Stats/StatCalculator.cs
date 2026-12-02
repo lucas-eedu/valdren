@@ -4,8 +4,9 @@ namespace Valdren.Shared.Stats;
 
 /// <summary>
 /// Cálculo puro dos atributos de um personagem: classe, nível e
-/// modificadores (equipamento e efeitos, nas próximas tarefas). Sem rede,
-/// banco nem relógio.
+/// modificadores (os bônus do equipamento, de <c>Equipment.TotalBonuses</c>).
+/// O resultado com o equipamento é a "base" sobre a qual a zona aplica os
+/// efeitos de skill. Sem rede, banco nem relógio.
 /// </summary>
 /// <remarks>
 /// Fórmula: <c>Level1 + PerLevel × (nível − 1) + soma dos modificadores</c>.

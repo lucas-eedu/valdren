@@ -7,6 +7,13 @@
       "role": "Tanque e dano corpo a corpo",
       "weapon": "Espada e escudo",
       "basicAttack": "fisico",
+      "startingEquipment": [
+        "espada-de-desbravador",
+        "escudo-de-tabuas",
+        "gibao-de-tharn",
+        "calcas-de-lavrador",
+        "botas-de-couro-cru"
+      ],
       "maxHp": 120,
       "maxHpPerLevel": 14,
       "maxMp": 30,
@@ -34,6 +41,7 @@
       "role": "Dano físico à distância",
       "weapon": "Arco (duas mãos)",
       "basicAttack": "fisico",
+      "startingEquipment": ["arco-de-freixo", "gibao-de-tharn", "calcas-de-lavrador", "botas-de-couro-cru"],
       "maxHp": 90,
       "maxHpPerLevel": 10,
       "maxMp": 40,
@@ -61,6 +69,7 @@
       "role": "Dano mágico em área",
       "weapon": "Cajado (duas mãos)",
       "basicAttack": "magico",
+      "startingEquipment": ["cajado-de-aprendiz", "gibao-de-tharn", "calcas-de-lavrador", "botas-de-couro-cru"],
       "maxHp": 70,
       "maxHpPerLevel": 8,
       "maxMp": 80,
@@ -88,6 +97,13 @@
       "role": "Cura e buffs",
       "weapon": "Cetro e escudo",
       "basicAttack": "magico",
+      "startingEquipment": [
+        "cetro-do-templo",
+        "escudo-de-tabuas",
+        "gibao-de-tharn",
+        "calcas-de-lavrador",
+        "botas-de-couro-cru"
+      ],
       "maxHp": 85,
       "maxHpPerLevel": 9,
       "maxMp": 70,

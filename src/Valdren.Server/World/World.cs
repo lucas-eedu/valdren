@@ -261,6 +261,27 @@ public sealed class GameWorld
         return false;
     }
 
+    /// <summary>
+    /// Entrega os atributos base e a aparência novos do jogador, depois de
+    /// equipar ou desequipar, à zona em que ele está (ver <see cref="Zone.SetPlayerEquipment"/>).
+    /// </summary>
+    /// <param name="sessionId">Sessão.</param>
+    /// <param name="baseStats">Atributos base (classe, nível e equipamento).</param>
+    /// <param name="appearance">Os 8 ids do equipamento, <c>""</c> no vazio.</param>
+    /// <param name="effective">Atributos efetivos; a própria base se a sessão não está em nenhuma zona.</param>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
+    public bool SetPlayerEquipment(
+        long sessionId, CharacterStats baseStats, IReadOnlyList<string> appearance, out CharacterStats effective)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            return zone.SetPlayerEquipment(sessionId, baseStats, appearance, out effective);
+        }
+
+        effective = baseStats;
+        return false;
+    }
+
     /// <summary>Entrega o pedido de skill com alvo à zona da sessão (ver <see cref="Zone.UseSkill"/>).</summary>
     public void UseSkill(long sessionId, SkillData? skill, string skillId, int targetEntityId)
     {

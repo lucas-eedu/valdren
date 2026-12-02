@@ -577,7 +577,7 @@ public sealed partial class Zone
         }
 
         combat = entity.BaseStats is { } stats && entity.Vitals is { } vitals && entity.Attack is { } attack
-            ? new PlayerCombatant(entity.Level, stats, vitals, attack, entity.ClassId)
+            ? new PlayerCombatant(entity.Level, stats, vitals, attack, entity.ClassId, entity.Appearance.ToArray())
             : null;
         lastCombatAt = entity.LastCombatAt;
         skills = SkillStateOf(entity, _clock.Elapsed);
@@ -740,6 +740,39 @@ public sealed partial class Zone
         RecomputeStats(entity);
         effective = entity.Stats;
         SendToViewers(entity, new EntityLevelUp(entity.Id, level));
+        return true;
+    }
+
+    /// <summary>
+    /// Troca os atributos base da entidade do jogador depois de equipar ou
+    /// desequipar (classe, nível e equipamento), recalcula os efetivos com os
+    /// efeitos ativos (as máximas da vida e da mana acompanham, sem curar),
+    /// guarda a aparência e envia o <see cref="EntityAppearance"/> às sessões
+    /// que veem o tile dela, inclusive a própria.
+    /// </summary>
+    /// <param name="sessionId">Sessão do jogador.</param>
+    /// <param name="baseStats">Atributos base novos.</param>
+    /// <param name="appearance">Os 8 ids do equipamento, na ordem de <c>EquipmentSlot</c>, <c>""</c> no vazio.</param>
+    /// <param name="effective">Atributos efetivos (base mais efeitos); a base quando a sessão não está na zona.</param>
+    /// <returns><c>false</c> se a sessão não está na zona.</returns>
+    public bool SetPlayerEquipment(
+        long sessionId, CharacterStats baseStats, IReadOnlyList<string> appearance, out CharacterStats effective)
+    {
+        ArgumentNullException.ThrowIfNull(baseStats);
+        ArgumentNullException.ThrowIfNull(appearance);
+
+        if (!_bySession.TryGetValue(sessionId, out var entity))
+        {
+            effective = baseStats;
+            return false;
+        }
+
+        entity.BaseStats = baseStats;
+        entity.Stats = baseStats;
+        RecomputeStats(entity);
+        effective = entity.Stats;
+        entity.Appearance = NormalizeAppearance(appearance);
+        SendToViewers(entity, AppearanceOf(entity));
         return true;
     }
 
@@ -1019,9 +1052,24 @@ public sealed partial class Zone
     private static EntitySpawned SpawnedOf(Entity entity) =>
         new(entity.Id, entity.Name, entity.X, entity.Y, entity.Kind, entity.Level);
 
+    private static EntityAppearance AppearanceOf(Entity entity) => new(entity.Id, entity.Appearance.ToArray());
+
+    /// <summary>Copia a aparência em 8 posições: falta ou nulo vira <c>""</c>, o excesso é ignorado.</summary>
+    private static string[] NormalizeAppearance(IReadOnlyList<string>? appearance)
+    {
+        var slots = new string[Valdren.Shared.Items.Equipment.SlotCount];
+        for (var i = 0; i < slots.Length; i++)
+        {
+            slots[i] = appearance is not null && i < appearance.Count ? appearance[i] ?? string.Empty : string.Empty;
+        }
+
+        return slots;
+    }
+
     /// <summary>
-    /// Envia ao receptor o <see cref="EntitySpawned"/> da entidade, o
-    /// <see cref="EntityDied"/> logo depois se ela é um jogador morto, e um
+    /// Envia ao receptor o <see cref="EntitySpawned"/> da entidade, logo
+    /// depois o <see cref="EntityAppearance"/> se ela é um jogador, o
+    /// <see cref="EntityDied"/> se ela é um jogador morto, e um
     /// <see cref="EffectApplied"/> por efeito ativo dela, com o tempo restante.
     /// </summary>
     private void SendSpawned(Entity receiver, Entity subject)
@@ -1032,6 +1080,11 @@ public sealed partial class Zone
         }
 
         Send(receiver, SpawnedOf(subject));
+        if (subject.HasSession)
+        {
+            Send(receiver, AppearanceOf(subject));
+        }
+
         if (IsDeadPlayer(subject))
         {
             Send(receiver, new EntityDied(subject.Id));
@@ -1105,6 +1158,7 @@ public sealed partial class Zone
             Vitals = combat?.Vitals,
             Attack = combat?.BasicAttack,
             LastCombatAt = lastCombatAt,
+            Appearance = NormalizeAppearance(combat?.Appearance),
         };
         Register(entity);
         _bySession.Add(sessionId, entity);
@@ -1213,5 +1267,11 @@ public sealed partial class Zone
 
         /// <summary>Estado da IA; só os monstros de ponto têm.</summary>
         public MonsterBrain? Brain { get; init; }
+
+        /// <summary>
+        /// Aparência do jogador: os 8 ids do equipamento, na ordem de
+        /// <c>EquipmentSlot</c>, <c>""</c> no vazio. Criaturas ficam com tudo vazio e nunca a enviam.
+        /// </summary>
+        public string[] Appearance { get; set; } = NormalizeAppearance(null);
     }
 }

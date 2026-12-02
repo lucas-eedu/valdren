@@ -166,23 +166,47 @@ public class GameDataContentTests
             "dk", "DK", "Tanque e dano corpo a corpo", "Espada e escudo",
             new CharacterStats(120, 30, 12, 2, 10, 6, 1500, 1, 20, 5),
             new CharacterStats(14, 3, 3, 1, 3, 2, 0, 0, 3, 1),
-            AttackType.Physical),
+            AttackType.Physical,
+            ["espada-de-desbravador", "escudo-de-tabuas", .. StartingSet]),
         new ClassData(
             "arqueiro", "Arqueiro", "Dano físico à distância", "Arco (duas mãos)",
             new CharacterStats(90, 40, 14, 2, 6, 5, 1200, 6, 15, 6),
             new CharacterStats(10, 4, 4, 1, 2, 2, 0, 0, 2, 1),
-            AttackType.Physical),
+            AttackType.Physical,
+            ["arco-de-freixo", .. StartingSet]),
         new ClassData(
             "mago", "Mago", "Dano mágico em área", "Cajado (duas mãos)",
             new CharacterStats(70, 80, 4, 16, 4, 8, 1600, 5, 10, 15),
             new CharacterStats(8, 10, 1, 4, 1, 3, 0, 0, 2, 3),
-            AttackType.Magic),
+            AttackType.Magic,
+            ["cajado-de-aprendiz", .. StartingSet]),
         new ClassData(
             "healer", "Healer", "Cura e buffs", "Cetro e escudo",
             new CharacterStats(85, 70, 6, 10, 6, 10, 1400, 4, 12, 14),
             new CharacterStats(9, 9, 2, 3, 2, 4, 0, 0, 2, 3),
-            AttackType.Magic),
+            AttackType.Magic,
+            ["cetro-do-templo", "escudo-de-tabuas", .. StartingSet]),
     ];
+
+    /// <summary>
+    /// Set inicial comum (torso, perna e bota) de
+    /// <c>docs/design/2026-12-02-valores-provisorios-equipamento.md</c>.
+    /// </summary>
+    private static string[] StartingSet => ["gibao-de-tharn", "calcas-de-lavrador", "botas-de-couro-cru"];
+
+    [Fact]
+    public void Classes_StartingEquipmentFitsEachClassAtLevelOne()
+    {
+        foreach (var cls in TestGameData.Real.Classes)
+        {
+            var entries = cls.StartingEquipment!
+                .Select(id => Assert.IsType<ItemData>(TestGameData.Real.Items.Single(i => i.Id == id)))
+                .Select(i => new Valdren.Shared.Items.EquipmentEntry(i.Equipment!.Slot, i.Id));
+            Assert.True(
+                Valdren.Shared.Items.Equipment.TryFromEntries(entries, TestGameData.Real, out _, out var problem),
+                $"{cls.Id}: {problem}");
+        }
+    }
 
     [Theory]
     [InlineData("dk", AttackType.Physical)]
@@ -394,6 +418,8 @@ public class GameDataContentTests
                 Equip("cajado-de-aprendiz", "Cajado de Aprendiz", EquipmentSlot.MainHand, ["mago"], 1, true, new ItemBonuses(MagicAttack: 3)),
                 Equip("cetro-do-templo", "Cetro do Templo", EquipmentSlot.MainHand, ["healer"], 1, false, new ItemBonuses(MaxMp: 5, MagicAttack: 2)),
                 Equip("gibao-de-tharn", "Gibão de Tharn", EquipmentSlot.Chest, all, 1, false, new ItemBonuses(MaxHp: 10, PhysicalDefense: 2)),
+                Equip("calcas-de-lavrador", "Calças de Lavrador", EquipmentSlot.Legs, all, 1, false, new ItemBonuses(PhysicalDefense: 1)),
+                Equip("botas-de-couro-cru", "Botas de Couro Cru", EquipmentSlot.Boots, all, 1, false, new ItemBonuses(PhysicalDefense: 1)),
                 Equip("capa-de-viagem", "Capa de Viagem", EquipmentSlot.Cloak, all, 5, false, new ItemBonuses(MagicDefense: 1)),
                 new ItemData("carta-do-comprador", "Carta do Comprador", ItemType.Quest, false, 1),
                 new ItemData("pedra-com-marca", "Pedra com Marca do Reino", ItemType.Quest, true, 20),

@@ -107,6 +107,28 @@ public sealed class Inventory
         }
     }
 
+    /// <summary>
+    /// Troca o conteúdo de um espaço sem conferir nada. Só para o
+    /// <see cref="Equipment"/>, que já validou a operação inteira antes de
+    /// mudar qualquer espaço.
+    /// </summary>
+    internal void SetSlot(int slot, InventorySlot content) => _slots[slot] = content;
+
+    /// <summary>Primeiro espaço vazio, na ordem; -1 se o inventário está cheio.</summary>
+    /// <param name="except">Espaço que não conta como vazio (-1 para nenhum).</param>
+    internal int FirstEmptySlot(int except = -1)
+    {
+        for (var i = 0; i < SlotCount; i++)
+        {
+            if (i != except && _slots[i].IsEmpty)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     /// <summary>Diz se o número é um espaço válido (0 a <see cref="SlotCount"/> − 1).</summary>
     public static bool IsValidSlot(int slot) => slot is >= 0 and < SlotCount;
 

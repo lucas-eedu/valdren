@@ -182,7 +182,7 @@ public class InventoryStepTests
         var snapshot = Assert.Single(_saver.Submitted);
         Assert.Equal(
             new CharacterSnapshot(
-                anaId, "zona-de-teste", 3, 3, 1, 0, 120, 30, Now, [new InventoryEntry(2, Stone, 9), new InventoryEntry(4, Sword, 1)]),
+                anaId, "zona-de-teste", 3, 3, 1, 0, 120, 30, Now, [new InventoryEntry(2, Stone, 9), new InventoryEntry(4, Sword, 1)], []),
             snapshot);
 
         // Mexer no inventário depois não muda a cópia já tirada.
