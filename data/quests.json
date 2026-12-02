@@ -95,6 +95,79 @@
       }
     },
     {
+      "id": "olhos-sobre-o-vau",
+      "name": "Olhos sobre o Vau",
+      "category": "principal",
+      "offerText": "A Olna tem razão: quem rouba pedra do reino rouba para alguém. Os saqueadores voltam todos para o mesmo lugar, um acampamento cercado na margem norte do Vau do Tharn, depois da ponte quebrada. Vou atacá-lo, e não ataco o que não vi. Atravesse o rio, chegue ao canto da paliçada e veja o que há lá dentro.",
+      "progressText": "O acampamento fica na margem norte do Vau, depois da ponte quebrada. A ponte não passa: atravesse pelo vau raso, a oeste, ou pelo tronco caído, a leste.",
+      "completionText": "Paliçada de tronco, duas entradas, arqueiros nos cantos. Não é bando de estrada: é gente que pretende ficar. Então vamos tirá-los de lá.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 4,
+      "requiredQuests": ["ferro-e-pedra"],
+      "objectives": [
+        { "type": "ir_ate", "localId": "acampamento-do-vau" }
+      ],
+      "rewards": { "experience": 500 }
+    },
+    {
+      "id": "o-acampamento-do-vau",
+      "name": "O Acampamento do Vau",
+      "category": "principal",
+      "offerText": "Com a gente que tenho, não tomo aquela paliçada de frente. Então vamos sangrá-la. Abata oito saqueadores e quatro dos arqueiros que vigiam o acampamento do Vau. Cada um que cai é um a menos ao lado do chefe deles quando chegar a hora.",
+      "progressText": "Oito saqueadores e quatro arqueiros, no acampamento do Vau do Tharn. Os arqueiros primeiro, se puder: de longe eles matam mais.",
+      "completionText": "Os que sobraram já não dormem tranquilos. Os nossos ouviram um nome gritado lá dentro: Brask, a quem chamam de Meio-Nome. É ele quem manda naquele acampamento.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 4,
+      "requiredQuests": ["olhos-sobre-o-vau"],
+      "objectives": [
+        { "type": "derrotar", "monsterId": "saqueador", "count": 8 },
+        { "type": "derrotar", "monsterId": "saqueador-arqueiro", "count": 4 }
+      ],
+      "rewards": { "experience": 960 }
+    },
+    {
+      "id": "o-meio-nome",
+      "name": "Brask, o Meio-Nome",
+      "category": "principal",
+      "offerText": "Chegou a hora. Brask, o Meio-Nome, fica no centro do acampamento, entre as barracas. Derrube-o. E reviste o que ele carregar: quem compra pedra do reino paga a alguém, e quem paga deixa rastro.",
+      "progressText": "Brask, no centro do acampamento do Vau. Traga o que ele tiver consigo, principalmente se for papel.",
+      "completionText": "Uma carta, de mão que sabe escrever. Promete prata por cada pedra com estas marcas, entregue no lugar de sempre. Não diz quem paga, nem para quê. E estas marcas copiadas na margem eu não sei ler. O Velho Tobias viu este reino de pé; talvez saiba.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 5,
+      "requiredQuests": ["o-acampamento-do-vau"],
+      "objectives": [
+        { "type": "chefe", "monsterId": "brask-o-meio-nome" },
+        {
+          "type": "coletar",
+          "itemId": "carta-de-brask",
+          "count": 1,
+          "drops": [
+            { "monsterId": "brask-o-meio-nome", "chancePercent": 100 }
+          ]
+        }
+      ],
+      "rewards": { "experience": 1400 }
+    },
+    {
+      "id": "as-marcas-da-carta",
+      "name": "As Marcas da Carta",
+      "category": "principal",
+      "offerText": "Leve a carta ao Velho Tobias e mostre a ele as marcas da margem. Se alguém em Tharn ainda as reconhece, é ele. Não fale disto com mais ninguém: quem paga por pedra do reino pode ter ouvidos dentro da paliçada.",
+      "progressText": "O Velho Tobias, na casa do canto sudeste da vila. Mostre a ele as marcas da carta.",
+      "completionText": "Deixe eu ver de perto. Esta marca eu conheço desde menino: os pedreiros do rei a gravavam nas pedras da torre de vigia das colinas. Foi de lá que os guardas acenderam o alarme na Noite das Cinzas. Alguém está desmontando aquela torre pedra por pedra, e alguém paga por isso. Quem, eu não sei. Leve a carta de volta à Capitã.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "velho-tobias",
+      "minLevel": 5,
+      "requiredQuests": ["o-meio-nome"],
+      "objectives": [
+        { "type": "falar", "npcId": "velho-tobias" }
+      ],
+      "rewards": { "experience": 900 }
+    },
+    {
       "id": "javalis-nas-cercas",
       "name": "Javalis nas Cercas",
       "category": "repetivel",

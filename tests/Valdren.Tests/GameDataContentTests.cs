@@ -170,6 +170,13 @@ public class GameDataContentTests
                     "Achei a carroça.", ActionId: DialogActionIds.DeliverQuest, QuestId: "a-carroca-roubada"),
                 new DialogChoiceData(
                     "O que a carroça levava?", ActionId: DialogActionIds.AcceptQuest, QuestId: "ferro-e-pedra"),
+                Accept("Para onde os saqueadores levam as pedras?", "olhos-sobre-o-vau"),
+                Deliver("Vi o acampamento do Vau.", "olhos-sobre-o-vau"),
+                Accept("Como tomamos o acampamento?", "o-acampamento-do-vau"),
+                Deliver("O acampamento está mais fraco.", "o-acampamento-do-vau"),
+                Accept("É hora de enfrentar Brask?", "o-meio-nome"),
+                Deliver("Brask caiu. Ele levava isto.", "o-meio-nome"),
+                Accept("O que fazemos com a carta?", "as-marcas-da-carta"),
                 new DialogChoiceData("Quem são os Desbravadores?", NextNodeId: "mareth-desbravadores"),
                 new DialogChoiceData("Do que o posto precisa?", NextNodeId: "mareth-suprimentos"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
@@ -395,6 +402,7 @@ public class GameDataContentTests
                 Deliver("Trouxe a insígnia do vigia.", "a-insignia-do-vigia"),
                 Accept("E a granja do norte?", "a-casa-da-granja-norte"),
                 Deliver("Trouxe a caixa da granja do norte.", "a-casa-da-granja-norte"),
+                Deliver("A Capitã mandou mostrar esta carta.", "as-marcas-da-carta"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
@@ -419,8 +427,8 @@ public class GameDataContentTests
     /// Os nós de Doran, Olna e Tobias: todos têm saída <c>fechar</c>; as únicas
     /// escolhas com condição são as de missão, só no nó inicial de cada um e
     /// todas de secundárias dadas e recebidas por aquele NPC (tarefa 8.5),
-    /// menos a entrega da principal <c>ferro-e-pedra</c> à Olna (tarefa 8.4a),
-    /// dada pela Capitã.
+    /// menos as entregas das principais dadas pela Capitã: a <c>ferro-e-pedra</c>
+    /// à Olna (tarefa 8.4a) e a <c>as-marcas-da-carta</c> ao Tobias (tarefa 8.4b).
     /// </summary>
     [Fact]
     public void Npcs_VillageFolk_OnlySideQuestsInTheStartNodeAndAlwaysAWayOut()
@@ -454,9 +462,10 @@ public class GameDataContentTests
                 Assert.Null(choice.MinLevel);
                 Assert.Null(choice.ClassId);
                 Assert.True(TestGameData.Real.TryGetQuest(choice.QuestId!, out var quest), choice.QuestId);
-                if (quest.Id == "ferro-e-pedra")
+                if (quest.Id is "ferro-e-pedra" or "as-marcas-da-carta")
                 {
-                    Assert.Equal(("olna-inicio", DialogActionIds.DeliverQuest), (node.Id, choice.ActionId));
+                    var expectedNode = quest.Id == "ferro-e-pedra" ? "olna-inicio" : "tobias-inicio";
+                    Assert.Equal((expectedNode, DialogActionIds.DeliverQuest), (node.Id, choice.ActionId));
                     Assert.Equal(QuestCategory.Main, quest.Category);
                     Assert.Equal(("mareth-ivenn", npcId), (quest.GiverNpcId, quest.ReceiverNpcId));
                     continue;

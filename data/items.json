@@ -1215,6 +1215,13 @@
       "type": "missao",
       "stackable": true,
       "maxStack": 20
+    },
+    {
+      "id": "carta-de-brask",
+      "name": "Carta de Brask",
+      "type": "missao",
+      "stackable": false,
+      "maxStack": 1
     }
   ]
 }

@@ -210,8 +210,11 @@ public class VauDoTharnZoneTests
     /// <summary>
     /// Pontos das missões da região (tarefa 8.5, valores de
     /// <c>docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md</c>):
-    /// o local da ponte no tabuleiro sul e os juncos no vau raso, em tiles livres,
-    /// fora de saída e alcançáveis da chegada dos Pastos.
+    /// o local da ponte no tabuleiro sul e os juncos no vau raso; e o do ato 2
+    /// (tarefa 8.4b, valores de
+    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-2.md</c>): o
+    /// local do acampamento, no canto sudoeste da paliçada, por fora dela. Todos
+    /// em tiles livres, fora de saída e alcançáveis da chegada dos Pastos.
     /// </summary>
     [Fact]
     public void HasTheQuestPointsOfTheBridgeAndTheFord()
@@ -227,12 +230,20 @@ public class VauDoTharnZoneTests
                 new ZonePoint(45, 76, ZonePointType.Gather, "junco-do-vau", RespawnSeconds: 30),
                 new ZonePoint(34, 84, ZonePointType.Gather, "junco-do-vau", RespawnSeconds: 30),
                 new ZonePoint(45, 88, ZonePointType.Gather, "junco-do-vau", RespawnSeconds: 30),
+                new ZonePoint(64, 60, ZonePointType.Local, "acampamento-do-vau", Radius: 3),
             },
             points);
 
         var reachable = Reachable(map.Grid, 80, 155, (_, _) => false);
         Assert.True(InBridgeDeck(points[0].X, points[0].Y), "O local da ponte fora do tabuleiro.");
-        Assert.All(points.Skip(1), p => Assert.True(InVau(p.X, p.Y), $"Junco em ({p.X}, {p.Y}) fora do vau raso."));
+        Assert.All(
+            points.Where(p => p.Type == ZonePointType.Gather),
+            p => Assert.True(InVau(p.X, p.Y), $"Junco em ({p.X}, {p.Y}) fora do vau raso."));
+
+        // O acampamento: na margem norte, fora da paliçada (contorno (64, 28) a (96, 56)).
+        var camp = points[^1];
+        Assert.True(camp.Y < 70, "O local do acampamento fora da margem norte.");
+        Assert.False(camp.X is >= 64 and <= 96 && camp.Y is >= 28 and <= 56, "O local do acampamento dentro da paliçada.");
         Assert.All(points, p =>
         {
             Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto em ({p.X}, {p.Y}) bloqueado.");

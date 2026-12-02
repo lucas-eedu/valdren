@@ -197,9 +197,9 @@ public class EquipmentSetsTests
     [Fact]
     public void Items_CountsMatchTheRegion()
     {
-        Assert.Equal(99, TestGameData.Real.Items.Count);
+        Assert.Equal(100, TestGameData.Real.Items.Count);
         Assert.Equal(87, TestGameData.Real.Items.Count(i => i.Type == ItemType.Equipment));
-        Assert.Equal(12, TestGameData.Real.Items.Count(i => i.Type == ItemType.Quest));
+        Assert.Equal(13,TestGameData.Real.Items.Count(i => i.Type == ItemType.Quest));
     }
 
     [Fact]

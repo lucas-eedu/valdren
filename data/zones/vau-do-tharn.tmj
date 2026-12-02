@@ -1298,6 +1298,35 @@
           "width": 0,
           "x": 1456,
           "y": 2832
+        },
+        {
+          "height": 0,
+          "id": 23,
+          "name": "local_acampamento",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "acampamento-do-vau"
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "local"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2064,
+          "y": 1936
         }
       ],
       "opacity": 1,
@@ -1308,7 +1337,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 23,
+  "nextobjectid": 24,
   "orientation": "orthogonal",
   "properties": [
     {

@@ -1,8 +1,6 @@
-using Valdren.Server.World;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Quests;
-using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
 namespace Valdren.Tests;
@@ -22,7 +20,6 @@ public class MainQuestsAct1Tests
     private const string Doran = "irmao-doran";
     private const string Olna = "olna-ferreira";
     private const string Stone = "pedra-trabalhada";
-    private const int Tick = 50;
 
     /// <summary>As 4 principais, na ordem do ato: quem dá, quem recebe, nível mínimo e experiência.</summary>
     private static readonly (string Id, string Giver, string Receiver, int MinLevel, long Experience)[] Act =
@@ -57,7 +54,8 @@ public class MainQuestsAct1Tests
     [Fact]
     public void Act1_HasTheFourMainQuestsChainedInOrder()
     {
-        var main = TestGameData.Real.Quests.Where(q => q.Category == QuestCategory.Main).ToArray();
+        // As 4 primeiras principais do arquivo; as do ato 2 (tarefa 8.4b) vêm depois.
+        var main = TestGameData.Real.Quests.Where(q => q.Category == QuestCategory.Main).Take(Act.Length).ToArray();
 
         Assert.Equal(Act.Select(a => a.Id), main.Select(q => q.Id));
         Assert.Empty(main[0].RequiredQuests);
@@ -209,7 +207,7 @@ public class MainQuestsAct1Tests
     [InlineData("healer")]
     public void Act1_Walkthrough_EndsWithTheLevel5SetOfTheClass(string classId)
     {
-        var run = new Walkthrough(classId);
+        var run = new QuestWalkthrough(classId, [Vila, Pastos]);
 
         // 1. A Leva do Sul: a Capitã manda falar com o Doran e com a Olna.
         run.Choose(Mareth, "Cheguei com a leva do sul.");
@@ -237,7 +235,9 @@ public class MainQuestsAct1Tests
             run.Kill("saqueador");
         }
 
-        run.WalkIntoTheCartLocal();
+        Assert.Equal([6, 0], Assert.Single(run.Log.ActiveEntries()).Progress);
+        run.WalkIntoLocal(Pastos, "carroca-roubada");
+        Assert.Equal([6, 1], Assert.Single(run.Log.ActiveEntries()).Progress);
         run.GoToVila();
         run.Choose(Mareth, "Achei a carroça.");
 
@@ -271,211 +271,4 @@ public class MainQuestsAct1Tests
             new QuestRewarded(last.QuestId, last.Experience, last.Items.Select(i => new QuestRewardItemState(i.ItemId, i.Quantity)).ToArray()));
     }
 
-    /// <summary>
-    /// O personagem de teste e as duas zonas reais, com o mesmo relógio, a
-    /// mesma rede de mentira e o mesmo alocador de ids (como no mundo).
-    /// </summary>
-    private sealed class Walkthrough
-    {
-        private const long Session = 1;
-        private const string Name = "Ana";
-
-        /// <summary>Nível do personagem de teste: alto o bastante para vencer os monstros dos Pastos sem morrer.</summary>
-        private const int Level = 10;
-
-        private readonly FakeClock _clock = new();
-        private readonly RecordingSessionControl _sessions = new();
-        private readonly Zone _vila;
-        private readonly Zone _pastos;
-        private Zone _current;
-
-        public Walkthrough(string classId)
-        {
-            var ids = new EntityIdAllocator();
-            _vila = Create(Vila, ids);
-            _pastos = Create(Pastos, ids);
-
-            Assert.True(TestGameData.Real.TryGetClass(classId, out var cls));
-            var stats = StatCalculator.Compute(cls, Level);
-            Inventory = new Valdren.Shared.Items.Inventory(TestGameData.Real);
-            var combat = new PlayerCombatant(
-                Level, stats, Vitals.FromStats(stats), cls.BasicAttack, cls.Id, Quests: Log, Inventory: Inventory);
-            Assert.True(_vila.TryGetEntry(out var x, out var y));
-            _vila.JoinAt(Session, Name, x, y, combat);
-            _current = _vila;
-        }
-
-        public QuestLog Log { get; } = new();
-
-        public Valdren.Shared.Items.Inventory Inventory { get; }
-
-        public List<QuestReward> Rewards { get; } = [];
-
-        private Zone Create(string zoneId, EntityIdAllocator ids)
-        {
-            var zone = Zone.FromMap(
-                zoneId,
-                Map(zoneId),
-                _clock,
-                _sessions,
-                ids: ids,
-                random: new FixedCombatRandom(10),
-                gameData: TestGameData.Real,
-                behaviorRandom: new FixedCombatRandom(0));
-            _clock.Advance(TimeSpan.FromMilliseconds(Tick));
-            zone.Step();
-            return zone;
-        }
-
-        private T[] Sent<T>() => _sessions.SentTo(Session).OfType<T>().ToArray();
-
-        private void Advance(int milliseconds = Tick)
-        {
-            _clock.Advance(TimeSpan.FromMilliseconds(milliseconds));
-            _current.Step();
-        }
-
-        private ZoneEntityInfo Me()
-        {
-            Assert.True(_current.TryGetEntity(Session, out var info));
-            return info;
-        }
-
-        /// <summary>Leva o personagem a um tile da zona dada (sai de uma e chega na outra, como na troca de zona).</summary>
-        private void MoveTo(Zone zone, int x, int y)
-        {
-            Assert.True(_current.TryGetTransferState(Session, out var combat, out var lastCombatAt, out var skills));
-            var entityId = Me().EntityId;
-            _current.Leave(Session);
-            zone.Arrive(Session, entityId, Name, x, y, inCombat: false, combat, lastCombatAt, skills);
-            _current = zone;
-            Assert.Same(Log, combat!.Quests);
-            Assert.Same(Inventory, combat.Inventory);
-        }
-
-        /// <summary>Leva o personagem a um tile livre vizinho do tile dado.</summary>
-        private void MoveNextTo(int x, int y)
-        {
-            foreach (var (dx, dy) in new[] { (0, 1), (1, 0), (-1, 0), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1) })
-            {
-                if (_current.IsFreeTile(x + dx, y + dy))
-                {
-                    MoveTo(_current, x + dx, y + dy);
-                    return;
-                }
-            }
-
-            Assert.Fail($"Nenhum tile livre em volta de ({x}, {y}) em '{_current.ZoneId}'.");
-        }
-
-        /// <summary>Vai aos Pastos pela chegada da saída norte da Vila, no tile (79, 155).</summary>
-        public void GoToPastos() => MoveTo(_pastos, 79, 155);
-
-        public void GoToVila()
-        {
-            Assert.True(_vila.TryGetEntry(out var x, out var y));
-            MoveTo(_vila, x, y);
-        }
-
-        private int NpcEntity(string npcId) =>
-            _current.NpcEntityIds.Single(id => _current.TryGetNpcId(id, out var found) && found == npcId);
-
-        /// <summary>Vai até o NPC e abre a conversa (é o que conta o <c>falar</c>).</summary>
-        private int OpenDialog(string npcId)
-        {
-            var npc = NpcEntity(npcId);
-            Assert.True(_current.TryGetEntityById(npc, out var info));
-            MoveNextTo(info.X, info.Y);
-            _current.Interact(Session, npc);
-            Assert.True(_current.TryGetOpenDialog(Session, out _), $"Diálogo com '{npcId}' fechado.");
-            return npc;
-        }
-
-        public void Talk(string npcId)
-        {
-            OpenDialog(npcId);
-            Choose("Até logo.");
-        }
-
-        /// <summary>Abre o diálogo com o NPC e escolhe a escolha visível com o texto dado.</summary>
-        public void Choose(string npcId, string text)
-        {
-            OpenDialog(npcId);
-            Choose(text);
-            Rewards.AddRange(_current.TakeQuestRewards());
-        }
-
-        private void Choose(string text)
-        {
-            var shown = Sent<DialogShown>()[^1];
-            var index = Array.IndexOf(shown.Choices, text);
-            Assert.True(index >= 0, $"A escolha '{text}' não está visível: {string.Join(" | ", shown.Choices)}");
-            _current.ChooseDialogOption(Session, index);
-            Assert.Empty(Sent<QuestRejected>());
-        }
-
-        /// <summary>
-        /// Abate um monstro do tipo dado: fica ao lado dele (de novo, se ele
-        /// sair de perto) e ataca até ele sumir da zona.
-        /// </summary>
-        public void Kill(string monsterId)
-        {
-            Advance(1000);
-            var monster = _current.MonsterIds
-                .Where(id => _current.TryGetMonster(id, out var info) && info.MonsterId == monsterId)
-                .Order()
-                .First();
-            for (var i = 0; i < 4000 && _current.TryGetMonster(monster, out var info); i++)
-            {
-                var me = Me();
-                Assert.True(me.CurrentHp > 0, $"O personagem morreu lutando contra '{monsterId}'.");
-                if (Math.Max(Math.Abs(me.X - info.X), Math.Abs(me.Y - info.Y)) > 1)
-                {
-                    MoveNextTo(info.X, info.Y);
-                }
-
-                _current.SetTarget(Session, monster);
-                Advance();
-            }
-
-            Assert.False(_current.TryGetMonster(monster, out _), $"'{monsterId}' não morreu.");
-        }
-
-        /// <summary>Chega a 4 tiles ao sul do local da carroça e anda para o norte até entrar no raio.</summary>
-        public void WalkIntoTheCartLocal()
-        {
-            var local = Map(Pastos).Points.Single(p => p.Type == ZonePointType.Local && p.Id == "carroca-roubada");
-            MoveTo(_pastos, local.X, local.Y + local.Radius + 1);
-            Assert.Equal([6, 0], Assert.Single(Log.ActiveEntries()).Progress);
-
-            _current.SetIntent(Session, Direction.North);
-            for (var i = 0; i < 40 && Log.ActiveEntries().Single().Progress[1] == 0; i++)
-            {
-                Advance();
-            }
-
-            _current.SetIntent(Session, Direction.None);
-            Advance();
-            Assert.Equal([6, 1], Log.ActiveEntries().Single().Progress);
-            Assert.InRange(Me().Y, local.Y, local.Y + local.Radius);
-        }
-
-        /// <summary>Vai até um ponto de coleta do item e pega.</summary>
-        public void Gather(string itemId)
-        {
-            Assert.True(TestGameData.Real.TryGetItem(itemId, out var item));
-            var before = Inventory.CountOf(itemId);
-            var gatherable = _current.GatherableIds
-                .Where(id => _current.TryGetEntityById(id, out var info) && info.Name == item.Name)
-                .Order()
-                .First();
-            Assert.True(_current.TryGetEntityById(gatherable, out var target));
-            MoveNextTo(target.X, target.Y);
-
-            _current.Interact(Session, gatherable);
-
-            Assert.Empty(Sent<GatherRejected>());
-            Assert.Equal(before + 1, Inventory.CountOf(itemId));
-        }
-    }
 }
