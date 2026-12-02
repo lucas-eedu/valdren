@@ -5,12 +5,13 @@ using Valdren.Shared.World;
 namespace Valdren.Tests;
 
 /// <summary>
-/// Confere os rascunhos provisórios dos Campos de Tharn (Vila de Tharn, Pastos do
-/// Moinho, Vau do Tharn, Colinas do Vigia e Granjas Queimadas, gerados por
-/// <c>tools/gerar-zonas-rascunho.cs</c>), copiados de <c>data/</c> para a saída
-/// dos testes. Os testes específicos do Vau, das Colinas e das Granjas ficam em
-/// <see cref="VauDoTharnZoneTests"/>, <see cref="ColinasDoVigiaZoneTests"/> e
-/// <see cref="GranjasQueimadasZoneTests"/>.
+/// Confere os rascunhos provisórios das seis zonas dos Campos de Tharn (Vila de
+/// Tharn, Pastos do Moinho, Vau do Tharn, Colinas do Vigia, Granjas Queimadas e
+/// Orla da Mata, gerados por <c>tools/gerar-zonas-rascunho.cs</c>), copiados de
+/// <c>data/</c> para a saída dos testes. Os testes específicos do Vau, das Colinas,
+/// das Granjas e da Orla ficam em <see cref="VauDoTharnZoneTests"/>,
+/// <see cref="ColinasDoVigiaZoneTests"/>, <see cref="GranjasQueimadasZoneTests"/> e
+/// <see cref="OrlaDaMataZoneTests"/>.
 /// </summary>
 public class TharnDraftZonesTests
 {
@@ -19,6 +20,7 @@ public class TharnDraftZonesTests
     private const string Vau = "vau-do-tharn";
     private const string Colinas = "colinas-do-vigia";
     private const string Granjas = "granjas-queimadas";
+    private const string Orla = "orla-da-mata";
     private const int ZoneSize = 160;
 
     private static readonly string ZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
@@ -36,6 +38,7 @@ public class TharnDraftZonesTests
     [InlineData(Vau)]
     [InlineData(Colinas)]
     [InlineData(Granjas)]
+    [InlineData(Orla)]
     public void Zone_LoadsWith160x160Grid(string name)
     {
         var map = Load(name);
@@ -50,6 +53,7 @@ public class TharnDraftZonesTests
     [InlineData(Vau, false)]
     [InlineData(Colinas, false)]
     [InlineData(Granjas, false)]
+    [InlineData(Orla, false)]
     public void OnlyVila_IsSafeZone(string name, bool expected)
     {
         Assert.Equal(expected, Load(name).IsSafe);
@@ -61,6 +65,7 @@ public class TharnDraftZonesTests
     [InlineData(Vau)]
     [InlineData(Colinas)]
     [InlineData(Granjas)]
+    [InlineData(Orla)]
     public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(name)));
@@ -89,6 +94,7 @@ public class TharnDraftZonesTests
     [InlineData(Vau)]
     [InlineData(Colinas)]
     [InlineData(Granjas)]
+    [InlineData(Orla)]
     public void DrawnGids_AllExistInProvisionalTileset(string name)
     {
         var mapPath = $"data/zones/{name}.tmj";
@@ -123,6 +129,7 @@ public class TharnDraftZonesTests
     [InlineData(Vau)]
     [InlineData(Colinas)]
     [InlineData(Granjas)]
+    [InlineData(Orla)]
     public void BlockedTiles_AllHaveSomethingDrawn(string name)
     {
         var map = Load(name);
@@ -142,14 +149,14 @@ public class TharnDraftZonesTests
     }
 
     [Fact]
-    public void TilesetPng_Is192x32()
+    public void TilesetPng_Is224x32()
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "data", "tilesets", "provisorio.png"));
 
         Assert.True(bytes.Length > 24);
         Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, bytes[..8]);
         Assert.Equal("IHDR"u8.ToArray(), bytes[12..16]);
-        Assert.Equal(192, ReadBigEndian(bytes, 16));
+        Assert.Equal(224, ReadBigEndian(bytes, 16));
         Assert.Equal(32, ReadBigEndian(bytes, 20));
     }
 
@@ -298,6 +305,10 @@ public class TharnDraftZonesTests
     [InlineData(Granjas, Vau)]
     [InlineData(Colinas, Granjas)]
     [InlineData(Granjas, Colinas)]
+    [InlineData(Colinas, Orla)]
+    [InlineData(Orla, Colinas)]
+    [InlineData(Granjas, Orla)]
+    [InlineData(Orla, Granjas)]
     public void ExitDestination_IsFreeInsideTargetAndInFrontOfReturnExit(string from, string to)
     {
         var exit = ExitTo(Load(from), to);
@@ -345,6 +356,10 @@ public class TharnDraftZonesTests
     [InlineData(Granjas, Vau)]
     [InlineData(Colinas, Granjas)]
     [InlineData(Granjas, Colinas)]
+    [InlineData(Colinas, Orla)]
+    [InlineData(Orla, Colinas)]
+    [InlineData(Granjas, Orla)]
+    [InlineData(Orla, Granjas)]
     public void ExitDestination_IsAtLeastTwoTilesFromEveryTargetExit(string from, string to)
     {
         var exit = ExitTo(Load(from), to);
@@ -364,6 +379,7 @@ public class TharnDraftZonesTests
     [InlineData(Vau)]
     [InlineData(Colinas)]
     [InlineData(Granjas)]
+    [InlineData(Orla)]
     public void ExitTiles_AreFree(string name)
     {
         var map = Load(name);

@@ -17,7 +17,7 @@ public class GranjasQueimadasZoneTests
 
     private static readonly string ZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
-    /// <summary>Chegadas nas Granjas: vinda do Vau, das Colinas e a futura, da Orla (tabela de passagens).</summary>
+    /// <summary>Chegadas nas Granjas: vinda do Vau, das Colinas e da Orla (tabela de passagens).</summary>
     private static readonly (int X, int Y)[] Arrivals = [(40, 155), (4, 80), (40, 4)];
 
     /// <summary>Retângulo de tiles, inclusivo.</summary>
@@ -282,7 +282,7 @@ public class GranjasQueimadasZoneTests
             {
                 (36, 158, 8, 2, Vau, 120, 4, false),
                 (0, 76, 2, 8, Colinas, 155, 80, false),
-                (36, 0, 8, 2, "orla-da-mata", 120, 155, true),
+                (36, 0, 8, 2, "orla-da-mata", 120, 155, false),
             },
             map.Exits.Select(e => (e.X, e.Y, e.Width, e.Height, e.DestinationZone, e.DestinationX, e.DestinationY, reserved[e.DestinationZone])).ToArray());
 
@@ -329,7 +329,7 @@ public class GranjasQueimadasZoneTests
         var fromColinas = Assert.Single(colinas.Exits, e => e.DestinationZone == Granjas);
         Assert.Equal((158, 76, 4, 80), (fromColinas.X, fromColinas.Y, fromColinas.DestinationX, fromColinas.DestinationY));
         Assert.False(TharnDraftZonesTests.ReservedByDestination(Colinas)[Granjas]);
-        Assert.True(TharnDraftZonesTests.ReservedByDestination(Colinas)["orla-da-mata"]);
+        Assert.False(TharnDraftZonesTests.ReservedByDestination(Colinas)["orla-da-mata"]);
 
         foreach (var (ax, ay) in Arrivals)
         {

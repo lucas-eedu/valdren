@@ -46,7 +46,7 @@ public class TsjTilesetReaderTests
     {
         var tileset = TsjTilesetReader.ReadFile(ProvisionalPath);
 
-        Assert.Equal(new ZoneTileset("provisorio.png", 192, 32, 6, 6, 32, 32, 0, 0), tileset);
+        Assert.Equal(new ZoneTileset("provisorio.png", 224, 32, 7, 7, 32, 32, 0, 0), tileset);
         Assert.Equal(1, tileset.Rows);
     }
 

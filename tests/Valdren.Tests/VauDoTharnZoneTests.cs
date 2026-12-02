@@ -56,7 +56,7 @@ public class VauDoTharnZoneTests
         var mapPath = $"data/zones/{Vau}.tmj";
         var tilesetPath = ZoneAssets.ResolveRelativePath(mapPath, Assert.Single(map.Tilesets).Source);
         var tileset = TsjTilesetReader.ReadFile(Path.Combine(AppContext.BaseDirectory, tilesetPath));
-        Assert.Equal(6, tileset.TileCount);
+        Assert.Equal(7, tileset.TileCount);
 
         for (var y = 70; y <= 89; y++)
         {
