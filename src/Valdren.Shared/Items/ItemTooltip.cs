@@ -41,10 +41,10 @@ public static class ItemTooltip
     /// <summary>Monta a dica do item.</summary>
     /// <param name="item">O item.</param>
     /// <param name="quantity">Quantidade no espaço (só aparece em item empilhável).</param>
-    /// <param name="classId">Classe do personagem; vazia quando ainda não é conhecida (sem aviso de classe).</param>
+    /// <param name="classId">Classe do personagem; <c>null</c> ou vazia quando ainda não é conhecida (sem aviso de classe).</param>
     /// <param name="level">Nível do personagem.</param>
     /// <param name="data">Dados do jogo, para os nomes das classes.</param>
-    public static string Build(ItemData item, int quantity, string classId, int level, GameData data)
+    public static string Build(ItemData item, int quantity, string? classId, int level, GameData data)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(data);

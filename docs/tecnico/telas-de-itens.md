@@ -64,7 +64,8 @@ A classe do personagem vem da última `CharacterList`, pelo nome pedido ao entra
 ## O que cada espaço mostra
 
 - O ícone pela chave de `ItemIcons` (o espaço do equipamento ou `missao`), a quantidade em pilhas acima de 1 e a dica de `ItemTooltip`: nome; tipo e espaço (com "duas mãos"); nível exigido; classes; um bônus por linha; quantidade só em item empilhável; e o aviso quando o personagem não pode usar o item.
-- Item que o personagem não pode usar (classe ou nível, na mesma ordem do servidor) fica com o fundo vermelho e o ícone avermelhado. Item de missão nunca fica vermelho. Sem a classe (lista não recebida), nada fica vermelho.
+- Item que o personagem não pode usar (classe ou nível, na mesma ordem do servidor) fica com o fundo vermelho e o ícone avermelhado. Item de missão nunca fica vermelho. Sem a classe (lista não recebida, classe `null` ou vazia), nada fica vermelho e a dica não traz aviso.
+- Item desconhecido ou sem dados (id que não está nos dados do cliente): ícone de missão, dica só com o id do item e nenhum destaque vermelho.
 - Na janela de equipamento, a mão secundária aparece "(bloqueada)" quando há arma de duas mãos na principal.
 - Painel de atributos: os 10 atributos do último `PlayerStatus` (já com os bônus); nos 6 que o equipamento muda, "(+N)" com a soma dos bônus dos itens equipados quando N > 0. Intervalo em segundos, alcance em tiles e regenerações em pontos por segundo, com vírgula decimal sem depender da cultura da máquina.
 

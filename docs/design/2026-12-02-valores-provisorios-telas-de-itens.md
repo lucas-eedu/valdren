@@ -15,11 +15,14 @@ Como funcionam, no código: `docs/tecnico/telas-de-itens.md`.
 | Teclas | I inventário, C equipamento, Esc fecha (antes de limpar o alvo) | `client/Main.cs` | Pedido da issue; Esc fechar janela primeiro é a convenção do gênero e evita perder o alvo ao fechar |
 | Camada das janelas | `CanvasLayer` 6 | `client/Main.cs` | Acima do HUD (4) e do minimapa (5), abaixo da tela de morte (8) e da de carregamento (10) |
 | Grade do inventário | 6 colunas × 5 linhas, espaço de 40 px com ícone de 32 px | `InventoryWindow.tscn`, `ItemSlotControl.SlotSize`, `IconSize` | 30 espaços cabem numa janela compacta; o ícone segue o tile de 32 |
+| Grade do equipamento | 2 colunas (nome e espaço), 8 linhas na ordem de `EquipmentSlot` | `EquipmentWindow.tscn` (`Slots`, `columns = 2`) | Escolhido na implementação: o nome ao lado de cada espaço deixa claro onde vai cada peça, sem desenhar um boneco |
 | Posição das janelas | inventário à direita, equipamento à esquerda, centradas na vertical, a 16 px da borda | `InventoryWindow.ScreenMargin` | As duas abertas juntas não se cobrem nem cobrem o boneco no centro |
 | Ícones | 32×32, cor sólida com borda de 2 px na mesma cor a 50 % do brilho; um por chave | `tools/gerar-icones-provisorios.cs` | Cor sólida por tipo, decidido pelo dono; a borda separa o ícone do fundo |
 | Cores dos ícones | `mao_principal` `#b0b0b8`, `mao_secundaria` `#8a6a40`, `elmo` `#7080a0`, `torso` `#a05030`, `perna` `#806040`, `luva` `#c09060`, `bota` `#5a4030`, `capa` `#4a6a48`, `missao` `#e0d090` | `tools/gerar-icones-provisorios.cs` | Tons distintos entre si e do fundo escuro; missão em cor de pergaminho |
 | Fundo do espaço | `#303030` com borda de 1 px `#606060` | `ItemSlotControl.BackgroundColor`, `BorderColor` | Escolhido na implementação: escuro, separa os espaços sem competir com os ícones |
 | Destaque de não utilizável | fundo do espaço `#802020` e ícone modulado `#ff8080` | `ItemSlotControl.UnusableColor`, `UnusableModulate` | "Destacado em vermelho" da issue, sem esconder o ícone |
+| Sem a classe do personagem | classe `null` ou vazia não destaca nada e a dica não traz aviso de classe nem de nível | `ItemUsability.Check`, `ItemTooltip.Build` | Escolhido na implementação: antes de a classe chegar do servidor não há como saber; pintar tudo de vermelho sem informação engana mais que não destacar |
+| Item desconhecido ou sem dados | ícone de missão, dica só com o id do item, sem destaque vermelho | `ItemSlotControl` | Escolhido na implementação: o espaço continua visível e arrastável e o id ajuda a achar o dado que falta; não há como saber se o item pode ser usado |
 | Tempo do aviso de recusa | 3 s | `InventoryWindow.NoticeSeconds` | Igual ao aviso de subida de nível |
 | Botão de fechar | "X" no canto do título | `InventoryWindow.tscn`, `EquipmentWindow.tscn` | Escolhido na implementação: pequeno e conhecido; Esc também fecha |
 
