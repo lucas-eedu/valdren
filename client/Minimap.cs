@@ -1,17 +1,23 @@
+using System.Collections.Generic;
 using Godot;
+using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
 using Valdren.Shared.World;
 
 namespace Valdren.Client;
 
 /// <summary>
 /// Minimapa básico, no canto superior direito da janela: o terreno da zona
-/// (livre e bloqueado, pela camada <c>colisao</c>), as saídas destacadas e a
-/// posição do próprio jogador. A imagem tem 1 pixel por tile e é desenhada com
-/// filtro nearest, ampliada por um fator inteiro.
+/// (livre e bloqueado, pela camada <c>colisao</c>), as saídas destacadas, os
+/// NPCs da zona (pontos <c>npc</c>), os marcadores de missão recebidos do
+/// servidor ("!" e "?"), os pontos <c>local</c> dos objetivos <c>ir_ate</c>
+/// ativos e incompletos e a posição do próprio jogador. A imagem tem 1 pixel
+/// por tile e é desenhada com filtro nearest, ampliada por um fator inteiro.
+/// Ver <c>docs/tecnico/interface-de-missoes.md</c>.
 /// </summary>
 /// <remarks>
-/// Fora do escopo desta versão: membros do grupo (marco 7), NPCs e seus
-/// marcadores (tarefa 6.4), outros jogadores e PK (depois do nível 30). O
+/// Fora do escopo desta versão: membros do grupo (marco 7), outros jogadores e
+/// PK (depois do nível 30), e a seta até um <c>local</c> de outra zona. O
 /// minimapa não mostra nenhum deles.
 /// </remarks>
 public partial class Minimap : Control
@@ -46,9 +52,37 @@ public partial class Minimap : Control
     /// <summary>Contorno claro do marcador do jogador. PROVISÓRIO.</summary>
     public static readonly Color MarkerOutlineColor = EntityAvatar.SelfOutlineColor;
 
+    /// <summary>Lado do ponto do NPC, em pixels (ímpar). PROVISÓRIO.</summary>
+    public const int NpcDotSize = 3;
+
+    /// <summary>Cor do ponto do NPC (<see cref="EntityAvatar.NpcColor"/>). PROVISÓRIO.</summary>
+    public static readonly Color NpcColor = EntityAvatar.NpcColor;
+
+    /// <summary>Contorno escuro do ponto do NPC. PROVISÓRIO.</summary>
+    public static readonly Color NpcOutlineColor = new(0f, 0f, 0f, 0.8f);
+
+    /// <summary>Cor do "!" e do "?" no minimapa. PROVISÓRIO: branco.</summary>
+    public static readonly Color QuestMarkerColor = Color.FromHtml("#ffffff");
+
+    /// <summary>Tamanho da fonte do "!" e do "?" no minimapa. PROVISÓRIO.</summary>
+    public const int QuestMarkerFontSize = 10;
+
+    /// <summary>Cor do quadrado vazado dos pontos <c>local</c>. PROVISÓRIO: ciano.</summary>
+    public static readonly Color LocalColor = Color.FromHtml("#40c0e0");
+
+    /// <summary>Lado mínimo do quadrado do ponto <c>local</c>, em pixels. PROVISÓRIO.</summary>
+    public const int MinLocalSize = 3;
+
+    private readonly List<Vector2I> _npcTiles = new();
+    private readonly List<(Vector2I Tile, QuestMarker Marker)> _questMarkers = new();
+    private readonly List<ZonePoint> _locals = new();
+
     private ImageTexture? _texture;
     private Vector2I _mapSize;
     private Vector2I? _markerPixel;
+
+    /// <summary>Altura desenhada do minimapa, em pixels; 0 sem zona.</summary>
+    public int DrawnHeight => _texture is null ? 0 : _mapSize.Y * PixelsPerTile;
 
     public override void _Ready()
     {
@@ -83,6 +117,19 @@ public partial class Minimap : Control
         _texture = ImageTexture.CreateFromImage(image);
         _mapSize = new Vector2I(minimap.Width, minimap.Height);
         _markerPixel = null;
+
+        // NPCs ficam parados: a posição é a do ponto npc do mapa.
+        _npcTiles.Clear();
+        foreach (var point in map.Points)
+        {
+            if (point.Type == ZonePointType.Npc)
+            {
+                _npcTiles.Add(new Vector2I(point.X, point.Y));
+            }
+        }
+
+        _questMarkers.Clear();
+        _locals.Clear();
 
         var size = _mapSize * PixelsPerTile;
         SetAnchorsPreset(LayoutPreset.TopRight);
@@ -125,12 +172,30 @@ public partial class Minimap : Control
         }
     }
 
-    /// <summary>Tira a zona e o marcador.</summary>
+    /// <summary>
+    /// Troca os marcadores de missão (tile do boneco do NPC e o marcador
+    /// recebido) e os pontos <c>local</c> a desenhar (já escolhidos por
+    /// <see cref="QuestMapPoints"/>).
+    /// </summary>
+    public void SetQuestOverlay(
+        IReadOnlyList<(Vector2I Tile, QuestMarker Marker)> markers, IReadOnlyList<ZonePoint> locals)
+    {
+        _questMarkers.Clear();
+        _questMarkers.AddRange(markers);
+        _locals.Clear();
+        _locals.AddRange(locals);
+        QueueRedraw();
+    }
+
+    /// <summary>Tira a zona, os NPCs, os marcadores e os pontos <c>local</c>.</summary>
     public void Clear()
     {
         _texture = null;
         _mapSize = Vector2I.Zero;
         _markerPixel = null;
+        _npcTiles.Clear();
+        _questMarkers.Clear();
+        _locals.Clear();
         QueueRedraw();
     }
 
@@ -145,6 +210,46 @@ public partial class Minimap : Control
         // Fundo 1 px maior de cada lado: a textura cobre o meio e sobra o contorno.
         DrawRect(new Rect2(-1, -1, size.X + 2, size.Y + 2), BorderColor);
         DrawTextureRect(_texture, new Rect2(Vector2.Zero, size), tile: false);
+
+        // Pontos local: quadrado vazado do tamanho do raio.
+        foreach (var local in _locals)
+        {
+            var side = Mathf.Max((2 * local.Radius) + 1, MinLocalSize) * PixelsPerTile;
+            var center = new Vector2((local.X + 0.5f) * PixelsPerTile, (local.Y + 0.5f) * PixelsPerTile);
+            var half = side / 2f;
+            DrawRect(new Rect2(center.X - half + 0.5f, center.Y - half + 0.5f, side - 1, side - 1), LocalColor, filled: false, width: 1f);
+        }
+
+        // NPCs da zona: ponto com contorno escuro.
+        var npcHalf = NpcDotSize / 2;
+        foreach (var tile in _npcTiles)
+        {
+            var at = tile * PixelsPerTile;
+            DrawRect(new Rect2(at.X - npcHalf - 1, at.Y - npcHalf - 1, NpcDotSize + 2, NpcDotSize + 2), NpcOutlineColor);
+            DrawRect(new Rect2(at.X - npcHalf, at.Y - npcHalf, NpcDotSize, NpcDotSize), NpcColor);
+        }
+
+        // Marcadores recebidos, logo acima do ponto do NPC.
+        var font = GetThemeDefaultFont();
+        foreach (var (tile, marker) in _questMarkers)
+        {
+            var text = QuestTexts.Marker(marker);
+            if (text.Length == 0 || font is null)
+            {
+                continue;
+            }
+
+            var at = tile * PixelsPerTile;
+            const float boxWidth = 12f;
+            DrawString(
+                font,
+                new Vector2(at.X - (boxWidth / 2f) + 0.5f, at.Y - npcHalf - 2),
+                text,
+                HorizontalAlignment.Center,
+                boxWidth,
+                QuestMarkerFontSize,
+                QuestMarkerColor);
+        }
 
         if (_markerPixel is { } pixel)
         {

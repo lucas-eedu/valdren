@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: regras da tarefa 6.2 (issue #65) e recompensas da tarefa 6.3 (issue #66). Os cinco tipos de objetivo (falar, derrotar, coletar, ir até, chefe) são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Aplica os itens 7 (banco fora do ciclo) e 9 (data-driven) do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decididos**. Os números e textos provisórios estão em `docs/design/2026-12-02-valores-provisorios-missoes.md`.
 
-A experiência vinda principalmente de missões e os sets e armas como recompensa de missão são **decididos** (`docs/design/2026-11-30-base-do-jogo.md` e seção 5 de `docs/design/2026-12-01-regiao-campos-de-tharn.md`). Interface de missões no cliente (6.4), quadro de avisos (6.5) e progresso em grupo (7.2) ficam fora.
+A experiência vinda principalmente de missões e os sets e armas como recompensa de missão são **decididos** (`docs/design/2026-11-30-base-do-jogo.md` e seção 5 de `docs/design/2026-12-01-regiao-campos-de-tharn.md`). Quadro de avisos (6.5) e progresso em grupo (7.2) ficam fora. A interface de missões no cliente (tarefa 6.4) está em `docs/tecnico/interface-de-missoes.md`.
 
 ## Onde fica cada coisa
 
@@ -108,9 +108,9 @@ A zona guarda por jogador o último marcador enviado de cada NPC à vista. Quand
 | `GatherRejected` | 137 | servidor → só o jogador | `EntityId`, `Reason` (`GatherRejectReason : byte`: `Unknown = 0`, `OutOfRange = 1`, `NotNeeded = 2`, `InventoryFull = 3`) |
 | `QuestRewarded` | 138 | servidor → só o jogador | `QuestId`, `Experience` (`long`, efetivamente ganha; 0 no nível 30), `Items`: lista de `QuestRewardItemState(ItemId, Quantity)` na ordem do arquivo; igualdade pelo conteúdo |
 
-O cliente não muda na 6.3: o `QuestRewarded` cai no `default` do `switch` de `client/Main.cs` (a interface da recompensa é da 6.4).
+Como o cliente mostra essas mensagens (aviso da recompensa, rastreador, diário, marcadores e minimapa) está em `docs/tecnico/interface-de-missoes.md` (tarefa 6.4, sem mudar o protocolo).
 
-`EntityKind` ganhou `Gatherable = 3`. Na entrada no mundo, a ordem passou a ser `ServerWelcome`, os `EntitySpawned` (cada NPC seguido do seu `NpcQuestMarker` quando não é `None`), `PlayerStatus`, `LearnedSkills`, `InventoryState` e **`ActiveQuests`** (sempre enviada, vazia sem missão). O cliente não mudou nesta tarefa (6.4): a `EntityKind` nova cai no `_` dos `switch` que já existem e as mensagens novas são ignoradas.
+`EntityKind` ganhou `Gatherable = 3`. Na entrada no mundo, a ordem passou a ser `ServerWelcome`, os `EntitySpawned` (cada NPC seguido do seu `NpcQuestMarker` quando não é `None`), `PlayerStatus`, `LearnedSkills`, `InventoryState` e **`ActiveQuests`** (sempre enviada, vazia sem missão). O tratamento dessas mensagens no cliente está em `docs/tecnico/interface-de-missoes.md`.
 
 ## Persistência
 
@@ -137,7 +137,6 @@ O cliente não muda na 6.3: o `QuestRewarded` cai no `default` do `switch` de `c
 
 ## O que fica fora
 
-- Interface de missões no cliente (janela de oferta, rastreador, marcadores na tela, aviso da recompensa): tarefa 6.4.
 - Escolha entre recompensas e moeda (fora da 6.3); recompensa por classe e os sets dos níveis 5 e 10 (entram com o conteúdo, 8.x); experiência de missão em grupo (7.2).
 - Quadro de avisos: tarefa 6.5.
 - Progresso de missão em grupo: tarefa 7.2.

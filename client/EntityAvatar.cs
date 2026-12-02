@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
 
 namespace Valdren.Client;
 
@@ -11,10 +12,14 @@ namespace Valdren.Client;
 /// usam o boneco em camadas (<see cref="LayeredCharacter"/>, sprites LPC
 /// provisórios montados pela aparência), com andar, ataque pela arma, skill,
 /// reação ao dano e morte. Monstros e NPCs continuam com o círculo de cor
-/// sólida desenhado em código, que pisca ao levar dano e avança ao atacar.
+/// sólida desenhado em código, que pisca ao levar dano e avança ao atacar; o
+/// item de coleta tem cor própria. Acima do nome do NPC fica o marcador de
+/// missão recebido do servidor ("!" ou "?", ver
+/// <c>docs/tecnico/interface-de-missoes.md</c>).
 /// Valores provisórios em
 /// <c>docs/design/2026-12-02-valores-provisorios-interface-de-combate.md</c> e
-/// <c>docs/design/2026-12-02-valores-provisorios-boneco.md</c>.
+/// <c>docs/design/2026-12-02-valores-provisorios-boneco.md</c> e
+/// <c>docs/design/2026-12-02-valores-provisorios-interface-de-missoes.md</c>.
 /// </summary>
 public partial class EntityAvatar : Node2D
 {
@@ -29,6 +34,15 @@ public partial class EntityAvatar : Node2D
 
     /// <summary>Cor dos NPCs. PROVISÓRIO: verde.</summary>
     public static readonly Color NpcColor = Color.FromHtml("#40a060");
+
+    /// <summary>Cor do item de coleta de missão. PROVISÓRIO: azul claro.</summary>
+    public static readonly Color GatherableColor = Color.FromHtml("#80c0f0");
+
+    /// <summary>Cor do marcador de missão ("!" e "?") acima do NPC. PROVISÓRIO: amarelo.</summary>
+    public static readonly Color QuestMarkerColor = Color.FromHtml("#f0d040");
+
+    /// <summary>Tamanho da fonte do marcador de missão acima do NPC. PROVISÓRIO.</summary>
+    public const int QuestMarkerFontSize = 20;
 
     /// <summary>Cor de monstro sem cor na tabela. PROVISÓRIO: cinza.</summary>
     public static readonly Color DefaultMonsterColor = Color.FromHtml("#808080");
@@ -76,6 +90,9 @@ public partial class EntityAvatar : Node2D
     /// <summary>Espaço entre o alto do desenho e a base do nome, em pixels. PROVISÓRIO.</summary>
     private const float NameGap = 28f;
 
+    /// <summary>Espaço entre o topo do nome e o topo do marcador de missão, em pixels. PROVISÓRIO.</summary>
+    private const float QuestMarkerGap = 28f;
+
     /// <summary>Cores provisórias dos monstros, pelo id de <c>data/monsters.json</c>.</summary>
     private static readonly Dictionary<string, Color> MonsterColors = new()
     {
@@ -85,6 +102,7 @@ public partial class EntityAvatar : Node2D
     };
 
     private Label? _nameLabel;
+    private Label? _questMarkerLabel;
     private LayeredCharacter? _character;
     private Color _bodyColor = OtherColor;
     private Vector2 _from;
@@ -226,6 +244,44 @@ public partial class EntityAvatar : Node2D
     {
         Level = level;
         UpdateLabel();
+    }
+
+    /// <summary>
+    /// Marcador de missão acima do nome: "!" (disponível) ou "?" (pronta para
+    /// entregar), escondido com <see cref="QuestMarker.None"/>. Vem sempre do
+    /// último <c>NpcQuestMarker</c> do servidor; o boneco não deduz nada.
+    /// </summary>
+    public void SetQuestMarker(QuestMarker marker)
+    {
+        var text = QuestTexts.Marker(marker);
+        if (text.Length == 0)
+        {
+            if (_questMarkerLabel is not null)
+            {
+                _questMarkerLabel.Visible = false;
+            }
+
+            return;
+        }
+
+        if (_questMarkerLabel is null)
+        {
+            _questMarkerLabel = new Label
+            {
+                Name = "QuestMarker",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Size = new Vector2(ZoneView.TileSize * 2, 0),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            _questMarkerLabel.AddThemeColorOverride("font_color", QuestMarkerColor);
+            _questMarkerLabel.AddThemeFontSizeOverride("font_size", QuestMarkerFontSize);
+            _questMarkerLabel.Position = new Vector2(
+                -_questMarkerLabel.Size.X / 2f, -TopHeight - NameGap - QuestMarkerGap);
+            AddChild(_questMarkerLabel);
+        }
+
+        _questMarkerLabel.Text = text;
+        _questMarkerLabel.Visible = true;
     }
 
     /// <summary>Liga ou desliga o marcador de alvo (anel em volta do centro do tile).</summary>
@@ -451,6 +507,7 @@ public partial class EntityAvatar : Node2D
                 ? color
                 : DefaultMonsterColor,
             EntityKind.Npc => NpcColor,
+            EntityKind.Gatherable => GatherableColor,
             _ => OtherColor,
         };
     }
