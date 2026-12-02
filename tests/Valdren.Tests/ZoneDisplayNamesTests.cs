@@ -9,6 +9,7 @@ public class ZoneDisplayNamesTests
     [Theory]
     [InlineData("vila-de-tharn", "Vila de Tharn")]
     [InlineData("pastos-do-moinho", "Pastos do Moinho")]
+    [InlineData("vau-do-tharn", "Vau do Tharn")]
     public void KnownZones_HaveDisplayName(string zoneId, string expected)
     {
         Assert.True(ZoneDisplayNames.TryGet(zoneId, out var name));
@@ -29,7 +30,7 @@ public class ZoneDisplayNamesTests
     }
 
     [Theory]
-    [InlineData("vau-do-tharn")]
+    [InlineData("colinas-do-vigia")]
     [InlineData("zona-teste")]
     [InlineData("")]
     public void UnknownZone_ReturnsOwnId(string zoneId)

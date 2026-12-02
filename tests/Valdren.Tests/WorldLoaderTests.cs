@@ -13,6 +13,7 @@ public sealed class WorldLoaderTests : IDisposable
 {
     private const string Vila = "vila-de-tharn";
     private const string Pastos = "pastos-do-moinho";
+    private const string Vau = "vau-do-tharn";
 
     private static readonly string DataZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
@@ -44,33 +45,44 @@ public sealed class WorldLoaderTests : IDisposable
         _log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
 
     [Fact]
-    public void DataZones_LoadsBothZonesWithStartAtVila()
+    public void DataZones_LoadsTheThreeZonesWithStartAtVila()
     {
         Assert.True(Load(DataZonesDir, out var world, out var error), error);
 
         Assert.Null(error);
-        Assert.Equal([Pastos, Vila], world!.Zones.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal([Pastos, Vau, Vila], world!.Zones.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(Vila, world.StartZone.ZoneId);
         Assert.True(world.StartZone.HasEntry);
         Assert.False(world.Zones[Pastos].HasEntry);
+        Assert.False(world.Zones[Vau].HasEntry);
     }
 
     [Fact]
-    public void DataZones_ReservedExitToVau_IsInactiveAndLoggedOnce()
+    public void DataZones_ReservedExitsOfVau_AreInactiveAndLoggedOncePerExit()
     {
         Assert.True(Load(DataZonesDir, out var world, out var error), error);
 
-        var line = Assert.Single(LogLines());
-        Assert.Contains(Pastos, line);
-        Assert.Contains("vau-do-tharn", line);
+        var lines = LogLines();
+        Assert.Equal(2, lines.Length);
+        Assert.All(lines, line => Assert.Contains(Vau, line));
+        Assert.Single(lines, line => line.Contains("colinas-do-vigia", StringComparison.Ordinal));
+        Assert.Single(lines, line => line.Contains("granjas-queimadas", StringComparison.Ordinal));
 
-        var pastos = world!.Zones[Pastos];
-        for (var i = 0; i < pastos.Exits.Count; i++)
+        foreach (var zoneId in new[] { Vila, Pastos })
         {
-            Assert.Equal(pastos.Exits[i].DestinationZone == Vila, pastos.IsExitActive(i));
+            var zone = world!.Zones[zoneId];
+            for (var i = 0; i < zone.Exits.Count; i++)
+            {
+                Assert.True(zone.IsExitActive(i), $"Saída de '{zoneId}' para '{zone.Exits[i].DestinationZone}' inativa.");
+            }
         }
 
-        Assert.True(world.Zones[Vila].IsExitActive(0));
+        var vau = world!.Zones[Vau];
+        Assert.Equal(3, vau.Exits.Count);
+        for (var i = 0; i < vau.Exits.Count; i++)
+        {
+            Assert.Equal(vau.Exits[i].DestinationZone == Pastos, vau.IsExitActive(i));
+        }
     }
 
     [Fact]

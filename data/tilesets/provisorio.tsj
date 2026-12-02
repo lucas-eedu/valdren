@@ -1,8 +1,8 @@
 {
-  "columns": 5,
+  "columns": 6,
   "image": "provisorio.png",
   "imageheight": 32,
-  "imagewidth": 160,
+  "imagewidth": 192,
   "margin": 0,
   "name": "provisorio",
   "properties": [
@@ -13,7 +13,7 @@
     }
   ],
   "spacing": 0,
-  "tilecount": 5,
+  "tilecount": 6,
   "tiledversion": "1.10.2",
   "tileheight": 32,
   "tiles": [
@@ -64,6 +64,16 @@
           "name": "nome",
           "type": "string",
           "value": "madeira"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "properties": [
+        {
+          "name": "nome",
+          "type": "string",
+          "value": "agua-rasa"
         }
       ]
     }

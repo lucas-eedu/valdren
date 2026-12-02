@@ -36,7 +36,7 @@ A disposição deixa livres a coluna 80 da fileira 0 à 80, a fileira 80 da colu
 Mantidos: grama; trilha de terra nas colunas 78 a 81 de ponta a ponta; moinho de parede em (100, 60)–(105, 65); as três cercas caídas com falhas; saída sul (78, 159, 4×1) para a Vila com chegada em (79, 4); saída norte (78, 0, 4×1) reservada.
 
 - **Cercado caído do moinho:** contorno de madeira de (94, 54) a (111, 71), com aberturas em (100–103, 54), (100–103, 71), (94, 61–64) e (111, 61–64). Motivo: "moinho abandonado e cercas caídas com aberturas". O cercado não toca a trilha nem o raio de vagar de nenhum ponto.
-- **Chegada no Vau:** a saída norte aponta para `vau-do-tharn` em **(80, 155)** (antes (79, 155)) e continua `reservada` até o Vau existir. Motivo: a tabela da issue põe a passagem sul do Vau centrada em x = 80 (colunas 76 a 83, fileiras 158 e 159) e a chegada no meio da passagem, 4 tiles para dentro da borda: coluna 80, fileira 159 − 4 = 155. O retângulo da saída dos Pastos continua o da tarefa 1.6.
+- **Chegada no Vau:** a saída norte aponta para `vau-do-tharn` em **(80, 155)** (antes (79, 155)) e continua `reservada` até o Vau existir. Motivo: a tabela da issue põe a passagem sul do Vau centrada em x = 80 (colunas 76 a 83, fileiras 158 e 159) e a chegada no meio da passagem, 4 tiles para dentro da borda: coluna 80, fileira 159 − 4 = 155. O retângulo da saída dos Pastos continua o da tarefa 1.6. Com a tarefa 8.1a (issue #72) o Vau passou a existir e a saída deixou de ser reservada (ver `docs/design/2026-12-02-valores-provisorios-vau-do-tharn.md`).
 
 ### Pontos de monstro
 
@@ -65,4 +65,4 @@ São 12 pontos e 29 monstros (11 coelhos, 8 javalis, 10 saqueadores; eram 6 pont
 ## Fica para depois
 
 - Arte final das construções e do chão (a arte continua de cor sólida).
-- O Vau do Tharn e as outras zonas dos Campos (tarefas 8.1a a 8.1d).
+- As outras zonas dos Campos (tarefas 8.1b a 8.1d).
