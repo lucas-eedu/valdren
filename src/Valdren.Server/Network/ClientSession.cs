@@ -30,6 +30,8 @@ public sealed class ClientSession
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _started;
     private int _closed;
+    private int _closing;
+    private string? _pendingCloseReason;
 
     /// <summary>Cria a sessão sobre um socket já aceito. Só começa a ler em <see cref="Start"/>.</summary>
     /// <param name="id">Id da sessão, único no servidor.</param>
@@ -91,7 +93,10 @@ public sealed class ClientSession
     /// Põe a mensagem na fila de saída. Nunca bloqueia o chamador. Com a fila
     /// cheia, a sessão é desconectada como lenta.
     /// </summary>
-    /// <returns><c>false</c> se a sessão já estava fechada ou caiu agora por fila cheia.</returns>
+    /// <returns>
+    /// <c>false</c> se a sessão já estava fechada, está fechando depois de
+    /// <see cref="SendAndDisconnect"/> ou caiu agora por fila cheia.
+    /// </returns>
     public bool Send(IServerMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -101,12 +106,46 @@ public sealed class ClientSession
             return true;
         }
 
-        if (Volatile.Read(ref _closed) == 0)
+        // Fila completada por SendAndDisconnect não é fila cheia: o motivo do
+        // fechamento pendente continua valendo.
+        if (Volatile.Read(ref _closed) == 0 && Volatile.Read(ref _closing) == 0)
         {
             Disconnect("fila de saída cheia (cliente lento)");
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Põe a mensagem na fila de saída e fecha a sessão com o motivo dado
+    /// depois que tudo o que está na fila foi escrito. Não cancela a escrita
+    /// em andamento. Sessão já fechada ou já fechando: não faz nada. Com a fila
+    /// cheia, a sessão cai como lenta, como em <see cref="Send"/>.
+    /// </summary>
+    public void SendAndDisconnect(IServerMessage message, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(reason);
+
+        if (Volatile.Read(ref _closed) != 0 || Interlocked.Exchange(ref _closing, 1) != 0)
+        {
+            return;
+        }
+
+        if (!_sendQueue.Writer.TryWrite(message))
+        {
+            if (Volatile.Read(ref _closed) == 0)
+            {
+                Disconnect("fila de saída cheia (cliente lento)");
+            }
+
+            return;
+        }
+
+        // O motivo fica gravado antes de completar a fila: o laço de escrita só
+        // sai pelo fim da fila depois disso e então o lê.
+        Volatile.Write(ref _pendingCloseReason, reason);
+        _sendQueue.Writer.TryComplete();
     }
 
     /// <summary>
@@ -236,6 +275,14 @@ public sealed class ClientSession
                     var frame = MessageCodec.Encode(message);
                     await _stream.WriteAsync(frame, _cancellation.Token).ConfigureAwait(false);
                 }
+            }
+
+            // A fila terminou e foi toda escrita. Se foi SendAndDisconnect que a
+            // completou, fecha agora com o motivo pendente.
+            var pending = Volatile.Read(ref _pendingCloseReason);
+            if (pending is not null)
+            {
+                Disconnect(pending);
             }
         }
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)

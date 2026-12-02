@@ -34,20 +34,25 @@ try
     var commands = new CommandQueue();
     await using var server = new TcpServer(options!, commands);
 
+    var clock = new SystemClock();
+    var gate = new HandshakeGate(clock, server);
     long messagesReceived = 0;
 
     // O passo do ciclo é o único consumidor da fila de comandos: a rede só
     // enfileira, e todo efeito no jogo acontece aqui, na thread do ciclo.
-    // Nesta etapa o passo só drena e conta.
-    var loop = new FixedTickLoop(new SystemClock(), () =>
+    // Cada item passa primeiro pelo handshake; o que sobra são mensagens de
+    // jogo de sessões dentro do jogo, que nesta etapa o passo só conta.
+    var loop = new FixedTickLoop(clock, () =>
     {
         while (commands.TryRead(out var command))
         {
-            if (command.Kind == IncomingCommandKind.Message)
+            if (!gate.Handle(command))
             {
                 messagesReceived++;
             }
         }
+
+        gate.ExpireTimedOut();
     });
 
     try
@@ -72,7 +77,7 @@ try
 
     Console.WriteLine(
         $"Servidor Valdren parado. Passos executados: {loop.TotalSteps}. " +
-        $"Mensagens recebidas: {messagesReceived}.");
+        $"Mensagens de jogo recebidas: {messagesReceived}.");
 }
 finally
 {

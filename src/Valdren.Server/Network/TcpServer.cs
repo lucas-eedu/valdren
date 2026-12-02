@@ -10,7 +10,7 @@ namespace Valdren.Server.Network;
 /// <see cref="ClientSession"/> por conexão. As mensagens recebidas vão para a
 /// <see cref="CommandQueue"/>; nada aqui chama lógica de jogo.
 /// </summary>
-public sealed class TcpServer : IAsyncDisposable
+public sealed class TcpServer : ISessionControl, IAsyncDisposable
 {
     /// <summary>Tempo máximo de espera pelas sessões na parada.</summary>
     public static readonly TimeSpan DefaultShutdownTimeout = TimeSpan.FromSeconds(5);
@@ -100,6 +100,29 @@ public sealed class TcpServer : IAsyncDisposable
     /// </summary>
     public bool TrySend(long sessionId, IServerMessage message) =>
         _sessions.TryGetValue(sessionId, out var session) && session.Send(message);
+
+    /// <summary>
+    /// Fecha a sessão na hora, se ela existir. Veja <see cref="ClientSession.Disconnect"/>.
+    /// </summary>
+    public void Disconnect(long sessionId, string reason)
+    {
+        if (_sessions.TryGetValue(sessionId, out var session))
+        {
+            session.Disconnect(reason);
+        }
+    }
+
+    /// <summary>
+    /// Envia a mensagem e fecha a sessão depois de escrevê-la, se a sessão
+    /// existir. Veja <see cref="ClientSession.SendAndDisconnect"/>.
+    /// </summary>
+    public void SendAndDisconnect(long sessionId, IServerMessage message, string reason)
+    {
+        if (_sessions.TryGetValue(sessionId, out var session))
+        {
+            session.SendAndDisconnect(message, reason);
+        }
+    }
 
     /// <summary>
     /// Para de aceitar, desconecta todas as sessões e espera elas fecharem, até
