@@ -323,6 +323,16 @@ public class GameDataContentTests
                 new DialogChoiceData("Cuide dos meus ferimentos.", ActionId: DialogActionIds.Heal),
                 new DialogChoiceData("Que templo é este?", NextNodeId: "doran-templo"),
                 new DialogChoiceData("O que acontece com quem cai lá fora?", NextNodeId: "doran-renascimento"),
+                Accept("Posso ajudar com o altar?", "os-nomes-do-altar"),
+                Deliver("O Tobias me disse os nomes.", "os-nomes-do-altar"),
+                Accept("Faltam curativos?", "erva-para-o-templo"),
+                Deliver("Trouxe a erva-de-cicatriz.", "erva-para-o-templo"),
+                Accept("Quem feriu os Desbravadores?", "mordidas-de-lobo"),
+                Deliver("Os lobos das colinas foram abatidos.", "mordidas-de-lobo"),
+                Accept("O que anda nas Granjas?", "descanso-aos-mortos"),
+                Deliver("Os mortos das Granjas descansam.", "descanso-aos-mortos"),
+                Accept("O que o culto prega?", "paginas-do-culto"),
+                Deliver("Trouxe as páginas do culto.", "paginas-do-culto"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
@@ -342,6 +352,10 @@ public class GameDataContentTests
             {
                 new DialogChoiceData("Por que falta ferro?", NextNodeId: "olna-ferro"),
                 new DialogChoiceData("O que você forja?", NextNodeId: "olna-sets"),
+                Accept("Posso arranjar ferro?", "ferro-roubado"),
+                Deliver("Trouxe o ferro dos saqueadores.", "ferro-roubado"),
+                Accept("Pedra que anda?", "pedra-que-anda"),
+                Deliver("Trouxe os núcleos dos guardiões.", "pedra-que-anda"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
@@ -359,6 +373,16 @@ public class GameDataContentTests
             new[]
             {
                 new DialogChoiceData("Conte sobre a Noite das Cinzas.", NextNodeId: "tobias-noite"),
+                Accept("A porta da sua casa não fecha?", "a-dobradica-de-tobias"),
+                Deliver("Falei com a Olna sobre a dobradiça.", "a-dobradica-de-tobias"),
+                Accept("O que houve com o moinho do seu pai?", "o-moinho-do-pai"),
+                Deliver("Vi o moinho dos Pastos.", "o-moinho-do-pai"),
+                Accept("E a ponte do Tharn?", "a-ponte-do-tharn"),
+                Deliver("Vi a ponte do Tharn.", "a-ponte-do-tharn"),
+                Accept("Quem servia na torre das colinas?", "a-insignia-do-vigia"),
+                Deliver("Trouxe a insígnia do vigia.", "a-insignia-do-vigia"),
+                Accept("E a granja do norte?", "a-casa-da-granja-norte"),
+                Deliver("Trouxe a caixa da granja do norte.", "a-casa-da-granja-norte"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
@@ -380,12 +404,19 @@ public class GameDataContentTests
     }
 
     /// <summary>
-    /// Os nós de Doran, Olna e Tobias: todos têm saída <c>fechar</c>, nenhum dá
-    /// nem recebe missão e nenhuma escolha tem condição.
+    /// Os nós de Doran, Olna e Tobias: todos têm saída <c>fechar</c>; as únicas
+    /// escolhas com condição são as de missão, só no nó inicial de cada um e
+    /// todas de secundárias dadas e recebidas por aquele NPC (tarefa 8.5).
     /// </summary>
     [Fact]
-    public void Npcs_VillageFolk_HaveNoQuestsAndAlwaysAWayOut()
+    public void Npcs_VillageFolk_OnlySideQuestsInTheStartNodeAndAlwaysAWayOut()
     {
+        var starts = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["doran-inicio"] = "irmao-doran",
+            ["olna-inicio"] = "olna-ferreira",
+            ["tobias-inicio"] = "velho-tobias",
+        };
         var nodes = TestGameData.Real.Dialogs
             .Where(d => d.Id.StartsWith("doran-", StringComparison.Ordinal)
                 || d.Id.StartsWith("olna-", StringComparison.Ordinal)
@@ -394,15 +425,33 @@ public class GameDataContentTests
 
         Assert.Equal(10, nodes.Length);
         Assert.All(nodes, n => Assert.Contains(n.Choices, c => c.ActionId == DialogActionIds.Close));
-        Assert.All(
-            nodes.SelectMany(n => n.Choices),
-            c =>
+        foreach (var node in nodes)
+        {
+            foreach (var choice in node.Choices)
             {
-                Assert.NotEqual(DialogActionIds.AcceptQuest, c.ActionId);
-                Assert.NotEqual(DialogActionIds.DeliverQuest, c.ActionId);
-                Assert.False(c.HasCondition);
-            });
+                var isQuest = choice.ActionId is DialogActionIds.AcceptQuest or DialogActionIds.DeliverQuest;
+                Assert.Equal(isQuest, choice.HasCondition);
+                if (!isQuest)
+                {
+                    continue;
+                }
+
+                Assert.True(starts.TryGetValue(node.Id, out var npcId), $"{node.Id}: missão fora do nó inicial");
+                Assert.Null(choice.MinLevel);
+                Assert.Null(choice.ClassId);
+                Assert.True(TestGameData.Real.TryGetQuest(choice.QuestId!, out var quest), choice.QuestId);
+                Assert.Equal(QuestCategory.Side, quest.Category);
+                Assert.Equal(npcId, quest.GiverNpcId);
+                Assert.Equal(npcId, quest.ReceiverNpcId);
+            }
+        }
     }
+
+    private static DialogChoiceData Accept(string text, string questId) =>
+        new(text, ActionId: DialogActionIds.AcceptQuest, QuestId: questId);
+
+    private static DialogChoiceData Deliver(string text, string questId) =>
+        new(text, ActionId: DialogActionIds.DeliverQuest, QuestId: questId);
 
     private static void AssertBackAndBye(string nodeId, string backTo, string textStart)
     {
@@ -441,6 +490,14 @@ public class GameDataContentTests
                     "Aviso: javalis nas cercas.", ActionId: DialogActionIds.AcceptQuest, QuestId: "javalis-nas-cercas"),
                 new DialogChoiceData(
                     "Entregar: javalis nas cercas.", ActionId: DialogActionIds.DeliverQuest, QuestId: "javalis-nas-cercas"),
+                Accept("Aviso: juncos do vau.", "juncos-do-vau"),
+                Deliver("Entregar: juncos do vau.", "juncos-do-vau"),
+                Accept("Aviso: peles para o inverno.", "peles-para-o-inverno"),
+                Deliver("Entregar: peles para o inverno.", "peles-para-o-inverno"),
+                Accept("Aviso: espigas das granjas.", "espigas-das-granjas"),
+                Deliver("Entregar: espigas das granjas.", "espigas-das-granjas"),
+                Accept("Aviso: acólitos na trilha.", "acolitos-na-trilha"),
+                Deliver("Entregar: acólitos na trilha.", "acolitos-na-trilha"),
                 new DialogChoiceData("Afastar-se.", ActionId: DialogActionIds.Close),
             },
             node.Choices);
@@ -947,6 +1004,18 @@ public class GameDataContentTests
                 Equip("capa-de-viagem", "Capa de Viagem", EquipmentSlot.Cloak, all, 5, false, new ItemBonuses(MagicDefense: 1), new ItemVisual("cape/solid", "#5a6a48")),
                 new ItemData("carta-do-comprador", "Carta do Comprador", ItemType.Quest, false, 1),
                 new ItemData("pedra-com-marca", "Pedra com Marca do Reino", ItemType.Quest, true, 20),
+
+                // Itens das missões da região (tarefa 8.5):
+                // docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md.
+                new ItemData("erva-de-cicatriz", "Erva-de-cicatriz", ItemType.Quest, true, 20),
+                new ItemData("ferro-saqueado", "Ferro Saqueado", ItemType.Quest, true, 20),
+                new ItemData("insignia-do-vigia", "Insígnia do Vigia", ItemType.Quest, false, 1),
+                new ItemData("caixa-de-cartas", "Caixa de Cartas", ItemType.Quest, false, 1),
+                new ItemData("pagina-do-culto", "Página do Culto", ItemType.Quest, true, 20),
+                new ItemData("nucleo-de-guardiao", "Núcleo de Guardião", ItemType.Quest, true, 20),
+                new ItemData("junco-do-vau", "Feixe de Junco", ItemType.Quest, true, 20),
+                new ItemData("pele-de-lobo", "Pele de Lobo", ItemType.Quest, true, 20),
+                new ItemData("espiga-das-granjas", "Espiga das Granjas", ItemType.Quest, true, 20),
             },
             TestGameData.Real.Items);
     }

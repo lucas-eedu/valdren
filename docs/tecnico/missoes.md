@@ -122,7 +122,7 @@ Como o cliente mostra essas mensagens (aviso da recompensa, rastreador, diário,
 
 ## Missão de exemplo (provisória)
 
-`data/quests.json` tem a missão principal `coelhos-dos-pastos`, "Carne para a Paliçada", `principal`, nível mínimo 1, sem pré-requisito, dada e recebida pela Capitã Mareth Ivenn, objetivo derrotar 5 `coelho-de-chifre` (Pastos do Moinho), recompensa de 120 de experiência e nenhum item (**provisório**, 6.3). No nó `mareth-boas-vindas` de `data/dialogs.json`, duas escolhas antes de "Até logo.": "Há trabalho nos pastos?" (`aceitar_missao`) e "Os coelhos foram abatidos." (`entregar_missao`). O texto de `mareth-pronto` mudou para não contradizer a missão. Nenhuma zona do jogo ganhou ponto `local` nem `coleta`.
+`data/quests.json` tem a missão principal `coelhos-dos-pastos`, "Carne para a Paliçada", `principal`, nível mínimo 1, sem pré-requisito, dada e recebida pela Capitã Mareth Ivenn, objetivo derrotar 5 `coelho-de-chifre` (Pastos do Moinho), recompensa de 120 de experiência e nenhum item (**provisório**, 6.3). No nó `mareth-boas-vindas` de `data/dialogs.json`, duas escolhas antes de "Até logo.": "Há trabalho nos pastos?" (`aceitar_missao`) e "Os coelhos foram abatidos." (`entregar_missao`). O texto de `mareth-pronto` mudou para não contradizer a missão. Na 6.3 nenhuma zona do jogo ganhou ponto `local` nem `coleta`; os primeiros entraram com as missões da região (8.5, seção abaixo).
 
 ## Quadro de avisos (6.5)
 
@@ -135,6 +135,16 @@ O quadro de avisos da Vila de Tharn é o previsto em `docs/design/2026-12-01-reg
 - **Regra de repetição (provisória).** Uma `repetivel` pode ser aceita de novo assim que entregue, sem limite diário nem semanal, quantas vezes o jogador quiser. É o comportamento da 6.2 (a regra 6 de aceitar só recusa concluída que **não** é `repetivel`); limite e reinício por horário ficam fora desta tarefa.
 - **Persistência da repetição.** Nada muda no banco (sem migração). A vez atual é a linha de `CharacterQuests` da missão, com o progresso zerado a cada novo aceite (`QuestLog.Start` substitui o progresso); as vezes anteriores ficam representadas por **uma** linha em `CharacterCompletedQuests` (chave `(CharacterId, QuestId)`), que não se repete a cada entrega. Por personagem e missão há no máximo uma linha em cada tabela, por mais que a missão se repita. Não há contador de vezes (se for preciso, é tarefa futura).
 - **Protocolo.** Sem mudança: versão 15.
+
+## Missões da região (8.5)
+
+As missões opcionais dos Campos de Tharn, como manda `docs/design/2026-12-01-regiao-campos-de-tharn.md` (seção 5, **decidido**: 12 secundárias, duas por zona, e 5 repetíveis do quadro, uma por faixa). Os textos e números são **provisórios** e estão em `docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md`.
+
+- **Onde ficam.** Só dados: `data/quests.json` (as 12 `secundaria` e as 4 `repetivel` novas, depois das 2 que já existiam), `data/items.json` (9 itens novos do tipo `missao`, os que se coletam), `data/dialogs.json` (as escolhas `aceitar_missao` e `entregar_missao` nos nós iniciais `tobias-inicio`, `doran-inicio`, `olna-inicio` e `quadro-tharn-avisos`, antes da saída; nenhum nó novo) e os pontos novos das zonas, gravados por `tools/gerar-zonas-rascunho.cs` (auxiliares `LocalPoint` e `GatherPoint`).
+- **Contagens.** 18 missões (1 `principal`, 12 `secundaria`, 5 `repetivel`), 20 itens (11 do tipo `missao`). Pontos `local`: `moinho-abandonado` (Pastos), `ponte-do-tharn` (Vau) e `casa-da-granja-norte` (Granjas). Pontos `coleta`: 4 de `erva-de-cicatriz` (Pastos), 4 de `junco-do-vau` (Vau), 1 de `insignia-do-vigia` (Colinas), 1 de `caixa-de-cartas` e 4 de `espiga-das-granjas` (Granjas). A Vila e a Orla da Mata não têm `local` nem `coleta`: as missões delas são de `falar`, abate e quedas.
+- **Sem NPC novo.** As secundárias são do Velho Tobias (5), do Irmão Doran (5) e da Olna (2); as repetíveis, do quadro de avisos. `data/npcs.json` não muda. Nenhuma mecânica, campo de dados, migração ou mudança de protocolo (continua 18).
+- **Regras mantidas.** Nenhuma secundária ou repetível tem `requiredQuests`, e nenhuma principal exige uma delas. Recompensa só de experiência (item `missao` é recusado como recompensa; equipamento fica para as principais). Cada item de `coletar` aparece numa só missão; `pedra-com-marca` e `carta-do-comprador` ficam reservados.
+- **Testes.** `tests/Valdren.Tests/RegionQuestsTests.cs` (carga real, contagens, duas secundárias por zona com o alvo de cada objetivo na zona, nível na faixa, os quatro tipos de objetivo, sem pré-requisito, recompensas, quem dá, escolhas no nó inicial, itens de coleta de uma só missão e todo ponto `coleta` servindo a uma missão). Ajustes: `GameDataContentTests` (escolhas de Tobias, Doran, Olna e do quadro, itens), `ServerGameDataLoadingTests` (contagens), `QuestDataLoaderTests` (missões reais antes das de teste), `ItemDataLoaderTests` (tira as missões reais de coleta quando troca os itens), `WorldLoaderTests` (as pastas temporárias com parte das zonas carregam os dados reais sem as missões com `ir_ate`), e os testes de zona dos Pastos (`TharnDraftZonesTests`), do Vau, das Colinas e das Granjas (pontos novos em tile livre, fora de saída e alcançáveis). O auxiliar `TestGameData.RemoveQuests` tira missões e as escolhas delas dos arquivos de teste.
 
 ## Testes
 
@@ -154,4 +164,4 @@ O quadro de avisos da Vila de Tharn é o previsto em `docs/design/2026-12-01-reg
 - Escolha entre recompensas e moeda (fora da 6.3); recompensa por classe e os sets dos níveis 5 e 10 (entram com o conteúdo, 8.x). A recompensa de missão não é dividida em grupo: cada um entrega a própria missão.
 - Limite diário ou semanal das repetíveis e contador de vezes (a regra de repetição atual é provisória).
 - Item de missão no chão (queda com inventário cheio se perde).
-- Pontos `local` e `coleta` nas zonas do jogo e os chefes reais (`boss`): entram com o conteúdo (8.x).
+- Pontos `local` e `coleta` das missões principais (8.4) e os chefes reais (`boss`, 8.7): entram com o conteúdo. Os das missões opcionais entraram na 8.5.

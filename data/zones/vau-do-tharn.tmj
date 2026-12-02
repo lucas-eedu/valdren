@@ -1153,6 +1153,151 @@
           "width": 0,
           "x": 2576,
           "y": 1360
+        },
+        {
+          "height": 0,
+          "id": 18,
+          "name": "local_ponte",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "ponte-do-tharn"
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 2
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "local"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2576,
+          "y": 2768
+        },
+        {
+          "height": 0,
+          "id": 19,
+          "name": "junco_vau_1",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "junco-do-vau"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1104,
+          "y": 2320
+        },
+        {
+          "height": 0,
+          "id": 20,
+          "name": "junco_vau_2",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "junco-do-vau"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1456,
+          "y": 2448
+        },
+        {
+          "height": 0,
+          "id": 21,
+          "name": "junco_vau_3",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "junco-do-vau"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1104,
+          "y": 2704
+        },
+        {
+          "height": 0,
+          "id": 22,
+          "name": "junco_vau_4",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "junco-do-vau"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1456,
+          "y": 2832
         }
       ],
       "opacity": 1,
@@ -1163,7 +1308,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 18,
+  "nextobjectid": 23,
   "orientation": "orthogonal",
   "properties": [
     {

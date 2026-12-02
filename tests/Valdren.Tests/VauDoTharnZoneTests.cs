@@ -184,8 +184,7 @@ public class VauDoTharnZoneTests
     [Fact]
     public void HasTheFourteenMonsterPoints()
     {
-        var points = Load(Vau).Points;
-        Assert.All(points, p => Assert.Equal(ZonePointType.Monster, p.Type));
+        var points = Load(Vau).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
 
         Assert.Equal(
             new[]
@@ -206,6 +205,40 @@ public class VauDoTharnZoneTests
                 new ZonePoint(80, 42, ZonePointType.Monster, "brask-o-meio-nome", 1, 0, 5),
             },
             points);
+    }
+
+    /// <summary>
+    /// Pontos das missões da região (tarefa 8.5, valores de
+    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md</c>):
+    /// o local da ponte no tabuleiro sul e os juncos no vau raso, em tiles livres,
+    /// fora de saída e alcançáveis da chegada dos Pastos.
+    /// </summary>
+    [Fact]
+    public void HasTheQuestPointsOfTheBridgeAndTheFord()
+    {
+        var map = Load(Vau);
+        var points = map.Points.Where(p => p.Type is ZonePointType.Local or ZonePointType.Gather).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(80, 86, ZonePointType.Local, "ponte-do-tharn", Radius: 2),
+                new ZonePoint(34, 72, ZonePointType.Gather, "junco-do-vau", RespawnSeconds: 30),
+                new ZonePoint(45, 76, ZonePointType.Gather, "junco-do-vau", RespawnSeconds: 30),
+                new ZonePoint(34, 84, ZonePointType.Gather, "junco-do-vau", RespawnSeconds: 30),
+                new ZonePoint(45, 88, ZonePointType.Gather, "junco-do-vau", RespawnSeconds: 30),
+            },
+            points);
+
+        var reachable = Reachable(map.Grid, 80, 155, (_, _) => false);
+        Assert.True(InBridgeDeck(points[0].X, points[0].Y), "O local da ponte fora do tabuleiro.");
+        Assert.All(points.Skip(1), p => Assert.True(InVau(p.X, p.Y), $"Junco em ({p.X}, {p.Y}) fora do vau raso."));
+        Assert.All(points, p =>
+        {
+            Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto em ({p.X}, {p.Y}) bloqueado.");
+            Assert.True(reachable[p.Y, p.X], $"Ponto em ({p.X}, {p.Y}) fora de alcance.");
+            Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(p.X, p.Y, e) >= 1, $"Ponto em ({p.X}, {p.Y}) dentro de saída."));
+        });
     }
 
     [Fact]

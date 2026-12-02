@@ -1062,6 +1062,151 @@
           "width": 0,
           "x": 4176,
           "y": 1296
+        },
+        {
+          "height": 0,
+          "id": 15,
+          "name": "erva_moinho_1",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "erva-de-cicatriz"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 45
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2896,
+          "y": 1616
+        },
+        {
+          "height": 0,
+          "id": 16,
+          "name": "erva_moinho_2",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "erva-de-cicatriz"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 45
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 3696,
+          "y": 1616
+        },
+        {
+          "height": 0,
+          "id": 17,
+          "name": "erva_moinho_3",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "erva-de-cicatriz"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 45
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2896,
+          "y": 2416
+        },
+        {
+          "height": 0,
+          "id": 18,
+          "name": "erva_moinho_4",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "erva-de-cicatriz"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 45
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 3696,
+          "y": 2416
+        },
+        {
+          "height": 0,
+          "id": 19,
+          "name": "local_moinho",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "moinho-abandonado"
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "local"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 3280,
+          "y": 2192
         }
       ],
       "opacity": 1,
@@ -1072,7 +1217,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 15,
+  "nextobjectid": 20,
   "orientation": "orthogonal",
   "properties": [
     {
