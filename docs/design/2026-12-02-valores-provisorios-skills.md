@@ -57,7 +57,7 @@ Motivos:
 
 - **Dano de abertura no nível 1 para DK, Arqueiro e Mago**: todos jogam sozinhos desde o começo. O Healer abre com a cura, que é o papel **decidido** da classe, e já mata os monstros do começo com o ataque básico mágico.
 - **DK**: o nível 5 dá a defesa (papel de tanque) e o 10 a lentidão; alcance 1, como o ataque básico corpo a corpo; recarga longa no buff (20 s para 10 s de efeito) para ele não ficar sempre ativo.
-- **Arqueiro**: alcance 6, igual ao ataque básico; controle no 5 (lentidão) e enfraquecimento no 10 (defesa física −30 %); o maior dano em alvo único, coerente com "dano físico à distância".
+- **Arqueiro**: alcance 6, igual ao ataque básico; controle no 5 (lentidão) e enfraquecimento no 10 (defesa física −30 %); o maior dano em alvo único a partir do nível 10, coerente com "dano físico à distância" (nos níveis 1 e 5 o Mago fica um pouco à frente; ver Pontos para revisar).
 - **Mago**: duas áreas no chão (5 e 10), porque o papel é "dano mágico em área"; raio 1 (3×3) e depois 2 (5×5); mana alta, coerente com a maior mana das classes.
 - **Healer**: cura no 1, dano no 5 e buff no 10. O dano vem antes do buff para a classe ser jogável sozinha; o buff vale no próprio (alvo `aliado` aceita o próprio). Cura com `attackPercent` 150 para crescer com o ataque mágico. Nomes sem termos religiosos, porque o mundo decidido não define fé nem deuses.
 - **Lentidão** em porcentagem sobre o passo: um saqueador de passo 300 ms vai a 450 ms (+50 %) ou 480 ms (+60 %); durações de 4 a 5 s para não travar o monstro a luta inteira.
