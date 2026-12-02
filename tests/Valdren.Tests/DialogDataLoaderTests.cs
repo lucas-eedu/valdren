@@ -125,6 +125,56 @@ public class DialogDataLoaderTests
     }
 
     [Fact]
+    public void Npc_KindNames_FollowTheEnumOrder()
+    {
+        Assert.Equal(["pessoa", "quadro"], GameDataLoader.NpcKindNames);
+        Assert.Equal(0, (int)NpcKind.Person);
+        Assert.Equal(1, (int)NpcKind.NoticeBoard);
+    }
+
+    [Fact]
+    public void Npc_WithoutKind_IsAPerson()
+    {
+        var result = Load(DialogsJson(Node("a", Exit)), Ferreira);
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.Equal(NpcKind.Person, Assert.Single(result.Data.Npcs).Kind);
+    }
+
+    [Theory]
+    [InlineData("pessoa", NpcKind.Person)]
+    [InlineData("quadro", NpcKind.NoticeBoard)]
+    public void Npc_Kind_IsRead(string kind, NpcKind expected)
+    {
+        var result = Load(
+            DialogsJson(Node("a", Exit)),
+            NpcsJson($$"""{ "id": "aviso", "name": "Aviso", "kind": "{{kind}}", "dialog": "a" }"""));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.Equal(new NpcData("aviso", "Aviso", "a", expected), Assert.Single(result.Data.Npcs));
+    }
+
+    [Fact]
+    public void Npc_UnknownKind_IsRefused()
+    {
+        var result = Load(
+            DialogsJson(Node("a", Exit)),
+            NpcsJson("""{ "id": "aviso", "name": "Aviso", "kind": "placa", "dialog": "a" }"""));
+
+        Assert.Equal("npcs.json: aviso: kind: valor 'placa' não é pessoa nem quadro", SingleError(result));
+    }
+
+    [Fact]
+    public void Npc_KindNotText_IsRefused()
+    {
+        var result = Load(
+            DialogsJson(Node("a", Exit)),
+            NpcsJson("""{ "id": "aviso", "name": "Aviso", "kind": 1, "dialog": "a" }"""));
+
+        Assert.Equal("npcs.json: aviso: kind: esperado texto, veio número", SingleError(result));
+    }
+
+    [Fact]
     public void Choice_NextThatDoesNotExist_IsRefused()
     {
         Assert.Equal(

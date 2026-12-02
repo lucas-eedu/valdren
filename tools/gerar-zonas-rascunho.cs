@@ -151,10 +151,14 @@ static class Draft
             NpcPoint(6, "kaela", 77, 86, "mestra-kaela"),
             NpcPoint(7, "velmor", 83, 86, "mestre-velmor"),
             NpcPoint(8, "ilsa", 86, 86, "irma-ilsa"),
+
+            // Quadro de avisos no terreiro de terra (posição PROVISÓRIA), a 4 tiles da
+            // entrada e do renascimento e a 8 da Capitã; a disposição final é da 8.1.
+            NpcPoint(9, "quadro", 76, 76, "quadro-de-avisos-tharn"),
         };
 
         // Zona segura, sem combate (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 9, safe: true);
+        return map.ToJson(exits, points, nextObjectId: 10, safe: true);
     }
 
     public static Obj PastosDoMoinho()

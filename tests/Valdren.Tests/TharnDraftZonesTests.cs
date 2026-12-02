@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Valdren.Shared.Data;
 using Valdren.Shared.World;
 
 namespace Valdren.Tests;
@@ -382,7 +383,9 @@ public class TharnDraftZonesTests
     {
         var map = Load(Vila);
 
-        var masters = map.Points.Where(p => p.Type == ZonePointType.Npc && p.Id != "mareth-ivenn").ToArray();
+        var masters = map.Points
+            .Where(p => p.Type == ZonePointType.Npc && p.Id != "mareth-ivenn" && p.Id != "quadro-de-avisos-tharn")
+            .ToArray();
         Assert.Equal(
             new[]
             {
@@ -401,7 +404,33 @@ public class TharnDraftZonesTests
 
         var zone = Valdren.Server.World.Zone.FromMap(
             Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
-        Assert.Equal(5, zone.NpcEntityIds.Count);
+        Assert.Equal(6, zone.NpcEntityIds.Count);
+    }
+
+    /// <summary>
+    /// O quadro de avisos no terreiro (posição provisória de
+    /// <c>docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md</c>):
+    /// na rede é um NPC como os outros.
+    /// </summary>
+    [Fact]
+    public void Vila_HasTheNoticeBoardOnAFreeTileOutsideExits_ResolvedAgainstRealData()
+    {
+        var map = Load(Vila);
+
+        var board = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == "quadro-de-avisos-tharn");
+        Assert.Equal(new ZonePoint(76, 76, ZonePointType.Npc, "quadro-de-avisos-tharn"), board);
+        Assert.False(map.Grid.IsBlocked(board.X, board.Y));
+        Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(board.X, board.Y, e) == 0);
+        Assert.True(TestGameData.Real.TryGetNpc(board.Id, out var data), $"Id '{board.Id}' fora de data/npcs.json.");
+        Assert.Equal(("Quadro de avisos", NpcKind.NoticeBoard), (data.Name, data.Kind));
+
+        var zone = Valdren.Server.World.Zone.FromMap(
+            Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
+        var entity = Assert.Single(zone.NpcEntityIds, id => zone.TryGetNpcId(id, out var npcId) && npcId == board.Id);
+        Assert.True(zone.TryGetEntityById(entity, out var info));
+        Assert.Equal(
+            ("Quadro de avisos", 76, 76, Valdren.Shared.Messages.EntityKind.Npc),
+            (info.Name, info.X, info.Y, info.Kind));
     }
 
     [Fact]

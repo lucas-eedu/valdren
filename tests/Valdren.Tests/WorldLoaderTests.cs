@@ -188,7 +188,7 @@ public sealed class WorldLoaderTests : IDisposable
     }
 
     [Fact]
-    public void DataZones_VilaHasCaptainMarethAndTheFourMasters()
+    public void DataZones_VilaHasCaptainMarethTheFourMastersAndTheNoticeBoard()
     {
         Assert.True(Load(DataZonesDir, out var world, out var error), error);
 
@@ -196,7 +196,9 @@ public sealed class WorldLoaderTests : IDisposable
         var npcIds = vila.NpcEntityIds
             .Select(id => vila.TryGetNpcId(id, out var npcId) ? npcId : string.Empty)
             .ToArray();
-        Assert.Equal(["mareth-ivenn", "mestre-bram", "mestra-kaela", "mestre-velmor", "irma-ilsa"], npcIds);
+        Assert.Equal(
+            ["mareth-ivenn", "mestre-bram", "mestra-kaela", "mestre-velmor", "irma-ilsa", "quadro-de-avisos-tharn"],
+            npcIds);
         Assert.Empty(world.Zones[Pastos].NpcEntityIds);
     }
 
