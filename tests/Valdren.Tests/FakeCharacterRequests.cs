@@ -1,6 +1,7 @@
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Shared;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Tests;
@@ -38,7 +39,7 @@ public sealed class FakeCharacterRequests : ICharacterRequests
 
     public List<CharacterRequestRecord> Requests { get; } = [];
 
-    /// <summary>Cria o personagem direto, sem pedido; devolve o id. Padrão: DK nível 1, vida e mana nulas (cheias).</summary>
+    /// <summary>Cria o personagem direto, sem pedido; devolve o id. Padrão: DK nível 1, vida e mana nulas (cheias), inventário vazio.</summary>
     public long Seed(
         long accountId,
         string name,
@@ -48,10 +49,13 @@ public sealed class FakeCharacterRequests : ICharacterRequests
         int? currentHp = null,
         int? currentMp = null,
         string classId = "dk",
-        int level = 1)
+        int level = 1,
+        IReadOnlyList<InventoryEntry>? inventory = null)
     {
         var id = _characters.Count + 1;
-        _characters.Add((accountId, new LoadedCharacter(id, name, classId, level, 0, zoneId, x, y, currentHp, currentMp)));
+        _characters.Add((
+            accountId,
+            new LoadedCharacter(id, name, classId, level, 0, zoneId, x, y, currentHp, currentMp, inventory)));
         return id;
     }
 

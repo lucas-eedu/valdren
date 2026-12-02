@@ -23,7 +23,7 @@ public class GameDataContentTests
     [Fact]
     public void RealDataFiles_AreMarkedProvisional()
     {
-        foreach (var file in new[] { "classes.json", "monsters.json", "levels.json", "skills.json" })
+        foreach (var file in new[] { "classes.json", "monsters.json", "levels.json", "skills.json", "items.json" })
         {
             var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, file));
             using var document = System.Text.Json.JsonDocument.Parse(text);
@@ -372,6 +372,50 @@ public class GameDataContentTests
     {
         Assert.False(TestGameData.Real.TryGetMonsterByName(name, out var found));
         Assert.Null(found);
+    }
+
+    /// <summary>
+    /// Os itens de exemplo de <c>docs/design/2026-12-02-valores-provisorios-itens.md</c>.
+    /// </summary>
+    [Fact]
+    public void Items_AreTheProvisionalExamples()
+    {
+        ItemData Equip(
+            string id, string name, EquipmentSlot slot, string[] classes, int level, bool twoHanded, ItemBonuses bonuses) =>
+            new(id, name, ItemType.Equipment, false, 1, new EquipmentData(slot, classes, level, twoHanded, bonuses));
+
+        string[] all = ["dk", "arqueiro", "mago", "healer"];
+        Assert.Equal(
+            new[]
+            {
+                Equip("espada-de-desbravador", "Espada de Desbravador", EquipmentSlot.MainHand, ["dk"], 1, false, new ItemBonuses(PhysicalAttack: 3)),
+                Equip("escudo-de-tabuas", "Escudo de Tábuas", EquipmentSlot.OffHand, ["dk", "healer"], 1, false, new ItemBonuses(PhysicalDefense: 2)),
+                Equip("arco-de-freixo", "Arco de Freixo", EquipmentSlot.MainHand, ["arqueiro"], 1, true, new ItemBonuses(PhysicalAttack: 3)),
+                Equip("cajado-de-aprendiz", "Cajado de Aprendiz", EquipmentSlot.MainHand, ["mago"], 1, true, new ItemBonuses(MagicAttack: 3)),
+                Equip("cetro-do-templo", "Cetro do Templo", EquipmentSlot.MainHand, ["healer"], 1, false, new ItemBonuses(MaxMp: 5, MagicAttack: 2)),
+                Equip("gibao-de-tharn", "Gibão de Tharn", EquipmentSlot.Chest, all, 1, false, new ItemBonuses(MaxHp: 10, PhysicalDefense: 2)),
+                Equip("capa-de-viagem", "Capa de Viagem", EquipmentSlot.Cloak, all, 5, false, new ItemBonuses(MagicDefense: 1)),
+                new ItemData("carta-do-comprador", "Carta do Comprador", ItemType.Quest, false, 1),
+                new ItemData("pedra-com-marca", "Pedra com Marca do Reino", ItemType.Quest, true, 20),
+            },
+            TestGameData.Real.Items);
+    }
+
+    [Fact]
+    public void Items_EquipmentUsesOnlyRealClasses()
+    {
+        Assert.All(
+            TestGameData.Real.Items.Where(i => i.Equipment is not null),
+            i => Assert.All(i.Equipment!.AllowedClasses, c => Assert.True(TestGameData.Real.IsClass(c), $"{i.Id}: {c}")));
+    }
+
+    [Fact]
+    public void TryGetItem_FindsByExactId()
+    {
+        Assert.True(TestGameData.Real.TryGetItem("pedra-com-marca", out var found));
+        Assert.Equal(20, found.MaxStack);
+        Assert.False(TestGameData.Real.TryGetItem("Pedra-com-marca", out _));
+        Assert.False(TestGameData.Real.TryGetItem(null, out _));
     }
 
     [Fact]

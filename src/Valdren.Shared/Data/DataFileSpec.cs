@@ -21,6 +21,22 @@ public enum DataFieldKind
     /// <c>data/skills.json</c>).
     /// </summary>
     ObjectList,
+
+    /// <summary>Booleano (<c>true</c> ou <c>false</c>).</summary>
+    Boolean,
+
+    /// <summary>
+    /// Lista não vazia de textos, cada um o id de um elemento de
+    /// <see cref="DataFieldSpec.ReferencedCollection"/>, sem repetição. Os
+    /// erros de cada elemento saem no campo <c>&lt;nome&gt;[n]</c>.
+    /// </summary>
+    ReferenceList,
+
+    /// <summary>
+    /// Objeto. A forma do objeto não é conferida aqui: fica com uma validação
+    /// própria do arquivo (por exemplo os bônus de <c>data/items.json</c>).
+    /// </summary>
+    Object,
 }
 
 /// <summary>
@@ -32,7 +48,10 @@ public enum DataFieldKind
 /// <param name="Kind">Tipo do campo.</param>
 /// <param name="Required">Se o campo é obrigatório.</param>
 /// <param name="AllowedValues">Valores aceitos, para <see cref="DataFieldKind.Choice"/>.</param>
-/// <param name="ReferencedCollection">Coleção alvo (por exemplo <c>classes</c>), para <see cref="DataFieldKind.Reference"/>.</param>
+/// <param name="ReferencedCollection">
+/// Coleção alvo (por exemplo <c>classes</c>), para <see cref="DataFieldKind.Reference"/>
+/// e <see cref="DataFieldKind.ReferenceList"/>.
+/// </param>
 /// <param name="MinValue">Menor valor aceito, para <see cref="DataFieldKind.Integer"/>.</param>
 /// <param name="AtLeastField">Outro campo inteiro do mesmo elemento que este não pode ser menor que ele.</param>
 public sealed record DataFieldSpec(

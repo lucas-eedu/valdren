@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Valdren.Shared.Data;
 
 /// <summary>
-/// Dados do jogo já validados (classes, monstros, a curva de níveis e as skills), na
+/// Dados do jogo já validados (classes, monstros, a curva de níveis, as skills e os itens), na
 /// ordem dos arquivos e indexados por id com comparação exata (ordinal).
 /// Imutável: pode ser lido de qualquer thread. Montado por <see cref="GameDataLoader"/>.
 /// </summary>
@@ -13,6 +13,7 @@ public sealed class GameData
     private readonly Dictionary<string, MonsterData> _monsters = new(StringComparer.Ordinal);
     private readonly Dictionary<int, LevelData> _levels = new();
     private readonly Dictionary<string, SkillData> _skills = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ItemData> _items = new(StringComparer.Ordinal);
 
     /// <summary>Monta o conjunto. Ids repetidos numa coleção são recusados.</summary>
     /// <param name="classes">Classes.</param>
@@ -24,12 +25,14 @@ public sealed class GameData
     /// <c>data/levels.json</c>.
     /// </param>
     /// <param name="skills">Skills; padrão nenhuma (para quem monta à mão).</param>
+    /// <param name="items">Itens; padrão nenhum (para quem monta à mão).</param>
     /// <exception cref="ArgumentException">Id ou nível repetido.</exception>
     public GameData(
         IEnumerable<ClassData> classes,
         IEnumerable<MonsterData> monsters,
         IEnumerable<LevelData>? levels = null,
-        IEnumerable<SkillData>? skills = null)
+        IEnumerable<SkillData>? skills = null,
+        IEnumerable<ItemData>? items = null)
     {
         ArgumentNullException.ThrowIfNull(classes);
         ArgumentNullException.ThrowIfNull(monsters);
@@ -58,10 +61,33 @@ public sealed class GameData
             _skills.Add(item.Id, item);
         }
 
+        var itemList = items?.ToArray() ?? [];
+        foreach (var item in itemList)
+        {
+            _items.Add(item.Id, item);
+        }
+
         Classes = classList;
         Monsters = monsterList;
         Levels = levelList;
         Skills = skillList;
+        Items = itemList;
+    }
+
+    /// <summary>Itens, na ordem de <c>data/items.json</c>.</summary>
+    public IReadOnlyList<ItemData> Items { get; }
+
+    /// <summary>Item pelo id, com comparação exata; <c>false</c> para id desconhecido ou nulo.</summary>
+    public bool TryGetItem(string? id, [NotNullWhen(true)] out ItemData? found)
+    {
+        if (id is not null && _items.TryGetValue(id, out var item))
+        {
+            found = item;
+            return true;
+        }
+
+        found = null;
+        return false;
     }
 
     /// <summary>Skills, na ordem de <c>data/skills.json</c>.</summary>

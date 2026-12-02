@@ -120,12 +120,42 @@ namespace Valdren.Server.Persistence.Migrations
                     b.ToTable("Characters");
                 });
 
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterItem", b =>
+                {
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ItemId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.HasKey("CharacterId", "Slot");
+
+                    b.ToTable("CharacterItems");
+                });
+
             modelBuilder.Entity("Valdren.Server.Persistence.Character", b =>
                 {
                     b.HasOne("Valdren.Server.Persistence.Account", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterItem", b =>
+                {
+                    b.HasOne("Valdren.Server.Persistence.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

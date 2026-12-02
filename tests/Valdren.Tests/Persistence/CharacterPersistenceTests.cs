@@ -125,7 +125,7 @@ public sealed class CharacterPersistenceTests
         var id = (await ReadAsync(factory, "Aldric")).Id;
 
         Assert.True(await repository.SaveSnapshotAsync(
-            new CharacterSnapshot(id, "vila-de-tharn", 12, 34, 1, 0, 47, 9, DateTimeOffset.UtcNow), CancellationToken.None));
+            new CharacterSnapshot(id, "vila-de-tharn", 12, 34, 1, 0, 47, 9, DateTimeOffset.UtcNow, []), CancellationToken.None));
 
         var saved = await ReadAsync(factory, "Aldric");
         Assert.Equal((47, 9), (saved.CurrentHp, saved.CurrentMp));

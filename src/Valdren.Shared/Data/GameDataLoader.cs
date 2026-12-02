@@ -172,8 +172,51 @@ public static class GameDataLoader
             new DataFieldSpec("effects", DataFieldKind.ObjectList),
         ]);
 
+    /// <summary>Valores de <c>type</c> dos itens no JSON, na ordem de <see cref="ItemType"/>.</summary>
+    public static IReadOnlyList<string> ItemTypeNames { get; } = ["equipamento", "missao"];
+
+    /// <summary>Valores de <c>slot</c> dos itens no JSON, na ordem de <see cref="EquipmentSlot"/>.</summary>
+    public static IReadOnlyList<string> EquipmentSlotNames { get; } =
+        ["mao_principal", "mao_secundaria", "elmo", "torso", "perna", "luva", "bota", "capa"];
+
+    /// <summary>
+    /// Chaves aceitas em <c>bonuses</c> dos itens, na ordem dos parâmetros de
+    /// <see cref="ItemBonuses"/>. PROVISÓRIO: só os atributos de combate que
+    /// equipamento costuma dar (ver <c>docs/design/2026-12-02-valores-provisorios-itens.md</c>).
+    /// </summary>
+    public static IReadOnlyList<string> ItemBonusStatNames { get; } =
+        ["maxHp", "maxMp", "physicalAttack", "magicAttack", "physicalDefense", "magicDefense"];
+
+    /// <summary>
+    /// Especificação de <c>data/items.json</c>: nome, tipo, se empilha, pilha
+    /// máxima e, só em <c>equipamento</c> (obrigatórios nele), espaço, classes
+    /// permitidas, nível exigido, duas mãos e bônus. Mínimos: <c>maxStack</c>
+    /// e <c>requiredLevel</c> ≥ 1. Validações extras (ver
+    /// <c>docs/tecnico/formato-de-dados.md</c>): campos de equipamento só em
+    /// <c>equipamento</c> e obrigatórios nele; equipamento não empilha;
+    /// <c>maxStack</c> 1 sem pilha e ≥ 2 com pilha; duas mãos só na mão
+    /// principal; <c>requiredLevel</c> ≤ <see cref="StatCalculator.MaxLevel"/>;
+    /// bônus só com as chaves de <see cref="ItemBonusStatNames"/>, inteiros e
+    /// diferentes de 0.
+    /// </summary>
+    public static DataFileSpec ItemsSpec { get; } = new(
+        "items",
+        [
+            new DataFieldSpec("name", DataFieldKind.Text),
+            new DataFieldSpec("type", DataFieldKind.Choice, AllowedValues: ItemTypeNames),
+            new DataFieldSpec("stackable", DataFieldKind.Boolean),
+            new DataFieldSpec("maxStack", DataFieldKind.Integer, MinValue: 1),
+            new DataFieldSpec("slot", DataFieldKind.Choice, Required: false, AllowedValues: EquipmentSlotNames),
+            new DataFieldSpec(
+                "allowedClasses", DataFieldKind.ReferenceList, Required: false, ReferencedCollection: "classes"),
+            new DataFieldSpec("requiredLevel", DataFieldKind.Integer, Required: false, MinValue: StatCalculator.MinLevel),
+            new DataFieldSpec("twoHanded", DataFieldKind.Boolean, Required: false),
+            new DataFieldSpec("bonuses", DataFieldKind.Object, Required: false),
+        ]);
+
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
-    public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } = [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec];
+    public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } =
+        [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec, ItemsSpec];
 
     /// <summary>Menor porcentagem aceita num modificador em <c>porcentagem</c> (PROVISÓRIO).</summary>
     public const int MinModifierPercent = -100;
@@ -203,9 +246,10 @@ public static class GameDataLoader
 
     /// <summary>
     /// Carga a partir do conteúdo, com as especificações dadas. As coleções
-    /// <c>classes</c>, <c>monsters</c>, <c>levels</c> e <c>skills</c>, quando presentes, viram o
+    /// <c>classes</c>, <c>monsters</c>, <c>levels</c>, <c>skills</c> e <c>items</c>, quando presentes, viram o
     /// <see cref="GameData"/> e precisam dos campos de <see cref="ClassesSpec"/>,
-    /// <see cref="MonstersSpec"/>, <see cref="LevelsSpec"/> e <see cref="SkillsSpec"/>; as demais só são validadas.
+    /// <see cref="MonstersSpec"/>, <see cref="LevelsSpec"/>, <see cref="SkillsSpec"/> e
+    /// <see cref="ItemsSpec"/>; as demais só são validadas.
     /// </summary>
     /// <param name="files">Nome do arquivo → texto JSON. Arquivos fora das especificações são ignorados.</param>
     /// <param name="specs">Arquivos esperados.</param>
@@ -327,6 +371,11 @@ public static class GameDataLoader
             ValidateSkills(skillItems, errors);
         }
 
+        if (collections.TryGetValue(ItemsSpec.Collection, out var itemItems))
+        {
+            ValidateItems(itemItems, errors);
+        }
+
         if (errors.Count > 0)
         {
             return new GameDataLoadResult(null, errors);
@@ -355,7 +404,183 @@ public static class GameDataLoader
             ? skillList.Select(ReadSkill)
             : [];
 
-        return new GameDataLoadResult(new GameData(classes, monsters, levels, skills), []);
+        var gameItems = collections.TryGetValue(ItemsSpec.Collection, out var itemList)
+            ? itemList.Select(ReadItem)
+            : [];
+
+        return new GameDataLoadResult(new GameData(classes, monsters, levels, skills, gameItems), []);
+    }
+
+    private const string BonusesField = "bonuses";
+
+    /// <summary>Campos que só existem em <c>equipamento</c>, com o texto do problema quando aparecem em outro tipo.</summary>
+    private static readonly (string Field, string OnlyEquipment)[] EquipmentFields =
+    [
+        ("slot", "só equipamento tem espaço"),
+        ("allowedClasses", "só equipamento tem classes permitidas"),
+        ("requiredLevel", "só equipamento tem nível exigido"),
+        ("twoHanded", "só equipamento tem duas mãos"),
+        (BonusesField, "só equipamento tem bônus"),
+    ];
+
+    /// <summary>
+    /// Validações dos itens depois da especificação: campos de equipamento
+    /// só em <c>equipamento</c> e obrigatórios nele, pilha coerente com
+    /// <c>stackable</c>, duas mãos só na mão principal, nível exigido até o
+    /// teto e os bônus. Só usa os campos que já passaram pela especificação.
+    /// </summary>
+    private static void ValidateItems(List<ParsedItem> items, List<DataError> errors)
+    {
+        var file = ItemsSpec.FileName;
+        const int max = StatCalculator.MaxLevel;
+        foreach (var item in items)
+        {
+            ItemType? type = TryChoice(item, "type", ItemTypeNames, out var typeIndex) ? (ItemType)typeIndex : null;
+            var hasStackable = TryBoolean(item, "stackable", out var stackable);
+
+            if (type == ItemType.Equipment)
+            {
+                foreach (var (field, _) in EquipmentFields)
+                {
+                    if (!item.Values.ContainsKey(field))
+                    {
+                        errors.Add(new DataError(file, item.Id, field, "campo obrigatório ausente em equipamento"));
+                    }
+                }
+
+                if (hasStackable && stackable)
+                {
+                    errors.Add(new DataError(file, item.Id, "stackable", "equipamento não empilha"));
+                }
+            }
+            else if (type is not null)
+            {
+                foreach (var (field, problem) in EquipmentFields)
+                {
+                    if (item.Values.ContainsKey(field))
+                    {
+                        errors.Add(new DataError(file, item.Id, field, problem));
+                    }
+                }
+            }
+
+            if (hasStackable && TryInteger(item, "maxStack", out var maxStack) && maxStack >= 1)
+            {
+                if (!stackable && maxStack != 1)
+                {
+                    errors.Add(new DataError(
+                        file, item.Id, "maxStack", $"item que não empilha precisa de maxStack 1, veio {maxStack}"));
+                }
+                else if (stackable && maxStack < 2)
+                {
+                    errors.Add(new DataError(
+                        file, item.Id, "maxStack", $"item que empilha precisa de maxStack pelo menos 2, veio {maxStack}"));
+                }
+            }
+
+            if (type != ItemType.Equipment)
+            {
+                continue;
+            }
+
+            if (TryBoolean(item, "twoHanded", out var twoHanded)
+                && twoHanded
+                && TryChoice(item, "slot", EquipmentSlotNames, out var slotIndex)
+                && slotIndex != (int)EquipmentSlot.MainHand)
+            {
+                errors.Add(new DataError(
+                    file,
+                    item.Id,
+                    "twoHanded",
+                    $"só a mão principal pode ser de duas mãos, veio {EquipmentSlotNames[slotIndex]}"));
+            }
+
+            if (TryInteger(item, "requiredLevel", out var level) && level > max)
+            {
+                errors.Add(new DataError(file, item.Id, "requiredLevel", $"{level} é maior que o máximo {max}"));
+            }
+
+            if (item.Values.TryGetValue(BonusesField, out var bonuses) && bonuses.ValueKind == JsonValueKind.Object)
+            {
+                ValidateBonuses(file, item.Id, bonuses, errors);
+            }
+        }
+    }
+
+    /// <summary>Confere os bônus: chaves conhecidas e únicas, valores inteiros diferentes de 0.</summary>
+    private static void ValidateBonuses(string file, string item, JsonElement bonuses, List<DataError> errors)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var integer = new DataFieldSpec("bonus", DataFieldKind.Integer);
+        foreach (var property in bonuses.EnumerateObject())
+        {
+            var path = $"{BonusesField}.{property.Name}";
+            if (!seen.Add(property.Name))
+            {
+                errors.Add(new DataError(file, item, path, "campo repetido"));
+                continue;
+            }
+
+            if (IndexOf(ItemBonusStatNames, property.Name) < 0)
+            {
+                errors.Add(new DataError(file, item, path, "campo desconhecido"));
+                continue;
+            }
+
+            if (ValidateValue(integer, property.Value, out var value) is { } problem)
+            {
+                errors.Add(new DataError(file, item, path, problem));
+            }
+            else if (value == 0)
+            {
+                errors.Add(new DataError(file, item, path, "0 não muda o atributo"));
+            }
+        }
+    }
+
+    private static bool TryBoolean(ParsedItem item, string field, out bool value)
+    {
+        value = false;
+        if (!item.Values.TryGetValue(field, out var element)
+            || element.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        {
+            return false;
+        }
+
+        value = element.GetBoolean();
+        return true;
+    }
+
+    private static ItemData ReadItem(ParsedItem item)
+    {
+        var type = (ItemType)IndexOf(ItemTypeNames, item.Text("type"));
+        EquipmentData? equipment = null;
+        if (type == ItemType.Equipment)
+        {
+            var bonuses = item.Values[BonusesField];
+            int Bonus(string name) => bonuses.TryGetProperty(name, out var value) ? value.GetInt32() : 0;
+
+            equipment = new EquipmentData(
+                (EquipmentSlot)IndexOf(EquipmentSlotNames, item.Text("slot")),
+                item.Values["allowedClasses"].EnumerateArray().Select(e => e.GetString()!).ToArray(),
+                item.Integer("requiredLevel"),
+                item.Values["twoHanded"].GetBoolean(),
+                new ItemBonuses(
+                    Bonus("maxHp"),
+                    Bonus("maxMp"),
+                    Bonus("physicalAttack"),
+                    Bonus("magicAttack"),
+                    Bonus("physicalDefense"),
+                    Bonus("magicDefense")));
+        }
+
+        return new ItemData(
+            item.Id,
+            item.Text("name"),
+            type,
+            item.Values["stackable"].GetBoolean(),
+            item.Integer("maxStack"),
+            equipment);
     }
 
     private const string EffectTypeField = "type";
@@ -752,7 +977,7 @@ public static class GameDataLoader
         {
             foreach (var field in spec.Fields)
             {
-                if (field.Kind == DataFieldKind.Reference
+                if (field.Kind is DataFieldKind.Reference or DataFieldKind.ReferenceList
                     && (field.ReferencedCollection is null || !names.Contains(field.ReferencedCollection)))
                 {
                     throw new ArgumentException(
@@ -941,6 +1166,10 @@ public static class GameDataLoader
             {
                 references.Add(new PendingReference(file, item, field.Name, field.ReferencedCollection!, value.GetString()!));
             }
+            else if (field.Kind == DataFieldKind.ReferenceList)
+            {
+                ValidateReferenceList(file, item, field, value, errors, references);
+            }
         }
 
         foreach (var field in spec.Fields)
@@ -960,12 +1189,72 @@ public static class GameDataLoader
         }
     }
 
+    /// <summary>
+    /// Confere cada elemento de uma <see cref="DataFieldKind.ReferenceList"/>
+    /// (a lista já passou por <see cref="ValidateValue"/>): texto não vazio e
+    /// sem repetição; cada um vira uma referência pendente no campo <c>&lt;nome&gt;[n]</c>.
+    /// </summary>
+    private static void ValidateReferenceList(
+        string file,
+        string item,
+        DataFieldSpec field,
+        JsonElement list,
+        List<DataError> errors,
+        List<PendingReference> references)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var element in list.EnumerateArray())
+        {
+            var path = $"{field.Name}[{index}]";
+            index++;
+            if (element.ValueKind != JsonValueKind.String)
+            {
+                errors.Add(new DataError(file, item, path, $"esperado texto, veio {Describe(element.ValueKind)}"));
+                continue;
+            }
+
+            var text = element.GetString()!;
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                errors.Add(new DataError(file, item, path, "texto vazio"));
+                continue;
+            }
+
+            if (!seen.Add(text))
+            {
+                errors.Add(new DataError(file, item, path, $"id '{text}' repetido"));
+                continue;
+            }
+
+            references.Add(new PendingReference(file, item, path, field.ReferencedCollection!, text));
+        }
+    }
+
     /// <summary>Confere um valor contra o tipo do campo; devolve o problema ou <c>null</c>.</summary>
     private static string? ValidateValue(DataFieldSpec field, JsonElement value, out int number)
     {
         number = 0;
         switch (field.Kind)
         {
+            case DataFieldKind.Boolean:
+                return value.ValueKind is JsonValueKind.True or JsonValueKind.False
+                    ? null
+                    : $"esperado booleano (true ou false), veio {Describe(value.ValueKind)}";
+
+            case DataFieldKind.Object:
+                return value.ValueKind == JsonValueKind.Object
+                    ? null
+                    : $"esperado objeto, veio {Describe(value.ValueKind)}";
+
+            case DataFieldKind.ReferenceList:
+                if (value.ValueKind != JsonValueKind.Array)
+                {
+                    return $"esperado lista de ids, veio {Describe(value.ValueKind)}";
+                }
+
+                return value.GetArrayLength() == 0 ? "lista vazia" : null;
+
             case DataFieldKind.Integer:
                 if (value.ValueKind != JsonValueKind.Number)
                 {

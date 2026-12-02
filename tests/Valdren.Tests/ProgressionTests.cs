@@ -397,7 +397,7 @@ public class ProgressionTests
         Assert.True(game.Field.TryGetEntity(1, out ana));
         Assert.Equal((2, 134, 134), (ana.Level, ana.CurrentHp!.Value, ana.MaxHp!.Value));
         Assert.Equal(
-            new CharacterSnapshot(anaId, Field, 21, 10, 2, 5, 134, 33, Now),
+            new CharacterSnapshot(anaId, Field, 21, 10, 2, 5, 134, 33, Now, []),
             Assert.Single(game.Saver.Submitted));
 
         // Quem passa a ver Ana depois recebe o nível novo.
@@ -450,7 +450,7 @@ public class ProgressionTests
         Assert.Contains(new ExperienceLost(15), SentTo(1));
         Assert.Equal((1, 85L, 0), (LastStatus(1).Level, LastStatus(1).Experience, LastStatus(1).CurrentHp));
         Assert.Equal(
-            new CharacterSnapshot(anaId, Field, 21, 10, 1, 85, 0, 30, Now),
+            new CharacterSnapshot(anaId, Field, 21, 10, 1, 85, 0, 30, Now, []),
             Assert.Single(game.Saver.Submitted));
         Assert.Equal(MonsterState.Return, game.Field.TryGetMonster(game.Monster, out var info) ? info.State : MonsterState.Dead);
     }
@@ -518,7 +518,7 @@ public class ProgressionTests
         Assert.Contains(new EntitySpawned(ana.EntityId, "Ana", 5, 5), SentTo(1));
         Assert.Contains(new EntityDespawned(ana.EntityId), SentTo(2));
         Assert.Equal((120, 30), (LastStatus(1).CurrentHp, LastStatus(1).CurrentMp));
-        Assert.Equal(new CharacterSnapshot(anaId, Town, 5, 5, 1, 0, 120, 30, Now), Assert.Single(game.Saver.Submitted));
+        Assert.Equal(new CharacterSnapshot(anaId, Town, 5, 5, 1, 0, 120, 30, Now, []), Assert.Single(game.Saver.Submitted));
     }
 
     [Fact]

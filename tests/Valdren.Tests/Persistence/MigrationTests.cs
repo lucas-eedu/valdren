@@ -34,10 +34,13 @@ public sealed class MigrationTests
         Assert.Equal(known, applied);
         Assert.Empty(pending);
 
-        // A migração da vida e da mana vem depois da dos personagens.
-        Assert.Equal("20261202150000_AddCharacterVitals", known[^1]);
+        // A migração da vida e da mana vem depois da dos personagens, e a dos
+        // itens do inventário é a última, depois da vida e da mana.
+        Assert.Equal("20261202160000_AddCharacterItems", known[^1]);
         Assert.True(
             known.IndexOf("20261202140000_AddCharacters") < known.IndexOf("20261202150000_AddCharacterVitals"));
+        Assert.True(
+            known.IndexOf("20261202150000_AddCharacterVitals") < known.IndexOf("20261202160000_AddCharacterItems"));
     }
 
     [Fact]

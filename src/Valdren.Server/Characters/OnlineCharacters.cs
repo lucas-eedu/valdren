@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.World;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Stats;
 
@@ -7,8 +8,8 @@ namespace Valdren.Server.Characters;
 
 /// <summary>
 /// Estado de um personagem dentro do jogo que não fica na zona: id no banco,
-/// nome, classe, nível, experiência, atributos calculados e vida e mana
-/// atuais. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
+/// nome, classe, nível, experiência, atributos calculados, vida e mana
+/// atuais e o inventário. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
 /// de zona não precisa levar nada daqui.
 /// </summary>
 public sealed class OnlineCharacter
@@ -21,13 +22,22 @@ public sealed class OnlineCharacter
     /// <param name="experience">Experiência dentro do nível.</param>
     /// <param name="stats">Atributos calculados (classe, nível e modificadores).</param>
     /// <param name="vitals">Vida e mana atuais.</param>
+    /// <param name="inventory">Inventário do personagem.</param>
     public OnlineCharacter(
-        long characterId, string name, string classId, int level, long experience, CharacterStats stats, Vitals vitals)
+        long characterId,
+        string name,
+        string classId,
+        int level,
+        long experience,
+        CharacterStats stats,
+        Vitals vitals,
+        Inventory inventory)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(classId);
         ArgumentNullException.ThrowIfNull(stats);
         ArgumentNullException.ThrowIfNull(vitals);
+        ArgumentNullException.ThrowIfNull(inventory);
 
         CharacterId = characterId;
         Name = name;
@@ -36,7 +46,11 @@ public sealed class OnlineCharacter
         Experience = experience;
         Stats = stats;
         Vitals = vitals;
+        Inventory = inventory;
     }
+
+    /// <summary>Inventário do personagem (mutável, só na thread do ciclo).</summary>
+    public Inventory Inventory { get; }
 
     /// <summary>Id do personagem no banco.</summary>
     public long CharacterId { get; }
@@ -170,7 +184,8 @@ public sealed class OnlineCharacters
             character.Experience,
             character.Vitals.CurrentHp,
             character.Vitals.CurrentMp,
-            takenAt);
+            takenAt,
+            character.Inventory.ToEntries());
     }
 
     /// <summary>Monta a cópia de todos os personagens dentro do jogo.</summary>

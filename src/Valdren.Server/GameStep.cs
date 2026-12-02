@@ -2,6 +2,7 @@ using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared.Data;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Progression;
 using Valdren.Shared.Stats;
@@ -14,9 +15,10 @@ namespace Valdren.Server;
 /// personagem foi aceita (item <see cref="IncomingCommandKind.CharacterCompleted"/>),
 /// as tira da zona em que estão, entrega as intenções de movimento e as
 /// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>), os
-/// pedidos de renascimento (<see cref="RespawnRequest"/>) e os pedidos de skill
+/// pedidos de renascimento (<see cref="RespawnRequest"/>), os pedidos de skill
 /// (<see cref="UseSkill"/> e <see cref="UseSkillAtPoint"/>, com o id resolvido
-/// em <see cref="GameData"/>) e, no fim, avança o mundo (todas as zonas e as
+/// em <see cref="GameData"/>) e os de mover item no inventário
+/// (<see cref="MoveInventoryItem"/>) e, no fim, avança o mundo (todas as zonas e as
 /// trocas de zona).
 /// </summary>
 /// <remarks>
@@ -182,6 +184,10 @@ public sealed class GameStep
                             _world.UseSkillAtPoint(command.SessionId, skill, skillId, use.X, use.Y);
                             break;
                         }
+
+                        case MoveInventoryItem move:
+                            MoveItem(command.SessionId, move.FromSlot, move.ToSlot);
+                            break;
                     }
 
                     break;
@@ -266,11 +272,13 @@ public sealed class GameStep
 
     /// <summary>
     /// Põe a sessão no mundo, calcula os atributos, monta a vida e a mana
-    /// (cheias se nulas, cortadas no máximo) e envia o <see cref="PlayerStatus"/>
-    /// logo depois do <see cref="ServerWelcome"/>. Personagem salvo com vida 0
-    /// (desconectou morto) entra direto no ponto de renascimento, com vida e
-    /// mana cheias, sem nova perda. Classe ou nível inválidos (o serviço já
-    /// recusa, mas o ciclo nunca deixa exceção escapar): a sessão é fechada sem entrar.
+    /// (cheias se nulas, cortadas no máximo) e o inventário, e envia o
+    /// <see cref="PlayerStatus"/> logo depois do <see cref="ServerWelcome"/> e
+    /// o <see cref="InventoryState"/> logo depois dele. Personagem salvo com
+    /// vida 0 (desconectou morto) entra direto no ponto de renascimento, com
+    /// vida e mana cheias, sem nova perda. Classe, nível ou inventário
+    /// inválidos (o serviço já recusa, mas o ciclo nunca deixa exceção
+    /// escapar): a sessão é fechada sem entrar.
     /// </summary>
     private void EnterWorld(long sessionId, LoadedCharacter character)
     {
@@ -281,10 +289,16 @@ public sealed class GameStep
             return;
         }
 
+        if (!Inventory.TryFromEntries(character.Inventory ?? [], _gameData, out var inventory, out var problem))
+        {
+            _sessions.Disconnect(sessionId, $"personagem {character.Id} com inventário inválido: {problem}");
+            return;
+        }
+
         var stats = StatCalculator.Compute(cls, character.Level);
         var vitals = Vitals.FromStats(stats, character.CurrentHp, character.CurrentMp);
         var online = new OnlineCharacter(
-            character.Id, character.Name, character.ClassId, character.Level, character.Experience, stats, vitals);
+            character.Id, character.Name, character.ClassId, character.Level, character.Experience, stats, vitals, inventory);
 
         // A zona recebe a mesma instância de vida e mana do personagem em jogo.
         var combat = new PlayerCombatant(character.Level, stats, vitals, cls.BasicAttack, cls.Id);
@@ -301,6 +315,42 @@ public sealed class GameStep
 
         _online.Add(sessionId, online);
         _sessions.TrySend(sessionId, online.ToStatus());
+        _sessions.TrySend(
+            sessionId,
+            new InventoryState(
+                Inventory.SlotCount,
+                inventory.ToEntries().Select(e => new InventorySlotState(e.Slot, e.ItemId, e.Quantity)).ToArray()));
+    }
+
+    /// <summary>
+    /// Pedido de mover item no inventário: aplica o movimento e envia um
+    /// <see cref="InventorySlotChanged"/> por espaço mudado. Sessão fora do
+    /// jogo ou pedido inválido (espaço fora do intervalo, origem vazia,
+    /// origem igual ao destino): ignorado sem resposta. Não salva na hora: a
+    /// cópia sai nos gatilhos de sempre.
+    /// </summary>
+    private void MoveItem(long sessionId, int fromSlot, int toSlot)
+    {
+        if (!_online.TryGet(sessionId, out var character))
+        {
+            return;
+        }
+
+        var change = character.Inventory.TryMove(fromSlot, toSlot);
+        if (!change.Success)
+        {
+            return;
+        }
+
+        foreach (var slot in change.ChangedSlots)
+        {
+            var content = character.Inventory[slot];
+            _sessions.TrySend(
+                sessionId,
+                content.IsEmpty
+                    ? new InventorySlotChanged(slot, string.Empty, 0)
+                    : new InventorySlotChanged(slot, content.ItemId, content.Quantity));
+        }
     }
 
     /// <summary>
