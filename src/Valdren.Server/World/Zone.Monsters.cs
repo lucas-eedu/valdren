@@ -208,6 +208,7 @@ public sealed partial class Zone
         var stats = point.Monster.StatsAt(point.Level);
         var entity = new Entity(_ids.Next(), sessionId: 0, hasSession: false, point.Monster.Name, EntityKind.Monster, point.Level, tile.X, tile.Y)
         {
+            BaseStats = stats,
             Stats = stats,
             Vitals = Vitals.FromStats(stats),
             Attack = point.Monster.BasicAttack,
@@ -460,11 +461,12 @@ public sealed partial class Zone
     }
 
     /// <summary>
-    /// Chegou ao ponto (ou foi teleportado a ele): vida cheia, sem alvo, fora
-    /// de combate, tabela de dano zerada, volta a vagar.
+    /// Chegou ao ponto (ou foi teleportado a ele): sem efeitos de skill, vida
+    /// cheia, sem alvo, fora de combate, tabela de dano zerada, volta a vagar.
     /// </summary>
     private void ArriveHome(Entity monster, MonsterBrain brain, TimeSpan now)
     {
+        ClearEffects(monster, notify: true);
         monster.Vitals?.RestoreFull();
         monster.TargetId = null;
         monster.LastCombatAt = null;
@@ -506,13 +508,15 @@ public sealed partial class Zone
     }
 
     /// <summary>
-    /// Um passo de monstro por tile em 8 direções, com a duração dele (diagonal
-    /// = passo × fator da diagonal, arredondado); as mensagens seguem o passo
-    /// do jogador (<see cref="SendStep"/>).
+    /// Um passo de monstro por tile em 8 direções, com a duração efetiva dele
+    /// (a de <c>data/monsters.json</c> com os efeitos de passo ativos, como a
+    /// lentidão; diagonal = passo × fator da diagonal, arredondado); as
+    /// mensagens seguem o passo do jogador (<see cref="SendStep"/>).
     /// </summary>
     private void MoveMonster(Entity monster, int dx, int dy, TimeSpan now)
     {
-        var stepMs = monster.Brain!.Point.Monster.StepDurationMs;
+        var baseStepMs = monster.Brain!.Point.Monster.StepDurationMs;
+        var stepMs = HasStepModifier(monster) ? EffectiveStepMs(monster, baseStepMs) : baseStepMs;
         var diagonal = dx != 0 && dy != 0;
         var durationMs = diagonal ? (int)Math.Round(stepMs * _diagonalFactor) : stepMs;
 
@@ -600,6 +604,7 @@ public sealed partial class Zone
     {
         player.Intent = Direction.None;
         player.TargetId = null;
+        ClearEffects(player, notify: true);
 
         foreach (var other in _entities)
         {
@@ -660,6 +665,8 @@ public sealed partial class Zone
                     data.ExperienceAt(monster.Level)));
             }
 
+            // Sai da zona: os efeitos somem sem mensagem (quem o via recebe o EntityDespawned).
+            ClearEffects(monster, notify: false);
             _entities.Remove(monster);
             _byId.Remove(monster.Id);
             _sectors.Remove(monster.Id);

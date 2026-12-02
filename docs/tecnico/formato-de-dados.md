@@ -6,8 +6,8 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
-- `ClassData`, `MonsterData`, `MonsterBehavior` e `LevelData`: um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`).
-- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
+- `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData` e `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`): um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`).
+- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `KnownSkills(classe, nível)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
 - `DataError`: um erro, com arquivo, id (ou posição) e campo.
@@ -25,15 +25,17 @@ Todo arquivo é um objeto com exatamente duas chaves:
 }
 ```
 
-- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os três arquivos estão com `true`.
-- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`).
+- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os quatro arquivos estão com `true`.
+- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`, `skills.json` → `skills`).
+
+Os arquivos são carregados nesta ordem (`GameDataLoader.DefaultSpecs`): `classes`, `monsters`, `levels`, `skills`.
 
 Qualquer outra chave no envelope é recusada.
 
 ## Convenção de nomes
 
 - Nomes de campo em inglês, em camelCase (`minLevel`), como os identificadores do código.
-- A chave `provisorio` e os valores de `behavior` e de `basicAttack` ficam em português.
+- A chave `provisorio` e os valores de escolha (`behavior`, `basicAttack`, `targetType`, o `type`, o `attackType` e o `mode` dos efeitos) ficam em português. O `stat` dos efeitos usa o nome do campo do atributo (`physicalAttack`, `stepDurationMs`).
 - Todo elemento tem `id`, obrigatório e único na coleção, no formato `^[a-z0-9]+(-[a-z0-9]+)*$`: letras minúsculas sem acento, algarismos e hífen simples entre as partes, sem hífen no começo ou no fim (`coelho-de-chifre`). O id é fixo: é o que o servidor grava (por exemplo, a classe do personagem) e o que outros arquivos referenciam. Comparação sempre exata: `DK` não é `dk`.
 
 ## `data/classes.json`
@@ -117,6 +119,49 @@ Todos os campos são obrigatórios. Depois que cada elemento passa pela especifi
 
 O `GameData` guarda a curva em `Levels` (ordem do arquivo) e responde `ExperienceToNext(nível)` e `DeathLossPercent(nível)` (0 para nível fora da curva). Quem monta o `GameData` à mão (testes) pode deixar a curva vazia (parâmetro opcional): com ela a experiência nunca muda, sem ganho nem perda. É só para testes; o carregador sempre exige `levels.json`.
 
+## `data/skills.json`
+
+As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje a lista está **vazia** (`"skills": []`): as 12 skills reais entram na tarefa 4.2. As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `id` | texto | Convenção de id; é o que o cliente manda no `UseSkill`. |
+| `name` / `description` | texto | Não vazios. |
+| `classId` | referência | Id de `classes.json` (campo do tipo referência). |
+| `requiredLevel` | inteiro | De 1 a 30 (`StatCalculator.MaxLevel`). |
+| `manaCost` | inteiro | Pelo menos 0. Mana gasta por uso. |
+| `cooldownMs` | inteiro | Pelo menos 0. Recarga em milissegundos, contada a partir do uso. |
+| `rangeTiles` | inteiro | Pelo menos 0; **exatamente 0** em `proprio` e **pelo menos 1** nos outros tipos. Alcance em tiles, Chebyshev. |
+| `targetType` | texto | `proprio`, `aliado`, `inimigo` ou `area_no_chao` (`SkillTargetType.Self`, `Ally`, `Enemy`, `GroundArea`). |
+| `areaRadiusTiles` | inteiro | Pelo menos 0; **pelo menos 1** em `area_no_chao` e **exatamente 0** nos outros. Raio da área em tiles, Chebyshev. |
+| `effects` | lista de objetos | Não vazia; cada objeto é um efeito, conferido pelo tipo (abaixo). Aplicados em ordem. |
+
+Cada efeito tem `type` (`dano`, `cura`, `buff` ou `debuff`, `SkillEffectType.Damage`, `Heal`, `Buff`, `Debuff`) e só os campos do tipo, todos obrigatórios:
+
+| Tipo | Campos |
+| --- | --- |
+| `dano` | `attackType` (`fisico` ou `magico`), `power` (pelo menos 0), `attackPercent` (pelo menos 0). |
+| `cura` | `power` (pelo menos 0), `attackPercent` (pelo menos 0), com `power + attackPercent` pelo menos 1. |
+| `buff` / `debuff` | `stat` (um de `maxHp`, `maxMp`, `physicalAttack`, `magicAttack`, `physicalDefense`, `magicDefense`, `attackIntervalMs`, `attackRangeTiles`, `hpRegenTenths`, `mpRegenTenths`, `stepDurationMs`), `mode` (`valor` ou `porcentagem`), `value` (inteiro diferente de 0; em `porcentagem`, pelo menos −100), `durationMs` (pelo menos 100). |
+
+Compatibilidade com o alvo: `proprio` e `aliado` só aceitam `cura` e `buff`; `inimigo` e `area_no_chao` só aceitam `dano` e `debuff`. Lentidão é um `debuff` em `stepDurationMs` com valor positivo.
+
+O campo `effects` usa o tipo de campo `DataFieldKind.ObjectList` (lista não vazia de objetos), validado de forma genérica; a forma de cada efeito, o teto do nível e as regras de alcance e raio por tipo de alvo são uma validação extra das skills, em código (como a da curva de níveis), que só usa os campos que já passaram pela especificação. As mensagens trazem o caminho do efeito no campo:
+
+- nível acima de 30: `skills.json: golpe: requiredLevel: 31 é maior que o máximo 30`;
+- `effects` vazio: `skills.json: golpe: effects: lista vazia`; que não é lista de objetos: `skills.json: golpe: effects: esperado lista de objetos, veio texto em [0]`;
+- alcance: `skills.json: golpe: rangeTiles: o alvo proprio precisa de alcance 0, veio 2` e `skills.json: golpe: rangeTiles: o alvo inimigo precisa de alcance pelo menos 1, veio 0`;
+- raio: `skills.json: golpe: areaRadiusTiles: o alvo area_no_chao precisa de raio pelo menos 1, veio 0` e `skills.json: golpe: areaRadiusTiles: só o alvo area_no_chao tem raio; o alvo inimigo precisa de 0, veio 2`;
+- tipo de efeito: `skills.json: golpe: effects[0].type: valor 'veneno' não é dano, cura, buff nem debuff` (ou `campo obrigatório ausente`);
+- campo do efeito ausente ou que não é do tipo: `skills.json: golpe: effects[0].attackPercent: campo obrigatório ausente` e `skills.json: golpe: effects[0].stat: campo desconhecido`;
+- valor fora dos permitidos: `skills.json: golpe: effects[1].stat: valor 'sorte' não é maxHp, …, mpRegenTenths nem stepDurationMs`;
+- `value` 0: `skills.json: golpe: effects[0].value: 0 não muda o atributo`; porcentagem abaixo de −100: `skills.json: golpe: effects[0].value: -101 é menor que o mínimo -100 em porcentagem`;
+- `durationMs` abaixo de 100: `skills.json: golpe: effects[0].durationMs: 99 é menor que o mínimo 100`;
+- cura sem quantidade: `skills.json: golpe: effects[0]: power + attackPercent precisa ser pelo menos 1, veio 0`;
+- efeito incompatível com o alvo: `skills.json: cura-teste: effects[0].type: efeito 'dano' não serve para o alvo aliado`.
+
+O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetSkill(id)` e `KnownSkills(classe, nível)`: as skills da classe com `requiredLevel` até o nível, na ordem do arquivo (regra provisória até a tarefa 4.3, que traz o mestre de skills). Quem monta o `GameData` à mão (testes) pode deixar as skills vazias (parâmetro opcional).
+
 ## Como a validação funciona
 
 O carregador lê cada arquivo com `JsonDocument` e confere elemento por elemento contra a especificação do arquivo. Não para no primeiro problema: junta todos os erros de todos os arquivos numa única carga e só monta o `GameData` quando não há nenhum.
@@ -132,14 +177,16 @@ Recusa, cada caso com uma mensagem:
 - campo obrigatório faltando;
 - tipo errado (texto onde se espera número, número não inteiro ou fora de 32 bits, número onde se espera texto);
 - texto obrigatório vazio (ou só com espaços);
-- valor fora dos permitidos (`behavior`, `basicAttack`);
+- valor fora dos permitidos (`behavior`, `basicAttack`, `targetType`);
+- lista de objetos (`effects`) vazia, que não é lista ou com elemento que não é objeto;
 - campo desconhecido, no envelope ou no elemento, e campo repetido no mesmo objeto;
 - `id` ausente, fora da convenção ou repetido na coleção;
-- referência a id que não existe na coleção alvo (campo do tipo referência; nenhum arquivo atual usa, mas o mecanismo existe e é testado);
+- referência a id que não existe na coleção alvo (campo do tipo referência: o `classId` de `skills.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
 - `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`;
 - atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`;
 - número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`;
-- curva de níveis fora das regras de `data/levels.json` (seção acima).
+- curva de níveis fora das regras de `data/levels.json` (seção acima);
+- skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo.
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 
@@ -160,13 +207,13 @@ Os mesmos arquivos entram no assembly do cliente como recursos embutidos (nome l
 
 ### Nos testes
 
-`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo: mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem um `levels.json` válido, para a lista de erros esperada não mudar). `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
+`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo: mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem um `levels.json` e um `skills.json` válidos, para a lista de erros esperada não mudar). `tests/Valdren.Tests/SkillDataLoaderTests.cs` cobre a carga das skills de teste (`tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, carregadas com os arquivos reais pelo `TestSkills`) e cada recusa de `skills.json`. `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
 
 ## Como acrescentar um arquivo novo
 
 1. Escreva `data/<coleção>.json` com o envelope (`"provisorio": true` enquanto os valores forem de teste) e ids na convenção.
 2. Crie o `record` em `src/Valdren.Shared/Data/` (e enum, se houver valores fixos, com os nomes do JSON em português).
-3. Crie a `DataFileSpec` em `GameDataLoader` (campos, tipo, obrigatório, `MinValue`, `AtLeastField`, `AllowedValues`, `ReferencedCollection`), acrescente-a em `DefaultSpecs` e monte a coleção no `GameData` (lista na ordem do arquivo e índice por id).
+3. Crie a `DataFileSpec` em `GameDataLoader` (campos, tipo, obrigatório, `MinValue`, `AtLeastField`, `AllowedValues`, `ReferencedCollection`; `ObjectList` para lista de objetos, com a forma de cada objeto numa validação extra), acrescente-a em `DefaultSpecs` (depois das coleções que ela referencia) e monte a coleção no `GameData` (lista na ordem do arquivo e índice por id).
 4. Cópia do arquivo: `data\*.json` já entra em `src/Valdren.Server/Valdren.Server.csproj` (copiado para `data\`), em `tests/Valdren.Tests/Valdren.Tests.csproj` (idem) e em `client/Valdren.Client.csproj` (recurso embutido). Arquivo em subpasta de `data/` precisa de linha nova nos três.
 5. Testes: o conteúdo esperado em `GameDataContentTests` e os casos de validação novos (valor fora do permitido, referência inexistente etc.) em `GameDataLoaderTests`.
 6. Atualize este documento com os campos do arquivo.

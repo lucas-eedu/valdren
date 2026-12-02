@@ -121,8 +121,65 @@ public static class GameDataLoader
             new DataFieldSpec("deathLossPercent", DataFieldKind.Integer, MinValue: 0),
         ]);
 
+    /// <summary>Valores de <c>targetType</c> no JSON, na ordem de <see cref="SkillTargetType"/>.</summary>
+    public static IReadOnlyList<string> TargetTypeNames { get; } = ["proprio", "aliado", "inimigo", "area_no_chao"];
+
+    /// <summary>Valores de <c>type</c> dos efeitos no JSON, na ordem de <see cref="SkillEffectType"/>.</summary>
+    public static IReadOnlyList<string> EffectTypeNames { get; } = ["dano", "cura", "buff", "debuff"];
+
+    /// <summary>Valores de <c>stat</c> dos efeitos no JSON, na ordem de <see cref="ModifiedStat"/>.</summary>
+    public static IReadOnlyList<string> ModifiedStatNames { get; } =
+    [
+        "maxHp",
+        "maxMp",
+        "physicalAttack",
+        "magicAttack",
+        "physicalDefense",
+        "magicDefense",
+        "attackIntervalMs",
+        "attackRangeTiles",
+        "hpRegenTenths",
+        "mpRegenTenths",
+        "stepDurationMs",
+    ];
+
+    /// <summary>Valores de <c>mode</c> dos efeitos no JSON, na ordem de <see cref="StatModifierMode"/>.</summary>
+    public static IReadOnlyList<string> ModifierModeNames { get; } = ["valor", "porcentagem"];
+
+    /// <summary>
+    /// Especificação de <c>data/skills.json</c>: textos, a classe
+    /// (<c>classId</c>, id de <c>classes.json</c>), nível exigido, custo de
+    /// mana, recarga, alcance, tipo de alvo, raio da área e a lista de
+    /// efeitos. Mínimos: <c>requiredLevel</c> ≥ 1, os demais inteiros ≥ 0.
+    /// Validações extras (ver <c>docs/tecnico/formato-de-dados.md</c>):
+    /// <c>requiredLevel</c> ≤ <see cref="StatCalculator.MaxLevel"/>; alcance 0
+    /// em <c>proprio</c> e ≥ 1 nos outros; raio ≥ 1 em <c>area_no_chao</c> e 0
+    /// nos outros; cada efeito conferido pelo tipo e pela compatibilidade com
+    /// o alvo.
+    /// </summary>
+    public static DataFileSpec SkillsSpec { get; } = new(
+        "skills",
+        [
+            new DataFieldSpec("name", DataFieldKind.Text),
+            new DataFieldSpec("description", DataFieldKind.Text),
+            new DataFieldSpec("classId", DataFieldKind.Reference, ReferencedCollection: "classes"),
+            new DataFieldSpec("requiredLevel", DataFieldKind.Integer, MinValue: StatCalculator.MinLevel),
+            new DataFieldSpec("manaCost", DataFieldKind.Integer, MinValue: 0),
+            new DataFieldSpec("cooldownMs", DataFieldKind.Integer, MinValue: 0),
+            new DataFieldSpec("rangeTiles", DataFieldKind.Integer, MinValue: 0),
+            new DataFieldSpec("targetType", DataFieldKind.Choice, AllowedValues: TargetTypeNames),
+            new DataFieldSpec("areaRadiusTiles", DataFieldKind.Integer, MinValue: 0),
+            new DataFieldSpec("effects", DataFieldKind.ObjectList),
+        ]);
+
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
-    public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } = [ClassesSpec, MonstersSpec, LevelsSpec];
+    public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } = [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec];
+
+    /// <summary>Menor porcentagem aceita num modificador em <c>porcentagem</c> (PROVISÓRIO).</summary>
+    public const int MinModifierPercent = -100;
+
+    /// <summary>Menor duração de um <c>buff</c> ou <c>debuff</c>, em milissegundos (PROVISÓRIO).</summary>
+    public const int MinEffectDurationMs = 100;
 
     /// <summary>Maior porcentagem de perda na morte aceita em <c>data/levels.json</c>.</summary>
     private const int MaxDeathLossPercent = 100;
@@ -146,9 +203,9 @@ public static class GameDataLoader
 
     /// <summary>
     /// Carga a partir do conteúdo, com as especificações dadas. As coleções
-    /// <c>classes</c>, <c>monsters</c> e <c>levels</c>, quando presentes, viram o
+    /// <c>classes</c>, <c>monsters</c>, <c>levels</c> e <c>skills</c>, quando presentes, viram o
     /// <see cref="GameData"/> e precisam dos campos de <see cref="ClassesSpec"/>,
-    /// <see cref="MonstersSpec"/> e <see cref="LevelsSpec"/>; as demais só são validadas.
+    /// <see cref="MonstersSpec"/>, <see cref="LevelsSpec"/> e <see cref="SkillsSpec"/>; as demais só são validadas.
     /// </summary>
     /// <param name="files">Nome do arquivo → texto JSON. Arquivos fora das especificações são ignorados.</param>
     /// <param name="specs">Arquivos esperados.</param>
@@ -265,6 +322,11 @@ public static class GameDataLoader
             ValidateLevelCurve(levelItems, errors);
         }
 
+        if (collections.TryGetValue(SkillsSpec.Collection, out var skillItems))
+        {
+            ValidateSkills(skillItems, errors);
+        }
+
         if (errors.Count > 0)
         {
             return new GameDataLoadResult(null, errors);
@@ -289,7 +351,263 @@ public static class GameDataLoader
                 i.Id, i.Integer("level"), i.Integer("experienceToNext"), i.Integer("deathLossPercent")))
             : [];
 
-        return new GameDataLoadResult(new GameData(classes, monsters, levels), []);
+        var skills = collections.TryGetValue(SkillsSpec.Collection, out var skillList)
+            ? skillList.Select(ReadSkill)
+            : [];
+
+        return new GameDataLoadResult(new GameData(classes, monsters, levels, skills), []);
+    }
+
+    private const string EffectTypeField = "type";
+
+    private static readonly DataFieldSpec EffectAttackType = new("attackType", DataFieldKind.Choice, AllowedValues: AttackTypeNames);
+    private static readonly DataFieldSpec EffectPower = new("power", DataFieldKind.Integer, MinValue: 0);
+    private static readonly DataFieldSpec EffectAttackPercent = new("attackPercent", DataFieldKind.Integer, MinValue: 0);
+    private static readonly DataFieldSpec EffectStat = new("stat", DataFieldKind.Choice, AllowedValues: ModifiedStatNames);
+    private static readonly DataFieldSpec EffectMode = new("mode", DataFieldKind.Choice, AllowedValues: ModifierModeNames);
+    private static readonly DataFieldSpec EffectValue = new("value", DataFieldKind.Integer);
+    private static readonly DataFieldSpec EffectDuration = new("durationMs", DataFieldKind.Integer, MinValue: MinEffectDurationMs);
+
+    /// <summary>Campos de cada tipo de efeito, além de <c>type</c>.</summary>
+    private static DataFieldSpec[] EffectFields(SkillEffectType type) => type switch
+    {
+        SkillEffectType.Damage => [EffectAttackType, EffectPower, EffectAttackPercent],
+        SkillEffectType.Heal => [EffectPower, EffectAttackPercent],
+        _ => [EffectStat, EffectMode, EffectValue, EffectDuration],
+    };
+
+    /// <summary>
+    /// Validações das skills depois da especificação: nível exigido até o
+    /// teto, alcance e raio coerentes com o tipo de alvo e cada efeito
+    /// conferido pelo tipo (campos, valores e compatibilidade com o alvo).
+    /// Só usa os campos que já passaram pela especificação.
+    /// </summary>
+    private static void ValidateSkills(List<ParsedItem> items, List<DataError> errors)
+    {
+        var file = SkillsSpec.FileName;
+        const int max = StatCalculator.MaxLevel;
+        foreach (var item in items)
+        {
+            if (TryInteger(item, "requiredLevel", out var level) && level > max)
+            {
+                errors.Add(new DataError(file, item.Id, "requiredLevel", $"{level} é maior que o máximo {max}"));
+            }
+
+            SkillTargetType? target = TryChoice(item, "targetType", TargetTypeNames, out var targetIndex)
+                ? (SkillTargetType)targetIndex
+                : null;
+            if (target is { } t)
+            {
+                var name = TargetTypeNames[(int)t];
+                if (TryInteger(item, "rangeTiles", out var range) && range >= 0)
+                {
+                    if (t == SkillTargetType.Self && range != 0)
+                    {
+                        errors.Add(new DataError(file, item.Id, "rangeTiles", $"o alvo {name} precisa de alcance 0, veio {range}"));
+                    }
+                    else if (t != SkillTargetType.Self && range < 1)
+                    {
+                        errors.Add(new DataError(
+                            file, item.Id, "rangeTiles", $"o alvo {name} precisa de alcance pelo menos 1, veio {range}"));
+                    }
+                }
+
+                if (TryInteger(item, "areaRadiusTiles", out var radius) && radius >= 0)
+                {
+                    if (t == SkillTargetType.GroundArea && radius < 1)
+                    {
+                        errors.Add(new DataError(
+                            file, item.Id, "areaRadiusTiles", $"o alvo {name} precisa de raio pelo menos 1, veio {radius}"));
+                    }
+                    else if (t != SkillTargetType.GroundArea && radius != 0)
+                    {
+                        errors.Add(new DataError(
+                            file,
+                            item.Id,
+                            "areaRadiusTiles",
+                            $"só o alvo {TargetTypeNames[(int)SkillTargetType.GroundArea]} tem raio; o alvo {name} precisa de 0, veio {radius}"));
+                    }
+                }
+            }
+
+            if (item.Values.TryGetValue("effects", out var effects) && effects.ValueKind == JsonValueKind.Array)
+            {
+                var index = 0;
+                foreach (var effect in effects.EnumerateArray())
+                {
+                    if (effect.ValueKind == JsonValueKind.Object)
+                    {
+                        ValidateEffect(file, item.Id, $"effects[{index}]", effect, target, errors);
+                    }
+
+                    index++;
+                }
+            }
+        }
+    }
+
+    /// <summary>Confere um efeito: tipo, campos do tipo, valores e compatibilidade com o alvo.</summary>
+    private static void ValidateEffect(
+        string file, string item, string path, JsonElement effect, SkillTargetType? target, List<DataError> errors)
+    {
+        var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var repeated = new List<string>();
+        foreach (var property in effect.EnumerateObject())
+        {
+            if (!values.TryAdd(property.Name, property.Value))
+            {
+                repeated.Add(property.Name);
+            }
+        }
+
+        foreach (var name in repeated)
+        {
+            errors.Add(new DataError(file, item, $"{path}.{name}", "campo repetido"));
+        }
+
+        var typePath = $"{path}.{EffectTypeField}";
+        if (!values.TryGetValue(EffectTypeField, out var typeElement))
+        {
+            errors.Add(new DataError(file, item, typePath, "campo obrigatório ausente"));
+            return;
+        }
+
+        var typeSpec = new DataFieldSpec(EffectTypeField, DataFieldKind.Choice, AllowedValues: EffectTypeNames);
+        if (ValidateValue(typeSpec, typeElement, out _) is { } typeProblem)
+        {
+            errors.Add(new DataError(file, item, typePath, typeProblem));
+            return;
+        }
+
+        var typeName = typeElement.GetString()!;
+        var type = (SkillEffectType)IndexOf(EffectTypeNames, typeName);
+        var fields = EffectFields(type);
+        foreach (var name in values.Keys)
+        {
+            if (name != EffectTypeField && !fields.Any(f => f.Name == name))
+            {
+                errors.Add(new DataError(file, item, $"{path}.{name}", "campo desconhecido"));
+            }
+        }
+
+        var integers = new Dictionary<string, int>(StringComparer.Ordinal);
+        var choices = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var field in fields)
+        {
+            var fieldPath = $"{path}.{field.Name}";
+            if (!values.TryGetValue(field.Name, out var value))
+            {
+                errors.Add(new DataError(file, item, fieldPath, "campo obrigatório ausente"));
+                continue;
+            }
+
+            if (ValidateValue(field, value, out var number) is { } problem)
+            {
+                errors.Add(new DataError(file, item, fieldPath, problem));
+                continue;
+            }
+
+            if (field.Kind == DataFieldKind.Integer)
+            {
+                integers[field.Name] = number;
+            }
+            else
+            {
+                choices[field.Name] = value.GetString()!;
+            }
+        }
+
+        if (type == SkillEffectType.Heal
+            && integers.TryGetValue(EffectPower.Name, out var power)
+            && integers.TryGetValue(EffectAttackPercent.Name, out var percent)
+            && (long)power + percent < 1)
+        {
+            errors.Add(new DataError(
+                file, item, path, $"power + attackPercent precisa ser pelo menos 1, veio {(long)power + percent}"));
+        }
+
+        if (integers.TryGetValue(EffectValue.Name, out var amount))
+        {
+            if (amount == 0)
+            {
+                errors.Add(new DataError(file, item, $"{path}.{EffectValue.Name}", "0 não muda o atributo"));
+            }
+            else if (choices.TryGetValue(EffectMode.Name, out var mode)
+                && IndexOf(ModifierModeNames, mode) == (int)StatModifierMode.Percent
+                && amount < MinModifierPercent)
+            {
+                errors.Add(new DataError(
+                    file,
+                    item,
+                    $"{path}.{EffectValue.Name}",
+                    $"{amount} é menor que o mínimo {MinModifierPercent} em {ModifierModeNames[(int)StatModifierMode.Percent]}"));
+            }
+        }
+
+        if (target is { } t && !SkillData.Fits(t, type))
+        {
+            errors.Add(new DataError(
+                file, item, typePath, $"efeito '{typeName}' não serve para o alvo {TargetTypeNames[(int)t]}"));
+        }
+    }
+
+    private static bool TryInteger(ParsedItem item, string field, out int value)
+    {
+        value = 0;
+        return item.Values.TryGetValue(field, out var element)
+            && element.ValueKind == JsonValueKind.Number
+            && element.TryGetInt32(out value);
+    }
+
+    private static bool TryChoice(ParsedItem item, string field, IReadOnlyList<string> names, out int index)
+    {
+        index = -1;
+        if (!item.Values.TryGetValue(field, out var element) || element.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        index = IndexOf(names, element.GetString()!);
+        return index >= 0;
+    }
+
+    private static SkillData ReadSkill(ParsedItem item) => new(
+        item.Id,
+        item.Text("name"),
+        item.Text("description"),
+        item.Text("classId"),
+        item.Integer("requiredLevel"),
+        item.Integer("manaCost"),
+        item.Integer("cooldownMs"),
+        item.Integer("rangeTiles"),
+        (SkillTargetType)IndexOf(TargetTypeNames, item.Text("targetType")),
+        item.Integer("areaRadiusTiles"),
+        item.Values["effects"].EnumerateArray().Select(ReadEffect).ToArray());
+
+    private static SkillEffectData ReadEffect(JsonElement effect)
+    {
+        var type = (SkillEffectType)IndexOf(EffectTypeNames, effect.GetProperty(EffectTypeField).GetString()!);
+        int Integer(DataFieldSpec field) => effect.GetProperty(field.Name).GetInt32();
+        int Choice(DataFieldSpec field) => IndexOf(field.AllowedValues!, effect.GetProperty(field.Name).GetString()!);
+
+        return type switch
+        {
+            SkillEffectType.Damage => new SkillEffectData(
+                type,
+                AttackType: (AttackType)Choice(EffectAttackType),
+                Power: Integer(EffectPower),
+                AttackPercent: Integer(EffectAttackPercent)),
+            SkillEffectType.Heal => new SkillEffectData(
+                type,
+                Power: Integer(EffectPower),
+                AttackPercent: Integer(EffectAttackPercent)),
+            _ => new SkillEffectData(
+                type,
+                Stat: (ModifiedStat)Choice(EffectStat),
+                Mode: (StatModifierMode)Choice(EffectMode),
+                Value: Integer(EffectValue),
+                DurationMs: Integer(EffectDuration)),
+        };
     }
 
     /// <summary>
@@ -662,6 +980,30 @@ public static class GameDataLoader
                 if (field.MinValue is { } min && number < min)
                 {
                     return $"{number} é menor que o mínimo {min}";
+                }
+
+                return null;
+
+            case DataFieldKind.ObjectList:
+                if (value.ValueKind != JsonValueKind.Array)
+                {
+                    return $"esperado lista de objetos, veio {Describe(value.ValueKind)}";
+                }
+
+                if (value.GetArrayLength() == 0)
+                {
+                    return "lista vazia";
+                }
+
+                var position = 0;
+                foreach (var element in value.EnumerateArray())
+                {
+                    if (element.ValueKind != JsonValueKind.Object)
+                    {
+                        return $"esperado lista de objetos, veio {Describe(element.ValueKind)} em [{position}]";
+                    }
+
+                    position++;
                 }
 
                 return null;

@@ -114,4 +114,8 @@ A propriedade de mapa `segura` (`bool` no Tiled; ver `docs/tecnico/formato-de-zo
 - Dano de jogador em jogador (sem PvP na base). Nada do combate é gravado no banco: a vida do jogador já é salva desde a 3.2.
 - Saque do monstro (itens). A experiência e a morte do jogador estão em `docs/tecnico/progressao.md`.
 - A parte do cliente (alvo, barras de vida e números de dano) está em `docs/tecnico/interface-de-combate.md`.
-- Habilidades e crítico.
+- Crítico.
+
+## Skills
+
+As skills (tarefa 4.1) usam a mesma base deste documento: alvo só na área de interesse, alcance de Chebyshev, a mesma `LineOfSight`, a mesma defesa, variação ±10 % e dano mínimo 1, `EntityDamaged` com o mesmo envio, a tabela de dano do monstro e o estado em combate. Os atributos usados no combate (ataque básico, dano recebido, intervalo e alcance) passam a ser os **efetivos**: base mais os efeitos de `buff`/`debuff` ativos. As regras próprias (ordem de validação, efeitos, área, renovação, morte, troca de zona e as mensagens da versão 9) estão em `docs/tecnico/skills.md`.

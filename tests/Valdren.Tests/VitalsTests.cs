@@ -211,5 +211,43 @@ public class VitalsTests
         Assert.Equal(30, vitals.CurrentHp);
     }
 
+    [Fact]
+    public void TrySpendMp_SpendsOnlyWithEnoughMana()
+    {
+        var vitals = new Vitals(100, 50, currentMp: 20);
+
+        Assert.True(vitals.TrySpendMp(15));
+        Assert.Equal(5, vitals.CurrentMp);
+        Assert.False(vitals.TrySpendMp(6));
+        Assert.Equal(5, vitals.CurrentMp);
+        Assert.True(vitals.TrySpendMp(5));
+        Assert.Equal(0, vitals.CurrentMp);
+        Assert.True(vitals.TrySpendMp(0));
+        Assert.True(vitals.TrySpendMp(-3));
+        Assert.Equal(0, vitals.CurrentMp);
+    }
+
+    [Fact]
+    public void Heal_RaisesUpToTheMaxAndReturnsWhatWasHealed()
+    {
+        var vitals = new Vitals(100, 50, currentHp: 70);
+
+        Assert.Equal(20, vitals.Heal(20));
+        Assert.Equal(90, vitals.CurrentHp);
+        Assert.Equal(10, vitals.Heal(500));
+        Assert.Equal(100, vitals.CurrentHp);
+        Assert.Equal(0, vitals.Heal(5));
+        Assert.Equal(0, vitals.Heal(-5));
+    }
+
+    [Fact]
+    public void Heal_DoesNotBringTheDeadBack()
+    {
+        var vitals = new Vitals(100, 50, currentHp: 0);
+
+        Assert.Equal(0, vitals.Heal(50));
+        Assert.True(vitals.IsDead);
+    }
+
     private static (int Hp, int Mp) Current(Vitals vitals) => (vitals.CurrentHp, vitals.CurrentMp);
 }

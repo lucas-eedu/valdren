@@ -26,9 +26,14 @@ public static class Protocol
     /// morte e renascimento; o <c>PlayerStatus</c> passa a levar a experiência
     /// dentro do nível atual, e entram <c>RespawnRequest</c> (tag 9),
     /// <c>ExperienceGained</c> (tag 111), <c>EntityLevelUp</c> (tag 112),
-    /// <c>EntityDied</c> (tag 113) e <c>ExperienceLost</c> (tag 114).
+    /// <c>EntityDied</c> (tag 113) e <c>ExperienceLost</c> (tag 114). Versão 9:
+    /// sistema de skills; entram <c>UseSkill</c> (tag 10),
+    /// <c>UseSkillAtPoint</c> (tag 11), <c>SkillRejected</c> (tag 115),
+    /// <c>SkillUsed</c> (tag 116), <c>EntityHealed</c> (tag 117),
+    /// <c>EffectApplied</c> (tag 118) e <c>EffectRemoved</c> (tag 119), e o
+    /// <c>PlayerStatus</c> passa a levar os atributos efetivos (com os efeitos).
     /// </summary>
-    public const int Version = 8;
+    public const int Version = 9;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

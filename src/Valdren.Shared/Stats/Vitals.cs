@@ -107,6 +107,43 @@ public sealed class Vitals
         return true;
     }
 
+    /// <summary>Gasta mana, só se houver o suficiente. Quantia ≤ 0 sempre dá certo sem mudar nada.</summary>
+    /// <param name="amount">Mana a gastar.</param>
+    /// <returns>Se a mana foi gasta (falso, sem mudar nada, quando falta mana).</returns>
+    public bool TrySpendMp(int amount)
+    {
+        if (amount <= 0)
+        {
+            return true;
+        }
+
+        if (CurrentMp < amount)
+        {
+            return false;
+        }
+
+        CurrentMp -= amount;
+        return true;
+    }
+
+    /// <summary>
+    /// Devolve vida até a máxima. Morto (vida 0) não é curado; quantia ≤ 0
+    /// não muda nada.
+    /// </summary>
+    /// <param name="amount">Cura pedida.</param>
+    /// <returns>Quanto a vida subiu de fato (0 a <paramref name="amount"/>).</returns>
+    public int Heal(int amount)
+    {
+        if (amount <= 0 || CurrentHp == 0)
+        {
+            return 0;
+        }
+
+        var before = CurrentHp;
+        CurrentHp = (int)Math.Min(MaxHp, (long)CurrentHp + amount);
+        return CurrentHp - before;
+    }
+
     /// <summary>
     /// Enche a vida e a mana até as máximas e zera os acumuladores da
     /// regeneração (monstro que volta ao ponto ou reaparece).

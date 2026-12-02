@@ -143,4 +143,31 @@ public class StatCalculatorTests
         Assert.Equal(a, CharacterStats.Add(a, CharacterStats.Zero));
         Assert.Equal(CharacterStats.Zero, a.Times(0));
     }
+
+    [Theory]
+    [InlineData("dk", 1)]
+    [InlineData("mago", 17)]
+    [InlineData("healer", 30)]
+    public void WithModifiers_WithoutModifiers_IsTheSameAsCompute(string classId, int level)
+    {
+        var cls = Class(classId);
+        var raw = cls.Level1 + cls.PerLevel.Times(level - 1);
+
+        Assert.Equal(StatCalculator.Compute(cls, level), StatCalculator.WithModifiers(raw, null));
+        Assert.Equal(StatCalculator.Compute(cls, level), StatCalculator.WithModifiers(raw, []));
+    }
+
+    [Fact]
+    public void WithModifiers_SumsAndAppliesTheFloors()
+    {
+        var baseStats = new CharacterStats(100, 50, 10, 5, 8, 6, 1500, 1, 20, 10);
+        var malus = new CharacterStats(-200, -60, -20, 0, -9, 0, -2000, -5, -30, 0);
+
+        Assert.Equal(
+            new CharacterStats(1, 1, 0, 5, 0, 6, 1, 1, 0, 10),
+            StatCalculator.WithModifiers(baseStats, [malus]));
+        Assert.Equal(
+            new CharacterStats(110, 50, 12, 5, 8, 6, 1500, 1, 20, 10),
+            StatCalculator.WithModifiers(baseStats, [CharacterStats.Zero with { MaxHp = 10 }, CharacterStats.Zero with { PhysicalAttack = 2 }]));
+    }
 }

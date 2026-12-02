@@ -102,8 +102,6 @@ public sealed partial class Zone
     private readonly IClock _clock;
     private readonly ISessionControl _sessions;
     private readonly EntityIdAllocator _ids;
-    private readonly TimeSpan _straightDuration;
-    private readonly TimeSpan _diagonalDuration;
     private readonly int _straightDurationMs;
     private readonly int _diagonalDurationMs;
     private readonly TimeSpan _combatTimeout;
@@ -219,8 +217,6 @@ public sealed partial class Zone
         _exitActive = new bool[_exits.Length];
         _straightDurationMs = effective.StepDurationMs;
         _diagonalDurationMs = effective.DiagonalStepDurationMs;
-        _straightDuration = TimeSpan.FromMilliseconds(_straightDurationMs);
-        _diagonalDuration = TimeSpan.FromMilliseconds(_diagonalDurationMs);
         _combatTimeout = TimeSpan.FromMilliseconds(effective.CombatTimeoutMs);
         _sectors = new SectorGrid(grid.Width, grid.Height, effective.SectorSize);
         _isSafe = isSafe;
@@ -515,6 +511,11 @@ public sealed partial class Zone
     /// </param>
     /// <param name="combat">Perfil de combate vindo da zona de origem.</param>
     /// <param name="lastCombatAt">Instante do último combate na zona de origem (mesmo relógio).</param>
+    /// <param name="skills">
+    /// Efeitos ativos e recargas trazidos da zona de origem, com o tempo
+    /// restante; os efeitos já entram nos atributos efetivos e quem vê o
+    /// recém-chegado (e ele) recebe o <see cref="EffectApplied"/> de cada um.
+    /// </param>
     /// <exception cref="InvalidOperationException">A sessão já está na zona.</exception>
     /// <exception cref="ArgumentException">Tile bloqueado ou fora da grade.</exception>
     public void Arrive(
@@ -525,7 +526,8 @@ public sealed partial class Zone
         int y,
         bool inCombat,
         PlayerCombatant? combat = null,
-        TimeSpan? lastCombatAt = null)
+        TimeSpan? lastCombatAt = null,
+        PlayerSkillState? skills = null)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -543,29 +545,42 @@ public sealed partial class Zone
 
         var last = lastCombatAt ?? (inCombat ? _clock.Elapsed : null);
         var entity = AddPlayer(sessionId, entityId, name, x, y, combat, last);
+        RestoreSkillState(entity, skills, _clock.Elapsed);
 
         _sessions.TrySend(sessionId, new ZoneChange(_zoneId, x, y));
         AnnounceArrival(entity);
     }
 
     /// <summary>
-    /// Lê o que a troca de zona precisa levar adiante: o perfil de combate e o
-    /// instante do último combate.
+    /// Lê o que a troca de zona precisa levar adiante: o perfil de combate
+    /// (com os atributos base) e o instante do último combate.
     /// </summary>
     /// <returns><c>false</c> se a sessão não está na zona.</returns>
-    public bool TryGetTransferState(long sessionId, out PlayerCombatant? combat, out TimeSpan? lastCombatAt)
+    public bool TryGetTransferState(long sessionId, out PlayerCombatant? combat, out TimeSpan? lastCombatAt) =>
+        TryGetTransferState(sessionId, out combat, out lastCombatAt, out _);
+
+    /// <summary>
+    /// Lê o que a troca de zona precisa levar adiante: o perfil de combate
+    /// (com os atributos base), o instante do último combate e os efeitos
+    /// ativos e as recargas, com o tempo restante.
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está na zona.</returns>
+    public bool TryGetTransferState(
+        long sessionId, out PlayerCombatant? combat, out TimeSpan? lastCombatAt, out PlayerSkillState? skills)
     {
         if (!_bySession.TryGetValue(sessionId, out var entity))
         {
             combat = null;
             lastCombatAt = null;
+            skills = null;
             return false;
         }
 
-        combat = entity.Stats is { } stats && entity.Vitals is { } vitals && entity.Attack is { } attack
-            ? new PlayerCombatant(entity.Level, stats, vitals, attack)
+        combat = entity.BaseStats is { } stats && entity.Vitals is { } vitals && entity.Attack is { } attack
+            ? new PlayerCombatant(entity.Level, stats, vitals, attack, entity.ClassId)
             : null;
         lastCombatAt = entity.LastCombatAt;
+        skills = SkillStateOf(entity, _clock.Elapsed);
         return true;
     }
 
@@ -603,6 +618,7 @@ public sealed partial class Zone
 
         var entity = new Entity(_ids.Next(), sessionId: 0, hasSession: false, name, kind, level, x, y)
         {
+            BaseStats = stats,
             Stats = stats,
             Vitals = vitals ?? Vitals.FromStats(stats),
         };
@@ -690,26 +706,39 @@ public sealed partial class Zone
     }
 
     /// <summary>
-    /// Troca o nível e os atributos da entidade do jogador (subida de nível) e
-    /// envia o <see cref="EntityLevelUp"/> às sessões que veem o tile dela,
-    /// inclusive a própria. A vida e a mana não mudam aqui: são a instância
-    /// compartilhada com o personagem em jogo, que quem chama já ajustou.
+    /// Troca o nível e os atributos base da entidade do jogador (subida de
+    /// nível), recalcula os efetivos com os efeitos ativos (as máximas da vida
+    /// e da mana acompanham os efetivos) e envia o <see cref="EntityLevelUp"/>
+    /// às sessões que veem o tile dela, inclusive a própria.
     /// </summary>
     /// <param name="sessionId">Sessão do jogador.</param>
     /// <param name="level">Nível novo.</param>
-    /// <param name="stats">Atributos do nível novo.</param>
+    /// <param name="stats">Atributos base do nível novo.</param>
     /// <returns><c>false</c> se a sessão não está na zona.</returns>
-    public bool SetPlayerProgress(long sessionId, int level, CharacterStats stats)
+    public bool SetPlayerProgress(long sessionId, int level, CharacterStats stats) =>
+        SetPlayerProgress(sessionId, level, stats, out _);
+
+    /// <summary>Como <see cref="SetPlayerProgress(long, int, CharacterStats)"/>, devolvendo os atributos efetivos.</summary>
+    /// <param name="sessionId">Sessão do jogador.</param>
+    /// <param name="level">Nível novo.</param>
+    /// <param name="stats">Atributos base do nível novo.</param>
+    /// <param name="effective">Atributos efetivos (base mais efeitos); a base quando a sessão não está na zona.</param>
+    /// <returns><c>false</c> se a sessão não está na zona.</returns>
+    public bool SetPlayerProgress(long sessionId, int level, CharacterStats stats, out CharacterStats effective)
     {
         ArgumentNullException.ThrowIfNull(stats);
 
         if (!_bySession.TryGetValue(sessionId, out var entity))
         {
+            effective = stats;
             return false;
         }
 
         entity.Level = level;
+        entity.BaseStats = stats;
         entity.Stats = stats;
+        RecomputeStats(entity);
+        effective = entity.Stats;
         SendToViewers(entity, new EntityLevelUp(entity.Id, level));
         return true;
     }
@@ -739,9 +768,11 @@ public sealed partial class Zone
     /// de destino, quem deixou de vê-la recebe o <see cref="EntityDespawned"/>,
     /// e ela recebe o <see cref="EntitySpawned"/> de cada entidade que entrou
     /// no alcance e o <see cref="EntityDespawned"/> de cada uma que saiu.
-    /// Jogador morto não anda nem pede troca de zona. Depois do movimento dos
-    /// jogadores, nesta ordem: reaparecimentos vencidos, IA e movimento dos
-    /// monstros ativos, ataques dos jogadores (com a tabela de dano de cada
+    /// Jogador morto não anda nem pede troca de zona. Antes de tudo, os efeitos
+    /// de skill vencidos saem. Depois do movimento dos jogadores, nesta ordem:
+    /// reaparecimentos vencidos, IA e movimento dos monstros ativos, pedidos de
+    /// skill na ordem de chegada (também em zona segura, ver
+    /// <c>docs/tecnico/skills.md</c>), ataques dos jogadores (com a tabela de dano de cada
     /// monstro), ataques dos monstros (com as mortes de jogadores, em
     /// <see cref="Deaths"/>) e mortes dos monstros (com os abates, em
     /// <see cref="Kills"/>); ver <c>docs/tecnico/monstros.md</c> e
@@ -754,6 +785,9 @@ public sealed partial class Zone
         _damagedSessions.Clear();
         _kills.Clear();
         _deaths.Clear();
+        _statusChangedSessions.Clear();
+
+        ExpireEffects(now);
 
         foreach (var entity in _entities)
         {
@@ -795,22 +829,20 @@ public sealed partial class Zone
 
             var fromX = entity.X;
             var fromY = entity.Y;
+            var durationMs = PlayerStepMs(entity, diagonal);
             entity.X = targetX;
             entity.Y = targetY;
-            entity.MoveEndsAt = now + (diagonal ? _diagonalDuration : _straightDuration);
+            entity.MoveEndsAt = now + TimeSpan.FromMilliseconds(durationMs);
             entity.StepPending = true;
             var sectorChanged = _sectors.Move(entity.Id, targetX, targetY);
 
-            var moved = new EntityMoved(
-                entity.Id,
-                targetX,
-                targetY,
-                diagonal ? _diagonalDurationMs : _straightDurationMs);
+            var moved = new EntityMoved(entity.Id, targetX, targetY, durationMs);
             SendStep(entity, fromX, fromY, moved, sectorChanged);
         }
 
         ProcessRespawns(now);
         RunMonsterAi(now);
+        ProcessSkillRequests(now);
 
         if (!_isSafe)
         {
@@ -826,6 +858,22 @@ public sealed partial class Zone
         }
 
         RemoveDeadMonsters(now);
+    }
+
+    /// <summary>
+    /// Duração do passo do jogador: a da zona; com efeito de passo ativo
+    /// (lentidão), o passo reto efetivo e a diagonal = passo efetivo × fator
+    /// da diagonal, arredondado.
+    /// </summary>
+    private int PlayerStepMs(Entity entity, bool diagonal)
+    {
+        if (!HasStepModifier(entity))
+        {
+            return diagonal ? _diagonalDurationMs : _straightDurationMs;
+        }
+
+        var straight = EffectiveStepMs(entity, _straightDurationMs);
+        return diagonal ? (int)Math.Round(straight * _diagonalFactor) : straight;
     }
 
     /// <summary>
@@ -873,11 +921,11 @@ public sealed partial class Zone
     }
 
     /// <summary>
-    /// Envia o <see cref="EntityDamaged"/> às sessões que veem o tile do alvo,
-    /// na ordem das entidades; o atacante e o alvo, se forem jogadores,
-    /// sempre recebem.
+    /// Envia o <see cref="EntityDamaged"/> (ou o <see cref="EntityHealed"/>)
+    /// às sessões que veem o tile do alvo, na ordem das entidades; quem agiu e
+    /// o alvo, se forem jogadores, sempre recebem.
     /// </summary>
-    private void SendDamage(Entity attacker, Entity target, EntityDamaged damaged)
+    private void SendDamage(Entity attacker, Entity target, IServerMessage damaged)
     {
         var attackerNotified = !attacker.HasSession;
         var targetNotified = !target.HasSession;
@@ -972,8 +1020,9 @@ public sealed partial class Zone
         new(entity.Id, entity.Name, entity.X, entity.Y, entity.Kind, entity.Level);
 
     /// <summary>
-    /// Envia ao receptor o <see cref="EntitySpawned"/> da entidade e, se ela é
-    /// um jogador morto, o <see cref="EntityDied"/> logo depois.
+    /// Envia ao receptor o <see cref="EntitySpawned"/> da entidade, o
+    /// <see cref="EntityDied"/> logo depois se ela é um jogador morto, e um
+    /// <see cref="EffectApplied"/> por efeito ativo dela, com o tempo restante.
     /// </summary>
     private void SendSpawned(Entity receiver, Entity subject)
     {
@@ -987,6 +1036,8 @@ public sealed partial class Zone
         {
             Send(receiver, new EntityDied(subject.Id));
         }
+
+        SendActiveEffects(receiver, subject);
     }
 
     /// <summary>
@@ -1048,7 +1099,9 @@ public sealed partial class Zone
     {
         var entity = new Entity(entityId, sessionId, hasSession: true, name, EntityKind.Player, combat?.Level ?? 1, x, y)
         {
+            BaseStats = combat?.Stats,
             Stats = combat?.Stats,
+            ClassId = combat?.ClassId,
             Vitals = combat?.Vitals,
             Attack = combat?.BasicAttack,
             LastCombatAt = lastCombatAt,
@@ -1122,8 +1175,26 @@ public sealed partial class Zone
         /// <summary>Há um passo começado cujo fim ainda não foi tratado.</summary>
         public bool StepPending { get; set; }
 
-        /// <summary>Atributos de combate; <c>null</c> sem perfil. Mudam na subida de nível do jogador.</summary>
+        /// <summary>
+        /// Atributos base (classe e nível do jogador, monstro no nível, ou os
+        /// da criatura); <c>null</c> sem perfil. Mudam na subida de nível do jogador.
+        /// </summary>
+        public CharacterStats? BaseStats { get; set; }
+
+        /// <summary>
+        /// Atributos efetivos: a base mais os efeitos ativos, com os pisos;
+        /// <c>null</c> sem perfil. São os usados no combate.
+        /// </summary>
         public CharacterStats? Stats { get; set; }
+
+        /// <summary>Classe do jogador (para saber que skills conhece); <c>null</c> em criaturas.</summary>
+        public string? ClassId { get; init; }
+
+        /// <summary>Efeitos com duração ativos, na ordem em que entraram.</summary>
+        public List<ActiveEffect> Effects { get; } = [];
+
+        /// <summary>Recargas: id da skill → instante em que libera.</summary>
+        public Dictionary<string, TimeSpan> Cooldowns { get; } = new(StringComparer.Ordinal);
 
         /// <summary>Vida e mana; <c>null</c> sem perfil.</summary>
         public Vitals? Vitals { get; init; }

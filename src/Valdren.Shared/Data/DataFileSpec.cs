@@ -14,6 +14,13 @@ public enum DataFieldKind
 
     /// <summary>Texto que precisa ser o id de um elemento de <see cref="DataFieldSpec.ReferencedCollection"/>.</summary>
     Reference,
+
+    /// <summary>
+    /// Lista não vazia de objetos. A forma de cada objeto não é conferida aqui:
+    /// fica com uma validação própria do arquivo (por exemplo os efeitos de
+    /// <c>data/skills.json</c>).
+    /// </summary>
+    ObjectList,
 }
 
 /// <summary>
