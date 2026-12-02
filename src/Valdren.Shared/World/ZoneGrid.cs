@@ -6,9 +6,10 @@ namespace Valdren.Shared.World;
 /// para a direita e y para baixo. Fora dos limites conta como bloqueado.
 /// </summary>
 /// <remarks>
-/// A <see cref="TestZone"/>, provisória, é escrita como texto no código. As
-/// zonas do Tiled são lidas pelo <see cref="TmjZoneReader"/>, que preenche este
-/// mesmo tipo por <see cref="FromBlocked"/> a partir da camada de colisão.
+/// As zonas do Tiled são lidas pelo <see cref="TmjZoneReader"/>, que preenche
+/// este tipo por <see cref="FromBlocked"/> a partir da camada de colisão. O
+/// formato de texto de <see cref="FromRows"/> serve às grades escritas nos
+/// testes.
 /// </remarks>
 public sealed class ZoneGrid
 {

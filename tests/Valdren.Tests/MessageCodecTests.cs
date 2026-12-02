@@ -111,6 +111,17 @@ public class MessageCodecTests
     }
 
     [Fact]
+    public void RoundTrip_ZoneChange()
+    {
+        var original = new ZoneChange("pastos-do-moinho", 79, 157);
+
+        var decoded = Assert.IsType<ZoneChange>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+        Assert.Equal("pastos-do-moinho", decoded.ZoneId);
+        Assert.Equal((79, 157), (decoded.X, decoded.Y));
+    }
+
+    [Fact]
     public void Encode_PrefixIsPayloadLengthLittleEndian()
     {
         var frame = MessageCodec.Encode(new ClientHello(Protocol.Version, "Aldric"));
@@ -276,7 +287,7 @@ public class MessageCodecTests
             // de cada tipo de mensagem, e não só a tag.
             if (i % 2 == 0)
             {
-                byte[] tags = [0, 1, 100, 101, 102, 103, 104];
+                byte[] tags = [0, 1, 100, 101, 102, 103, 104, 105];
                 bytes[MessageCodec.HeaderLength] = tags[random.Next(tags.Length)];
             }
 

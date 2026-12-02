@@ -45,6 +45,9 @@ public static class PlayerMessages
     /// <summary>Aviso enquanto a conexão é aberta.</summary>
     public const string Connecting = "Conectando...";
 
+    /// <summary>Tela de carregamento da troca de zona.</summary>
+    public const string LoadingZone = "Carregando a zona...";
+
     /// <summary>Texto de cada motivo de recusa do servidor.</summary>
     public static string ForReject(RejectReason reason) => reason switch
     {

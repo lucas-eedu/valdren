@@ -98,17 +98,20 @@ Quando `id` falta (ou está vazio) em `entrada` ou `renascimento`, o resultado t
 ## Zonas do jogo
 
 - As zonas do jogo ficam em `data/zones/<nome>.tmj`. O valor de `destino_zona` é o nome do arquivo sem extensão (por exemplo, `pastos-do-moinho` aponta para `data/zones/pastos-do-moinho.tmj`).
-- A propriedade opcional `reservada` (`bool`) numa saída marca que a zona de destino ainda não existe (por exemplo, a saída dos Pastos do Moinho para `vau-do-tharn`). O leitor a ignora; a validação do destino continua para a tarefa 1.3.
+- A propriedade opcional `reservada` (`bool`) numa saída marca que a zona de destino ainda não existe (por exemplo, a saída dos Pastos do Moinho para `vau-do-tharn`). O leitor a ignora; o servidor confere o destino ao subir e deixa a saída inativa enquanto a zona não existir (ver abaixo).
 - O tileset provisório, de cor sólida, fica em `data/tilesets/` (`provisorio.png` e `provisorio.tsj`). Mapas e tileset levam a propriedade `provisorio` (`bool`, `true`).
 - Os rascunhos da Vila de Tharn e dos Pastos do Moinho, e o tileset provisório, são gerados por `tools/gerar-zonas-rascunho.cs` (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Os arquivos gerados ficam versionados e continuam editáveis no Tiled; rodar o script de novo sobrescreve as edições. Os testes em `tests/Valdren.Tests/TharnDraftZonesTests.cs` conferem as duas zonas.
 
 ## Como o servidor e o cliente usam a zona
 
 - **Id da zona**: o nome do arquivo sem extensão (`vila-de-tharn`), a mesma convenção de `destino_zona`. Só é aceito `^[a-z0-9-]+$` (`ZoneAssets.IsValidZoneId`); o recurso da zona é `data/zones/<id>.tmj`.
-- **Servidor**: sobe na zona inicial `vila-de-tharn`, **provisória** e fixa em `src/Valdren.Server/Program.cs` até a persistência do personagem (marco 2). Lê `data/zones/vila-de-tharn.tmj` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` de `data/zones/` para a saída), usa a camada `colisao` como grade e o primeiro ponto `entrada` como entrada. Mapa ausente, inválido, sem ponto `entrada` ou com a entrada bloqueada encerra o servidor com mensagem em português e código de saída 3.
-- **Protocolo**: o `ServerWelcome` leva o id textual da zona (`ZoneId`); versão 2 do protocolo.
+- **Servidor, carga**: ao subir, carrega **todos** os `.tmj` de `data/zones/` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` para a saída), cada um numa zona própria, com id igual ao nome do arquivo sem extensão (`WorldLoader`). Todas as zonas avançam no mesmo ciclo fixo. Cada zona usa a camada `colisao` como grade e o primeiro ponto `entrada`, se houver, como entrada. Id de arquivo fora de `^[a-z0-9-]+$`, mapa inválido ou erro de leitura encerra o servidor com mensagem em português e código de saída 3.
+- **Zona inicial**: `vila-de-tharn`, **provisória** e fixa em `src/Valdren.Server/Program.cs` até a persistência do personagem (marco 2). O jogador novo entra no ponto `entrada` dela. O ponto `entrada` só é exigido na zona inicial: zona inicial ausente, sem `entrada` ou com a entrada bloqueada encerra o servidor com código 3. Uma zona sem `entrada` (como os Pastos do Moinho) é aceita; só se chega nela por uma saída.
+- **Validação das saídas**: ao subir, o servidor confere cada saída de cada zona: zona de destino carregada e tile de destino dentro da grade e livre. Saída inválida fica **inativa** (pisar nela não faz nada) e gera uma linha no console, citando a zona de origem, o retângulo e o destino. É o caso da saída reservada dos Pastos do Moinho para `vau-do-tharn`.
+- **Troca de zona**: quando o jogador **termina** um passo dentro do retângulo de uma saída ativa, sai da zona atual (os outros dela recebem `EntityDespawned`) e entra na zona de destino no tile (`destino_x`, `destino_y`), parado, com o mesmo id de entidade e o mesmo nome. A própria sessão recebe `ZoneChange(zona, x, y)` e depois um `EntitySpawned` para cada entidade da nova zona, incluindo a dela; os jogadores da zona de destino recebem o `EntitySpawned` do recém-chegado. O `ServerWelcome` não é reenviado. Os ids de entidade são únicos no servidor inteiro. A entidade tem o estado "em combate" (sempre falso até o marco 3), que bloqueia a saída: em combate, terminar o passo na saída não troca de zona.
+- **Protocolo**: o `ServerWelcome` leva o id textual da zona (`ZoneId`); a mensagem `ZoneChange` (tag 105) avisa a troca de zona. Versão 3 do protocolo.
 - **Cliente**: os `.tmj` de `data/zones/` e os `.tsj` e `.png` de `data/tilesets/` entram no assembly do cliente como **recursos embutidos** (`EmbeddedResource` em `client/Valdren.Client.csproj`, nome lógico igual ao caminho relativo, por exemplo `data/zones/vila-de-tharn.tmj`). Assim funcionam no editor e no export, sem cópia manual e sem duplicar arquivos em `client/`. Ao receber o `ServerWelcome`, o `ZoneView` confere o id, lê o mapa e os tilesets com os mesmos leitores do servidor, monta um `TileSet` em tempo de execução (um `TileSetAtlasSource` por tileset, tile 32×32, PNG carregado com `Image.LoadPngFromBuffer`) e desenha `chao` e `decoracao` em dois `TileMapLayer` (chão embaixo), com filtro de textura nearest. Id inválido, recurso ausente ou arquivo fora do formato volta à tela inicial com o aviso "Não foi possível carregar a zona." e registra o detalhe no log.
-- A troca de zona pelas saídas fica para a tarefa 1.3.
+- **Cliente, troca de zona**: ao receber o `ZoneChange`, o cliente mostra uma tela de carregamento (texto "Carregando a zona...", duração mínima **provisória** de 0,3 s), apaga todos os bonecos da zona anterior (inclusive o próprio; o `EntitySpawned` seguinte o recria com a câmera), zera a direção enviada e monta a nova zona pelo `ZoneView`. Enquanto a tela de carregamento está visível, o cliente não envia `MoveIntent`. Falha ao carregar a nova zona volta à tela inicial com "Não foi possível carregar a zona.".
 
 ## Unidades
 
@@ -124,7 +127,7 @@ Quando `id` falta (ou está vazio) em `entrada` ou `renascimento`, o resultado t
 - Mapas infinitos.
 - Camadas em base64 ou com compressão.
 - Orientações diferentes de ortogonal (isométrica, hexagonal, escalonada) e tiles diferentes de 32×32.
-- Validação do destino das saídas (se a zona existe e se o tile está dentro dela): fica para a tarefa 1.3.
+- Bloqueio de troca de zona por alguns segundos depois do combate (proposta do documento da região): por enquanto só existe o estado "em combate", sempre falso; a duração fica para o marco 3.
 - Validação dos `id` de monstros e NPCs contra `data/`: fica para as tarefas 3.1 e 6.1.
 
 ## Exemplo mínimo

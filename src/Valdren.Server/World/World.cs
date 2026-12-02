@@ -1,0 +1,198 @@
+using System.Diagnostics.CodeAnalysis;
+using Valdren.Shared.Messages;
+using Valdren.Shared.World;
+
+namespace Valdren.Server.World;
+
+/// <summary>
+/// O mundo do servidor: todas as zonas carregadas, cada uma com o próprio
+/// estado, avançando no mesmo passo do ciclo. Sabe em que zona está cada
+/// sessão e executa as trocas de zona pedidas pelas saídas.
+/// </summary>
+/// <remarks>
+/// Uso exclusivo da thread do ciclo, sem trava. Ao ser criado, confere cada
+/// saída de cada zona: zona de destino carregada e tile de destino livre
+/// dentro da grade. Saída válida é ativada; saída inválida fica inativa
+/// (pisar nela não faz nada) e gera uma linha no registro. Chama-se
+/// <c>GameWorld</c>, e não <c>World</c>, para não colidir com o namespace
+/// <c>Valdren.Server.World</c>.
+/// </remarks>
+public sealed class GameWorld
+{
+    private readonly Dictionary<string, Zone> _zones = new(StringComparer.Ordinal);
+    private readonly List<Zone> _order = [];
+    private readonly Dictionary<long, Zone> _sessionZone = new();
+    private readonly Zone _startZone;
+
+    /// <summary>Cria o mundo e valida as saídas.</summary>
+    /// <param name="zones">Zonas carregadas, com ids distintos.</param>
+    /// <param name="startZoneId">Id da zona em que os jogadores novos entram.</param>
+    /// <param name="log">Registro das saídas inativas; padrão <see cref="Console.Out"/>.</param>
+    /// <exception cref="ArgumentException">
+    /// Ids repetidos, zona inicial ausente ou zona inicial sem ponto de entrada.
+    /// </exception>
+    public GameWorld(IEnumerable<Zone> zones, string startZoneId, TextWriter? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        ArgumentNullException.ThrowIfNull(startZoneId);
+
+        foreach (var zone in zones)
+        {
+            ArgumentNullException.ThrowIfNull(zone, nameof(zones));
+            if (!_zones.TryAdd(zone.ZoneId, zone))
+            {
+                throw new ArgumentException($"A zona '{zone.ZoneId}' aparece mais de uma vez.", nameof(zones));
+            }
+
+            _order.Add(zone);
+        }
+
+        if (!_zones.TryGetValue(startZoneId, out var start))
+        {
+            throw new ArgumentException($"A zona inicial '{startZoneId}' não foi carregada.", nameof(startZoneId));
+        }
+
+        if (!start.HasEntry)
+        {
+            throw new ArgumentException(
+                $"A zona inicial '{startZoneId}' não tem ponto de entrada.",
+                nameof(startZoneId));
+        }
+
+        _startZone = start;
+        ValidateExits(log ?? Console.Out);
+    }
+
+    /// <summary>Zonas do mundo, por id.</summary>
+    public IReadOnlyDictionary<string, Zone> Zones => _zones;
+
+    /// <summary>Zona em que os jogadores novos entram.</summary>
+    public Zone StartZone => _startZone;
+
+    /// <summary>Diz se a sessão está em alguma zona.</summary>
+    public bool HasSession(long sessionId) => _sessionZone.ContainsKey(sessionId);
+
+    /// <summary>Acha a zona em que a sessão está.</summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
+    public bool TryGetZoneOf(long sessionId, [NotNullWhen(true)] out Zone? zone) =>
+        _sessionZone.TryGetValue(sessionId, out zone);
+
+    /// <summary>
+    /// Põe a sessão na zona inicial, no ponto de entrada (ver <see cref="Zone.Join"/>).
+    /// Se a sessão já está em alguma zona, nada muda.
+    /// </summary>
+    /// <returns>Id da entidade.</returns>
+    public int Join(long sessionId, string name)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var current))
+        {
+            current.TryGetEntity(sessionId, out var info);
+            return info.EntityId;
+        }
+
+        var id = _startZone.Join(sessionId, name);
+        _sessionZone.Add(sessionId, _startZone);
+        return id;
+    }
+
+    /// <summary>Tira a sessão da zona em que ela está; fora de zona, nada acontece.</summary>
+    public void Leave(long sessionId)
+    {
+        if (_sessionZone.Remove(sessionId, out var zone))
+        {
+            zone.Leave(sessionId);
+        }
+    }
+
+    /// <summary>Entrega a direção desejada à zona em que a sessão está.</summary>
+    public void SetIntent(long sessionId, Direction direction)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.SetIntent(sessionId, direction);
+        }
+    }
+
+    /// <summary>
+    /// Avança todas as zonas e, depois que todas avançaram, executa os pedidos
+    /// de troca de zona: sai da zona de origem e chega à de destino no tile da
+    /// saída, parada, com o mesmo id, nome e estado de combate.
+    /// </summary>
+    public void Step()
+    {
+        foreach (var zone in _order)
+        {
+            zone.Step();
+        }
+
+        foreach (var zone in _order)
+        {
+            foreach (var request in zone.ExitRequests)
+            {
+                Transfer(zone, request);
+            }
+        }
+    }
+
+    private void Transfer(Zone from, ZoneExitRequest request)
+    {
+        if (!_sessionZone.TryGetValue(request.SessionId, out var current)
+            || !ReferenceEquals(current, from)
+            || !from.TryGetEntity(request.SessionId, out var info)
+            || !_zones.TryGetValue(request.Exit.DestinationZone, out var to))
+        {
+            return;
+        }
+
+        from.Leave(request.SessionId);
+        to.Arrive(
+            request.SessionId,
+            info.EntityId,
+            info.Name,
+            request.Exit.DestinationX,
+            request.Exit.DestinationY,
+            info.InCombat);
+        _sessionZone[request.SessionId] = to;
+    }
+
+    private void ValidateExits(TextWriter log)
+    {
+        foreach (var zone in _order)
+        {
+            for (var i = 0; i < zone.Exits.Count; i++)
+            {
+                var exit = zone.Exits[i];
+                var problem = ProblemOf(exit);
+                if (problem is null)
+                {
+                    zone.ActivateExit(i);
+                    continue;
+                }
+
+                log.WriteLine(
+                    $"Saída inativa na zona '{zone.ZoneId}' (retângulo x={exit.X}, y={exit.Y}, " +
+                    $"{exit.Width}×{exit.Height}) para '{exit.DestinationZone}' " +
+                    $"({exit.DestinationX}, {exit.DestinationY}): {problem}.");
+            }
+        }
+    }
+
+    private string? ProblemOf(ZoneExit exit)
+    {
+        if (!_zones.TryGetValue(exit.DestinationZone, out var target))
+        {
+            return "a zona de destino não foi carregada";
+        }
+
+        var grid = target.Grid;
+        if (exit.DestinationX < 0 || exit.DestinationY < 0
+            || exit.DestinationX >= grid.Width || exit.DestinationY >= grid.Height)
+        {
+            return "o tile de destino fica fora da zona";
+        }
+
+        return grid.IsBlocked(exit.DestinationX, exit.DestinationY)
+            ? "o tile de destino está bloqueado"
+            : null;
+    }
+}

@@ -1,0 +1,177 @@
+using System.Text.Json.Nodes;
+using Valdren.Server.World;
+using Valdren.Shared.World;
+
+namespace Valdren.Tests;
+
+/// <summary>
+/// Carga de todas as zonas de uma pasta pelo <see cref="WorldLoader"/>: a
+/// pasta <c>data/zones/</c> real e pastas temporárias com erros.
+/// </summary>
+public sealed class WorldLoaderTests : IDisposable
+{
+    private const string Vila = "vila-de-tharn";
+    private const string Pastos = "pastos-do-moinho";
+
+    private static readonly string DataZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
+
+    private readonly FakeClock _clock = new();
+    private readonly RecordingSessionControl _sessions = new();
+    private readonly StringWriter _log = new();
+    private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "valdren-testes-" + Guid.NewGuid().ToString("N"));
+
+    public WorldLoaderTests()
+    {
+        Directory.CreateDirectory(_tempDir);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_tempDir))
+        {
+            Directory.Delete(_tempDir, recursive: true);
+        }
+    }
+
+    private bool Load(string dir, out GameWorld? world, out string? error) =>
+        WorldLoader.TryLoadDirectory(dir, Vila, _clock, _sessions, null, _log, out world, out error);
+
+    private void CopyZone(string from, string toName) =>
+        File.Copy(Path.Combine(DataZonesDir, from + ".tmj"), Path.Combine(_tempDir, toName));
+
+    private string[] LogLines() =>
+        _log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+    [Fact]
+    public void DataZones_LoadsBothZonesWithStartAtVila()
+    {
+        Assert.True(Load(DataZonesDir, out var world, out var error), error);
+
+        Assert.Null(error);
+        Assert.Equal([Pastos, Vila], world!.Zones.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(Vila, world.StartZone.ZoneId);
+        Assert.True(world.StartZone.HasEntry);
+        Assert.False(world.Zones[Pastos].HasEntry);
+    }
+
+    [Fact]
+    public void DataZones_ReservedExitToVau_IsInactiveAndLoggedOnce()
+    {
+        Assert.True(Load(DataZonesDir, out var world, out var error), error);
+
+        var line = Assert.Single(LogLines());
+        Assert.Contains(Pastos, line);
+        Assert.Contains("vau-do-tharn", line);
+
+        var pastos = world!.Zones[Pastos];
+        for (var i = 0; i < pastos.Exits.Count; i++)
+        {
+            Assert.Equal(pastos.Exits[i].DestinationZone == Vila, pastos.IsExitActive(i));
+        }
+
+        Assert.True(world.Zones[Vila].IsExitActive(0));
+    }
+
+    [Fact]
+    public void DataZones_NewPlayerEntersAtVilaEntry()
+    {
+        Assert.True(Load(DataZonesDir, out var world, out _));
+        var entry = TmjZoneReader.ReadFile(Path.Combine(DataZonesDir, Vila + ".tmj"))
+            .Points.First(p => p.Type == ZonePointType.Entry);
+
+        world!.Join(10, "Ana");
+
+        Assert.True(world.TryGetZoneOf(10, out var zone));
+        Assert.Equal(Vila, zone.ZoneId);
+        Assert.True(zone.TryGetEntity(10, out var info));
+        Assert.Equal((entry.X, entry.Y), (info.X, info.Y));
+    }
+
+    [Fact]
+    public void MissingDirectory_Fails()
+    {
+        var missing = Path.Combine(_tempDir, "nao-existe");
+
+        Assert.False(Load(missing, out var world, out var error));
+
+        Assert.Null(world);
+        Assert.Contains("não existe", error);
+    }
+
+    [Fact]
+    public void FileNameOutsideIdFormat_Fails()
+    {
+        CopyZone(Vila, Vila + ".tmj");
+        CopyZone(Pastos, "Pastos_Velhos.tmj");
+
+        Assert.False(Load(_tempDir, out _, out var error));
+
+        Assert.Contains("Pastos_Velhos", error);
+        Assert.Contains("formato", error);
+    }
+
+    [Fact]
+    public void InvalidMap_FailsCitingZone()
+    {
+        CopyZone(Vila, Vila + ".tmj");
+        File.WriteAllText(Path.Combine(_tempDir, "quebrada.tmj"), "{}");
+
+        Assert.False(Load(_tempDir, out _, out var error));
+
+        Assert.Contains("'quebrada'", error);
+        Assert.Contains("inválido", error);
+    }
+
+    [Fact]
+    public void StartZoneMissing_Fails()
+    {
+        CopyZone(Pastos, Pastos + ".tmj");
+
+        Assert.False(Load(_tempDir, out _, out var error));
+
+        Assert.Contains(Vila, error);
+        Assert.Contains("não foi encontrada", error);
+    }
+
+    [Fact]
+    public void StartZoneWithoutEntry_Fails()
+    {
+        // Os Pastos não têm ponto de entrada: servem de zona inicial sem entrada.
+        CopyZone(Pastos, Vila + ".tmj");
+
+        Assert.False(Load(_tempDir, out _, out var error));
+
+        Assert.Contains("ponto de entrada", error);
+    }
+
+    [Fact]
+    public void StartZoneWithBlockedEntry_Fails()
+    {
+        var source = Path.Combine(DataZonesDir, Vila + ".tmj");
+        var entry = TmjZoneReader.ReadFile(source).Points.First(p => p.Type == ZonePointType.Entry);
+        var root = JsonNode.Parse(File.ReadAllText(source))!;
+        var width = root["width"]!.GetValue<int>();
+        var collision = root["layers"]!.AsArray()
+            .First(l => l!["name"]!.GetValue<string>() == TmjZoneReader.CollisionLayer)!;
+        collision["data"]!.AsArray()[(entry.Y * width) + entry.X] = 5;
+        File.WriteAllText(Path.Combine(_tempDir, Vila + ".tmj"), root.ToJsonString());
+
+        Assert.False(Load(_tempDir, out _, out var error));
+
+        Assert.Contains("bloqueado", error);
+    }
+
+    [Fact]
+    public void OtherFiles_AreIgnored()
+    {
+        CopyZone(Vila, Vila + ".tmj");
+        File.WriteAllText(Path.Combine(_tempDir, "leia-me.txt"), "não é zona");
+
+        Assert.True(Load(_tempDir, out var world, out var error), error);
+
+        Assert.Equal([Vila], world!.Zones.Keys);
+
+        // Sem os Pastos, a saída norte da Vila fica inativa e é registrada.
+        Assert.Contains(Pastos, Assert.Single(LogLines()));
+    }
+}

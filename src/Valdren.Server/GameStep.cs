@@ -6,8 +6,9 @@ namespace Valdren.Server;
 
 /// <summary>
 /// O passo do ciclo fixo, testável sem rede: drena a fila de comandos, passa
-/// cada item pelo handshake, põe e tira as sessões da zona, entrega as
-/// intenções de movimento e, no fim, avança a zona.
+/// cada item pelo handshake, põe as sessões na zona inicial e as tira da zona
+/// em que estão, entrega as intenções de movimento e, no fim, avança o mundo
+/// (todas as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
@@ -17,18 +18,18 @@ public sealed class GameStep
 {
     private readonly CommandQueue _commands;
     private readonly HandshakeGate _gate;
-    private readonly Zone _zone;
+    private readonly GameWorld _world;
 
     /// <summary>Cria o passo do ciclo.</summary>
-    public GameStep(CommandQueue commands, HandshakeGate gate, Zone zone)
+    public GameStep(CommandQueue commands, HandshakeGate gate, GameWorld world)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(gate);
-        ArgumentNullException.ThrowIfNull(zone);
+        ArgumentNullException.ThrowIfNull(world);
 
         _commands = commands;
         _gate = gate;
-        _zone = zone;
+        _world = world;
     }
 
     /// <summary>Mensagens de jogo recebidas de sessões dentro do jogo.</summary>
@@ -44,17 +45,17 @@ public sealed class GameStep
             switch (command.Kind)
             {
                 case IncomingCommandKind.Disconnected:
-                    _zone.Leave(command.SessionId);
+                    _world.Leave(command.SessionId);
                     break;
 
                 case IncomingCommandKind.Message when handled:
                     // Handshake recém-aceito: a sessão está dentro do jogo e
-                    // ainda não está na zona.
-                    if (!_zone.HasSession(command.SessionId)
+                    // ainda não está em nenhuma zona.
+                    if (!_world.HasSession(command.SessionId)
                         && _gate.TryGetCharacterName(command.SessionId, out var name)
                         && name is not null)
                     {
-                        _zone.Join(command.SessionId, name);
+                        _world.Join(command.SessionId, name);
                     }
 
                     break;
@@ -63,7 +64,7 @@ public sealed class GameStep
                     MessagesReceived++;
                     if (command.Message is MoveIntent intent)
                     {
-                        _zone.SetIntent(command.SessionId, intent.Direction);
+                        _world.SetIntent(command.SessionId, intent.Direction);
                     }
 
                     break;
@@ -71,6 +72,6 @@ public sealed class GameStep
         }
 
         _gate.ExpireTimedOut();
-        _zone.Step();
+        _world.Step();
     }
 }

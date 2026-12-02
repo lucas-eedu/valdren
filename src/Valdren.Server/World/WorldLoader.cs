@@ -1,0 +1,140 @@
+using System.Diagnostics.CodeAnalysis;
+using Valdren.Server.Network;
+using Valdren.Shared.World;
+
+namespace Valdren.Server.World;
+
+/// <summary>
+/// Carrega todas as zonas de uma pasta (<c>data/zones/</c>) e monta o
+/// <see cref="GameWorld"/>. Fica fora do <c>Program.cs</c> para ser testado
+/// sem subir o servidor.
+/// </summary>
+public static class WorldLoader
+{
+    /// <summary>
+    /// Lê cada <c>.tmj</c> da pasta numa <see cref="Zone"/> própria (id = nome
+    /// do arquivo sem extensão), todas com o mesmo alocador de ids, e cria o
+    /// mundo com a zona inicial indicada.
+    /// </summary>
+    /// <param name="zonesDir">Pasta das zonas.</param>
+    /// <param name="startZoneId">Id da zona inicial; precisa existir e ter entrada livre.</param>
+    /// <param name="clock">Relógio do ciclo.</param>
+    /// <param name="sessions">Controle das sessões na rede.</param>
+    /// <param name="options">Valores do movimento; padrão <see cref="ZoneOptions"/> (provisórios).</param>
+    /// <param name="log">Registro das saídas inativas; padrão <see cref="Console.Out"/>.</param>
+    /// <param name="world">O mundo montado; <c>null</c> em caso de erro.</param>
+    /// <param name="error">Mensagem em português para o console; <c>null</c> com sucesso.</param>
+    /// <returns>
+    /// <c>false</c> se a pasta não existe, um arquivo tem id fora de
+    /// <c>^[a-z0-9-]+$</c>, um mapa é inválido ou não pôde ser lido, ou a zona
+    /// inicial falta, não tem ponto <c>entrada</c> ou tem a entrada bloqueada.
+    /// </returns>
+    public static bool TryLoadDirectory(
+        string zonesDir,
+        string startZoneId,
+        IClock clock,
+        ISessionControl sessions,
+        ZoneOptions? options,
+        TextWriter? log,
+        [NotNullWhen(true)] out GameWorld? world,
+        [NotNullWhen(false)] out string? error)
+    {
+        ArgumentNullException.ThrowIfNull(zonesDir);
+        ArgumentNullException.ThrowIfNull(startZoneId);
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(sessions);
+
+        world = null;
+
+        if (!Directory.Exists(zonesDir))
+        {
+            error = $"A pasta de zonas '{zonesDir}' não existe.";
+            return false;
+        }
+
+        string[] files;
+        try
+        {
+            files = Directory.GetFiles(zonesDir)
+                .Where(f => string.Equals(Path.GetExtension(f), ZoneAssets.ZoneExtension, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f, StringComparer.Ordinal)
+                .ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = $"Não foi possível listar a pasta de zonas '{zonesDir}': {ex.Message}";
+            return false;
+        }
+
+        var maps = new List<(string Id, string Path, ZoneMap Map)>();
+        foreach (var path in files)
+        {
+            var id = Path.GetFileNameWithoutExtension(path);
+            if (!ZoneAssets.IsValidZoneId(id) || Path.GetExtension(path) != ZoneAssets.ZoneExtension)
+            {
+                error =
+                    $"O arquivo de zona '{path}' tem nome fora do formato: use só letras minúsculas sem acento, " +
+                    $"algarismos e hífen, com a extensão '{ZoneAssets.ZoneExtension}'.";
+                return false;
+            }
+
+            try
+            {
+                maps.Add((id, path, TmjZoneReader.ReadFile(path)));
+            }
+            catch (ZoneFormatException ex)
+            {
+                error = $"O mapa da zona '{id}' é inválido. {ex.Message}";
+                return false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                error = $"Não foi possível ler o mapa da zona '{id}' ('{path}'): {ex.Message}";
+                return false;
+            }
+        }
+
+        var start = maps.FirstOrDefault(m => m.Id == startZoneId);
+        if (start.Map is null)
+        {
+            error = $"A zona inicial '{startZoneId}' não foi encontrada na pasta '{zonesDir}'.";
+            return false;
+        }
+
+        var startEntry = start.Map.Points.FirstOrDefault(p => p.Type == ZonePointType.Entry);
+        if (startEntry is null)
+        {
+            error =
+                $"O mapa da zona inicial '{start.Path}' não tem ponto de entrada " +
+                "(ponto com 'tipo' igual a 'entrada' na camada 'pontos').";
+            return false;
+        }
+
+        if (start.Map.Grid.IsBlocked(startEntry.X, startEntry.Y))
+        {
+            error =
+                $"O ponto de entrada ({startEntry.X}, {startEntry.Y}) do mapa da zona inicial " +
+                $"'{start.Path}' está num tile bloqueado.";
+            return false;
+        }
+
+        var ids = new EntityIdAllocator();
+        var zones = new List<Zone>();
+        foreach (var (id, _, map) in maps)
+        {
+            try
+            {
+                zones.Add(Zone.FromMap(id, map, clock, sessions, options, ids));
+            }
+            catch (ArgumentException ex)
+            {
+                error = $"O mapa da zona '{id}' é inválido. {ex.Message}";
+                return false;
+            }
+        }
+
+        world = new GameWorld(zones, startZoneId, log);
+        error = null;
+        return true;
+    }
+}

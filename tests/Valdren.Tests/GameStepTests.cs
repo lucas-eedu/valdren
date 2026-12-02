@@ -3,7 +3,6 @@ using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
 using Valdren.Shared.Messages;
-using Valdren.Shared.World;
 
 namespace Valdren.Tests;
 
@@ -24,7 +23,7 @@ public class GameStepTests
     {
         _gate = new HandshakeGate(_clock, _sessions);
         _zone = new Zone("zona-de-teste", TestZone.Grid, TestZone.EntryX, TestZone.EntryY, _clock, _sessions);
-        _step = new GameStep(_commands, _gate, _zone);
+        _step = new GameStep(_commands, _gate, new GameWorld([_zone], "zona-de-teste", TextWriter.Null));
     }
 
     private void Enqueue(IncomingCommand command) => Assert.True(_commands.TryWrite(command));
