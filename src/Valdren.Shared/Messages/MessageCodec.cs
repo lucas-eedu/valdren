@@ -44,8 +44,11 @@ public static class MessageCodec
     /// incompleto, devolve <c>false</c> e não consome nada.
     /// </summary>
     /// <exception cref="InvalidDataException">
-    /// Tamanho declarado maior que <see cref="Protocol.MaxFrameLength"/> ou
-    /// conteúdo que não forma uma mensagem válida.
+    /// Tamanho declarado maior que <see cref="Protocol.MaxFrameLength"/>,
+    /// conteúdo que não forma uma mensagem válida (qualquer falha da
+    /// desserialização, exceto falta de memória, com a exceção original em
+    /// <see cref="Exception.InnerException"/>) ou conteúdo nulo. Quando lança,
+    /// o buffer não é avançado.
     /// </exception>
     public static bool TryDecode(ref ReadOnlySequence<byte> buffer, out IMessage? message)
     {
@@ -76,8 +79,13 @@ public static class MessageCodec
         {
             decoded = MemoryPackSerializer.Deserialize<IMessage>(payload);
         }
-        catch (MemoryPackSerializationException ex)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            // Bytes malformados podem fazer a desserialização lançar vários tipos
+            // de exceção (MemoryPackSerializationException, ArgumentOutOfRangeException,
+            // IndexOutOfRangeException, OverflowException...). Todos viram
+            // InvalidDataException, para quem lê a rede tratar um único tipo.
+            // Falta de memória não é dado malformado e segue adiante.
             throw new InvalidDataException("Conteúdo do quadro não é uma mensagem válida do protocolo.", ex);
         }
 

@@ -207,6 +207,83 @@ public class MessageCodecTests
     }
 
     [Fact]
+    public void TryDecode_TruncatedPayloadInsideCompleteFrame_ThrowsInvalidDataWithoutAdvancing()
+    {
+        var original = MessageCodec.Encode(new EntitySpawned(7, "Aldric", 1, 2));
+        var payload = original.AsSpan(MessageCodec.HeaderLength);
+
+        // Cada corte do conteúdo vira um quadro completo, mas com a mensagem pela metade.
+        for (var cut = 1; cut < payload.Length; cut++)
+        {
+            var bytes = new byte[MessageCodec.HeaderLength + cut];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)cut);
+            payload[..cut].CopyTo(bytes.AsSpan(MessageCodec.HeaderLength));
+            var buffer = new ReadOnlySequence<byte>(bytes);
+
+            var ex = Assert.Throws<InvalidDataException>(() => MessageCodec.TryDecode(ref buffer, out _));
+            Assert.NotNull(ex.InnerException);
+            Assert.Equal(bytes.Length, buffer.Length);
+        }
+    }
+
+    [Fact]
+    public void TryDecode_NullPayload_ThrowsInvalidData()
+    {
+        // 255 é o marcador de objeto nulo da união do MemoryPack.
+        byte[] bytes = [1, 0, 0, 0, 255];
+        var buffer = new ReadOnlySequence<byte>(bytes);
+
+        Assert.Throws<InvalidDataException>(() => MessageCodec.TryDecode(ref buffer, out _));
+        Assert.Equal(bytes.Length, buffer.Length);
+    }
+
+    [Fact]
+    public void TryDecode_InvalidPayload_KeepsOriginalExceptionAndBuffer()
+    {
+        byte[] bytes = [1, 0, 0, 0, 250];
+        var buffer = new ReadOnlySequence<byte>(bytes);
+
+        var ex = Assert.Throws<InvalidDataException>(() => MessageCodec.TryDecode(ref buffer, out _));
+        Assert.NotNull(ex.InnerException);
+        Assert.Contains("válida", ex.Message);
+        Assert.Equal(bytes.Length, buffer.Length);
+    }
+
+    [Fact]
+    public void TryDecode_RandomPayloads_OnlyDecodeOrThrowInvalidData()
+    {
+        // Semente fixa: o teste é repetível.
+        var random = new Random(2026_12_01);
+        for (var i = 0; i < 5000; i++)
+        {
+            var length = random.Next(1, 64);
+            var bytes = new byte[MessageCodec.HeaderLength + length];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)length);
+            random.NextBytes(bytes.AsSpan(MessageCodec.HeaderLength));
+
+            // Metade das vezes, usa uma tag válida, para exercitar o conteúdo
+            // de cada tipo de mensagem, e não só a tag.
+            if (i % 2 == 0)
+            {
+                byte[] tags = [0, 1, 100, 101, 102, 103, 104];
+                bytes[MessageCodec.HeaderLength] = tags[random.Next(tags.Length)];
+            }
+
+            var buffer = new ReadOnlySequence<byte>(bytes);
+            try
+            {
+                Assert.True(MessageCodec.TryDecode(ref buffer, out var message));
+                Assert.NotNull(message);
+                Assert.Equal(0, buffer.Length);
+            }
+            catch (InvalidDataException)
+            {
+                Assert.Equal(bytes.Length, buffer.Length);
+            }
+        }
+    }
+
+    [Fact]
     public void Encode_MessageAboveLimit_Throws()
     {
         var hugeName = new string('a', Protocol.MaxFrameLength + 1);
