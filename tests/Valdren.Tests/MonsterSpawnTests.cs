@@ -242,6 +242,77 @@ public class MonsterSpawnTests
         Assert.Contains("saída", ex.Message);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(5)]
+    public void QuantityOutsideGroupSize_Fails(int quantity)
+    {
+        var monster = MonsterTestWorld.Monster("lobo", MonsterBehavior.Aggressive) with { MinGroupSize = 3, MaxGroupSize = 4 };
+        var map = MonsterTestWorld.Map(
+            MonsterTestWorld.Open(20, 20), [MonsterTestWorld.Point(5, 5, "lobo", quantity: quantity, radius: 2)]);
+
+        var ex = Assert.Throws<ArgumentException>(() => Create(map, MonsterTestWorld.Data(monster)));
+
+        Assert.Contains("'lobo'", ex.Message);
+        Assert.Contains("(5, 5)", ex.Message);
+        Assert.Contains("'zona-de-monstros'", ex.Message);
+        Assert.Contains($"quantidade {quantity}", ex.Message);
+        Assert.Contains("tamanho de grupo do monstro (3 a 4)", ex.Message);
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void QuantityInsideGroupSize_IsAccepted(int quantity)
+    {
+        var monster = MonsterTestWorld.Monster("lobo", MonsterBehavior.Aggressive) with { MinGroupSize = 3, MaxGroupSize = 4 };
+        var map = MonsterTestWorld.Map(
+            MonsterTestWorld.Open(20, 20), [MonsterTestWorld.Point(5, 5, "lobo", quantity: quantity, radius: 2)]);
+
+        var zone = Create(map, MonsterTestWorld.Data(monster));
+
+        Assert.Equal(quantity, zone.MonsterIds.Count);
+    }
+
+    [Fact]
+    public void MonsterWithoutGroupSize_AcceptsAnyQuantity()
+    {
+        var map = MonsterTestWorld.Map(
+            MonsterTestWorld.Open(20, 20), [MonsterTestWorld.Point(5, 5, "lobo", quantity: 1), MonsterTestWorld.Point(10, 10, "lobo", quantity: 6, radius: 2)]);
+
+        var zone = Create(map, MonsterTestWorld.Data(MonsterTestWorld.Monster("lobo", MonsterBehavior.Aggressive)));
+
+        Assert.Equal(7, zone.MonsterIds.Count);
+    }
+
+    [Fact]
+    public void MonsterSkills_AreResolvedOnThePointInListOrder()
+    {
+        var data = new GameData(
+            TestGameData.Real.Classes,
+            [MonsterTestWorld.Monster("lobo", MonsterBehavior.Aggressive) with { Skills = ["lanca-de-cinza", "marca-da-fraqueza"] }],
+            skills: TestGameData.Real.Skills);
+        var map = MonsterTestWorld.Map(MonsterTestWorld.Open(20, 20), [MonsterTestWorld.Point(5, 5, "lobo")]);
+
+        var zone = Create(map, data);
+
+        Assert.Equal(["lanca-de-cinza", "marca-da-fraqueza"], Assert.Single(zone.SpawnPoints).Skills.Select(s => s.Id));
+    }
+
+    [Fact]
+    public void MonsterSkillOfAClass_FailsWhenBuildingTheZone()
+    {
+        var data = new GameData(
+            TestGameData.Real.Classes,
+            [MonsterTestWorld.Monster("lobo", MonsterBehavior.Aggressive) with { Skills = ["talho-firme"] }],
+            skills: TestGameData.Real.Skills);
+        var map = MonsterTestWorld.Map(MonsterTestWorld.Open(20, 20), [MonsterTestWorld.Point(5, 5, "lobo")]);
+
+        var ex = Assert.Throws<ArgumentException>(() => Create(map, data));
+
+        Assert.Contains("'talho-firme'", ex.Message);
+    }
+
     [Fact]
     public void MapWithMonsterPointWithoutGameData_Fails()
     {

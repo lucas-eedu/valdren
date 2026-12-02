@@ -47,7 +47,8 @@ public class SkillBarTests
     [Fact]
     public void Slots_TieBreakByFileOrder_AndStopAtFive()
     {
-        var bar = Bar(TestGameData.Real.Skills.Select(s => s.Id).Reverse().ToArray());
+        // Só as skills de classe: as de monstro nunca são aprendidas por jogador.
+        var bar = Bar(TestGameData.Real.Skills.Where(s => !s.IsMonsterSkill).Select(s => s.Id).Reverse().ToArray());
 
         Assert.Equal(5, SkillBar.SlotCount);
         Assert.Equal(

@@ -194,11 +194,17 @@ public sealed class GameData
     public IReadOnlyList<SkillData> UnlockedSkills(string? classId, int level) =>
         Skills.Where(s => IsUnlocked(s, classId, level)).ToArray();
 
-    /// <summary>Diz se a skill está liberada para a classe no nível (ver <see cref="UnlockedSkills"/>).</summary>
+    /// <summary>
+    /// Diz se a skill está liberada para a classe no nível (ver
+    /// <see cref="UnlockedSkills"/>). Skill de monstro (sem classe) nunca é
+    /// liberada, nem para classe nula.
+    /// </summary>
     public static bool IsUnlocked(SkillData skill, string? classId, int level)
     {
         ArgumentNullException.ThrowIfNull(skill);
-        return string.Equals(skill.ClassId, classId, StringComparison.Ordinal) && skill.RequiredLevel <= level;
+        return skill.ClassId is not null
+            && string.Equals(skill.ClassId, classId, StringComparison.Ordinal)
+            && skill.RequiredLevel <= level;
     }
 
     /// <summary>

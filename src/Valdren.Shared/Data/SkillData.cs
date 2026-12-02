@@ -138,8 +138,14 @@ public sealed record SkillEffectData(
 /// <param name="Id">Id fixo.</param>
 /// <param name="Name">Nome de exibição.</param>
 /// <param name="Description">Descrição.</param>
-/// <param name="ClassId">Classe que usa a skill (id de <c>data/classes.json</c>).</param>
-/// <param name="RequiredLevel">Nível a partir do qual a classe conhece a skill (1 a 30).</param>
+/// <param name="ClassId">
+/// Classe que usa a skill (id de <c>data/classes.json</c>); nulo é skill de
+/// monstro (campo <c>classId</c> ausente), que nunca é liberada nem ensinada a
+/// jogador e só serve à lista <c>skills</c> de <c>data/monsters.json</c>.
+/// </param>
+/// <param name="RequiredLevel">
+/// Nível a partir do qual a classe conhece a skill (1 a 30); não é lido em skill de monstro.
+/// </param>
 /// <param name="ManaCost">Mana gasta por uso.</param>
 /// <param name="CooldownMs">Recarga, em milissegundos, contada a partir do uso.</param>
 /// <param name="RangeTiles">Alcance (Chebyshev) até o alvo ou o ponto; 0 em <c>proprio</c>.</param>
@@ -150,7 +156,7 @@ public sealed record SkillData(
     string Id,
     string Name,
     string Description,
-    string ClassId,
+    string? ClassId,
     int RequiredLevel,
     int ManaCost,
     int CooldownMs,
@@ -161,6 +167,9 @@ public sealed record SkillData(
 {
     /// <summary>Skill ofensiva: alvo <c>inimigo</c> ou <c>area_no_chao</c>.</summary>
     public bool IsOffensive => TargetType is SkillTargetType.Enemy or SkillTargetType.GroundArea;
+
+    /// <summary>Skill de monstro: sem classe (<see cref="ClassId"/> nulo).</summary>
+    public bool IsMonsterSkill => ClassId is null;
 
     /// <summary>
     /// Diz se o tipo de efeito serve para o tipo de alvo: <c>proprio</c> e

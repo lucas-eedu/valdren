@@ -12,7 +12,8 @@ namespace Valdren.Shared.Data;
 /// </summary>
 /// <remarks>
 /// Os campos depois de <paramref name="Behavior"/> têm padrão só para quem monta
-/// o monstro à mão (testes); o <see cref="GameDataLoader"/> exige todos.
+/// o monstro à mão (testes); o <see cref="GameDataLoader"/> exige todos, menos
+/// os opcionais <c>boss</c>, <c>skills</c>, <c>minGroupSize</c> e <c>maxGroupSize</c>.
 /// </remarks>
 /// <param name="Id">Id fixo (por exemplo <c>coelho-de-chifre</c>).</param>
 /// <param name="Name">Nome de exibição.</param>
@@ -43,6 +44,16 @@ namespace Valdren.Shared.Data;
 /// Se é um chefe (campo opcional <c>boss</c>; ausente é <c>false</c>). Só
 /// chefe serve de alvo de objetivo <c>chefe</c> nas missões.
 /// </param>
+/// <param name="Skills">
+/// Ids das skills de monstro (sem <c>classId</c>, em <c>data/skills.json</c>)
+/// que a IA usa, na ordem de preferência (campo opcional <c>skills</c>); nulo
+/// é nenhuma. Ver <see cref="SkillIds"/>.
+/// </param>
+/// <param name="MinGroupSize">
+/// Menor <c>quantidade</c> aceita num ponto deste monstro (campo opcional
+/// <c>minGroupSize</c>, junto com <paramref name="MaxGroupSize"/>); nulo é sem tamanho de grupo.
+/// </param>
+/// <param name="MaxGroupSize">Maior <c>quantidade</c> aceita num ponto deste monstro; nulo é sem tamanho de grupo.</param>
 public sealed record MonsterData(
     string Id,
     string Name,
@@ -58,8 +69,17 @@ public sealed record MonsterData(
     int RespawnMs = MonsterData.DefaultRespawnMs,
     int Experience = 0,
     int ExperiencePerLevel = 0,
-    bool Boss = false)
+    bool Boss = false,
+    IReadOnlyList<string>? Skills = null,
+    int? MinGroupSize = null,
+    int? MaxGroupSize = null)
 {
+    /// <summary>Ids das skills do monstro, na ordem de preferência; vazia sem skills.</summary>
+    public IReadOnlyList<string> SkillIds => Skills ?? [];
+
+    /// <summary>Se o monstro tem tamanho de grupo (os dois campos presentes).</summary>
+    public bool HasGroupSize => MinGroupSize is not null && MaxGroupSize is not null;
+
     /// <summary>Passo padrão de quem monta o monstro à mão, em milissegundos.</summary>
     public const int DefaultStepDurationMs = 300;
 

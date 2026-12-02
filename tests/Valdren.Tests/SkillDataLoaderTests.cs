@@ -148,7 +148,9 @@ public class SkillDataLoaderTests
         Assert.Equal(
             ["name", "description", "classId", "requiredLevel", "manaCost", "cooldownMs", "rangeTiles", "targetType", "areaRadiusTiles", "effects"],
             GameDataLoader.SkillsSpec.Fields.Select(f => f.Name));
-        Assert.All(GameDataLoader.SkillsSpec.Fields, f => Assert.True(f.Required));
+        Assert.All(
+            GameDataLoader.SkillsSpec.Fields,
+            f => Assert.Equal(f.Name != "classId", f.Required));
         Assert.Equal(DataFieldKind.ObjectList, GameDataLoader.SkillsSpec.Fields[^1].Kind);
     }
 
@@ -157,7 +159,6 @@ public class SkillDataLoaderTests
     [Theory]
     [InlineData("name")]
     [InlineData("description")]
-    [InlineData("classId")]
     [InlineData("requiredLevel")]
     [InlineData("manaCost")]
     [InlineData("cooldownMs")]
@@ -187,6 +188,49 @@ public class SkillDataLoaderTests
     public void InvalidFieldValue_IsRefused(string field, string value, string message)
     {
         Assert.Equal($"skills.json: golpe: {field}: {message}", SingleError(Load(SkillJson(null, (field, value)))));
+    }
+
+    // Skill de monstro (sem classId)
+
+    [Fact]
+    public void MonsterSkill_WithoutClassId_LoadsWithNullClass()
+    {
+        var result = Load(SkillJson("classId", ("manaCost", "0")));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        var skill = Assert.Single(result.Data.Skills);
+        Assert.Null(skill.ClassId);
+        Assert.True(skill.IsMonsterSkill);
+        Assert.Empty(result.Data.UnlockedSkills(null, 30));
+        Assert.Empty(result.Data.UnlockedSkills("dk", 30));
+    }
+
+    [Fact]
+    public void MonsterSkill_WithManaCost_IsRefused()
+    {
+        Assert.Equal(
+            "skills.json: golpe: manaCost: skill de monstro (sem classId) precisa de manaCost 0, veio 5",
+            SingleError(Load(SkillJson("classId", ("manaCost", "5")))));
+    }
+
+    [Theory]
+    [InlineData("aliado", "1", HealEffect)]
+    [InlineData("proprio", "0", BuffEffect)]
+    [InlineData("area_no_chao", "3", DamageEffect)]
+    public void MonsterSkill_WithTargetOtherThanEnemy_IsRefused(string target, string range, string effect)
+    {
+        (string, string)[] overrides =
+        [
+            ("manaCost", "0"),
+            ("targetType", $"\"{target}\""),
+            ("rangeTiles", range),
+            ("effects", $"[ {effect} ]"),
+            ("areaRadiusTiles", target == "area_no_chao" ? "1" : "0"),
+        ];
+
+        Assert.Equal(
+            $"skills.json: golpe: targetType: skill de monstro (sem classId) só aceita o alvo inimigo, veio {target}",
+            SingleError(Load(SkillJson("classId", overrides))));
     }
 
     [Fact]

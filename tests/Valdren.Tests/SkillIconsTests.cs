@@ -19,12 +19,16 @@ public class SkillIconsTests
         Assert.Equal("skills/seta-de-brasa", SkillIcons.KeyFor(skill));
     }
 
+    /// <summary>Skills de classe: as que vão para a barra e precisam de ícone (as de monstro, não).</summary>
+    private static Valdren.Shared.Data.SkillData[] PlayerSkills =>
+        TestGameData.Real.Skills.Where(s => !s.IsMonsterSkill).ToArray();
+
     [Fact]
-    public void EveryRealSkill_HasA32x32Png()
+    public void EveryRealPlayerSkill_HasA32x32Png()
     {
-        Assert.Equal(12, TestGameData.Real.Skills.Count);
+        Assert.Equal(12, PlayerSkills.Length);
         var problems = new List<string>();
-        foreach (var skill in TestGameData.Real.Skills)
+        foreach (var skill in PlayerSkills)
         {
             var path = Path.Combine(RepoPaths.IconsDir, SkillIcons.KeyFor(skill) + ".png");
             if (!File.Exists(path))
@@ -49,7 +53,7 @@ public class SkillIconsTests
         var folder = Path.Combine(RepoPaths.IconsDir, SkillIcons.Folder);
         var ids = Directory.GetFiles(folder, "*.png").Select(Path.GetFileNameWithoutExtension).Order().ToArray();
 
-        Assert.Equal(TestGameData.Real.Skills.Select(s => s.Id).Order(), ids);
+        Assert.Equal(PlayerSkills.Select(s => s.Id).Order(), ids);
     }
 
     /// <summary>Largura e altura do PNG, do cabeçalho IHDR (bytes 16 a 23, big-endian), como em <see cref="ItemIconsTests"/>.</summary>

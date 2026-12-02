@@ -86,8 +86,13 @@ public static class GameDataLoader
     /// <c>stepDurationMs</c> ≥ 50, <c>perceptionRadiusTiles</c> ≥ 0,
     /// <c>chaseRadiusTiles</c> ≥ 1 e ≥ <c>perceptionRadiusTiles</c>,
     /// <c>respawnMs</c> ≥ 1000, <c>experience</c> e <c>experiencePerLevel</c> ≥ 0.
-    /// Opcional: <c>boss</c> (booleano; ausente é <c>false</c>), que marca o
-    /// chefe dos objetivos <c>chefe</c> das missões.
+    /// Opcionais: <c>boss</c> (booleano; ausente é <c>false</c>), que marca o
+    /// chefe dos objetivos <c>chefe</c> das missões; <c>skills</c>, lista de
+    /// ids de <c>skills.json</c> que a IA usa, cada uma sem <c>classId</c>
+    /// (skill de monstro); <c>minGroupSize</c> e <c>maxGroupSize</c>, o
+    /// tamanho de grupo (os dois ou nenhum; <c>minGroupSize</c> ≥ 2,
+    /// <c>maxGroupSize</c> ≥ <c>minGroupSize</c>), conferido contra a
+    /// <c>quantidade</c> dos pontos na montagem da zona.
     /// </summary>
     public static DataFileSpec MonstersSpec { get; } = new(
         "monsters",
@@ -112,9 +117,20 @@ public static class GameDataLoader
             new DataFieldSpec("experience", DataFieldKind.Integer, MinValue: 0),
             new DataFieldSpec("experiencePerLevel", DataFieldKind.Integer, MinValue: 0),
             new DataFieldSpec(BossField, DataFieldKind.Boolean, Required: false),
+            new DataFieldSpec(
+                MonsterSkillsField, DataFieldKind.ReferenceList, Required: false, ReferencedCollection: "skills"),
+            new DataFieldSpec(MinGroupSizeField, DataFieldKind.Integer, Required: false, MinValue: MinGroupSize),
+            new DataFieldSpec(
+                MaxGroupSizeField, DataFieldKind.Integer, Required: false, MinValue: MinGroupSize, AtLeastField: MinGroupSizeField),
         ]);
 
     private const string BossField = "boss";
+    private const string MonsterSkillsField = "skills";
+    private const string MinGroupSizeField = "minGroupSize";
+    private const string MaxGroupSizeField = "maxGroupSize";
+
+    /// <summary>Menor tamanho de grupo aceito em <c>minGroupSize</c> (um grupo tem pelo menos 2).</summary>
+    public const int MinGroupSize = 2;
 
     /// <summary>
     /// Especificação de <c>data/levels.json</c>: a curva de experiência, um
@@ -160,22 +176,23 @@ public static class GameDataLoader
     public static IReadOnlyList<string> ModifierModeNames { get; } = ["valor", "porcentagem"];
 
     /// <summary>
-    /// Especificação de <c>data/skills.json</c>: textos, a classe
-    /// (<c>classId</c>, id de <c>classes.json</c>), nível exigido, custo de
-    /// mana, recarga, alcance, tipo de alvo, raio da área e a lista de
-    /// efeitos. Mínimos: <c>requiredLevel</c> ≥ 1, os demais inteiros ≥ 0.
-    /// Validações extras (ver <c>docs/tecnico/formato-de-dados.md</c>):
-    /// <c>requiredLevel</c> ≤ <see cref="StatCalculator.MaxLevel"/>; alcance 0
-    /// em <c>proprio</c> e ≥ 1 nos outros; raio ≥ 1 em <c>area_no_chao</c> e 0
-    /// nos outros; cada efeito conferido pelo tipo e pela compatibilidade com
-    /// o alvo.
+    /// Especificação de <c>data/skills.json</c>: textos, a classe opcional
+    /// (<c>classId</c>, id de <c>classes.json</c>; ausente é skill de
+    /// monstro), nível exigido, custo de mana, recarga, alcance, tipo de alvo,
+    /// raio da área e a lista de efeitos. Mínimos: <c>requiredLevel</c> ≥ 1,
+    /// os demais inteiros ≥ 0. Validações extras (ver
+    /// <c>docs/tecnico/formato-de-dados.md</c>): <c>requiredLevel</c> ≤
+    /// <see cref="StatCalculator.MaxLevel"/>; alcance 0 em <c>proprio</c> e ≥ 1
+    /// nos outros; raio ≥ 1 em <c>area_no_chao</c> e 0 nos outros; cada efeito
+    /// conferido pelo tipo e pela compatibilidade com o alvo; skill sem
+    /// <c>classId</c> só com alvo <c>inimigo</c> e <c>manaCost</c> 0.
     /// </summary>
     public static DataFileSpec SkillsSpec { get; } = new(
         "skills",
         [
             new DataFieldSpec("name", DataFieldKind.Text),
             new DataFieldSpec("description", DataFieldKind.Text),
-            new DataFieldSpec("classId", DataFieldKind.Reference, ReferencedCollection: "classes"),
+            new DataFieldSpec(SkillClassField, DataFieldKind.Reference, Required: false, ReferencedCollection: "classes"),
             new DataFieldSpec("requiredLevel", DataFieldKind.Integer, MinValue: StatCalculator.MinLevel),
             new DataFieldSpec("manaCost", DataFieldKind.Integer, MinValue: 0),
             new DataFieldSpec("cooldownMs", DataFieldKind.Integer, MinValue: 0),
@@ -184,6 +201,8 @@ public static class GameDataLoader
             new DataFieldSpec("areaRadiusTiles", DataFieldKind.Integer, MinValue: 0),
             new DataFieldSpec("effects", DataFieldKind.ObjectList),
         ]);
+
+    private const string SkillClassField = "classId";
 
     /// <summary>Valores de <c>type</c> dos itens no JSON, na ordem de <see cref="ItemType"/>.</summary>
     public static IReadOnlyList<string> ItemTypeNames { get; } = ["equipamento", "missao"];
@@ -463,6 +482,19 @@ public static class GameDataLoader
         if (collections.TryGetValue(SkillsSpec.Collection, out var skillItems))
         {
             ValidateSkills(skillItems, errors);
+        }
+
+        if (collections.TryGetValue(MonstersSpec.Collection, out var groupMonsters))
+        {
+            ValidateMonsterGroupSize(groupMonsters, errors);
+
+            // As skills dos monstros só são conferidas quando monsters.json e
+            // skills.json não tiveram outros erros (as referências já valeram).
+            if (skillItems is not null
+                && !errors.Exists(e => e.File == MonstersSpec.FileName || e.File == SkillsSpec.FileName))
+            {
+                ValidateMonsterSkills(groupMonsters, skillItems, errors);
+            }
         }
 
         if (collections.TryGetValue(ItemsSpec.Collection, out var itemItems))
@@ -1739,6 +1771,26 @@ public static class GameDataLoader
             SkillTargetType? target = TryChoice(item, "targetType", TargetTypeNames, out var targetIndex)
                 ? (SkillTargetType)targetIndex
                 : null;
+
+            // Skill de monstro (sem classId): só o alvo inimigo e sem mana (monstro não tem mana).
+            if (!item.Values.ContainsKey(SkillClassField))
+            {
+                if (target is { } monsterTarget && monsterTarget != SkillTargetType.Enemy)
+                {
+                    errors.Add(new DataError(
+                        file,
+                        item.Id,
+                        "targetType",
+                        $"skill de monstro (sem classId) só aceita o alvo {TargetTypeNames[(int)SkillTargetType.Enemy]}, veio {TargetTypeNames[(int)monsterTarget]}"));
+                }
+
+                if (TryInteger(item, "manaCost", out var mana) && mana != 0)
+                {
+                    errors.Add(new DataError(
+                        file, item.Id, "manaCost", $"skill de monstro (sem classId) precisa de manaCost 0, veio {mana}"));
+                }
+            }
+
             if (target is { } t)
             {
                 var name = TargetTypeNames[(int)t];
@@ -1918,7 +1970,7 @@ public static class GameDataLoader
         item.Id,
         item.Text("name"),
         item.Text("description"),
-        item.Text("classId"),
+        item.Values.ContainsKey(SkillClassField) ? item.Text(SkillClassField) : null,
         item.Integer("requiredLevel"),
         item.Integer("manaCost"),
         item.Integer("cooldownMs"),
@@ -2079,7 +2131,67 @@ public static class GameDataLoader
         item.Integer("respawnMs"),
         item.Integer("experience"),
         item.Integer("experiencePerLevel"),
-        item.Values.TryGetValue(BossField, out var boss) && boss.GetBoolean());
+        item.Values.TryGetValue(BossField, out var boss) && boss.GetBoolean(),
+        item.Values.TryGetValue(MonsterSkillsField, out var skills)
+            ? skills.EnumerateArray().Select(e => e.GetString()!).ToArray()
+            : null,
+        item.Values.TryGetValue(MinGroupSizeField, out var minGroup) ? minGroup.GetInt32() : null,
+        item.Values.TryGetValue(MaxGroupSizeField, out var maxGroup) ? maxGroup.GetInt32() : null);
+
+    /// <summary>
+    /// Tamanho de grupo dos monstros: <c>minGroupSize</c> e
+    /// <c>maxGroupSize</c> vêm juntos (os mínimos e a ordem já passaram pela
+    /// especificação).
+    /// </summary>
+    private static void ValidateMonsterGroupSize(List<ParsedItem> monsters, List<DataError> errors)
+    {
+        foreach (var monster in monsters)
+        {
+            var hasMin = monster.Values.ContainsKey(MinGroupSizeField);
+            var hasMax = monster.Values.ContainsKey(MaxGroupSizeField);
+            if (hasMin != hasMax)
+            {
+                errors.Add(new DataError(
+                    MonstersSpec.FileName,
+                    monster.Id,
+                    hasMin ? MinGroupSizeField : MaxGroupSizeField,
+                    $"{MinGroupSizeField} e {MaxGroupSizeField} vêm juntos"));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Cada skill da lista <c>skills</c> de um monstro precisa ser de monstro
+    /// (sem <c>classId</c>). Só chamado quando <c>monsters.json</c> e
+    /// <c>skills.json</c> não tiveram outros erros (as referências existem).
+    /// </summary>
+    private static void ValidateMonsterSkills(List<ParsedItem> monsters, List<ParsedItem> skills, List<DataError> errors)
+    {
+        var byId = skills.ToDictionary(s => s.Id, StringComparer.Ordinal);
+        foreach (var monster in monsters)
+        {
+            if (!monster.Values.TryGetValue(MonsterSkillsField, out var list))
+            {
+                continue;
+            }
+
+            var index = 0;
+            foreach (var element in list.EnumerateArray())
+            {
+                var path = $"{MonsterSkillsField}[{index}]";
+                index++;
+                if (byId.TryGetValue(element.GetString()!, out var skill)
+                    && skill.Values.ContainsKey(SkillClassField))
+                {
+                    errors.Add(new DataError(
+                        MonstersSpec.FileName,
+                        monster.Id,
+                        path,
+                        $"a skill '{skill.Id}' é da classe {skill.Text(SkillClassField)}; monstro só usa skill sem classId"));
+                }
+            }
+        }
+    }
 
     private static void CheckSpecs(IReadOnlyList<DataFileSpec> specs)
     {

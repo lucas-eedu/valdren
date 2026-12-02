@@ -86,7 +86,7 @@ Limitação da arte provisória: o arco não tem animação de andar no material
 
 | Campo | Valor |
 | --- | --- |
-| Onde está | `client/assets/provisorio/icones/skills/` (um `<id da skill>.png` para cada uma das 12 skills de `data/skills.json`) |
+| Onde está | `client/assets/provisorio/icones/skills/` (um `<id da skill>.png` para cada uma das 12 skills de classe de `data/skills.json`; as skills de monstro, sem `classId`, não têm ícone) |
 | Origem | Gerados por `tools/gerar-icones-de-skills-provisorios.cs`, no próprio repositório: doze ícones de 32×32 de cor sólida com borda mais escura, na cor da classe por nível (cores em `docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md`) |
 | Licença | Sem ativo de terceiros; não há licença de terceiros a registrar |
 | Uso | Só na barra de skills do HUD (tarefa 4.3, `docs/tecnico/mestres-e-barra-de-skills.md`), até a arte final |

@@ -101,7 +101,8 @@ public sealed partial class Zone
     /// <summary>
     /// Resolve os pontos <c>monstro</c> do mapa contra os dados do jogo, sem
     /// criar nada: confere dados presentes, zona não segura, id existente,
-    /// nível na faixa e tile livre fora de saída.
+    /// nível na faixa, tile livre fora de saída e, para monstro com tamanho de
+    /// grupo, <c>quantidade</c> dentro dele; resolve as skills do monstro.
     /// </summary>
     /// <exception cref="ArgumentException">Algum ponto inválido; a mensagem cita a zona, o tile e o id.</exception>
     private static List<MonsterSpawnPoint> ResolveMonsterPoints(string zoneId, ZoneMap map, GameData? gameData)
@@ -152,10 +153,43 @@ public sealed partial class Zone
                     $"{where} está dentro de uma saída; monstros não pisam em saída.", nameof(map));
             }
 
-            resolved.Add(new MonsterSpawnPoint(point.X, point.Y, monster, level, point.Quantity, point.Radius));
+            if (monster is { MinGroupSize: { } minGroup, MaxGroupSize: { } maxGroup }
+                && (point.Quantity < minGroup || point.Quantity > maxGroup))
+            {
+                throw new ArgumentException(
+                    $"{where} tem quantidade {point.Quantity}, fora do tamanho de grupo do monstro ({minGroup} a {maxGroup}).",
+                    nameof(map));
+            }
+
+            resolved.Add(new MonsterSpawnPoint(
+                point.X, point.Y, monster, level, point.Quantity, point.Radius, ResolveMonsterSkills(where, monster, gameData)));
         }
 
         return resolved;
+    }
+
+    /// <summary>
+    /// As skills do monstro resolvidas nos dados, na ordem da lista. A carga
+    /// já confere que existem e são de monstro; dados montados à mão que
+    /// fujam disso viram erro de montagem da zona.
+    /// </summary>
+    private static SkillData[] ResolveMonsterSkills(string where, MonsterData monster, GameData gameData)
+    {
+        var skills = new SkillData[monster.SkillIds.Count];
+        for (var i = 0; i < skills.Length; i++)
+        {
+            var id = monster.SkillIds[i];
+            if (!gameData.TryGetSkill(id, out var skill) || !skill.IsMonsterSkill)
+            {
+                throw new ArgumentException(
+                    $"{where} usa o monstro '{monster.Id}', cuja skill '{id}' não existe em data/skills.json ou não é skill de monstro (sem classId).",
+                    nameof(gameData));
+            }
+
+            skills[i] = skill;
+        }
+
+        return skills;
     }
 
     private static bool IsInside(ZoneExit exit, int x, int y) =>
@@ -555,23 +589,36 @@ public sealed partial class Zone
     }
 
     /// <summary>
-    /// Fase 5 do passo: o ataque básico do monstro de ponto, se tudo vale:
-    /// está perseguindo e vivo, o alvo é um jogador vivo com perfil, o
-    /// intervalo passou, o alvo está no alcance (Chebyshev) e há linha de
-    /// visão. Dano pela mesma fórmula do jogador; o jogador entra em combate.
-    /// Se a vida do jogador chega a 0, ele morre neste passo (ver <see cref="KillPlayer"/>).
+    /// Fase 5 do passo: a vez de atacar do monstro de ponto, se vale: está
+    /// perseguindo e vivo, o alvo é um jogador vivo com perfil e o intervalo
+    /// passou. Primeiro a skill (ver <see cref="TryMonsterSkill"/>); usou, a
+    /// vez acabou. Senão, o ataque básico, se o alvo está no alcance
+    /// (Chebyshev) e há linha de visão. Dano pela mesma fórmula do jogador; o
+    /// jogador entra em combate. Se a vida do jogador chega a 0, ele morre
+    /// neste passo (ver <see cref="KillPlayer"/>).
     /// </summary>
     private void TryMonsterAttack(Entity monster, TimeSpan now)
     {
-        if (monster.Brain is not { State: MonsterState.Chase }
+        if (monster.Brain is not { State: MonsterState.Chase } brain
             || monster.Stats is not { } stats
-            || monster.Vitals is not { IsDead: false }
+            || monster.Vitals is not { IsDead: false } monsterVitals
             || monster.Attack is not { } attackType
             || now < monster.NextAttackAt
             || !TryGetLivingPlayer(monster.TargetId, out var target)
             || target.Stats is not { } targetStats
-            || target.Vitals is not { } targetVitals
-            || !CanHit(monster, target))
+            || target.Vitals is not { } targetVitals)
+        {
+            return;
+        }
+
+        if (TryMonsterSkill(monster, brain, monsterVitals, target, now))
+        {
+            // PROVISÓRIO: a skill ocupa a vez do ataque básico (docs/design/2026-12-02-valores-provisorios-monstros.md).
+            monster.NextAttackAt = now + TimeSpan.FromMilliseconds(stats.AttackIntervalMs);
+            return;
+        }
+
+        if (!CanHit(monster, target))
         {
             return;
         }

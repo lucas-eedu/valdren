@@ -43,7 +43,8 @@ public static class SkillLearning
             return SkillLearnRejectReason.OutOfRange;
         }
 
-        if (!string.Equals(skill.ClassId, classId, StringComparison.Ordinal))
+        // Skill de monstro (sem classe) é de outra classe para qualquer personagem.
+        if (skill.ClassId is null || !string.Equals(skill.ClassId, classId, StringComparison.Ordinal))
         {
             return SkillLearnRejectReason.WrongClass;
         }

@@ -133,6 +133,12 @@ public class ZoneContentTests
             Assert.True(
                 point.Level >= monster.MinLevel && point.Level <= monster.MaxLevel,
                 $"{where}: nível {point.Level} fora da faixa {monster.MinLevel}–{monster.MaxLevel}.");
+            if (monster is { MinGroupSize: { } minGroup, MaxGroupSize: { } maxGroup })
+            {
+                Assert.True(
+                    point.Quantity >= minGroup && point.Quantity <= maxGroup,
+                    $"{where}: quantidade {point.Quantity} fora do tamanho de grupo {minGroup}–{maxGroup}.");
+            }
         }
 
         foreach (var point in map.Points.Where(p => p.Type == ZonePointType.Npc))
