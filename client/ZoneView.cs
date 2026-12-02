@@ -28,6 +28,9 @@ public partial class ZoneView : Node2D
     /// <summary>Id da zona desenhada; <c>null</c> sem zona.</summary>
     public string? ZoneId { get; private set; }
 
+    /// <summary>Zona montada (grade, saídas e camadas); <c>null</c> sem zona.</summary>
+    public ZoneMap? Map { get; private set; }
+
     /// <summary>
     /// Troca a zona desenhada pela zona do id informado. Em caso de falha, a
     /// zona anterior é limpa e nada é desenhado.
@@ -76,6 +79,7 @@ public partial class ZoneView : Node2D
         _ground = null;
         _decoration = null;
         ZoneId = null;
+        Map = null;
     }
 
     private void Build(string zoneId)
@@ -111,6 +115,7 @@ public partial class ZoneView : Node2D
         AddChild(decoration);
         _ground = ground;
         _decoration = decoration;
+        Map = map;
     }
 
     private static TileSetAtlasSource CreateAtlas(string tilesetPath, ZoneTileset tileset)

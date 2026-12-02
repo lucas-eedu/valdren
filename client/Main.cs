@@ -3,13 +3,15 @@ using Godot;
 using Valdren.Client.Network;
 using Valdren.Shared;
 using Valdren.Shared.Messages;
+using Valdren.Shared.World;
 
 namespace Valdren.Client;
 
 /// <summary>
 /// Cena principal do cliente, com dois estados: a tela inicial (servidor,
 /// porta, nome e Entrar) e o jogo (a zona indicada pelo servidor, com os
-/// bonecos e a câmera provisória no próprio boneco). Na troca de zona
+/// bonecos, a câmera que segue o próprio boneco dentro das bordas da zona e o
+/// minimapa, alternado pela tecla M). Na troca de zona
 /// (<see cref="ZoneChange"/>), uma tela de carregamento curta cobre a troca
 /// do mapa. A rede roda
 /// fora da thread principal; aqui os eventos dela são consumidos em
@@ -23,6 +25,13 @@ public partial class Main : Control
     /// sem atrasar o jogador.
     /// </summary>
     private const double MinLoadingSeconds = 0.3;
+
+    /// <summary>
+    /// Velocidade de suavização da câmera (<c>PositionSmoothingSpeed</c>).
+    /// PROVISÓRIO: ajuste de interface; acompanha o passo de um tile sem
+    /// deixar o jogador perto da borda da tela (o padrão do Godot, 5, atrasa demais).
+    /// </summary>
+    private const float CameraSmoothingSpeed = 8f;
 
     private readonly Dictionary<int, PlaceholderAvatar> _avatars = new();
     private readonly MovementInput _movement = new();
@@ -38,10 +47,12 @@ public partial class Main : Control
     private Button _enterButton = null!;
     private Label _noticeLabel = null!;
     private ColorRect _loadingScreen = null!;
+    private Minimap _minimap = null!;
 
     private ServerConnection? _connection;
     private int? _selfId;
     private bool _inGame;
+    private bool _minimapEnabled = true;
     private ulong _loadingHideAtMs;
 
     public override void _Ready()
@@ -68,6 +79,13 @@ public partial class Main : Control
         _loadingScreen = CreateLoadingScreen();
         loadingLayer.AddChild(_loadingScreen);
 
+        // O minimapa também fica preso à janela, por cima do mundo e abaixo da
+        // tela de carregamento.
+        var minimapLayer = new CanvasLayer { Name = "MinimapLayer", Layer = 5 };
+        AddChild(minimapLayer);
+        _minimap = new Minimap { Name = "Minimap", Visible = false };
+        minimapLayer.AddChild(_minimap);
+
         ShowStartScreen(string.Empty);
     }
 
@@ -90,6 +108,27 @@ public partial class Main : Control
             // Só envia quando a direção muda, inclusive None ao soltar as teclas.
             _connection.Send(new MoveIntent(direction));
         }
+
+        UpdateMinimapMarker();
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        // Tecla física M (mesma posição em qualquer layout), só em jogo e sem
+        // foco num campo de texto.
+        if (@event is not InputEventKey { Pressed: true } key || key.IsEcho() || key.PhysicalKeycode != Key.M)
+        {
+            return;
+        }
+
+        if (!_inGame || GetViewport().GuiGetFocusOwner() is LineEdit)
+        {
+            return;
+        }
+
+        _minimapEnabled = !_minimapEnabled;
+        UpdateMinimapVisibility();
+        GetViewport().SetInputAsHandled();
     }
 
     public override void _Notification(int what)
@@ -172,6 +211,7 @@ public partial class Main : Control
 
                 _selfId = welcome.EntityId;
                 EnterGame();
+                RebuildMinimap();
                 break;
             case ZoneChange change:
                 ChangeZone(change);
@@ -216,15 +256,74 @@ public partial class Main : Control
 
         if (avatar.IsSelf && _camera is null)
         {
-            // Câmera PROVISÓRIA: presa ao próprio boneco, sem limites, suavização
-            // nem zoom. A câmera de verdade é a tarefa 1.5 (#30).
-            _camera = new Camera2D { Name = "CameraProvisoria" };
-            avatar.AddChild(_camera);
-            _camera.MakeCurrent();
+            CreateCamera(avatar);
         }
     }
 
-    /// <summary>Tira a câmera provisória e volta a vista para a origem.</summary>
+    /// <summary>
+    /// Cria a câmera presa ao próprio boneco: segue com suavização e para nas
+    /// bordas da zona. Começa já sobre o boneco, sem deslizar da posição antiga.
+    /// </summary>
+    private void CreateCamera(PlaceholderAvatar avatar)
+    {
+        _camera = new Camera2D
+        {
+            Name = "Camera",
+            PositionSmoothingEnabled = true,
+            PositionSmoothingSpeed = CameraSmoothingSpeed,
+            LimitSmoothed = true,
+        };
+
+        if (_zoneView.Map is { } map)
+        {
+            var bounds = CameraBounds.ForZone(map.Grid);
+            _camera.LimitLeft = bounds.Left;
+            _camera.LimitTop = bounds.Top;
+            _camera.LimitRight = bounds.Right;
+            _camera.LimitBottom = bounds.Bottom;
+        }
+
+        avatar.AddChild(_camera);
+        _camera.MakeCurrent();
+        _camera.ResetSmoothing();
+        _camera.ForceUpdateScroll();
+    }
+
+    /// <summary>Refaz o minimapa com a zona montada pelo <see cref="ZoneView"/>.</summary>
+    private void RebuildMinimap()
+    {
+        if (_zoneView.Map is { } map)
+        {
+            _minimap.SetZone(map);
+        }
+        else
+        {
+            _minimap.Clear();
+        }
+
+        UpdateMinimapVisibility();
+    }
+
+    /// <summary>O minimapa só aparece em jogo, com zona montada e ligado pela tecla M.</summary>
+    private void UpdateMinimapVisibility()
+    {
+        _minimap.Visible = _inGame && _minimapEnabled && _zoneView.Map is not null;
+    }
+
+    /// <summary>Põe o marcador do minimapa na posição (interpolada) do próprio boneco.</summary>
+    private void UpdateMinimapMarker()
+    {
+        if (_selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
+        {
+            _minimap.SetPlayerTile(self.Position / ZoneView.TileSize);
+        }
+        else
+        {
+            _minimap.HidePlayer();
+        }
+    }
+
+    /// <summary>Tira a câmera e volta a vista para a origem.</summary>
     private void RemoveCamera()
     {
         if (_camera is not null)
@@ -280,10 +379,13 @@ public partial class Main : Control
         {
             GD.Print($"Falha ao carregar a zona: {zoneError}");
             EndSession(PlayerMessages.ZoneLoadFailed);
+            return;
         }
+
+        RebuildMinimap();
     }
 
-    /// <summary>Apaga todos os bonecos e a câmera provisória.</summary>
+    /// <summary>Apaga todos os bonecos e a câmera.</summary>
     private void ClearAvatars()
     {
         foreach (var avatar in _avatars.Values)
@@ -330,6 +432,11 @@ public partial class Main : Control
         _selfId = null;
         _inGame = false;
         _movement.Reset();
+
+        // A escolha da tecla M vale só para a sessão; a próxima começa com o minimapa ligado.
+        _minimapEnabled = true;
+        _minimap.Clear();
+        UpdateMinimapVisibility();
 
         _world.Visible = false;
         _startScreen.Visible = true;
