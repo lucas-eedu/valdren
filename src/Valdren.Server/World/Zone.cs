@@ -92,6 +92,15 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// com vida 0 não anda, não pede saída, não escolhe alvo e não ataca; quem o
 /// vê recebe <see cref="EntityDied"/>.
 /// </para>
+/// <para>
+/// NPCs e diálogo (ver <c>docs/tecnico/npcs-e-dialogos.md</c>): cada ponto
+/// <c>npc</c> do mapa vira uma entidade <see cref="EntityKind.Npc"/> parada,
+/// sem IA e sem combate (nunca recebe dano). O jogador abre o diálogo com
+/// <see cref="Interact"/> a até <see cref="ZoneOptions.NpcInteractRangeTiles"/>
+/// tiles e escolhe com <see cref="ChooseDialogOption"/>; o diálogo fecha
+/// pela ação <c>fechar</c>, ao se afastar (conferido depois do movimento
+/// de cada passo) ou ao morrer. As respostas vão só ao próprio jogador.
+/// </para>
 /// </remarks>
 public sealed partial class Zone
 {
@@ -224,6 +233,7 @@ public sealed partial class Zone
         _behaviorRandom = behaviorRandom ?? new SystemCombatRandom();
         _aiOptions = ai;
         _diagonalFactor = effective.DiagonalFactor;
+        _npcRange = effective.NpcInteractRangeTiles;
     }
 
     /// <summary>
@@ -234,7 +244,10 @@ public sealed partial class Zone
     /// <c>segura</c> do mapa marca a zona como segura. Cada ponto
     /// <c>monstro</c> é resolvido contra os dados do jogo e faz surgir
     /// <c>quantidade</c> monstros, cada um num tile livre sorteado a no máximo
-    /// <c>raio</c> (Chebyshev) do ponto, fora das saídas.
+    /// <c>raio</c> (Chebyshev) do ponto, fora das saídas. Cada ponto
+    /// <c>npc</c> é resolvido contra <c>data/npcs.json</c> e vira uma entidade
+    /// <see cref="EntityKind.Npc"/> parada no tile do ponto, depois dos
+    /// monstros (ver <c>docs/tecnico/npcs-e-dialogos.md</c>).
     /// </summary>
     /// <param name="zoneId">Id textual da zona (nome do arquivo sem extensão).</param>
     /// <param name="map">Mapa lido pelo <see cref="TmjZoneReader"/>.</param>
@@ -243,7 +256,7 @@ public sealed partial class Zone
     /// <param name="options">Valores do movimento e do combate; padrão <see cref="ZoneOptions"/> (provisórios).</param>
     /// <param name="ids">Alocador de ids compartilhado; sem ele, a zona usa um próprio.</param>
     /// <param name="random">Sorteio do dano; padrão <see cref="SystemCombatRandom"/>.</param>
-    /// <param name="gameData">Dados do jogo, obrigatórios quando o mapa tem ponto <c>monstro</c>.</param>
+    /// <param name="gameData">Dados do jogo, obrigatórios quando o mapa tem ponto <c>monstro</c> ou <c>npc</c>.</param>
     /// <param name="behaviorRandom">
     /// Sorteio do comportamento dos monstros, separado do dano; padrão <see cref="SystemCombatRandom"/>.
     /// </param>
@@ -252,7 +265,9 @@ public sealed partial class Zone
     /// Id fora do formato; ponto de entrada ou de renascimento num tile
     /// bloqueado; ponto <c>monstro</c> sem dados do jogo, com id inexistente em
     /// <c>data/monsters.json</c>, com nível fora da faixa do monstro, num tile
-    /// bloqueado, sem tile livre fora de saída no raio, ou numa zona segura.
+    /// bloqueado, sem tile livre fora de saída no raio, ou numa zona segura;
+    /// ponto <c>npc</c> sem dados do jogo, com id inexistente em
+    /// <c>data/npcs.json</c>, num tile bloqueado ou dentro de uma saída.
     /// </exception>
     public static Zone FromMap(
         string zoneId,
@@ -273,12 +288,21 @@ public sealed partial class Zone
         var respawn = map.Points.FirstOrDefault(p => p.Type == ZonePointType.Respawn);
         (int X, int Y)? respawnTile = respawn is null ? null : (respawn.X, respawn.Y);
         var spawnPoints = ResolveMonsterPoints(zoneId, map, gameData);
+        var npcPoints = ResolveNpcPoints(zoneId, map, gameData);
 
         var zone = new Zone(
-            zoneId, map.Grid, entryTile, respawnTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random, behaviorRandom, aiOptions);
+            zoneId, map.Grid, entryTile, respawnTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random, behaviorRandom, aiOptions)
+        {
+            _npcData = gameData,
+        };
         foreach (var point in spawnPoints)
         {
             zone.AddSpawnPoint(point);
+        }
+
+        foreach (var (x, y, npc) in npcPoints)
+        {
+            zone.AddNpc(x, y, npc);
         }
 
         return zone;
@@ -803,7 +827,7 @@ public sealed partial class Zone
     /// no alcance e o <see cref="EntityDespawned"/> de cada uma que saiu.
     /// Jogador morto não anda nem pede troca de zona. Antes de tudo, os efeitos
     /// de skill vencidos saem. Depois do movimento dos jogadores, nesta ordem:
-    /// reaparecimentos vencidos, IA e movimento dos monstros ativos, pedidos de
+    /// fechamento dos diálogos com NPC longe demais, reaparecimentos vencidos, IA e movimento dos monstros ativos, pedidos de
     /// skill na ordem de chegada (também em zona segura, ver
     /// <c>docs/tecnico/skills.md</c>), ataques dos jogadores (com a tabela de dano de cada
     /// monstro), ataques dos monstros (com as mortes de jogadores, em
@@ -873,6 +897,7 @@ public sealed partial class Zone
             SendStep(entity, fromX, fromY, moved, sectorChanged);
         }
 
+        CloseDistantDialogs();
         ProcessRespawns(now);
         RunMonsterAi(now);
         ProcessSkillRequests(now);
@@ -1273,5 +1298,11 @@ public sealed partial class Zone
         /// <c>EquipmentSlot</c>, <c>""</c> no vazio. Criaturas ficam com tudo vazio e nunca a enviam.
         /// </summary>
         public string[] Appearance { get; set; } = NormalizeAppearance(null);
+
+        /// <summary>Dados do NPC; só as entidades de NPC vindas de ponto <c>npc</c> têm.</summary>
+        public NpcData? Npc { get; init; }
+
+        /// <summary>Diálogo aberto do jogador; <c>null</c> sem diálogo.</summary>
+        public OpenDialog? Dialog { get; set; }
     }
 }

@@ -604,6 +604,30 @@
           "width": 0,
           "x": 2320,
           "y": 2320
+        },
+        {
+          "height": 0,
+          "id": 4,
+          "name": "mareth",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "mareth-ivenn"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2704,
+          "y": 2448
         }
       ],
       "opacity": 1,
@@ -614,7 +638,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 4,
+  "nextobjectid": 5,
   "orientation": "orthogonal",
   "properties": [
     {

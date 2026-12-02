@@ -130,8 +130,8 @@ public class SkillDataLoaderTests
     [Fact]
     public void SkillsSpec_ComesBeforeItemsAndHasTheFields()
     {
-        Assert.Same(GameDataLoader.SkillsSpec, GameDataLoader.DefaultSpecs[^2]);
-        Assert.Same(GameDataLoader.ItemsSpec, GameDataLoader.DefaultSpecs[^1]);
+        Assert.Same(GameDataLoader.SkillsSpec, GameDataLoader.DefaultSpecs[3]);
+        Assert.Same(GameDataLoader.ItemsSpec, GameDataLoader.DefaultSpecs[4]);
         Assert.Equal(
             ["name", "description", "classId", "requiredLevel", "manaCost", "cooldownMs", "rangeTiles", "targetType", "areaRadiusTiles", "effects"],
             GameDataLoader.SkillsSpec.Fields.Select(f => f.Name));

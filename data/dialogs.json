@@ -1,0 +1,30 @@
+{
+  "provisorio": true,
+  "dialogs": [
+    {
+      "id": "mareth-boas-vindas",
+      "text": "Mais uma leva de Desbravadores. Bom: Tharn precisa de braços, não de heróis. Sou a Capitã Mareth Ivenn e respondo pela Regência neste posto. Dentro da paliçada você está seguro. Lá fora, não.",
+      "choices": [
+        { "text": "O que aconteceu com este lugar?", "next": "mareth-sobre-tharn" },
+        { "text": "Estou pronto para servir.", "next": "mareth-pronto" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "mareth-sobre-tharn",
+      "text": "A Noite das Cinzas. O reino caiu numa só noite, e o norte ficou para os saqueadores e para o que vive nas ruínas. A Regência quer o norte de volta, e começa por esta vila.",
+      "choices": [
+        { "text": "Voltar.", "next": "mareth-boas-vindas" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "mareth-pronto",
+      "text": "Ainda não. Descanse, conheça a vila e volte a falar comigo quando eu chamar.",
+      "choices": [
+        { "text": "Voltar.", "next": "mareth-boas-vindas" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    }
+  ]
+}

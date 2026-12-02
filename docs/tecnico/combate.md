@@ -29,6 +29,7 @@ Toda entidade da zona tem tipo (`EntityKind`: `Player`, `Monster`, `Npc`) e nív
 - **Jogador**: ligado a uma sessão. Entra com um `PlayerCombatant` (nível, atributos calculados, vida e mana e o tipo do ataque básico da classe). O `Vitals` é a **mesma instância** do personagem em jogo, para a zona e o personagem verem a mesma vida. Sem perfil (uso dos testes antigos), entra com nível 1, pode ser escolhido como alvo e não ataca.
 - **Monstro de ponto**: criado pela zona a partir dos pontos `monstro` do mapa, com os números de `data/monsters.json` no nível do ponto. Não tem sessão (nunca recebe mensagem), anda pela IA, ataca jogadores, morre e reaparece; nunca pisa em saída (ver `docs/tecnico/monstros.md`).
 - **Criatura** (monstro ou NPC sem IA): posta por `Zone.AddCreature(tipo, nome, nível, x, y, atributos, vida?)` num tile livre, parada. Não tem sessão: nunca recebe mensagem, não anda, não pisa em saída, não ataca e, com vida 0, fica na zona morta, sem sumir nem reaparecer (como na 3.3).
+- **NPC de ponto**: criado pela zona a partir dos pontos `npc` do mapa (tarefa 6.1), com tipo `Npc`, nível 1 e sem perfil de combate. Parado, sem IA; nunca recebe dano, nem de ataque básico nem de skill, mesmo em zona não segura. O diálogo está em `docs/tecnico/npcs-e-dialogos.md`.
 
 ## Escolha de alvo
 

@@ -54,14 +54,36 @@ public sealed record ZoneOptions
     /// </summary>
     public int CombatTimeoutMs { get; init; } = DefaultCombatTimeoutMs;
 
+    /// <summary>
+    /// Alcance padrão da conversa com NPC, em tiles (Chebyshev). PROVISÓRIO:
+    /// 3, da issue da tarefa 6.1 (ver
+    /// <c>docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md</c>).
+    /// </summary>
+    public const int DefaultNpcInteractRangeTiles = 3;
+
+    /// <summary>
+    /// Distância máxima (Chebyshev, sem linha de visão) para abrir e manter
+    /// um diálogo com NPC, em tiles. PROVISÓRIO; padrão 3.
+    /// </summary>
+    public int NpcInteractRangeTiles { get; init; } = DefaultNpcInteractRangeTiles;
+
     /// <summary>Confere os valores.</summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Passo menor ou igual a zero, fator menor que 1 (ou não numérico),
     /// duração diagonal grande demais para milissegundos inteiros, setor
-    /// menor ou igual a zero ou tempo do estado em combate menor ou igual a zero.
+    /// menor ou igual a zero, tempo do estado em combate menor ou igual a zero
+    /// ou alcance da conversa com NPC menor que 1.
     /// </exception>
     public void Validate()
     {
+        if (NpcInteractRangeTiles < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(NpcInteractRangeTiles),
+                NpcInteractRangeTiles,
+                "O alcance da conversa com NPC precisa ser pelo menos 1.");
+        }
+
         if (CombatTimeoutMs <= 0)
         {
             throw new ArgumentOutOfRangeException(

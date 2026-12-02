@@ -233,6 +233,24 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>Entrega o pedido de conversa à zona em que a sessão está (ver <see cref="Zone.Interact"/>).</summary>
+    public void Interact(long sessionId, int entityId)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.Interact(sessionId, entityId);
+        }
+    }
+
+    /// <summary>Entrega a escolha de diálogo à zona em que a sessão está (ver <see cref="Zone.ChooseDialogOption"/>).</summary>
+    public void ChooseDialogOption(long sessionId, int choiceIndex)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.ChooseDialogOption(sessionId, choiceIndex);
+        }
+    }
+
     /// <summary>
     /// Entrega o nível e os atributos base novos do jogador à zona em que ele
     /// está (ver <see cref="Zone.SetPlayerProgress(long, int, CharacterStats)"/>).

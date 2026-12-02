@@ -104,6 +104,11 @@ public class MessageCodecTests
             (new UnequipItem(EquipmentSlot.Cloak), 14),
             (new EntityAppearance(1, Equipment.EmptyAppearance()), 122),
             (new EquipmentRejected(EquipmentRejectReason.InventoryFull), 123),
+            (new InteractWithEntity(1), 15),
+            (new ChooseDialogOption(0), 16),
+            (new DialogShown(1, "Capitã", "Olá.", ["Até logo."]), 124),
+            (new DialogClosed(1), 125),
+            (new DialogRejected(DialogRejectReason.OutOfRange), 126),
         ];
 
         foreach (var (message, tag) in expected)
@@ -168,6 +173,57 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_DialogMessages()
+    {
+        IMessage[] originals =
+        [
+            new InteractWithEntity(42),
+            new InteractWithEntity(-1),
+            new ChooseDialogOption(0),
+            new ChooseDialogOption(int.MaxValue),
+            new DialogShown(7, "Capitã Mareth Ivenn", "Dentro da paliçada você está seguro.", ["Voltar.", "Até logo."]),
+            new DialogShown(7, "Capitã", string.Empty, []),
+            new DialogClosed(7),
+            new DialogRejected(DialogRejectReason.InvalidChoice),
+            new DialogRejected(DialogRejectReason.Unknown),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void DialogShown_EqualityIsByContent()
+    {
+        string[] choices = ["Voltar.", "Até logo."];
+        var shown = new DialogShown(7, "Capitã", "Olá.", choices);
+
+        Assert.Equal(new DialogShown(7, "Capitã", "Olá.", choices.ToArray()), shown);
+        Assert.Equal(new DialogShown(7, "Capitã", "Olá.", choices.ToArray()).GetHashCode(), shown.GetHashCode());
+        Assert.NotEqual(new DialogShown(7, "Capitã", "Olá.", ["Até logo.", "Voltar."]), shown);
+        Assert.NotEqual(new DialogShown(7, "Capitã", "Oi.", choices), shown);
+        Assert.NotEqual(new DialogShown(8, "Capitã", "Olá.", choices), shown);
+        Assert.Contains("Até logo.", shown.ToString());
+    }
+
+    [Fact]
+    public void DialogRejectReason_ValuesAreFixed()
+    {
+        Assert.Equal(
+            [0, 1, 2, 3, 4],
+            new[]
+            {
+                DialogRejectReason.Unknown,
+                DialogRejectReason.InvalidTarget,
+                DialogRejectReason.OutOfRange,
+                DialogRejectReason.NoDialogOpen,
+                DialogRejectReason.InvalidChoice,
+            }.Select(r => (int)r));
     }
 
     [Fact]

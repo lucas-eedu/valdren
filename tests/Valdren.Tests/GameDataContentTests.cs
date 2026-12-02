@@ -23,7 +23,10 @@ public class GameDataContentTests
     [Fact]
     public void RealDataFiles_AreMarkedProvisional()
     {
-        foreach (var file in new[] { "classes.json", "monsters.json", "levels.json", "skills.json", "items.json" })
+        foreach (var file in new[]
+        {
+            "classes.json", "monsters.json", "levels.json", "skills.json", "items.json", "dialogs.json", "npcs.json",
+        })
         {
             var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, file));
             using var document = System.Text.Json.JsonDocument.Parse(text);
@@ -78,6 +81,46 @@ public class GameDataContentTests
         var atLevel4 = Assert.Single(TestGameData.Real.KnownSkills(classId, 4));
         Assert.Equal(1, atLevel4.RequiredLevel);
         Assert.Equal(classId, atLevel4.ClassId);
+    }
+
+    /// <summary>
+    /// A Capitã Mareth Ivenn (NPC e nome decididos em
+    /// <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>), com o diálogo
+    /// provisório de <c>docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md</c>.
+    /// </summary>
+    [Fact]
+    public void Npcs_MarethIvenn_HasTheWelcomeDialog()
+    {
+        var npc = Assert.Single(TestGameData.Real.Npcs);
+        Assert.Equal(new NpcData("mareth-ivenn", "Capitã Mareth Ivenn", "mareth-boas-vindas"), npc);
+
+        Assert.True(TestGameData.Real.TryGetDialog(npc.DialogId, out var welcome));
+        Assert.StartsWith("Mais uma leva de Desbravadores.", welcome.Text);
+        Assert.Equal(
+            new[]
+            {
+                new DialogChoiceData("O que aconteceu com este lugar?", NextNodeId: "mareth-sobre-tharn"),
+                new DialogChoiceData("Estou pronto para servir.", NextNodeId: "mareth-pronto"),
+                new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+            },
+            welcome.Choices);
+
+        foreach (var id in new[] { "mareth-sobre-tharn", "mareth-pronto" })
+        {
+            Assert.True(TestGameData.Real.TryGetDialog(id, out var node), id);
+            Assert.Equal(
+                new[]
+                {
+                    new DialogChoiceData("Voltar.", NextNodeId: "mareth-boas-vindas"),
+                    new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+                },
+                node.Choices);
+        }
+
+        Assert.Equal(
+            ["mareth-boas-vindas", "mareth-sobre-tharn", "mareth-pronto"],
+            TestGameData.Real.Dialogs.Select(d => d.Id));
+        Assert.All(TestGameData.Real.Dialogs.SelectMany(d => d.Choices), c => Assert.False(c.HasCondition));
     }
 
     [Fact]
