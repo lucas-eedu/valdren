@@ -1,4 +1,5 @@
 using Valdren.Server.Accounts;
+using Valdren.Server.Characters;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Server.Network;
@@ -19,6 +20,12 @@ public enum IncomingCommandKind
     /// Terminou, fora do ciclo, um pedido de conta (criar ou entrar) da sessão.
     /// </summary>
     AccountCompleted,
+
+    /// <summary>
+    /// Terminou, fora do ciclo, um pedido de personagem (listar, criar ou
+    /// entrar no mundo) da sessão.
+    /// </summary>
+    CharacterCompleted,
 }
 
 /// <summary>
@@ -34,12 +41,17 @@ public enum IncomingCommandKind
 /// Resultado do pedido de conta, sem senha, quando <paramref name="Kind"/> é
 /// <see cref="IncomingCommandKind.AccountCompleted"/>.
 /// </param>
+/// <param name="Character">
+/// Resultado do pedido de personagem, quando <paramref name="Kind"/> é
+/// <see cref="IncomingCommandKind.CharacterCompleted"/>.
+/// </param>
 public sealed record IncomingCommand(
     long SessionId,
     IncomingCommandKind Kind,
     IMessage? Message = null,
     string? Reason = null,
-    AccountOutcome? Account = null)
+    AccountOutcome? Account = null,
+    CharacterOutcome? Character = null)
 {
     /// <summary>Cria o item de sessão aceita.</summary>
     public static IncomingCommand Connected(long sessionId) =>
@@ -58,5 +70,12 @@ public sealed record IncomingCommand(
     {
         ArgumentNullException.ThrowIfNull(outcome);
         return new(sessionId, IncomingCommandKind.AccountCompleted, Account: outcome);
+    }
+
+    /// <summary>Cria o item de pedido de personagem concluído.</summary>
+    public static IncomingCommand CharacterCompleted(long sessionId, CharacterOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return new(sessionId, IncomingCommandKind.CharacterCompleted, Character: outcome);
     }
 }

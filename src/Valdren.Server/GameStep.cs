@@ -1,3 +1,4 @@
+using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared.Messages;
@@ -6,35 +7,78 @@ namespace Valdren.Server;
 
 /// <summary>
 /// O passo do ciclo fixo, testável sem rede: drena a fila de comandos, passa
-/// cada item pelo handshake, põe na zona inicial as sessões cujo login foi
-/// aceito (item <see cref="IncomingCommandKind.AccountCompleted"/>), as tira da zona
-/// em que estão, entrega as intenções de movimento e, no fim, avança o mundo
-/// (todas as zonas e as trocas de zona).
+/// cada item pelo handshake, põe no mundo as sessões cuja entrada com
+/// personagem foi aceita (item <see cref="IncomingCommandKind.CharacterCompleted"/>),
+/// as tira da zona em que estão, entrega as intenções de movimento e, no fim,
+/// avança o mundo (todas as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
-/// a rede só enfileira, e todo efeito no jogo acontece aqui.
+/// a rede só enfileira, e todo efeito no jogo acontece aqui. O banco nunca é
+/// chamado aqui: o passo só monta cópias imutáveis (<see cref="CharacterSnapshot"/>)
+/// e as entrega ao <see cref="ICharacterSnapshotSink"/>, ao desconectar, ao
+/// trocar de zona e a cada <see cref="CharacterSaveInterval"/>.
 /// </remarks>
 public sealed class GameStep
 {
+    /// <summary>
+    /// Intervalo do salvamento periódico de todos os personagens em jogo.
+    /// PROVISÓRIO: "a cada minuto" da decisão 7 do plano técnico (ver
+    /// <c>docs/tecnico/personagens.md</c>).
+    /// </summary>
+    public static readonly TimeSpan CharacterSaveInterval = TimeSpan.FromSeconds(60);
+
     private readonly CommandQueue _commands;
     private readonly HandshakeGate _gate;
     private readonly GameWorld _world;
+    private readonly ICharacterSnapshotSink _saver;
+    private readonly IClock _clock;
+    private readonly Func<DateTimeOffset> _utcNow;
+    private readonly TimeSpan _saveInterval;
+    private readonly OnlineCharacters _online = new();
+    private TimeSpan _nextSaveAt;
 
     /// <summary>Cria o passo do ciclo.</summary>
-    public GameStep(CommandQueue commands, HandshakeGate gate, GameWorld world)
+    /// <param name="commands">Fila de comandos.</param>
+    /// <param name="gate">Handshake.</param>
+    /// <param name="world">Mundo.</param>
+    /// <param name="saver">Quem grava as cópias fora do ciclo.</param>
+    /// <param name="clock">Relógio do ciclo, para o salvamento periódico.</param>
+    /// <param name="saveInterval">Intervalo do salvamento periódico; padrão <see cref="CharacterSaveInterval"/>.</param>
+    /// <param name="utcNow">Relógio de parede das cópias; padrão <see cref="DateTimeOffset.UtcNow"/>.</param>
+    public GameStep(
+        CommandQueue commands,
+        HandshakeGate gate,
+        GameWorld world,
+        ICharacterSnapshotSink saver,
+        IClock clock,
+        TimeSpan? saveInterval = null,
+        Func<DateTimeOffset>? utcNow = null)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(gate);
         ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(saver);
+        ArgumentNullException.ThrowIfNull(clock);
+
+        var interval = saveInterval ?? CharacterSaveInterval;
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero, nameof(saveInterval));
 
         _commands = commands;
         _gate = gate;
         _world = world;
+        _saver = saver;
+        _clock = clock;
+        _saveInterval = interval;
+        _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        _nextSaveAt = clock.Elapsed + interval;
     }
 
     /// <summary>Mensagens de jogo recebidas de sessões dentro do jogo.</summary>
     public long MessagesReceived { get; private set; }
+
+    /// <summary>Personagens dentro do jogo.</summary>
+    public OnlineCharacters Online => _online;
 
     /// <summary>Executa um passo. Chamado pelo <see cref="FixedTickLoop"/>.</summary>
     public void Run()
@@ -46,22 +90,27 @@ public sealed class GameStep
             switch (command.Kind)
             {
                 case IncomingCommandKind.Disconnected:
+                    // A cópia sai antes de tirar a sessão da zona, com a posição final.
+                    SaveSession(command.SessionId);
+                    _online.Remove(command.SessionId);
                     _world.Leave(command.SessionId);
                     break;
 
                 case IncomingCommandKind.Message when handled:
-                    // Tratada pelo handshake (versão, pedido de conta ou recusa).
+                    // Tratada pelo handshake (versão, conta, personagem ou recusa).
                     break;
 
-                case IncomingCommandKind.AccountCompleted:
-                    // Login recém-aceito: a sessão está dentro do jogo e ainda
-                    // não está em nenhuma zona. O hash e o banco já rodaram
-                    // fora do ciclo; aqui só chega o resultado.
-                    if (!_world.HasSession(command.SessionId)
-                        && _gate.TryGetCharacterName(command.SessionId, out var name)
-                        && name is not null)
+                case IncomingCommandKind.CharacterCompleted:
+                    // Entrada com personagem recém-aceita: a sessão está dentro do
+                    // jogo e ainda não está em nenhuma zona. O banco já rodou fora
+                    // do ciclo; aqui só chega o resultado.
+                    if (command.Character is { Kind: CharacterRequestKind.Enter, Success: true }
+                        && !_world.HasSession(command.SessionId)
+                        && _gate.TryGetCharacter(command.SessionId, out var character))
                     {
-                        _world.Join(command.SessionId, name);
+                        _world.JoinAt(command.SessionId, character.Name, character.ZoneId, character.X, character.Y);
+                        _online.Add(command.SessionId, new OnlineCharacter(
+                            character.Id, character.Name, character.ClassId, character.Level, character.Experience));
                     }
 
                     break;
@@ -79,5 +128,42 @@ public sealed class GameStep
 
         _gate.ExpireTimedOut();
         _world.Step();
+
+        // Troca de zona: salva já com a zona e o tile de chegada.
+        foreach (var sessionId in _world.Transfers)
+        {
+            SaveSession(sessionId);
+        }
+
+        if (_clock.Elapsed >= _nextSaveAt)
+        {
+            _nextSaveAt = _clock.Elapsed + _saveInterval;
+            SnapshotAll();
+        }
+    }
+
+    /// <summary>
+    /// Tira a cópia de todos os personagens em jogo e a entrega ao gravador.
+    /// Usado pelo salvamento periódico e pela parada limpa (com o ciclo já
+    /// parado, chamar da thread principal é seguro).
+    /// </summary>
+    /// <returns>Quantas cópias foram entregues.</returns>
+    public int SnapshotAll()
+    {
+        var snapshots = _online.SnapshotAll(_world, _utcNow());
+        foreach (var snapshot in snapshots)
+        {
+            _saver.Submit(snapshot);
+        }
+
+        return snapshots.Count;
+    }
+
+    private void SaveSession(long sessionId)
+    {
+        if (_online.Snapshot(sessionId, _world, _utcNow()) is { } snapshot)
+        {
+            _saver.Submit(snapshot);
+        }
     }
 }

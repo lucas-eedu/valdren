@@ -13,6 +13,9 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(1, typeof(MoveIntent))]
 [MemoryPackUnion(2, typeof(CreateAccountRequest))]
 [MemoryPackUnion(3, typeof(LoginRequest))]
+[MemoryPackUnion(4, typeof(ListCharactersRequest))]
+[MemoryPackUnion(5, typeof(CreateCharacterRequest))]
+[MemoryPackUnion(6, typeof(EnterWorldRequest))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -20,6 +23,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(104, typeof(EntityDespawned))]
 [MemoryPackUnion(105, typeof(ZoneChange))]
 [MemoryPackUnion(106, typeof(AccountResult))]
+[MemoryPackUnion(107, typeof(CharacterList))]
+[MemoryPackUnion(108, typeof(CharacterResult))]
 public partial interface IMessage
 {
 }
@@ -107,10 +112,13 @@ public enum RejectReason : byte
     /// <summary>Versão do protocolo do cliente diferente da do servidor.</summary>
     VersionMismatch = 1,
 
-    /// <summary>Nome de personagem inválido.</summary>
+    /// <summary>Nome de personagem fora das regras de <c>CharacterNameRules</c>.</summary>
     InvalidName = 2,
 
-    /// <summary>Nome de personagem já em uso por outro jogador conectado.</summary>
+    /// <summary>
+    /// Nome de personagem já em uso por outro personagem do servidor (sem
+    /// diferença de caixa), de qualquer conta.
+    /// </summary>
     NameInUse = 3,
 
     /// <summary>Criação de conta com um usuário que já existe (sem diferença de caixa).</summary>
@@ -127,6 +135,18 @@ public enum RejectReason : byte
 
     /// <summary>Senhas erradas demais na mesma conexão.</summary>
     TooManyAttempts = 7,
+
+    /// <summary>A conta já tem o máximo de personagens.</summary>
+    CharacterLimitReached = 8,
+
+    /// <summary>Classe de personagem que não existe.</summary>
+    InvalidClass = 9,
+
+    /// <summary>O personagem já está dentro do jogo em outra sessão.</summary>
+    CharacterInUse = 10,
+
+    /// <summary>Personagem inexistente ou de outra conta.</summary>
+    CharacterNotFound = 11,
 }
 
 /// <summary>Operação de conta a que um <see cref="AccountResult"/> responde.</summary>
@@ -150,6 +170,78 @@ public enum AccountOperation : byte
 /// </param>
 [MemoryPackable]
 public sealed partial record AccountResult(AccountOperation Operation, bool Success, RejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Pedido da lista de personagens da conta, depois do login aceito. A resposta
+/// é um <see cref="CharacterList"/>.
+/// </summary>
+[MemoryPackable]
+public sealed partial record ListCharactersRequest : IClientMessage;
+
+/// <summary>
+/// Pedido de criação de personagem na conta. A resposta é um
+/// <see cref="CharacterResult"/> de <see cref="CharacterOperation.Create"/>;
+/// criar não entra no mundo.
+/// </summary>
+/// <param name="Name">Nome pedido (regras de <c>CharacterNameRules</c>).</param>
+/// <param name="ClassId">Id da classe (<c>CharacterClasses</c>).</param>
+[MemoryPackable]
+public sealed partial record CreateCharacterRequest(string Name, string ClassId) : IClientMessage;
+
+/// <summary>
+/// Pedido de entrada no mundo com um personagem da conta. A resposta é um
+/// <see cref="CharacterResult"/> de <see cref="CharacterOperation.Enter"/> e,
+/// se aceito, o <see cref="ServerWelcome"/> e os <see cref="EntitySpawned"/>.
+/// </summary>
+/// <param name="Name">Nome do personagem (sem diferença de caixa).</param>
+[MemoryPackable]
+public sealed partial record EnterWorldRequest(string Name) : IClientMessage;
+
+/// <summary>
+/// Resumo de um personagem na <see cref="CharacterList"/>. Não é uma
+/// mensagem: não entra na união.
+/// </summary>
+/// <param name="Name">Nome do personagem, como foi criado.</param>
+/// <param name="ClassId">Id da classe.</param>
+/// <param name="Level">Nível.</param>
+/// <param name="ZoneId">Id da zona em que o personagem está salvo.</param>
+[MemoryPackable]
+public sealed partial record CharacterSummary(string Name, string ClassId, int Level, string ZoneId);
+
+/// <summary>
+/// Personagens da conta, na ordem de criação, em resposta ao
+/// <see cref="ListCharactersRequest"/>.
+/// </summary>
+/// <param name="Characters">Resumos; vazio se a conta não tem personagem.</param>
+[MemoryPackable]
+public sealed partial record CharacterList(CharacterSummary[] Characters) : IServerMessage
+{
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Characters = [").AppendJoin<CharacterSummary>(", ", Characters ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>Operação de personagem a que um <see cref="CharacterResult"/> responde.</summary>
+public enum CharacterOperation : byte
+{
+    /// <summary>Criação de personagem (<see cref="CreateCharacterRequest"/>).</summary>
+    Create = 0,
+
+    /// <summary>Entrada no mundo (<see cref="EnterWorldRequest"/>).</summary>
+    Enter = 1,
+}
+
+/// <summary>Resposta do servidor a um pedido de personagem.</summary>
+/// <param name="Operation">Operação respondida.</param>
+/// <param name="Success">Se deu certo.</param>
+/// <param name="Reason">
+/// Motivo da falha; <see cref="RejectReason.Unknown"/> no sucesso ou em erro
+/// interno do servidor.
+/// </param>
+[MemoryPackable]
+public sealed partial record CharacterResult(CharacterOperation Operation, bool Success, RejectReason Reason) : IServerMessage;
 
 /// <summary>
 /// Resposta do servidor recusando o cliente.

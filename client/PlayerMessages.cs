@@ -5,7 +5,8 @@ namespace Valdren.Client;
 
 /// <summary>
 /// Textos de interface mostrados ao jogador, PROVISÓRIOS e reunidos aqui para
-/// a redação ser trocada num só lugar. São avisos técnicos, não texto de jogo.
+/// a redação ser trocada num só lugar. São avisos técnicos, não texto de jogo
+/// (os de personagem estão em <c>docs/tecnico/personagens.md</c>; a 2.4 refaz as telas).
 /// </summary>
 public static class PlayerMessages
 {
@@ -14,10 +15,22 @@ public static class PlayerMessages
         "A versão do jogo é diferente da do servidor. Atualize o cliente.";
 
     /// <summary>Recusa por nome de personagem inválido.</summary>
-    public const string RejectInvalidName = "O servidor recusou o nome do personagem.";
+    public const string RejectInvalidName = "Nome de personagem inválido. Use de 3 a 16 letras ou números.";
 
-    /// <summary>Recusa por nome já em uso.</summary>
-    public const string RejectNameInUse = "Esse nome já está em uso. Escolha outro.";
+    /// <summary>Recusa por nome de personagem já em uso.</summary>
+    public const string RejectNameInUse = "Esse nome de personagem já está em uso.";
+
+    /// <summary>A conta já tem o máximo de personagens.</summary>
+    public const string RejectCharacterLimitReached = "Essa conta já tem o máximo de personagens.";
+
+    /// <summary>Classe de personagem que não existe.</summary>
+    public const string RejectInvalidClass = "Classe inválida.";
+
+    /// <summary>O personagem já está dentro do jogo em outra conexão.</summary>
+    public const string RejectCharacterInUse = "Esse personagem já está no jogo.";
+
+    /// <summary>Personagem inexistente ou de outra conta.</summary>
+    public const string RejectCharacterNotFound = "Personagem não encontrado.";
 
     /// <summary>Usuário ou senha inválidos (inclusive usuário inexistente).</summary>
     public const string RejectInvalidCredentials = "Usuário ou senha inválidos.";
@@ -74,6 +87,10 @@ public static class PlayerMessages
         RejectReason.InvalidCredentials => RejectInvalidCredentials,
         RejectReason.AccountInUse => RejectAccountInUse,
         RejectReason.TooManyAttempts => RejectTooManyAttempts,
+        RejectReason.CharacterLimitReached => RejectCharacterLimitReached,
+        RejectReason.InvalidClass => RejectInvalidClass,
+        RejectReason.CharacterInUse => RejectCharacterInUse,
+        RejectReason.CharacterNotFound => RejectCharacterNotFound,
         _ => RejectUnknown,
     };
 }

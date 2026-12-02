@@ -22,6 +22,7 @@ public sealed class GameWorld
     private readonly Dictionary<string, Zone> _zones = new(StringComparer.Ordinal);
     private readonly List<Zone> _order = [];
     private readonly Dictionary<long, Zone> _sessionZone = new();
+    private readonly List<long> _transfers = [];
     private readonly Zone _startZone;
 
     /// <summary>Cria o mundo e valida as saídas.</summary>
@@ -69,6 +70,12 @@ public sealed class GameWorld
     /// <summary>Zona em que os jogadores novos entram.</summary>
     public Zone StartZone => _startZone;
 
+    /// <summary>
+    /// Sessões que trocaram de zona no último <see cref="Step"/>, na ordem em
+    /// que trocaram; a lista é refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> Transfers => _transfers;
+
     /// <summary>Diz se a sessão está em alguma zona.</summary>
     public bool HasSession(long sessionId) => _sessionZone.ContainsKey(sessionId);
 
@@ -93,6 +100,38 @@ public sealed class GameWorld
         var id = _startZone.Join(sessionId, name);
         _sessionZone.Add(sessionId, _startZone);
         return id;
+    }
+
+    /// <summary>
+    /// Põe a sessão na zona e no tile salvos do personagem (ver
+    /// <see cref="Zone.JoinAt"/>). Se a zona não está carregada, ou o tile está
+    /// fora da grade ou bloqueado, entra na zona inicial, no ponto de entrada.
+    /// Se a sessão já está em alguma zona, nada muda.
+    /// </summary>
+    /// <returns>Zona em que a sessão ficou.</returns>
+    public Zone JoinAt(long sessionId, string name, string? zoneId, int x, int y)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (_sessionZone.TryGetValue(sessionId, out var current))
+        {
+            return current;
+        }
+
+        Zone zone;
+        if (zoneId is not null && _zones.TryGetValue(zoneId, out var saved) && saved.IsFreeTile(x, y))
+        {
+            zone = saved;
+            zone.JoinAt(sessionId, name, x, y);
+        }
+        else
+        {
+            zone = _startZone;
+            zone.Join(sessionId, name);
+        }
+
+        _sessionZone.Add(sessionId, zone);
+        return zone;
     }
 
     /// <summary>Tira a sessão da zona em que ela está; fora de zona, nada acontece.</summary>
@@ -120,6 +159,7 @@ public sealed class GameWorld
     /// </summary>
     public void Step()
     {
+        _transfers.Clear();
         foreach (var zone in _order)
         {
             zone.Step();
@@ -159,6 +199,7 @@ public sealed class GameWorld
             request.Exit.DestinationY,
             info.InCombat);
         _sessionZone[request.SessionId] = to;
+        _transfers.Add(request.SessionId);
     }
 
     private void ValidateExits(TextWriter log)

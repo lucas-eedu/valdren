@@ -60,6 +60,9 @@ public sealed class ServerConnection : IDisposable
         _connectTimeout = connectTimeout ?? DefaultConnectTimeout;
     }
 
+    /// <summary>Usuário da conta desta conexão (sem a senha).</summary>
+    public string Username => _username;
+
     /// <summary>
     /// Eventos da rede para a cena, na ordem em que aconteceram. Depois de um
     /// <see cref="ConnectFailed"/> ou <see cref="ConnectionClosed"/> não chega
@@ -70,7 +73,9 @@ public sealed class ServerConnection : IDisposable
     /// <summary>
     /// Começa a conectar numa thread de fundo. Ao conectar, envia
     /// <see cref="ClientHello"/> com <see cref="Protocol.Version"/> seguido de
-    /// <see cref="LoginRequest"/> ou <see cref="CreateAccountRequest"/>.
+    /// <see cref="LoginRequest"/> ou <see cref="CreateAccountRequest"/>. A
+    /// seleção de personagem, depois do login aceito, é conduzida pela cena
+    /// com <see cref="Send"/>.
     /// </summary>
     public void Start()
     {

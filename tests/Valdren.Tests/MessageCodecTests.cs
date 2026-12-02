@@ -74,6 +74,11 @@ public class MessageCodecTests
             (new EntityDespawned(1), 104),
             (new ZoneChange("vila-de-tharn", 0, 0), 105),
             (new AccountResult(AccountOperation.Login, true, RejectReason.Unknown), 106),
+            (new ListCharactersRequest(), 4),
+            (new CreateCharacterRequest("Aldric", "dk"), 5),
+            (new EnterWorldRequest("Aldric"), 6),
+            (new CharacterList([]), 107),
+            (new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown), 108),
         ];
 
         foreach (var (message, tag) in expected)
@@ -93,8 +98,72 @@ public class MessageCodecTests
         Assert.Equal(5, (byte)RejectReason.InvalidCredentials);
         Assert.Equal(6, (byte)RejectReason.AccountInUse);
         Assert.Equal(7, (byte)RejectReason.TooManyAttempts);
+        Assert.Equal(8, (byte)RejectReason.CharacterLimitReached);
+        Assert.Equal(9, (byte)RejectReason.InvalidClass);
+        Assert.Equal(10, (byte)RejectReason.CharacterInUse);
+        Assert.Equal(11, (byte)RejectReason.CharacterNotFound);
         Assert.Equal(0, (byte)AccountOperation.CreateAccount);
         Assert.Equal(1, (byte)AccountOperation.Login);
+        Assert.Equal(0, (byte)CharacterOperation.Create);
+        Assert.Equal(1, (byte)CharacterOperation.Enter);
+    }
+
+    [Fact]
+    public void RoundTrip_ListCharactersRequest()
+    {
+        Assert.IsType<ListCharactersRequest>(RoundTrip(new ListCharactersRequest()));
+    }
+
+    [Fact]
+    public void RoundTrip_CreateCharacterRequest()
+    {
+        var original = new CreateCharacterRequest("Aldric", "arqueiro");
+
+        var decoded = Assert.IsType<CreateCharacterRequest>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_EnterWorldRequest()
+    {
+        var original = new EnterWorldRequest("Aldric");
+
+        var decoded = Assert.IsType<EnterWorldRequest>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_CharacterList()
+    {
+        CharacterSummary[] characters =
+        [
+            new("Aldric", "dk", 1, "vila-de-tharn"),
+            new("Brann", "healer", 12, "pastos-do-moinho"),
+        ];
+
+        var decoded = Assert.IsType<CharacterList>(RoundTrip(new CharacterList(characters)));
+        Assert.Equal(characters, decoded.Characters);
+        Assert.Contains("Brann", decoded.ToString());
+    }
+
+    [Fact]
+    public void RoundTrip_EmptyCharacterList()
+    {
+        var decoded = Assert.IsType<CharacterList>(RoundTrip(new CharacterList([])));
+        Assert.Empty(decoded.Characters);
+    }
+
+    [Theory]
+    [InlineData(CharacterOperation.Create, true, RejectReason.Unknown)]
+    [InlineData(CharacterOperation.Create, false, RejectReason.CharacterLimitReached)]
+    [InlineData(CharacterOperation.Enter, false, RejectReason.CharacterInUse)]
+    [InlineData(CharacterOperation.Enter, false, RejectReason.CharacterNotFound)]
+    public void RoundTrip_CharacterResult(CharacterOperation operation, bool success, RejectReason reason)
+    {
+        var original = new CharacterResult(operation, success, reason);
+
+        var decoded = Assert.IsType<CharacterResult>(RoundTrip(original));
+        Assert.Equal(original, decoded);
     }
 
     [Fact]
@@ -376,7 +445,7 @@ public class MessageCodecTests
             // de cada tipo de mensagem, e não só a tag.
             if (i % 2 == 0)
             {
-                byte[] tags = [0, 1, 2, 3, 100, 101, 102, 103, 104, 105, 106];
+                byte[] tags = [0, 1, 2, 3, 4, 5, 6, 100, 101, 102, 103, 104, 105, 106, 107, 108];
                 bytes[MessageCodec.HeaderLength] = tags[random.Next(tags.Length)];
             }
 

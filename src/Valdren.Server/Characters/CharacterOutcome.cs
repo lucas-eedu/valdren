@@ -1,0 +1,74 @@
+using Valdren.Shared.Messages;
+
+namespace Valdren.Server.Characters;
+
+/// <summary>Tipo de um pedido de personagem.</summary>
+public enum CharacterRequestKind
+{
+    /// <summary>Listar os personagens da conta.</summary>
+    List,
+
+    /// <summary>Criar um personagem.</summary>
+    Create,
+
+    /// <summary>Entrar no mundo com um personagem.</summary>
+    Enter,
+}
+
+/// <summary>
+/// Personagem carregado do banco para entrar no mundo.
+/// </summary>
+/// <param name="Id">Id do personagem.</param>
+/// <param name="Name">Nome, como foi criado.</param>
+/// <param name="ClassId">Id da classe.</param>
+/// <param name="Level">Nível.</param>
+/// <param name="Experience">Experiência.</param>
+/// <param name="ZoneId">Zona salva.</param>
+/// <param name="X">Coluna do tile salvo.</param>
+/// <param name="Y">Fileira do tile salvo.</param>
+public sealed record LoadedCharacter(
+    long Id,
+    string Name,
+    string ClassId,
+    int Level,
+    long Experience,
+    string ZoneId,
+    int X,
+    int Y);
+
+/// <summary>
+/// Resultado de um pedido de personagem, levado do serviço ao ciclo pela fila
+/// de comandos.
+/// </summary>
+/// <param name="Kind">Pedido respondido.</param>
+/// <param name="Success">Se deu certo.</param>
+/// <param name="Reason">Motivo da falha; <see cref="RejectReason.Unknown"/> no sucesso ou em erro interno.</param>
+/// <param name="Characters">Resumos dos personagens da conta, na listagem com sucesso.</param>
+/// <param name="Character">Personagem carregado, na entrada com sucesso.</param>
+public sealed record CharacterOutcome(
+    CharacterRequestKind Kind,
+    bool Success,
+    RejectReason Reason,
+    IReadOnlyList<CharacterSummary>? Characters = null,
+    LoadedCharacter? Character = null)
+{
+    /// <summary>Listagem com os resumos.</summary>
+    public static CharacterOutcome Listed(IReadOnlyList<CharacterSummary> characters)
+    {
+        ArgumentNullException.ThrowIfNull(characters);
+        return new(CharacterRequestKind.List, true, RejectReason.Unknown, Characters: characters);
+    }
+
+    /// <summary>Personagem criado.</summary>
+    public static CharacterOutcome Created() => new(CharacterRequestKind.Create, true, RejectReason.Unknown);
+
+    /// <summary>Personagem carregado para entrar no mundo.</summary>
+    public static CharacterOutcome Entered(LoadedCharacter character)
+    {
+        ArgumentNullException.ThrowIfNull(character);
+        return new(CharacterRequestKind.Enter, true, RejectReason.Unknown, Character: character);
+    }
+
+    /// <summary>Falha com o motivo.</summary>
+    public static CharacterOutcome Failed(CharacterRequestKind kind, RejectReason reason) => new(kind, false, reason);
+}

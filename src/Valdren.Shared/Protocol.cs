@@ -13,9 +13,13 @@ public static class Protocol
     /// saídas. Versão 4: contas com usuário e senha; o <c>ClientHello</c> leva
     /// só a versão, e entram <c>CreateAccountRequest</c> (tag 2),
     /// <c>LoginRequest</c> (tag 3), <c>AccountResult</c> (tag 106) e os
-    /// motivos de recusa 4 a 7.
+    /// motivos de recusa 4 a 7. Versão 5: personagens; o login aceito leva à
+    /// seleção, e entram <c>ListCharactersRequest</c> (tag 4),
+    /// <c>CreateCharacterRequest</c> (tag 5), <c>EnterWorldRequest</c> (tag 6),
+    /// <c>CharacterList</c> (tag 107), <c>CharacterResult</c> (tag 108) e os
+    /// motivos de recusa 8 a 11.
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

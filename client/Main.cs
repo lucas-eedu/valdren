@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text;
 using Godot;
 using Valdren.Client.Network;
 using Valdren.Shared;
@@ -13,7 +14,8 @@ namespace Valdren.Client;
 /// bonecos, a câmera que segue o próprio boneco dentro das bordas da zona e o
 /// minimapa, alternado pela tecla M). Na troca de zona
 /// (<see cref="ZoneChange"/>), uma tela de carregamento curta cobre a troca
-/// do mapa. A rede roda
+/// do mapa. Depois do login, entra no primeiro personagem da conta ou cria um
+/// (até as telas da tarefa 2.4). A rede roda
 /// fora da thread principal; aqui os eventos dela são consumidos em
 /// <see cref="_Process"/>.
 /// </summary>
@@ -52,6 +54,9 @@ public partial class Main : Control
     private Minimap _minimap = null!;
 
     private ServerConnection? _connection;
+
+    // Nome do personagem criado automaticamente, até a confirmação da criação.
+    private string? _pendingCharacterName;
     private int? _selfId;
     private bool _inGame;
     private bool _minimapEnabled = true;
@@ -217,7 +222,83 @@ public partial class Main : Control
         if (result.Operation == AccountOperation.CreateAccount)
         {
             _connection?.SendLogin();
+            return;
         }
+
+        // Login aceito: a seleção de personagem começa pela lista.
+        _connection?.Send(new ListCharactersRequest());
+    }
+
+    /// <summary>
+    /// Seleção mínima até as telas da tarefa 2.4: entra no primeiro personagem
+    /// da lista ou, sem nenhum, cria um <c>dk</c> com o nome derivado do usuário.
+    /// </summary>
+    private void HandleCharacterList(CharacterList list)
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        if (list.Characters is { Length: > 0 } characters)
+        {
+            _connection.Send(new EnterWorldRequest(characters[0].Name));
+            return;
+        }
+
+        _pendingCharacterName = DeriveCharacterName(_connection.Username);
+        _connection.Send(new CreateCharacterRequest(_pendingCharacterName, CharacterClasses.Dk));
+    }
+
+    /// <summary>
+    /// Resposta a um pedido de personagem: falha encerra a sessão com o texto
+    /// do motivo; a criação aceita segue para a entrada com o mesmo nome; a
+    /// entrada aceita espera o <see cref="ServerWelcome"/>.
+    /// </summary>
+    private void HandleCharacterResult(CharacterResult result)
+    {
+        if (!result.Success)
+        {
+            EndSession(PlayerMessages.ForReject(result.Reason));
+            return;
+        }
+
+        if (result.Operation == CharacterOperation.Create && _pendingCharacterName is { } name)
+        {
+            _pendingCharacterName = null;
+            _connection?.Send(new EnterWorldRequest(name));
+        }
+    }
+
+    /// <summary>
+    /// Nome de personagem derivado do usuário, só até a tela de criação (2.4).
+    /// PROVISÓRIO: tira os caracteres fora de <c>A-Z</c>, <c>a-z</c> e
+    /// <c>0-9</c> (o usuário aceita <c>_</c>, o nome não), corta em
+    /// <see cref="CharacterNameRules.MaxLength"/> e completa com <c>0</c> até
+    /// <see cref="CharacterNameRules.MinLength"/>.
+    /// </summary>
+    private static string DeriveCharacterName(string username)
+    {
+        var builder = new StringBuilder(CharacterNameRules.MaxLength);
+        foreach (var c in username)
+        {
+            if (builder.Length == CharacterNameRules.MaxLength)
+            {
+                break;
+            }
+
+            if (c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9'))
+            {
+                builder.Append(c);
+            }
+        }
+
+        while (builder.Length < CharacterNameRules.MinLength)
+        {
+            builder.Append('0');
+        }
+
+        return builder.ToString();
     }
 
     private void HandleEvent(ConnectionEvent networkEvent)
@@ -277,6 +358,12 @@ public partial class Main : Control
                 break;
             case AccountResult result:
                 HandleAccountResult(result);
+                break;
+            case CharacterList list:
+                HandleCharacterList(list);
+                break;
+            case CharacterResult characterResult:
+                HandleCharacterResult(characterResult);
                 break;
             case ServerReject reject:
                 // Encerra já a conexão: a queda que o servidor faz logo depois
@@ -496,5 +583,6 @@ public partial class Main : Control
     {
         _connection?.Dispose();
         _connection = null;
+        _pendingCharacterName = null;
     }
 }

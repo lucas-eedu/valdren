@@ -191,6 +191,26 @@ public sealed class Zone
     /// <summary>Diz se a zona tem ponto de entrada (só assim aceita <see cref="Join"/>).</summary>
     public bool HasEntry => _entry is not null;
 
+    /// <summary>Lê as coordenadas do ponto de entrada.</summary>
+    /// <returns><c>false</c> se a zona não tem ponto de entrada.</returns>
+    public bool TryGetEntry(out int x, out int y)
+    {
+        if (_entry is { } entry)
+        {
+            (x, y) = entry;
+            return true;
+        }
+
+        (x, y) = (0, 0);
+        return false;
+    }
+
+    /// <summary>
+    /// Diz se o tile serve para pôr uma entidade parada: dentro da grade e livre.
+    /// </summary>
+    public bool IsFreeTile(int x, int y) =>
+        x >= 0 && y >= 0 && x < _grid.Width && y < _grid.Height && !_grid.IsBlocked(x, y);
+
     /// <summary>Saídas da zona, na ordem do mapa (ativas ou não).</summary>
     public IReadOnlyList<ZoneExit> Exits => _exits;
 
@@ -297,7 +317,38 @@ public sealed class Zone
                 $"A zona '{_zoneId}' não tem ponto de entrada; só se chega nela por uma saída.");
         }
 
-        var entity = Add(sessionId, _ids.Next(), name, entry.X, entry.Y, inCombat: false);
+        return JoinAt(sessionId, name, entry.X, entry.Y);
+    }
+
+    /// <summary>
+    /// Põe a sessão na zona, parada no tile indicado (a posição salva do
+    /// personagem). Envia o mesmo que <see cref="Join"/>: à própria sessão o
+    /// <see cref="ServerWelcome"/> e depois um <see cref="EntitySpawned"/> para
+    /// cada entidade no alcance, incluindo a dela; às sessões no alcance, o
+    /// <see cref="EntitySpawned"/> do novo jogador.
+    /// </summary>
+    /// <returns>
+    /// Id da entidade (do alocador). Se a sessão já está na zona, nada muda e
+    /// o id existente é devolvido.
+    /// </returns>
+    /// <exception cref="ArgumentException">Tile bloqueado ou fora da grade.</exception>
+    public int JoinAt(long sessionId, string name, int x, int y)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (_bySession.TryGetValue(sessionId, out var existing))
+        {
+            return existing.Id;
+        }
+
+        if (!IsFreeTile(x, y))
+        {
+            throw new ArgumentException(
+                $"O tile de entrada ({x}, {y}) precisa ser livre dentro da zona '{_zoneId}'.",
+                nameof(x));
+        }
+
+        var entity = Add(sessionId, _ids.Next(), name, x, y, inCombat: false);
 
         // A ordem importa: o welcome primeiro, depois o estado da zona.
         _sessions.TrySend(sessionId, new ServerWelcome(entity.Id, _zoneId));
