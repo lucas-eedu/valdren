@@ -40,9 +40,18 @@ Personagens das contas guardados no PostgreSQL, criados na tarefa 2.3. Cada cont
 - **Sair e entrar logo em seguida**: a carga para entrar espera as gravações pendentes daquele personagem (`CharacterSaver.WaitForAsync`) antes de ler o banco, então nunca lê posição velha.
 - Falha de gravação é registrada (só o tipo do erro) e não para as gravações seguintes do personagem.
 
-## Cliente (até a tarefa 2.4)
+## Cliente (telas da tarefa 2.4)
 
-Ajuste mínimo para continuar jogável: depois do `AccountResult(Login, true)`, o cliente envia `ListCharactersRequest`; com a lista vazia, cria um `dk` com o nome derivado do usuário e, criado, entra nele; com lista não vazia, entra no primeiro. Qualquer falha de personagem encerra a sessão com o texto do motivo. As telas de verdade de seleção e criação ficam para a tarefa 2.4.
+Três telas, cada uma numa cena própria em `client/Screens/` com script C# próprio, só com controles nativos do Godot. As telas não conhecem a rede: expõem eventos C# e métodos para aviso, lista e travar/destravar botões; `client/Main.cs` instancia as três (em `client/Main.tscn`) e conduz o fluxo. O protocolo e o servidor não mudaram (`Protocol.Version` continua 5).
+
+1. **Login** (`LoginScreen`): Servidor (`127.0.0.1`), Porta (`7700`), Usuário, Senha mascarada, **Entrar** e **Criar conta**. Valida antes de conectar, nesta ordem: servidor vazio, porta 1–65535, `AccountRules.IsValidUsername`, `AccountRules.IsValidPassword`. Enter em qualquer campo = Entrar. Criar conta envia `CreateAccountRequest` e, aceita, o login na mesma conexão. Recusa de conta ou `ServerReject` fecha a conexão e volta ao login com o motivo, com o campo de senha limpo.
+2. **Lista** (`CharacterListScreen`): depois do `AccountResult(Login, true)`, o cliente envia `ListCharactersRequest` e mostra cada personagem numa linha de `ItemList` ("Nome — Classe — Nível N — Zona"), com o primeiro selecionado. **Entrar** (ou Enter / duplo clique no item) envia `EnterWorldRequest`; recusa mostra o motivo na lista, e a sessão continua. **Criar personagem** abre a criação; fica desabilitado com `CharacterNameRules.MaxCharactersPerAccount` personagens, com o aviso de limite. Lista vazia mostra que a conta ainda não tem personagem.
+3. **Criação** (`CharacterCreateScreen`): Nome (até 16 caracteres) e um botão por classe de `CharacterClasses.All`, criados em código num `ButtonGroup`, cada um com nome, papel e arma de `CharacterClassInfo`; a primeira classe vem marcada. Valida com `CharacterNameRules.IsValid` antes de enviar. Enter no nome = **Criar**; Esc ou **Voltar** volta à lista sem enviar nada. Criação aceita volta à lista refeita, com o personagem novo selecionado (sem diferença de caixa); recusada, fica na criação com o motivo e os campos preservados.
+4. **Entrar no mundo**: no `ServerWelcome`, as telas somem e o jogo segue (zona, câmera, minimapa, tecla M); o campo de senha é limpo.
+5. **Queda**: `ConnectFailed`, `ConnectionClosed` ou `ServerReject` em qualquer etapa (inclusive o prazo de 5 min da seleção) fecha a conexão e volta ao login com o motivo.
+6. Enquanto um pedido espera resposta, os botões da tela atual ficam desabilitados, com o aviso "Aguarde...": um pedido por vez, porque o servidor fecha a conexão se chegar mensagem durante pedido em curso.
+
+Tab passa de campo pela navegação de foco nativa (ordem da cena); cada tela põe o foco no primeiro controle ao abrir. Os textos de recusa ficam em `Valdren.Shared` (`RejectReasonTexts`, com teste de que todo `RejectReason` tem texto); nomes de classe e de zona, em `CharacterClassInfo` e `ZoneDisplayNames`.
 
 ## Valores provisórios
 
@@ -56,12 +65,18 @@ Valores técnicos e textos, nenhum de balanceamento novo (nível 1 e experiênci
 | Prazo de conexão até o login | 60 s (sem mudança, agora só até o login aceito) | `HandshakeGate.DefaultLoginTimeout` | Mantém a regra de `docs/tecnico/contas.md`; a seleção ganha prazo próprio. |
 | Prazo da seleção de personagem | 5 min, desde o login aceito | `HandshakeGate.DefaultCharacterSelectTimeout` | A tela de criação (2.4) exige tempo para digitar; sem prazo, uma sessão autenticada ficaria aberta para sempre fora do mundo. |
 | Tamanhos de coluna | `Name`/`NormalizedName` 16 (de `CharacterNameRules.MaxLength`), `ClassId` 16, `ZoneId` 64 | `ValdrenDbContext` | Cobrem as regras atuais com folga. |
-| Nome derivado do usuário no cliente (só até a 2.4) | Remove os caracteres fora de `A-Z`, `a-z`, `0-9`, corta em 16 e, com menos de 3, completa com `0` | `client/Main.cs` | O usuário aceita `_` e até 20 caracteres, o nome não; sem isso, contas com `_` não conseguiriam jogar. Nome em uso encerra a sessão com a mensagem do motivo. |
-| Textos do cliente (até a 2.4) | `InvalidName`: "Nome de personagem inválido. Use de 3 a 16 letras ou números."; `NameInUse`: "Esse nome de personagem já está em uso."; `CharacterLimitReached`: "Essa conta já tem o máximo de personagens."; `InvalidClass`: "Classe inválida."; `CharacterInUse`: "Esse personagem já está no jogo."; `CharacterNotFound`: "Personagem não encontrado." | `client/PlayerMessages.cs` | Mesmo tom e forma dos textos de conta. |
+| Textos de recusa | `InvalidName`: "Nome de personagem inválido. Use de 3 a 16 letras ou números."; `NameInUse`: "Esse nome de personagem já está em uso."; `CharacterLimitReached`: "Essa conta já tem o máximo de personagens."; `InvalidClass`: "Classe inválida."; `CharacterInUse`: "Esse personagem já está no jogo."; `CharacterNotFound`: "Personagem não encontrado."; `Unknown`: "O servidor recusou a entrada." | `src/Valdren.Shared/RejectReasonTexts.cs` | Mesmo tom e forma dos textos de conta; na 2.4 só mudaram de lugar e ganharam teste. |
+| Nome, papel e arma das classes | DK: "Tanque e dano corpo a corpo", "Espada e escudo"; Arqueiro: "Dano físico à distância", "Arco (duas mãos)"; Mago: "Dano mágico em área", "Cajado (duas mãos)"; Healer: "Cura e buffs", "Cetro e escudo" | `src/Valdren.Shared/CharacterClassInfo.cs` | Copiados da tabela de classes **decidida** em `docs/design/2026-11-30-base-do-jogo.md`; "DK" segue como nome de trabalho. Vão para `data/` na 3.1. |
+| Nome de exibição das zonas | `vila-de-tharn` → "Vila de Tharn"; `pastos-do-moinho` → "Pastos do Moinho"; outro id → o próprio id | `src/Valdren.Shared/ZoneDisplayNames.cs` | Nomes **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`; o fallback evita quebrar com zonas novas. |
+| Linha da lista | "Nome — Classe — Nível N — Zona" | `client/PlayerMessages.cs` | Os quatro campos numa linha só de `ItemList`. |
+| Botão de classe na criação | "Classe — Papel — Arma" | `client/PlayerMessages.cs` | Mostra os três textos da classe num controle nativo só. |
+| Textos das telas | Lista vazia: "Esta conta ainda não tem personagens. Crie o primeiro."; limite: "Limite de 4 personagens por conta atingido."; nome inválido antes de enviar: "Nome inválido. Use de 3 a 16 letras ou números."; espera: "Aguarde..." | `client/PlayerMessages.cs` | Orientam o próximo passo, no mesmo tom dos outros avisos; o limite e o tamanho do nome saem das constantes de `CharacterNameRules`. |
+| Rótulos | "Servidor", "Porta", "Usuário", "Senha", "Entrar", "Criar conta", "Personagens", "Criar personagem", "Nome", "Classe", "Criar", "Voltar" | `client/Screens/*.tscn` | Rótulos diretos em pt-BR. |
+| Classe marcada por padrão | A primeira de `CharacterClasses.All` (DK) | `client/Screens/CharacterCreateScreen.cs` | Sempre há uma classe válida escolhida. |
+| Depois de criar | Volta à lista com o novo personagem selecionado (não entra direto) | `client/Main.cs` | O jogador confere antes de entrar. |
 
 ## Pendências
 
-- Telas de seleção e criação de personagem de verdade na tarefa 2.4 (hoje o cliente entra no primeiro ou cria um `dk` sozinho).
 - Lista de classes e atributos em `data/` na tarefa 3.1.
 - Apagar personagem não existe ainda (a chave estrangeira para `Accounts` não apaga em cascata).
 - Nível e experiência só são gravados e lidos; quem os muda é o combate (marco 3).

@@ -1,0 +1,53 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Screens/LoginScreen.cs" id="1_login"]
+
+[node name="LoginScreen" type="VBoxContainer"]
+offset_right = 360.0
+offset_bottom = 384.0
+script = ExtResource("1_login")
+
+[node name="ServerLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Servidor"
+
+[node name="ServerEdit" type="LineEdit" parent="."]
+layout_mode = 2
+text = "127.0.0.1"
+
+[node name="PortLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Porta"
+
+[node name="PortEdit" type="LineEdit" parent="."]
+layout_mode = 2
+text = "7700"
+
+[node name="UsernameLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Usuário"
+
+[node name="UsernameEdit" type="LineEdit" parent="."]
+layout_mode = 2
+max_length = 20
+
+[node name="PasswordLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Senha"
+
+[node name="PasswordEdit" type="LineEdit" parent="."]
+layout_mode = 2
+max_length = 128
+secret = true
+
+[node name="EnterButton" type="Button" parent="."]
+layout_mode = 2
+text = "Entrar"
+
+[node name="CreateAccountButton" type="Button" parent="."]
+layout_mode = 2
+text = "Criar conta"
+
+[node name="NoticeLabel" type="Label" parent="."]
+layout_mode = 2
+autowrap_mode = 3

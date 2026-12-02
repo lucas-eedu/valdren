@@ -1,0 +1,42 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Screens/CharacterCreateScreen.cs" id="1_create"]
+
+[node name="CharacterCreateScreen" type="VBoxContainer"]
+offset_right = 480.0
+offset_bottom = 384.0
+script = ExtResource("1_create")
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Criar personagem"
+
+[node name="NameLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Nome"
+
+[node name="NameEdit" type="LineEdit" parent="."]
+layout_mode = 2
+max_length = 16
+
+[node name="ClassLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Classe"
+
+[node name="ClassOptions" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Buttons" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="CreateButton" type="Button" parent="Buttons"]
+layout_mode = 2
+text = "Criar"
+
+[node name="BackButton" type="Button" parent="Buttons"]
+layout_mode = 2
+text = "Voltar"
+
+[node name="NoticeLabel" type="Label" parent="."]
+layout_mode = 2
+autowrap_mode = 3

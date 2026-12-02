@@ -57,11 +57,11 @@ Valores técnicos (não de balanceamento), em constantes marcadas com **PROVISÓ
 | Prazo da conexão até o login aceito | 60 s | `HandshakeGate.DefaultLoginTimeout` |
 | Prazo do `ClientHello` | 5 s (sem mudança) | `HandshakeGate.DefaultTimeout` |
 | Hashes simultâneos | 4 (pico perto de 256 MiB) | `AccountService.MaxConcurrentHashes` |
-| Textos do cliente | "Usuário ou senha inválidos.", "Esse usuário já existe. Escolha outro.", "Essa conta já está conectada.", "Muitas tentativas. Tente de novo mais tarde.", "Usuário inválido. Use de 3 a 20 letras, números ou _.", "Senha inválida. Use de 8 a 128 caracteres." | `client/PlayerMessages.cs` (a 2.4 refaz as telas) |
+| Textos de recusa | "Usuário ou senha inválidos.", "Esse usuário já existe. Escolha outro.", "Essa conta já está conectada.", "Muitas tentativas. Tente de novo mais tarde." | `src/Valdren.Shared/RejectReasonTexts.cs` |
+| Textos de validação no cliente | "Usuário inválido. Use de 3 a 20 letras, números ou _.", "Senha inválida. Use de 8 a 128 caracteres." | `client/PlayerMessages.cs` |
 
 ## Pendências
 
 - **A conexão ainda não é cifrada**: usuário e senha trafegam em texto puro no TCP. Resolver antes do teste com os amigos (marco 9).
 - Rehash automático no login quando `NeedsRehash` indicar parâmetros antigos (a função já existe; falta regravar o hash).
 - O limite de tentativas é só por conexão: reconectar zera a conta. Limite por conta ou por endereço fica para depois.
-- Telas de login e criação de conta de verdade na tarefa 2.4. Os personagens (nome próprio, separado do usuário) entraram na 2.3, em `docs/tecnico/personagens.md`.
