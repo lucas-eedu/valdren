@@ -121,6 +121,7 @@ O leitor não conhece `data/`; a validação contra os dados é do servidor, ao 
 
 - o `id` do ponto não existe em `data/monsters.json`;
 - `nivel` fica fora da faixa `minLevel` a `maxLevel` do monstro;
+- o monstro tem tamanho de grupo (`minGroupSize` e `maxGroupSize` em `data/monsters.json`, tarefa 8.3) e a `quantidade` do ponto fica fora dele, por exemplo "O ponto de monstro 'lobo-das-colinas' no tile (40, 12) da zona 'colinas-de-tharn' tem quantidade 2, fora do tamanho de grupo do monstro (3 a 4)." (hoje o Saqueador aceita 2 a 3 e o Lobo das colinas 3 a 4; `ZoneContentTests` confere o mesmo em toda zona de `data/zones/`);
 - o tile do ponto está bloqueado ou dentro de uma saída;
 - o ponto está numa zona `segura` (monstros não entram em zona segura).
 

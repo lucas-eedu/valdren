@@ -7,7 +7,7 @@ namespace Valdren.Tests;
 /// <summary>
 /// Conteúdo dos arquivos reais de <c>data/</c>: as classes da tabela
 /// **decidida** de <c>docs/design/2026-11-30-base-do-jogo.md</c> e os monstros
-/// dos Pastos do Moinho de <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>.
+/// e chefes dos Campos de Tharn de <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>.
 /// </summary>
 public class GameDataContentTests
 {
@@ -50,7 +50,61 @@ public class GameDataContentTests
                 "seta-de-brasa", "circulo-de-brasas", "geada-rasteira",
                 "toque-de-alivio", "lampejo-do-cetro", "guarda-partilhada",
             },
-            TestGameData.Real.Skills.Select(s => s.Id));
+            TestGameData.Real.Skills.Where(s => !s.IsMonsterSkill).Select(s => s.Id));
+    }
+
+    /// <summary>
+    /// As 2 skills de monstro (sem classe) do Acólito do culto, no fim do
+    /// arquivo, com os valores provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-monstros.md</c>.
+    /// </summary>
+    [Fact]
+    public void Skills_TheTwoMonsterSkillsOfTheAcolyte()
+    {
+        var monsterSkills = TestGameData.Real.Skills.Where(s => s.IsMonsterSkill).ToArray();
+        Assert.Equal(["marca-da-fraqueza", "lanca-de-cinza"], monsterSkills.Select(s => s.Id));
+        Assert.Equal(["marca-da-fraqueza", "lanca-de-cinza"], TestGameData.Real.Skills.TakeLast(2).Select(s => s.Id));
+
+        var mark = monsterSkills[0];
+        Assert.Equal(
+            ("Marca da fraqueza", (string?)null, 1, 0, 16000, 4, SkillTargetType.Enemy, 0),
+            (mark.Name, mark.ClassId, mark.RequiredLevel, mark.ManaCost, mark.CooldownMs, mark.RangeTiles, mark.TargetType, mark.AreaRadiusTiles));
+        Assert.Equal(
+            new[]
+            {
+                new SkillEffectData(SkillEffectType.Debuff, Stat: ModifiedStat.PhysicalAttack, Mode: StatModifierMode.Percent, Value: -20, DurationMs: 8000),
+                new SkillEffectData(SkillEffectType.Debuff, Stat: ModifiedStat.MagicAttack, Mode: StatModifierMode.Percent, Value: -20, DurationMs: 8000),
+            },
+            mark.Effects);
+
+        var spear = monsterSkills[1];
+        Assert.Equal(
+            ("Lança de cinza", (string?)null, 1, 0, 8000, 4, SkillTargetType.Enemy, 0),
+            (spear.Name, spear.ClassId, spear.RequiredLevel, spear.ManaCost, spear.CooldownMs, spear.RangeTiles, spear.TargetType, spear.AreaRadiusTiles));
+        Assert.Equal(
+            new SkillEffectData(SkillEffectType.Damage, AttackType: AttackType.Magic, Power: 6, AttackPercent: 120),
+            Assert.Single(spear.Effects));
+    }
+
+    [Fact]
+    public void Skills_MonsterSkillsAreNeverUnlockedForAPlayer()
+    {
+        foreach (var skill in TestGameData.Real.Skills.Where(s => s.IsMonsterSkill))
+        {
+            foreach (var cls in TestGameData.Real.Classes)
+            {
+                Assert.False(GameData.IsUnlocked(skill, cls.Id, 30), $"{skill.Id} {cls.Id}");
+            }
+
+            Assert.False(GameData.IsUnlocked(skill, null, 30), skill.Id);
+            Assert.DoesNotContain(skill, TestGameData.Real.UnlockedSkills(null, 30));
+            Assert.Equal(
+                Valdren.Shared.Messages.SkillLearnRejectReason.WrongClass,
+                Valdren.Shared.Skills.SkillLearning.Check(skill, null, 30, null, 0, 3));
+            Assert.Equal(
+                Valdren.Shared.Messages.SkillLearnRejectReason.WrongClass,
+                Valdren.Shared.Skills.SkillLearning.Check(skill, "mago", 30, null, 0, 3));
+        }
     }
 
     [Theory]
@@ -180,10 +234,22 @@ public class GameDataContentTests
         Assert.False(TestGameData.Real.TryGetQuest("Coelhos-dos-pastos", out _));
     }
 
+    /// <summary>
+    /// Só Brask e o Arauto Cinzento são chefes, com nível fixo e o
+    /// reaparecimento próprio (provisórios).
+    /// </summary>
     [Fact]
-    public void Monsters_NoRealMonsterIsABossYet()
+    public void Monsters_OnlyBraskAndTheHeraldAreBosses()
     {
-        Assert.All(TestGameData.Real.Monsters, m => Assert.False(m.Boss, m.Id));
+        Assert.Equal(
+            ["brask-o-meio-nome", "arauto-cinzento"],
+            TestGameData.Real.Monsters.Where(m => m.Boss).Select(m => m.Id));
+
+        Assert.True(TestGameData.Real.TryGetMonster("brask-o-meio-nome", out var brask));
+        Assert.Equal((5, 5, 120000), (brask.MinLevel, brask.MaxLevel, brask.RespawnMs));
+        Assert.True(TestGameData.Real.TryGetMonster("arauto-cinzento", out var herald));
+        Assert.Equal((10, 10, 300000), (herald.MinLevel, herald.MaxLevel, herald.RespawnMs));
+        Assert.All(new[] { brask, herald }, b => Assert.Empty(b.SkillIds));
     }
 
     /// <summary>
@@ -582,11 +648,14 @@ public class GameDataContentTests
     }
 
     /// <summary>
-    /// Os três monstros dos Pastos do Moinho com os números provisórios de
-    /// <c>docs/design/2026-12-02-valores-provisorios-monstros.md</c>.
+    /// Os 8 monstros e os 2 chefes dos Campos de Tharn (nomes, faixas e
+    /// comportamentos decididos em <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>)
+    /// com os números provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-monstros.md</c>. A lista
+    /// de skills é conferida à parte (o <c>record</c> a compara por referência).
     /// </summary>
     [Fact]
-    public void Monsters_AreThoseOfPastosDoMoinho()
+    public void Monsters_AreTheTenOfCamposDeTharn()
     {
         Assert.Equal(
             new[]
@@ -605,9 +674,126 @@ public class GameDataContentTests
                     "saqueador", "Saqueador", 2, 7, MonsterBehavior.Aggressive,
                     new CharacterStats(45, 1, 11, 0, 4, 3, 1600, 1, 0, 0),
                     new CharacterStats(8, 0, 3, 0, 1, 1, 0, 0, 0, 0),
-                    AttackType.Physical, 300, 5, 12, 45000, 20, 5),
+                    AttackType.Physical, 300, 5, 12, 45000, 20, 5, MinGroupSize: 2, MaxGroupSize: 3),
+                new MonsterData(
+                    "saqueador-arqueiro", "Saqueador arqueiro", 4, 7, MonsterBehavior.Aggressive,
+                    new CharacterStats(35, 1, 12, 0, 3, 3, 1800, 5, 0, 0),
+                    new CharacterStats(7, 0, 3, 0, 1, 1, 0, 0, 0, 0),
+                    AttackType.Physical, 300, 6, 12, 45000, 20, 5),
+                new MonsterData(
+                    "lobo-das-colinas", "Lobo das colinas", 5, 7, MonsterBehavior.Aggressive,
+                    new CharacterStats(40, 1, 12, 0, 3, 3, 1400, 1, 0, 0),
+                    new CharacterStats(8, 0, 3, 0, 1, 1, 0, 0, 0, 0),
+                    AttackType.Physical, 250, 6, 12, 40000, 18, 5, MinGroupSize: 3, MaxGroupSize: 4),
+                new MonsterData(
+                    "morto-das-granjas", "Morto das Granjas", 6, 8, MonsterBehavior.Aggressive,
+                    new CharacterStats(80, 1, 14, 0, 6, 5, 2200, 1, 0, 0),
+                    new CharacterStats(12, 0, 3, 0, 2, 1, 0, 0, 0, 0),
+                    AttackType.Physical, 500, 4, 10, 50000, 30, 7),
+                new MonsterData(
+                    "acolito-do-culto", "Acólito do culto", 7, 10, MonsterBehavior.Aggressive,
+                    new CharacterStats(45, 1, 0, 14, 4, 8, 2000, 3, 0, 0),
+                    new CharacterStats(7, 0, 0, 3, 1, 2, 0, 0, 0, 0),
+                    AttackType.Magic, 300, 5, 12, 50000, 28, 7),
+                new MonsterData(
+                    "guardiao-de-pedra", "Guardião de pedra", 8, 10, MonsterBehavior.Aggressive,
+                    new CharacterStats(120, 1, 20, 0, 8, 6, 2400, 1, 0, 0),
+                    new CharacterStats(16, 0, 4, 0, 2, 2, 0, 0, 0, 0),
+                    AttackType.Physical, 550, 4, 6, 60000, 40, 9),
+                new MonsterData(
+                    "brask-o-meio-nome", "Brask, o Meio-Nome", 5, 5, MonsterBehavior.Aggressive,
+                    new CharacterStats(260, 1, 22, 0, 12, 6, 1600, 1, 0, 0),
+                    CharacterStats.Zero,
+                    AttackType.Physical, 300, 5, 10, 120000, 150, 0, Boss: true),
+                new MonsterData(
+                    "arauto-cinzento", "Arauto Cinzento", 10, 10, MonsterBehavior.Aggressive,
+                    new CharacterStats(1200, 1, 0, 50, 22, 26, 2000, 3, 0, 0),
+                    CharacterStats.Zero,
+                    AttackType.Magic, 350, 6, 10, 300000, 600, 0, Boss: true),
             },
-            TestGameData.Real.Monsters);
+            TestGameData.Real.Monsters.Select(m => m with { Skills = null }));
+
+        Assert.Equal(
+            ["acolito-do-culto"],
+            TestGameData.Real.Monsters.Where(m => m.Skills is not null).Select(m => m.Id));
+    }
+
+    /// <summary>
+    /// Os comportamentos decididos saem dos dados: arqueiro ataca de longe,
+    /// morto lento e resistente, guardião lento, forte e perto do santuário,
+    /// lobo e saqueador em grupo, acólito mágico com as 2 skills.
+    /// </summary>
+    [Fact]
+    public void Monsters_BehaviorsComeFromTheData()
+    {
+        MonsterData Get(string id) =>
+            TestGameData.Real.TryGetMonster(id, out var m) ? m : throw new ArgumentException(id, nameof(id));
+
+        var raider = Get("saqueador");
+        var archer = Get("saqueador-arqueiro");
+        var wolf = Get("lobo-das-colinas");
+        var dead = Get("morto-das-granjas");
+        var acolyte = Get("acolito-do-culto");
+        var guardian = Get("guardiao-de-pedra");
+
+        Assert.Equal(5, archer.StatsAt(archer.MinLevel).AttackRangeTiles);
+        Assert.True(archer.StatsAt(5).AttackRangeTiles > raider.StatsAt(5).AttackRangeTiles);
+
+        Assert.Equal(500, dead.StepDurationMs);
+        Assert.True(dead.StepDurationMs > raider.StepDurationMs);
+        Assert.True(dead.StatsAt(6).PhysicalDefense > raider.StatsAt(6).PhysicalDefense);
+
+        Assert.Equal(550, guardian.StepDurationMs);
+        Assert.True(guardian.StepDurationMs > raider.StepDurationMs);
+        Assert.Equal(6, guardian.ChaseRadiusTiles);
+        Assert.All(
+            TestGameData.Real.Monsters.Where(m => m.Id != guardian.Id),
+            m => Assert.True(m.ChaseRadiusTiles > guardian.ChaseRadiusTiles, m.Id));
+        Assert.All(
+            TestGameData.Real.Monsters.Where(m => !m.Boss && m.Id != guardian.Id),
+            m => Assert.True(
+                m.StatsAt(m.MaxLevel).PhysicalAttack < guardian.StatsAt(guardian.MinLevel).PhysicalAttack, m.Id));
+
+        Assert.Equal((3, 4), (wolf.MinGroupSize, wolf.MaxGroupSize));
+        Assert.Equal((2, 3), (raider.MinGroupSize, raider.MaxGroupSize));
+        Assert.Equal(
+            ["saqueador", "lobo-das-colinas"],
+            TestGameData.Real.Monsters.Where(m => m.HasGroupSize).Select(m => m.Id));
+
+        Assert.Equal(AttackType.Magic, acolyte.BasicAttack);
+        Assert.Equal(["marca-da-fraqueza", "lanca-de-cinza"], acolyte.SkillIds);
+        Assert.All(acolyte.SkillIds, id =>
+        {
+            Assert.True(TestGameData.Real.TryGetSkill(id, out var skill), id);
+            Assert.True(skill.IsMonsterSkill, id);
+        });
+    }
+
+    [Theory]
+    [InlineData("saqueador-arqueiro", 4, 56, 21, 0, 6, 6, 35)]
+    [InlineData("saqueador-arqueiro", 7, 77, 30, 0, 9, 9, 50)]
+    [InlineData("lobo-das-colinas", 5, 72, 24, 0, 7, 7, 38)]
+    [InlineData("lobo-das-colinas", 7, 88, 30, 0, 9, 9, 48)]
+    [InlineData("morto-das-granjas", 6, 140, 29, 0, 16, 10, 65)]
+    [InlineData("morto-das-granjas", 8, 164, 35, 0, 20, 12, 79)]
+    [InlineData("acolito-do-culto", 7, 87, 0, 32, 10, 20, 70)]
+    [InlineData("acolito-do-culto", 10, 108, 0, 41, 13, 26, 91)]
+    [InlineData("guardiao-de-pedra", 8, 232, 48, 0, 22, 20, 103)]
+    [InlineData("guardiao-de-pedra", 10, 264, 56, 0, 26, 24, 121)]
+    [InlineData("brask-o-meio-nome", 5, 260, 22, 0, 12, 6, 150)]
+    [InlineData("arauto-cinzento", 10, 1200, 0, 50, 22, 26, 600)]
+    public void Monsters_NewOnesStatsAndExperienceAtLevel(
+        string id, int level, int maxHp, int physicalAttack, int magicAttack, int physicalDefense, int magicDefense, long experience)
+    {
+        Assert.True(TestGameData.Real.TryGetMonster(id, out var monster));
+        Assert.InRange(level, monster.MinLevel, monster.MaxLevel);
+
+        var stats = monster.StatsAt(level);
+
+        Assert.Equal(
+            (maxHp, physicalAttack, magicAttack, physicalDefense, magicDefense),
+            (stats.MaxHp, stats.PhysicalAttack, stats.MagicAttack, stats.PhysicalDefense, stats.MagicDefense));
+        Assert.Equal(experience, monster.ExperienceAt(level));
     }
 
     [Theory]

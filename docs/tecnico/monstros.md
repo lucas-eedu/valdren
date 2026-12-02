@@ -2,9 +2,9 @@
 
 Data: 2026-12-02
 
-Status: regras técnicas da tarefa 3.4 (issue #54). Aplica o que está **decidido**: números de conteúdo em `data/`, comportamento em código, ligados pelo id (item 9 do plano técnico); faixas e comportamentos da tabela de monstros da região (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); servidor decide tudo e as regras ficam testáveis sem rede. Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-monstros.md`.
+Status: regras técnicas da tarefa 3.4 (issue #54), com as skills de monstro e o tamanho de grupo da tarefa 8.3 (issue #78). Aplica o que está **decidido**: números de conteúdo em `data/`, comportamento em código, ligados pelo id (item 9 do plano técnico); faixas e comportamentos da tabela de monstros da região (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); servidor decide tudo e as regras ficam testáveis sem rede. Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-monstros.md`.
 
-Sem mudança de protocolo (versão 7) e sem migração de banco: nada de monstro é gravado.
+Sem mudança de protocolo (versão 7 na 3.4; a 8.3 também não muda o protocolo, que segue na 18) e sem migração de banco: nada de monstro é gravado.
 
 ## Onde está o código
 
@@ -19,10 +19,11 @@ Sem mudança de protocolo (versão 7) e sem migração de banco: nada de monstro
 | Ponto resolvido, membros e reaparecimentos (`MonsterSpawnPoint`) | `src/Valdren.Server/World/MonsterSpawnPoint.cs` |
 | Decisões puras: passo de vagar, de fuga, pausa, reação (`MonsterAi`) | `src/Valdren.Server/World/MonsterAi.cs` |
 | Surgimento, IA no ciclo, ataque, morte, reaparecimento | `src/Valdren.Server/World/Zone.Monsters.cs` (parte `partial` da `Zone`) |
+| Uso de skill pela IA (`TryMonsterSkill`) e efeitos de skill em jogador | `src/Valdren.Server/World/Zone.Skills.cs` |
 
 ## Surgimento
 
-- Ao montar a zona (`Zone.FromMap`, chamado pelo `WorldLoader` com os dados do jogo), cada ponto `monstro` do mapa é resolvido contra `data/monsters.json` e vira um `MonsterSpawnPoint` (tile, monstro, nível, quantidade, raio). Id inexistente, nível fora da faixa, tile bloqueado ou dentro de saída, ponto em zona segura ou mapa com ponto `monstro` sem dados do jogo: `ArgumentException`, que o `WorldLoader` transforma em erro de carga (código de saída 3). Ver `docs/tecnico/formato-de-zona.md`.
+- Ao montar a zona (`Zone.FromMap`, chamado pelo `WorldLoader` com os dados do jogo), cada ponto `monstro` do mapa é resolvido contra `data/monsters.json` e vira um `MonsterSpawnPoint` (tile, monstro, nível, quantidade, raio e as skills do monstro já resolvidas em `SkillData`, na ordem da lista `skills`). Id inexistente, nível fora da faixa, `quantidade` fora do tamanho de grupo do monstro (`minGroupSize`–`maxGroupSize`, quando ele os tem), tile bloqueado ou dentro de saída, ponto em zona segura ou mapa com ponto `monstro` sem dados do jogo: `ArgumentException`, que o `WorldLoader` transforma em erro de carga (código de saída 3). Ver `docs/tecnico/formato-de-zona.md`.
 - Cada ponto faz surgir `quantidade` monstros. Cada um vai para um tile sorteado entre os tiles livres a no máximo `raio` (Chebyshev) do ponto, fora de qualquer saída; o próprio ponto conta. Monstros podem dividir o tile (entidades não se bloqueiam).
 - O monstro é uma entidade sem sessão, `Kind = Monster`, com o nome e o nível do ponto, os atributos de `MonsterData.StatsAt(nível)`, vida cheia e o `basicAttack` dos dados. Começa vagando. Quem vê o tile recebe `EntitySpawned`.
 - O sorteio do comportamento (tile de surgimento, passo e pausa de vagar) é um `ICombatRandom` próprio, separado do sorteio do dano, injetável nos testes.
@@ -67,6 +68,8 @@ Quando um jogador acerta um monstro de ponto vivo (no ataque do jogador da 3.3),
 
 Quando um monstro sai de `Wander` para `Chase` ou `Flee` (golpeado ou, no agressivo, ao perceber), os outros membros vivos do **mesmo ponto** que estão em `Wander` entram no mesmo combate contra o mesmo jogador (o passivo foge dele; o defensivo e o agressivo o perseguem), mesmo que estejam inativos naquele instante (eles só se movem quando ativos). Todos entram em combate (o tempo de combate conta para a fuga).
 
+**Tamanho de grupo** (tarefa 8.3): o monstro pode fixar nos dados quantos membros o ponto dele tem, com `minGroupSize` e `maxGroupSize` (hoje o Saqueador, 2 a 3, e o Lobo das colinas, 3 a 4). Ponto `monstro` desse monstro com `quantidade` fora da faixa é recusado na montagem da zona, e `ZoneContentTests` confere o mesmo em todo mapa de `data/zones/`. Os campos não mudam o comportamento de grupo acima; só fixam o tamanho. Provisório: ver `docs/design/2026-12-02-valores-provisorios-monstros.md`.
+
 ## Movimento
 
 O monstro anda por tile em 8 direções, com a duração `stepDurationMs` dele no passo reto e `round(stepDurationMs × 1,4)` na diagonal (o fator da diagonal da zona). O tile novo é ocupado no início do passo, como o do jogador, e o próximo passo só começa depois que este termina. As mensagens seguem o passo do jogador: `EntityMoved` a quem vê o tile antes e depois; `EntitySpawned`/`EntityDespawned` a quem passa a ver ou deixa de ver, quando o passo muda de setor.
@@ -93,6 +96,24 @@ A zona guarda em `Zone.DamagedSessions` as sessões cujo jogador levou dano no p
 
 Jogador que chega a vida 0 por dano de monstro **morre** no mesmo passo (tarefa 3.5, ver `docs/tecnico/progressao.md`): a intenção de movimento vira `None`, o alvo dele é limpo, e todo monstro de ponto que o tinha de alvo em `Chase` ou `Flee` passa a `Return` sem alvo (e sem último atacante), sem se mover neste passo. Quem vê o tile recebe `EntityDied` (inclusive ele), e a sessão entra em `Zone.Deaths`. Morto não anda, não pede saída, não escolhe alvo, não ataca, não é percebido nem atacado e não regenera, até renascer.
 
+## Skills de monstro (tarefa 8.3)
+
+Um monstro pode ter uma lista de skills (`skills` em `data/monsters.json`), todas **skills de monstro**: skills de `data/skills.json` sem `classId`, só com o alvo `inimigo` e sem mana (ver `docs/tecnico/formato-de-dados.md`). Hoje só o Acólito do culto tem: `marca-da-fraqueza` (debuff de −20 % nos ataques físico e mágico) e `lanca-de-cinza` (dano mágico).
+
+Na fase dos ataques dos monstros, com as mesmas condições de hoje para a vez de atacar (zona não segura, monstro vivo em `Chase`, alvo jogador vivo com perfil, `agora ≥ próximo ataque`), **antes** do ataque básico o monstro percorre as skills **na ordem da lista** e usa a primeira que vale, pelas regras da tarefa 4.1:
+
+1. recarga vencida (as recargas ficam na entidade do monstro e somem com ela na morte: o monstro reaparecido é entidade nova);
+2. alvo (o jogador perseguido) a no máximo `rangeTiles` da skill (Chebyshev);
+3. linha de visão até o alvo.
+
+Usou uma skill: **ela ocupa a vez do ataque básico** (provisório): não há ataque básico neste passo e o próximo ataque fica para `agora + attackIntervalMs`. Nenhuma skill serve: o ataque básico, como antes (com alcance e visão do básico). A ordem da lista é a preferência: o Acólito abre a luta com a Marca e, enquanto ela está em recarga, usa a Lança; com as duas em recarga, o básico.
+
+O uso reaproveita o caminho das skills do jogador (`Apply`, ver `docs/tecnico/skills.md`), sem pedido, sem validação de jogador e sem gastar mana: marca a recarga em `agora + cooldownMs`, envia `SkillUsed` a quem vê o monstro e aplica os efeitos em ordem; o monstro e o jogador entram em combate.
+
+- **Dano em jogador:** `EntityDamaged` como no ataque básico; o jogador entra em `Zone.DamagedSessions` (o `PlayerStatus` sai no mesmo passo) e, se chega a vida 0, morre pelo mesmo `KillPlayer` do ataque básico (`EntityDied`, `Zone.Deaths`). Os efeitos seguintes da mesma skill não se aplicam (o laço para em alvo morto), e a morte limpa os efeitos do jogador.
+- **Debuff em jogador:** `EffectApplied` a quem vê o jogador (e a ele); os atributos efetivos são recalculados e a sessão entra em `Zone.StatusChangedSessions`.
+- Monstro em `Return` não usa skill (não está em `Chase`). Skill do jogador continua sem atingir jogador (sem PvP): só a skill de monstro, usada pela IA, tem jogador como alvo.
+
 ## Tabela de dano e abate
 
 Cada monstro de ponto guarda, por jogador (id da entidade), o **dano efetivo** que levou dele: o dano do golpe limitado à vida que o monstro tinha antes, na ordem do primeiro golpe de cada um. A tabela zera quando o monstro chega de volta ao ponto (`ArriveHome`) ou é teleportado a ele.
@@ -110,12 +131,13 @@ Cada monstro de ponto guarda, por jogador (id da entidade), o **dano efetivo** q
 - `Zone.DamagedSessions` e `GameWorld.DamagedSessions`.
 - `Zone.Kills`, `Zone.Deaths`, `GameWorld.Kills` e `GameWorld.Deaths` (refeitas a cada passo).
 
-Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSpawnTests.cs`, `ProgressionTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
+Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSkillTests.cs` (skills de monstro), `MonsterSpawnTests.cs`, `ProgressionTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
 
 ## O que fica fora
 
 - Saque (itens) e experiência dividida em grupo (tarefa 7.2).
-- Habilidades de monstro, ataque à distância com projétil, monstros que usam saídas.
+- Ataque à distância com projétil, monstros que usam saídas.
+- Skill de monstro com buff próprio ou em área, e comportamento único de chefe (fases, golpes próprios): tarefa 8.7.
 - Ameaça ("aggro") por dano: o monstro persegue quem o provocou primeiro, sem trocar pelo que bate mais.
 - Monstros das outras zonas.
 - Mostrar no cliente a IA (animações, barra de vida do monstro).

@@ -22,8 +22,13 @@ public sealed class MonsterSpawnPoint
     /// <param name="level">Nível dos monstros.</param>
     /// <param name="quantity">Quantos monstros o ponto mantém (pelo menos 1).</param>
     /// <param name="radius">Raio de surgimento, em tiles (pelo menos 0).</param>
+    /// <param name="skills">
+    /// Skills do monstro já resolvidas nos dados, na ordem da lista
+    /// <c>skills</c> do monstro; nulo é nenhuma.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">Nível, quantidade ou raio fora do mínimo.</exception>
-    public MonsterSpawnPoint(int x, int y, MonsterData monster, int level, int quantity, int radius)
+    public MonsterSpawnPoint(
+        int x, int y, MonsterData monster, int level, int quantity, int radius, IReadOnlyList<SkillData>? skills = null)
     {
         ArgumentNullException.ThrowIfNull(monster);
         ArgumentOutOfRangeException.ThrowIfLessThan(level, 1);
@@ -36,7 +41,11 @@ public sealed class MonsterSpawnPoint
         Level = level;
         Quantity = quantity;
         Radius = radius;
+        Skills = skills ?? [];
     }
+
+    /// <summary>Skills que a IA dos monstros do ponto usa, na ordem de preferência.</summary>
+    public IReadOnlyList<SkillData> Skills { get; }
 
     /// <summary>Coluna do tile do ponto.</summary>
     public int X { get; }

@@ -33,7 +33,8 @@ public static class TestSkills
     /// <c>levels.json</c>, <c>items.json</c>, <c>dialogs.json</c>,
     /// <c>npcs.json</c> e <c>quests.json</c>, com o <c>skills.json</c> dado. Os nós com a ação
     /// <c>ensinar-skill</c> (os dos mestres) e os NPCs que começam neles saem,
-    /// porque o <c>skillId</c> deles aponta para as skills reais.
+    /// porque o <c>skillId</c> deles aponta para as skills reais. Pelo mesmo
+    /// motivo, o campo <c>skills</c> sai dos monstros reais.
     /// </summary>
     public static Dictionary<string, string> Files(string skillsJson)
     {
@@ -43,7 +44,7 @@ public static class TestSkills
         return new(StringComparer.Ordinal)
         {
             ["classes.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "classes.json")),
-            ["monsters.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "monsters.json")),
+            ["monsters.json"] = WithoutMonsterSkills(File.ReadAllText(Path.Combine(TestGameData.DataDir, "monsters.json"))),
             ["levels.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "levels.json")),
             ["skills.json"] = skillsJson,
             ["items.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "items.json")),
@@ -51,6 +52,18 @@ public static class TestSkills
             ["npcs.json"] = npcs,
             ["quests.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "quests.json")),
         };
+    }
+
+    /// <summary>Tira o campo <c>skills</c> dos monstros (ele aponta para as skills reais).</summary>
+    private static string WithoutMonsterSkills(string monstersJson)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(monstersJson)!.AsObject();
+        foreach (var monster in root["monsters"]!.AsArray())
+        {
+            monster!.AsObject().Remove("skills");
+        }
+
+        return root.ToJsonString();
     }
 
     /// <summary>Tira os nós com <c>ensinar-skill</c> e os NPCs que começam neles.</summary>

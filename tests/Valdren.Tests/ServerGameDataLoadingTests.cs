@@ -19,9 +19,9 @@ public class ServerGameDataLoadingTests
         Assert.True(GameDataSetup.TryLoad(TestGameData.DataDir, log, out var data));
 
         Assert.Equal(4, data.Classes.Count);
-        Assert.Equal(3, data.Monsters.Count);
+        Assert.Equal(10, data.Monsters.Count);
         Assert.Equal(30, data.Levels.Count);
-        Assert.Equal(12, data.Skills.Count);
+        Assert.Equal(14, data.Skills.Count);
         Assert.Equal(11, data.Items.Count);
         Assert.Equal(20, data.Dialogs.Count);
         Assert.Equal(9, data.Npcs.Count);

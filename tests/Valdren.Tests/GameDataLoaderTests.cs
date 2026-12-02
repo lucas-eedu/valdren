@@ -319,6 +319,92 @@ public class GameDataLoaderTests
     }
 
     [Fact]
+    public void MonstersSpec_SkillsAndGroupSizeAreOptional()
+    {
+        var skills = Assert.Single(GameDataLoader.MonstersSpec.Fields, f => f.Name == "skills");
+        Assert.Equal((DataFieldKind.ReferenceList, false, "skills"), (skills.Kind, skills.Required, skills.ReferencedCollection));
+        var min = Assert.Single(GameDataLoader.MonstersSpec.Fields, f => f.Name == "minGroupSize");
+        Assert.Equal((DataFieldKind.Integer, false, 2), (min.Kind, min.Required, min.MinValue));
+        var max = Assert.Single(GameDataLoader.MonstersSpec.Fields, f => f.Name == "maxGroupSize");
+        Assert.Equal((DataFieldKind.Integer, false, "minGroupSize"), (max.Kind, max.Required, max.AtLeastField));
+    }
+
+    /// <summary>Um <c>skills.json</c> com uma skill de monstro e uma do DK.</summary>
+    private const string MonsterAndClassSkills = """
+        { "provisorio": true, "skills": [
+          { "id": "mordida", "name": "Mordida", "description": "Morde.", "requiredLevel": 1, "manaCost": 0,
+            "cooldownMs": 4000, "rangeTiles": 1, "targetType": "inimigo", "areaRadiusTiles": 0,
+            "effects": [ { "type": "dano", "attackType": "fisico", "power": 3, "attackPercent": 100 } ] },
+          { "id": "talho-firme", "name": "Talho", "description": "Corta.", "classId": "dk", "requiredLevel": 1, "manaCost": 5,
+            "cooldownMs": 4000, "rangeTiles": 1, "targetType": "inimigo", "areaRadiusTiles": 0,
+            "effects": [ { "type": "dano", "attackType": "fisico", "power": 3, "attackPercent": 100 } ] }
+        ] }
+        """;
+
+    private static GameDataLoadResult LoadWithSkills(string monsters) =>
+        GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = ValidClasses,
+            ["monsters.json"] = monsters,
+            ["levels.json"] = ValidLevels,
+            ["skills.json"] = MonsterAndClassSkills,
+            ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
+        });
+
+    private static string WithMonsterFields(string fields) =>
+        ValidMonsters.Replace("\"behavior\": \"agressivo\"", "\"behavior\": \"agressivo\", " + fields);
+
+    [Fact]
+    public void Monster_SkillsAndGroupSize_AreReadFromTheFile()
+    {
+        var result = LoadWithSkills(WithMonsterFields("\"skills\": [\"mordida\"], \"minGroupSize\": 2, \"maxGroupSize\": 3"));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        var monster = Assert.Single(result.Data.Monsters);
+        Assert.Equal(["mordida"], monster.SkillIds);
+        Assert.Equal((2, 3), (monster.MinGroupSize, monster.MaxGroupSize));
+        Assert.True(monster.HasGroupSize);
+
+        var plain = Assert.Single(LoadWithSkills(ValidMonsters).Data!.Monsters);
+        Assert.Null(plain.Skills);
+        Assert.Empty(plain.SkillIds);
+        Assert.Null(plain.MinGroupSize);
+        Assert.Null(plain.MaxGroupSize);
+        Assert.False(plain.HasGroupSize);
+    }
+
+    [Fact]
+    public void Monster_SkillThatDoesNotExist_IsRefused()
+    {
+        Assert.Equal(
+            "monsters.json: saqueador: skills[0]: id 'voo' não existe em skills.json",
+            SingleError(LoadWithSkills(WithMonsterFields("\"skills\": [\"voo\"]"))));
+    }
+
+    [Fact]
+    public void Monster_SkillOfAClass_IsRefused()
+    {
+        Assert.Equal(
+            "monsters.json: saqueador: skills[1]: a skill 'talho-firme' é da classe dk; monstro só usa skill sem classId",
+            SingleError(LoadWithSkills(WithMonsterFields("\"skills\": [\"mordida\", \"talho-firme\"]"))));
+    }
+
+    [Theory]
+    [InlineData("\"skills\": []", "skills: lista vazia")]
+    [InlineData("\"skills\": [\"mordida\", \"mordida\"]", "skills[1]: id 'mordida' repetido")]
+    [InlineData("\"minGroupSize\": 1, \"maxGroupSize\": 3", "minGroupSize: 1 é menor que o mínimo 2")]
+    [InlineData("\"minGroupSize\": 3, \"maxGroupSize\": 2", "maxGroupSize: 2 é menor que minGroupSize (3)")]
+    [InlineData("\"minGroupSize\": 3", "minGroupSize: minGroupSize e maxGroupSize vêm juntos")]
+    [InlineData("\"maxGroupSize\": 3", "maxGroupSize: minGroupSize e maxGroupSize vêm juntos")]
+    public void Monster_InvalidSkillsOrGroupSize_IsRefused(string fields, string message)
+    {
+        Assert.Equal($"monsters.json: saqueador: {message}", SingleError(LoadWithSkills(WithMonsterFields(fields))));
+    }
+
+    [Fact]
     public void Monster_BossNotBoolean_IsRefused()
     {
         var withBoss = ValidMonsters.Replace("\"behavior\": \"agressivo\"", "\"behavior\": \"agressivo\", \"boss\": \"sim\"");
@@ -866,7 +952,8 @@ public class GameDataLoaderTests
     public void MonstersSpec_HasTheNumberFieldsAsRequiredIntegers()
     {
         var integers = GameDataLoader.MonstersSpec.Fields
-            .Where(f => f.Kind == DataFieldKind.Integer && f.Name is not ("minLevel" or "maxLevel"))
+            .Where(f => f.Kind == DataFieldKind.Integer
+                && f.Name is not ("minLevel" or "maxLevel" or "minGroupSize" or "maxGroupSize"))
             .ToArray();
 
         Assert.Equal(MonsterNumberFields, integers.Select(f => f.Name));

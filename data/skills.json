@@ -185,6 +185,35 @@
         { "type": "buff", "stat": "physicalDefense", "mode": "porcentagem", "value": 30, "durationMs": 30000 },
         { "type": "buff", "stat": "magicDefense", "mode": "porcentagem", "value": 30, "durationMs": 30000 }
       ]
+    },
+    {
+      "id": "marca-da-fraqueza",
+      "name": "Marca da fraqueza",
+      "description": "O acólito traça no alvo a marca do culto, e a força dele míngua por alguns segundos.",
+      "requiredLevel": 1,
+      "manaCost": 0,
+      "cooldownMs": 16000,
+      "rangeTiles": 4,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "debuff", "stat": "physicalAttack", "mode": "porcentagem", "value": -20, "durationMs": 8000 },
+        { "type": "debuff", "stat": "magicAttack", "mode": "porcentagem", "value": -20, "durationMs": 8000 }
+      ]
+    },
+    {
+      "id": "lanca-de-cinza",
+      "name": "Lança de cinza",
+      "description": "Um dardo de cinza quente, arremessado pela mão do acólito.",
+      "requiredLevel": 1,
+      "manaCost": 0,
+      "cooldownMs": 8000,
+      "rangeTiles": 4,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 6, "attackPercent": 120 }
+      ]
     }
   ]
 }

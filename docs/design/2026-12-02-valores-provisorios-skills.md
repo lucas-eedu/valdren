@@ -16,7 +16,7 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-11-30-base-do-jogo
 
 | Valor | Escolha | Motivo |
 | --- | --- | --- |
-| Conteúdo de `data/skills.json` | as 12 skills da tarefa 4.2 (ver "Skills dos níveis 1, 5 e 10") | Uma skill por classe nos níveis 1, 5 e 10; os níveis 15 e 20 ficam para depois do primeiro entregável. As skills de teste continuam só em `tests/`. |
+| Conteúdo de `data/skills.json` | as 12 skills da tarefa 4.2 (ver "Skills dos níveis 1, 5 e 10"), mais as 2 skills de monstro da 8.3 (ver "Skills de monstro") | Uma skill por classe nos níveis 1, 5 e 10; os níveis 15 e 20 ficam para depois do primeiro entregável. As skills de teste continuam só em `tests/`. |
 | Fórmula do dano de skill | `power + ataque do tipo × attackPercent / 100 − defesa do mesmo tipo`, depois ±10 % e mínimo 1 | "Valor base mais uma fração do ataque", com a mesma defesa, variação e mínimo do ataque básico (`docs/design/2026-12-02-valores-provisorios-combate.md`). |
 | Fórmula da cura | `power + ataque mágico × attackPercent / 100`, sem variação, até a vida máxima | Mesmo formato do dano; o Healer é de ataque mágico nos valores provisórios; sem variação para a cura ser previsível. |
 | Porcentagem dos modificadores | sobre o atributo **base** (classe e nível, ou monstro no nível), truncada em direção a zero | Dois efeitos em porcentagem não se multiplicam; só inteiros, como o resto do cálculo. |
@@ -99,6 +99,10 @@ A cura do Healer (`toque-de-alivio`) dá 30 pontos no nível 1, 48 no 5 e 70 no 
 | Arqueiro | 18 / 28 / 42 | 40 / 56 / 76 | 1,5 / 2,5 / 3,8 |
 | Mago | 32 / 72 / 102 | 80 / 120 / 170 | 3,8 / 6,8 / 10,5 |
 | Healer | 0 em dano (cura: 10 por uso) / 24 / 39 (24 de dano + 15 do buff) | 70 / 106 / 151 | 3,5 / 6,5 / 10,3 |
+
+## Skills de monstro (tarefa 8.3)
+
+Desde a tarefa 8.3 (issue #78), `data/skills.json` tem também, no fim do arquivo, 2 **skills de monstro**, sem `classId`: `marca-da-fraqueza` (Marca da fraqueza, debuff de −20 % nos ataques físico e mágico por 8 s, recarga 16 s, alcance 4) e `lanca-de-cinza` (Lança de cinza, dano mágico com `power` 6 e `attackPercent` 120, recarga 8 s, alcance 4), as duas do Acólito do culto. Skill de monstro só tem o alvo `inimigo`, não custa mana e nunca é liberada nem ensinada a jogador; a IA a usa pelas mesmas regras de alcance, linha de visão e recarga desta tarefa. Os números, os textos e as regras de uso (a skill ocupa a vez do ataque básico) são provisórios e estão em `docs/design/2026-12-02-valores-provisorios-monstros.md`.
 
 ## Pontos para revisar
 

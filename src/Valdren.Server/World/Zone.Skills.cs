@@ -439,6 +439,35 @@ public sealed partial class Zone
     }
 
     /// <summary>
+    /// Skill de monstro na vez de atacar (chamada por
+    /// <see cref="TryMonsterAttack"/>, que já conferiu o monstro em
+    /// perseguição, vivo, o alvo jogador vivo e o intervalo vencido). Percorre
+    /// as skills do ponto na ordem da lista e usa a primeira com recarga
+    /// vencida, alvo a no máximo o alcance dela (Chebyshev) e com linha de
+    /// visão, as mesmas regras do jogador. Sem pedido, sem mana (custo 0) e
+    /// sempre contra o jogador perseguido.
+    /// </summary>
+    /// <returns><c>true</c> se usou uma skill.</returns>
+    private bool TryMonsterSkill(Entity monster, MonsterBrain brain, Vitals vitals, Entity target, TimeSpan now)
+    {
+        var distance = TileDistance.Chebyshev(monster.X, monster.Y, target.X, target.Y);
+        foreach (var skill in brain.Point.Skills)
+        {
+            if ((monster.Cooldowns.TryGetValue(skill.Id, out var readyAt) && now < readyAt)
+                || distance > skill.RangeTiles
+                || !LineOfSight.HasLineOfSight(_grid, monster.X, monster.Y, target.X, target.Y))
+            {
+                continue;
+            }
+
+            Apply(skill, monster, vitals, target, target.X, target.Y, now);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// <c>inimigo</c>: monstro vivo, com perfil, que não está voltando ao
     /// ponto. <c>aliado</c>: jogador vivo com perfil (o próprio ou outro).
     /// </summary>
@@ -537,7 +566,9 @@ public sealed partial class Zone
     /// <summary>
     /// Dano de skill: tira vida, soma na tabela de dano do monstro de ponto
     /// (limitado à vida que ele tinha), envia o <see cref="EntityDamaged"/>
-    /// como o ataque básico e provoca o monstro que sobreviveu.
+    /// como o ataque básico e provoca o monstro que sobreviveu. Jogador
+    /// atingido (só por skill de monstro) entra em <see cref="DamagedSessions"/>
+    /// e, com vida 0, morre como no ataque básico (ver <see cref="KillPlayer"/>).
     /// </summary>
     private void ApplyDamage(SkillEffectData effect, Entity caster, Entity target, TimeSpan now)
     {
@@ -557,6 +588,19 @@ public sealed partial class Zone
         if (target.Brain is not null && !targetVitals.IsDead)
         {
             Provoke(target, caster, now);
+        }
+
+        if (target.HasSession)
+        {
+            if (!_damagedSessions.Contains(target.SessionId))
+            {
+                _damagedSessions.Add(target.SessionId);
+            }
+
+            if (targetVitals.IsDead)
+            {
+                KillPlayer(target);
+            }
         }
     }
 

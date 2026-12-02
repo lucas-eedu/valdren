@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: regras técnicas da tarefa 4.1 (issue #57). Aplica o que está **decidido** em `docs/design/2026-11-30-base-do-jogo.md` (5 skills por classe nos níveis 1, 5, 10, 15 e 20; área lançada num ponto do chão; o servidor valida alcance, recarga, custo de mana e linha de visão), o item 9 do plano técnico (dados em `data/`, comportamento em código) e as regras da issue (sem PvP, zona segura, estado em combate). Os números e as fórmulas são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. O formato de `data/skills.json` está em `docs/tecnico/formato-de-dados.md`.
 
-`data/skills.json` tem as 12 skills da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`). Os testes de comportamento continuam usando as skills de teste de `tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, que o `TestSkills` põe no lugar das reais. Os mestres de classe, as skills aprendidas e a barra no cliente são da tarefa 4.3: ver `docs/tecnico/mestres-e-barra-de-skills.md`.
+`data/skills.json` tem as 12 skills da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`) e, desde a tarefa 8.3, 2 **skills de monstro** (sem `classId`), do Acólito do culto; elas nunca são liberadas nem ensinadas a jogador (ver "Monstro como lançador" abaixo). Os testes de comportamento continuam usando as skills de teste de `tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, que o `TestSkills` põe no lugar das reais. Os mestres de classe, as skills aprendidas e a barra no cliente são da tarefa 4.3: ver `docs/tecnico/mestres-e-barra-de-skills.md`.
 
 ## Onde está o código
 
@@ -85,6 +85,14 @@ Alvos da área: todos os monstros vivos, que não estão voltando ao ponto, a no
 - Na subida de nível, a zona recebe os atributos base novos (`SetPlayerProgress`), recalcula os efetivos com os efeitos ativos e ajusta as máximas; o `GameStep` usa os efetivos devolvidos.
 - Efeitos e recargas **não são gravados** no banco: somem ao desconectar. As skills aprendidas são gravadas (tabela `CharacterSkills`, ver `docs/tecnico/banco.md`).
 
+## Monstro como lançador (tarefa 8.3)
+
+Um monstro com a lista `skills` em `data/monsters.json` usa skills de monstro pela IA, na vez do ataque (regras em `docs/tecnico/monstros.md`, seção "Skills de monstro"). Não há pedido nem a validação acima: a IA confere ela mesma a recarga, o alcance e a linha de visão (as regras 5, 8 e 9) contra o jogador que persegue, e o uso segue o "Uso aceito" sem gastar mana (skill de monstro tem `manaCost` 0 e só o alvo `inimigo`).
+
+- **Jogador como alvo:** só skill de monstro atinge jogador; as skills do jogador continuam sem atingir jogadores (sem PvP). O `dano` em jogador envia `EntityDamaged`, põe a sessão em `DamagedSessions` e, com vida 0, mata o jogador pelo mesmo caminho do ataque básico do monstro (`EntityDied`, `Deaths`; a morte limpa os efeitos). O `debuff` em jogador envia `EffectApplied`, recalcula os atributos efetivos e põe a sessão em `StatusChangedSessions`.
+- **Recargas do monstro:** ficam na entidade do monstro; o monstro reaparecido é entidade nova, sem recarga.
+- **Quem conhece:** `GameData.IsUnlocked` e `SkillLearning.Check` nunca liberam nem ensinam skill sem classe (inclusive para classe nula); o mestre recusa por classe (`WrongClass`).
+
 ## Status do jogador
 
 A zona expõe `StatusChangedSessions`: sessões cujo jogador gastou mana, foi curado ou teve os atributos mudados por efeito no passo (refeita a cada passo). O `GameWorld` junta as das zonas, e o `GameStep` copia os atributos efetivos para o personagem em jogo (`OnlineCharacter.SetStats`) e marca o `PlayerStatus` para sair no mesmo passo. O `PlayerStatus` leva os atributos efetivos.
@@ -108,4 +116,5 @@ A zona expõe `StatusChangedSessions`: sessões cujo jogador gastou mana, foi cu
 - `SkillDataLoaderTests`: carga das skills de teste e cada recusa do formato.
 - `SkillFormulasTests`: dano e cura, modificadores em valor e porcentagem, pisos e passo efetivo.
 - `SkillTests`: uso na zona sem rede (cada efeito, cada recusa, área, duração, renovação, morte, recarga, custo, combate, monstros, troca de zona e o `PlayerStatus` pelo `GameStep`), com as skills de teste carregadas junto com os dados reais (`TestSkills`). Os jogadores de teste já aprenderam todas as skills de teste da classe; o caso "liberada mas não aprendida → `UnknownSkill`" fica em `UnlockedButNotLearned_IsUnknownSkill_AndLearnedIsAccepted`.
-- `SkillLearningTests`, `SkillBarTests`, `SkillTextsTests`, `SkillIconsTests` e `Persistence/SkillPersistenceTests`: ver `docs/tecnico/mestres-e-barra-de-skills.md`.
+- `SkillLearningTests`, `SkillBarTests`, `SkillTextsTests`, `SkillIconsTests` e `Persistence/SkillPersistenceTests`: ver `docs/tecnico/mestres-e-barra-de-skills.md`. O `SkillIconsTests` confere ícone só para as skills de classe (as de monstro não vão para a barra).
+- `MonsterSkillTests` (tarefa 8.3): skill de monstro usada pela IA no alcance e com visão, fora do alcance (ataque básico ou nada), recarga, ordem da lista, o Acólito real aplicando o debuff, morte do jogador por skill e monstro voltando sem usar skill. As recusas de skill sem `classId` ficam em `SkillDataLoaderTests`; como o `TestSkills` troca as skills reais pelas de teste, ele também tira o campo `skills` dos monstros reais.
