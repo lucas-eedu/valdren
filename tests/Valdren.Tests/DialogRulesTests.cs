@@ -60,4 +60,70 @@ public class DialogRulesTests
     {
         Assert.Equal([false, true, true, true, false], Node.Choices.Select(c => c.HasCondition));
     }
+
+    private static readonly QuestData Quest = new(
+        "entrega",
+        "Entrega",
+        QuestCategory.Side,
+        "Oferta.",
+        "Andamento.",
+        "Conclusão.",
+        "ferreira",
+        "ferreira",
+        3,
+        [],
+        [new QuestObjectiveData(QuestObjectiveType.Talk, NpcId: "ferreira")]);
+
+    private static readonly GameData QuestGameData = new([], [], quests: [Quest]);
+
+    private static readonly DialogNodeData QuestNode = new(
+        "no",
+        "Fala.",
+        [
+            new DialogChoiceData("Aceitar", ActionId: DialogActionIds.AcceptQuest, QuestId: "entrega"),
+            new DialogChoiceData("Entregar", ActionId: DialogActionIds.DeliverQuest, QuestId: "entrega"),
+            new DialogChoiceData("Aceitar mago", ActionId: DialogActionIds.AcceptQuest, ClassId: "mago", QuestId: "entrega"),
+            new DialogChoiceData("Sair", ActionId: DialogActionIds.Close),
+        ]);
+
+    private static string[] QuestVisible(int level, string? classId, QuestChoiceContext? context) =>
+        DialogRules.VisibleChoices(QuestNode, level, classId, context).Select(v => v.Choice.Text).ToArray();
+
+    [Fact]
+    public void QuestChoice_WithoutContext_NeverAppears()
+    {
+        Assert.Equal(["Sair"], QuestVisible(10, "mago", null));
+    }
+
+    [Fact]
+    public void QuestChoice_HasCondition()
+    {
+        Assert.Equal([true, true, true, false], QuestNode.Choices.Select(c => c.HasCondition));
+    }
+
+    [Fact]
+    public void QuestChoice_Accept_AppearsForTheGiverWithLevel_AndClassStillCounts()
+    {
+        var log = new Valdren.Shared.Quests.QuestLog();
+
+        Assert.Equal(["Sair"], QuestVisible(2, "dk", new QuestChoiceContext(QuestGameData, log, "ferreira")));
+        Assert.Equal(["Aceitar", "Sair"], QuestVisible(3, "dk", new QuestChoiceContext(QuestGameData, log, "ferreira")));
+        Assert.Equal(
+            ["Aceitar", "Aceitar mago", "Sair"],
+            QuestVisible(3, "mago", new QuestChoiceContext(QuestGameData, log, "ferreira")));
+        Assert.Equal(["Sair"], QuestVisible(3, "dk", new QuestChoiceContext(QuestGameData, log, "outro")));
+    }
+
+    [Fact]
+    public void QuestChoice_Deliver_AppearsOnlyWithEveryObjectiveDone()
+    {
+        var log = new Valdren.Shared.Quests.QuestLog();
+        log.Start("entrega", [0]);
+        var context = new QuestChoiceContext(QuestGameData, log, "ferreira");
+
+        Assert.Equal(["Sair"], QuestVisible(3, "dk", context));
+
+        log.SetProgress("entrega", 0, 1);
+        Assert.Equal(["Entregar", "Sair"], QuestVisible(3, "dk", context));
+    }
 }

@@ -112,6 +112,15 @@ public class MessageCodecTests
             (new SkillLearned("talho-firme"), 127),
             (new SkillLearnRejected("talho-firme", SkillLearnRejectReason.LevelTooLow), 128),
             (new LearnedSkills(["talho-firme"]), 129),
+            (new AbandonQuest("coelhos-dos-pastos"), 17),
+            (new ActiveQuests([]), 130),
+            (new QuestAccepted("coelhos-dos-pastos", [0]), 131),
+            (new QuestProgress("coelhos-dos-pastos", 0, 1), 132),
+            (new QuestCompleted("coelhos-dos-pastos"), 133),
+            (new QuestAbandoned("coelhos-dos-pastos"), 134),
+            (new QuestRejected("coelhos-dos-pastos", QuestRejectReason.WrongNpc), 135),
+            (new NpcQuestMarker(1, QuestMarker.Available), 136),
+            (new GatherRejected(1, GatherRejectReason.NotNeeded), 137),
         ];
 
         foreach (var (message, tag) in expected)
@@ -218,6 +227,90 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_QuestMessages()
+    {
+        IMessage[] originals =
+        [
+            new AbandonQuest("coelhos-dos-pastos"),
+            new AbandonQuest(string.Empty),
+            new ActiveQuests([new QuestProgressState("a", [1, 0]), new QuestProgressState("b", [])]),
+            new ActiveQuests([]),
+            new QuestAccepted("coelhos-dos-pastos", [0, 3]),
+            new QuestProgress("coelhos-dos-pastos", 1, 5),
+            new QuestCompleted("coelhos-dos-pastos"),
+            new QuestAbandoned("coelhos-dos-pastos"),
+            new QuestRejected("x", QuestRejectReason.ObjectivesIncomplete),
+            new QuestRejected("x", (QuestRejectReason)200),
+            new NpcQuestMarker(7, QuestMarker.Deliverable),
+            new NpcQuestMarker(7, QuestMarker.None),
+            new GatherRejected(9, GatherRejectReason.InventoryFull),
+            new EntitySpawned(9, "Pedra com Marca do Reino", 4, 5, EntityKind.Gatherable, 1),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void QuestEnums_ValuesAreFixed()
+    {
+        Assert.Equal(
+            Enumerable.Range(0, 11).Select(i => (byte)i),
+            new[]
+            {
+                QuestRejectReason.Unknown,
+                QuestRejectReason.UnknownQuest,
+                QuestRejectReason.OutOfRange,
+                QuestRejectReason.WrongNpc,
+                QuestRejectReason.AlreadyActive,
+                QuestRejectReason.AlreadyCompleted,
+                QuestRejectReason.LevelTooLow,
+                QuestRejectReason.MissingPrerequisite,
+                QuestRejectReason.TooManyActive,
+                QuestRejectReason.NotActive,
+                QuestRejectReason.ObjectivesIncomplete,
+            }.Select(r => (byte)r));
+        Assert.Equal(11, Enum.GetValues<QuestRejectReason>().Length);
+        Assert.Equal(
+            new byte[] { 0, 1, 2 },
+            new[] { QuestMarker.None, QuestMarker.Available, QuestMarker.Deliverable }.Select(m => (byte)m));
+        Assert.Equal(3, Enum.GetValues<QuestMarker>().Length);
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3 },
+            new[]
+            {
+                GatherRejectReason.Unknown,
+                GatherRejectReason.OutOfRange,
+                GatherRejectReason.NotNeeded,
+                GatherRejectReason.InventoryFull,
+            }.Select(r => (byte)r));
+        Assert.Equal(4, Enum.GetValues<GatherRejectReason>().Length);
+        Assert.Equal(3, (byte)EntityKind.Gatherable);
+    }
+
+    [Fact]
+    public void QuestMessages_EqualityIsByContentInOrder()
+    {
+        var accepted = new QuestAccepted("a", [1, 2]);
+        Assert.Equal(new QuestAccepted("a", [1, 2]), accepted);
+        Assert.Equal(new QuestAccepted("a", [1, 2]).GetHashCode(), accepted.GetHashCode());
+        Assert.NotEqual(new QuestAccepted("a", [2, 1]), accepted);
+        Assert.Equal("QuestAccepted { QuestId = a, Progress = [1, 2] }", accepted.ToString());
+
+        var active = new ActiveQuests([new QuestProgressState("a", [1]), new QuestProgressState("b", [0, 2])]);
+        Assert.Equal(new ActiveQuests([new QuestProgressState("a", [1]), new QuestProgressState("b", [0, 2])]), active);
+        Assert.Equal(
+            new ActiveQuests([new QuestProgressState("a", [1]), new QuestProgressState("b", [0, 2])]).GetHashCode(),
+            active.GetHashCode());
+        Assert.NotEqual(new ActiveQuests([new QuestProgressState("b", [0, 2]), new QuestProgressState("a", [1])]), active);
+        Assert.Equal(
+            "ActiveQuests { Quests = [QuestProgressState { QuestId = a, Progress = [1] }, QuestProgressState { QuestId = b, Progress = [0, 2] }] }",
+            active.ToString());
     }
 
     [Fact]
@@ -417,6 +510,7 @@ public class MessageCodecTests
     [InlineData(EntityKind.Player, 1)]
     [InlineData(EntityKind.Monster, 7)]
     [InlineData(EntityKind.Npc, 30)]
+    [InlineData(EntityKind.Gatherable, 1)]
     public void RoundTrip_EntitySpawnedWithKindAndLevel(EntityKind kind, int level)
     {
         var original = new EntitySpawned(5, "Saqueador", 10, 20, kind, level);
@@ -432,6 +526,7 @@ public class MessageCodecTests
         Assert.Equal(0, (byte)EntityKind.Player);
         Assert.Equal(1, (byte)EntityKind.Monster);
         Assert.Equal(2, (byte)EntityKind.Npc);
+        Assert.Equal(3, (byte)EntityKind.Gatherable);
     }
 
     [Fact]

@@ -21,13 +21,37 @@ public class DialogDataLoaderTests
     private static string Node(string id, params string[] choices) =>
         $$"""{ "id": "{{id}}", "text": "Fala de {{id}}.", "choices": [ {{string.Join(", ", choices)}} ] }""";
 
-    private static GameDataLoadResult Load(string dialogs, string? npcs = null)
+    private static GameDataLoadResult Load(string dialogs, string? npcs = null, string? quests = null)
     {
         var files = TestSkills.Files(File.ReadAllText(Path.Combine(TestGameData.DataDir, "skills.json")));
         files["dialogs.json"] = dialogs;
         files["npcs.json"] = npcs ?? NpcsJson();
+
+        // As missões reais apontam para NPCs que estes testes trocam: sem missões, por padrão.
+        files["quests.json"] = quests ?? GameDataLoaderTests.EmptyQuests;
         return GameDataLoader.Load(files);
     }
+
+    /// <summary>Um <c>quests.json</c> com a missão <c>entrega</c>, dada e recebida pelo NPC <c>ferreira</c>.</summary>
+    private const string OneQuest = """
+        {
+          "provisorio": true,
+          "quests": [
+            {
+              "id": "entrega", "name": "Entrega", "category": "secundaria",
+              "offerText": "Oferta.", "progressText": "Andamento.", "completionText": "Conclusão.",
+              "giverNpcId": "ferreira", "receiverNpcId": "ferreira", "minLevel": 1,
+              "objectives": [ { "type": "falar", "npcId": "ferreira" } ]
+            }
+          ]
+        }
+        """;
+
+    private static readonly string Ferreira = NpcsJson("""{ "id": "ferreira", "name": "Ferreira", "dialog": "a" }""");
+
+    /// <summary>Carga com um nó <c>a</c> só, a escolha dada e uma saída, o NPC <c>ferreira</c> e a missão <c>entrega</c>.</summary>
+    private static GameDataLoadResult LoadQuestChoice(string choice) =>
+        Load(DialogsJson(Node("a", choice, Exit)), Ferreira, OneQuest);
 
     /// <summary>Carga com um nó <c>a</c> só, com a escolha dada e uma saída livre depois.</summary>
     private static GameDataLoadResult LoadChoice(string choice) => Load(DialogsJson(Node("a", choice, Exit)));
@@ -43,7 +67,7 @@ public class DialogDataLoaderTests
     public void Specs_AreLoadedLastInOrder()
     {
         Assert.Equal(
-            ["classes", "monsters", "levels", "skills", "items", "dialogs", "npcs"],
+            ["classes", "monsters", "levels", "skills", "items", "dialogs", "npcs", "quests"],
             GameDataLoader.DefaultSpecs.Select(s => s.Collection));
         Assert.Equal("dialogs.json", GameDataLoader.DialogsSpec.FileName);
         Assert.Equal("npcs.json", GameDataLoader.NpcsSpec.FileName);
@@ -112,8 +136,74 @@ public class DialogDataLoaderTests
     public void Choice_UnknownAction_IsRefused()
     {
         Assert.Equal(
-            "dialogs.json: a: choices[0].action: valor 'curar' não é fechar nem ensinar-skill",
+            "dialogs.json: a: choices[0].action: valor 'curar' não é fechar, ensinar-skill, aceitar_missao nem entregar_missao",
             SingleError(LoadChoice("""{ "text": "Curar", "action": "curar" }""")));
+    }
+
+    [Theory]
+    [InlineData("aceitar_missao")]
+    [InlineData("entregar_missao")]
+    public void Choice_QuestAction_ReadsTheQuestId(string action)
+    {
+        var result = LoadQuestChoice($$"""{ "text": "Missão", "action": "{{action}}", "questId": "entrega" }""");
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.True(result.Data.TryGetDialog("a", out var node));
+        var choice = node.Choices[0];
+        Assert.Equal(new DialogChoiceData("Missão", ActionId: action, QuestId: "entrega"), choice);
+        Assert.True(choice.HasCondition);
+    }
+
+    [Theory]
+    [InlineData("aceitar_missao")]
+    [InlineData("entregar_missao")]
+    public void Choice_QuestActionWithoutQuestId_IsRefused(string action)
+    {
+        Assert.Equal(
+            $"dialogs.json: a: choices[0].questId: a ação {action} precisa de questId",
+            SingleError(LoadQuestChoice($$"""{ "text": "Missão", "action": "{{action}}" }""")));
+    }
+
+    [Theory]
+    [InlineData("""{ "text": "Sair", "action": "fechar", "questId": "entrega" }""")]
+    [InlineData("""{ "text": "Ir", "next": "a", "questId": "entrega" }""")]
+    public void Choice_QuestIdWithoutQuestAction_IsRefused(string choice)
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].questId: questId só vale com as ações aceitar_missao e entregar_missao",
+            SingleError(LoadQuestChoice(choice)));
+    }
+
+    [Fact]
+    public void Choice_QuestIdThatDoesNotExist_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].questId: id 'sumida' não existe em quests.json",
+            SingleError(LoadQuestChoice("""{ "text": "Missão", "action": "aceitar_missao", "questId": "sumida" }""")));
+    }
+
+    [Fact]
+    public void Choice_QuestIdNotText_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].questId: esperado texto, veio número",
+            SingleError(LoadQuestChoice("""{ "text": "Missão", "action": "aceitar_missao", "questId": 3 }""")));
+    }
+
+    [Fact]
+    public void Node_OnlyQuestChoices_HasNoUnconditionalChoice()
+    {
+        var result = Load(
+            DialogsJson(Node(
+                "a",
+                """{ "text": "Aceitar", "action": "aceitar_missao", "questId": "entrega" }""",
+                """{ "text": "Entregar", "action": "entregar_missao", "questId": "entrega" }""")),
+            Ferreira,
+            OneQuest);
+
+        Assert.Equal(
+            "dialogs.json: a: choices: o nó precisa de pelo menos uma escolha sem condição",
+            SingleError(result));
     }
 
     [Fact]

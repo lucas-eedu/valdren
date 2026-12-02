@@ -1,0 +1,267 @@
+using Microsoft.EntityFrameworkCore;
+using Valdren.Server.Accounts;
+using Valdren.Server.Characters;
+using Valdren.Server.Persistence;
+using Valdren.Shared.Items;
+using Valdren.Shared.Quests;
+
+namespace Valdren.Tests.Persistence;
+
+/// <summary>
+/// Missões num PostgreSQL real (Testcontainers): a cópia grava as ativas (com
+/// o progresso em <c>integer[]</c>) e as concluídas na mesma transação do
+/// personagem; trocar o conjunto apaga o que saiu; um personagem não mexe no
+/// outro; erro no meio não deixa nada gravado pela metade; apagar o
+/// personagem apaga as missões; a entrada descarta missão inexistente com log.
+/// </summary>
+[Collection("Postgres")]
+public sealed class QuestPersistenceTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 2, 19, 0, 0, TimeSpan.Zero);
+
+    private readonly PostgresFixture _postgres;
+
+    public QuestPersistenceTests(PostgresFixture postgres)
+    {
+        _postgres = postgres;
+    }
+
+    private async Task<IDbContextFactory<ValdrenDbContext>> MigratedFactoryAsync()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        Assert.True(await DatabaseSetup.TryMigrateAsync(connectionString, new StringWriter(), CancellationToken.None));
+        return DatabaseSetup.CreateFactory(connectionString);
+    }
+
+    private static async Task<long> AddAccountAsync(IDbContextFactory<ValdrenDbContext> factory)
+    {
+        var account = new Account
+        {
+            Username = "conta_ana",
+            NormalizedUsername = "CONTA_ANA",
+            PasswordHash = "$argon2id$v=19$m=1024,t=1,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaA",
+            CreatedAt = Now,
+        };
+        Assert.True(await new EfAccountRepository(factory).TryAddAsync(account, CancellationToken.None));
+        return account.Id;
+    }
+
+    private static Character NewCharacter(long accountId, string name) => new()
+    {
+        AccountId = accountId,
+        Name = name,
+        NormalizedName = name.ToUpperInvariant(),
+        ClassId = "dk",
+        Level = 1,
+        ZoneId = "vila-de-tharn",
+        X = 1,
+        Y = 1,
+        CurrentHp = 120,
+        CurrentMp = 30,
+        CreatedAt = Now,
+        LastSeenAt = Now,
+    };
+
+    private static CharacterSnapshot Snapshot(
+        long id,
+        int level,
+        IReadOnlyList<QuestProgressEntry> active,
+        IReadOnlyList<string> completed,
+        IReadOnlyList<InventoryEntry>? inventory = null) =>
+        new(id, "vila-de-tharn", 3, 2, level, 0, 100, 20, Now, inventory ?? [], [], null, active, completed);
+
+    private static async Task<(int Active, int Completed)> CountAsync(IDbContextFactory<ValdrenDbContext> factory)
+    {
+        await using var context = await factory.CreateDbContextAsync();
+        return (await context.CharacterQuests.CountAsync(), await context.CharacterCompletedQuests.CountAsync());
+    }
+
+    private static async Task<long> AddCharacterAsync(EfCharacterRepository repository, long accountId, string name)
+    {
+        var character = NewCharacter(accountId, name);
+        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        return character.Id;
+    }
+
+    [Fact]
+    public async Task SaveAndLoad_RoundTripsInOrdinalOrderAndReplacesTheWholeSet()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var id = await AddCharacterAsync(repository, await AddAccountAsync(factory), "Aldric");
+        Assert.Equal(SavedQuests.None, await repository.LoadQuestsAsync(id, CancellationToken.None), new SavedQuestsComparer());
+
+        Assert.True(await repository.SaveSnapshotAsync(
+            Snapshot(
+                id,
+                2,
+                [new QuestProgressEntry("teste-falar", [1]), new QuestProgressEntry("teste-coletar", [2, 0, 7])],
+                ["teste-derrotar", "teste-carta"]),
+            CancellationToken.None));
+
+        var loaded = await repository.LoadQuestsAsync(id, CancellationToken.None);
+        Assert.Equal(
+            [new QuestProgressEntry("teste-coletar", [2, 0, 7]), new QuestProgressEntry("teste-falar", [1])],
+            loaded.Active);
+        Assert.Equal(["teste-carta", "teste-derrotar"], loaded.Completed);
+
+        // Conjunto trocado: o que saiu da cópia some, o progresso novo vale.
+        Assert.True(await repository.SaveSnapshotAsync(
+            Snapshot(id, 2, [new QuestProgressEntry("teste-coletar", [3, 1, 7])], ["teste-falar"]),
+            CancellationToken.None));
+        loaded = await repository.LoadQuestsAsync(id, CancellationToken.None);
+        Assert.Equal([new QuestProgressEntry("teste-coletar", [3, 1, 7])], loaded.Active);
+        Assert.Equal(["teste-falar"], loaded.Completed);
+        Assert.Equal((1, 1), await CountAsync(factory));
+
+        // Cópia sem missões (nulo) apaga todas.
+        Assert.True(await repository.SaveSnapshotAsync(
+            new CharacterSnapshot(id, "vila-de-tharn", 3, 2, 2, 0, 100, 20, Now, [], []),
+            CancellationToken.None));
+        Assert.Equal((0, 0), await CountAsync(factory));
+    }
+
+    [Fact]
+    public async Task QuestsOfOneCharacter_DoNotTouchTheOther()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var accountId = await AddAccountAsync(factory);
+        var aldric = await AddCharacterAsync(repository, accountId, "Aldric");
+        var brena = await AddCharacterAsync(repository, accountId, "Brena");
+
+        Assert.True(await repository.SaveSnapshotAsync(
+            Snapshot(aldric, 1, [new QuestProgressEntry("teste-falar", [0])], ["teste-carta"]), CancellationToken.None));
+        Assert.True(await repository.SaveSnapshotAsync(
+            Snapshot(brena, 1, [new QuestProgressEntry("teste-falar", [1])], ["teste-derrotar"]), CancellationToken.None));
+        Assert.True(await repository.SaveSnapshotAsync(Snapshot(aldric, 1, [], []), CancellationToken.None));
+
+        var aldricQuests = await repository.LoadQuestsAsync(aldric, CancellationToken.None);
+        Assert.Empty(aldricQuests.Active);
+        Assert.Empty(aldricQuests.Completed);
+        var brenaQuests = await repository.LoadQuestsAsync(brena, CancellationToken.None);
+        Assert.Equal([new QuestProgressEntry("teste-falar", [1])], brenaQuests.Active);
+        Assert.Equal(["teste-derrotar"], brenaQuests.Completed);
+    }
+
+    [Fact]
+    public async Task ErrorInTheMiddleOfTheSnapshot_LeavesNothingHalfSaved()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var id = await AddCharacterAsync(repository, await AddAccountAsync(factory), "Aldric");
+
+        InventoryEntry[] goodInventory = [new(0, "pedra-com-marca", 5)];
+        Assert.True(await repository.SaveSnapshotAsync(
+            Snapshot(id, 2, [new QuestProgressEntry("teste-coletar", [2])], ["teste-falar"], goodInventory),
+            CancellationToken.None));
+
+        // Nível, inventário e missões novos, mas uma concluída com id maior que
+        // a coluna (64): falha na última tabela, depois de tudo o mais trocado.
+        var bad = Snapshot(
+            id,
+            9,
+            [new QuestProgressEntry("teste-derrotar", [1])],
+            ["teste-carta", new string('x', ValdrenDbContext.QuestIdMaxLength + 1)],
+            [new InventoryEntry(3, "capa-de-viagem", 1)]);
+        await Assert.ThrowsAnyAsync<Exception>(() => repository.SaveSnapshotAsync(bad, CancellationToken.None));
+
+        await using var context = await factory.CreateDbContextAsync();
+        var saved = await context.Characters.AsNoTracking().SingleAsync(c => c.Id == id);
+        Assert.Equal(2, saved.Level);
+        Assert.Equal(goodInventory, await repository.LoadInventoryAsync(id, CancellationToken.None));
+        var quests = await repository.LoadQuestsAsync(id, CancellationToken.None);
+        Assert.Equal([new QuestProgressEntry("teste-coletar", [2])], quests.Active);
+        Assert.Equal(["teste-falar"], quests.Completed);
+    }
+
+    [Fact]
+    public async Task DeletingTheCharacter_DeletesTheQuestsInCascade()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var id = await AddCharacterAsync(repository, await AddAccountAsync(factory), "Aldric");
+        Assert.True(await repository.SaveSnapshotAsync(
+            Snapshot(id, 1, [new QuestProgressEntry("teste-falar", [0])], ["teste-carta"]), CancellationToken.None));
+        Assert.Equal((1, 1), await CountAsync(factory));
+
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            await context.Characters.Where(c => c.Id == id).ExecuteDeleteAsync();
+        }
+
+        Assert.Equal((0, 0), await CountAsync(factory));
+    }
+
+    [Fact]
+    public async Task Enter_LoadsTheQuests_DropsUnknownIdsAndNormalizesTheProgressWithLogLines()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var accountId = await AddAccountAsync(factory);
+        var log = new StringWriter();
+        var service = new CharacterService(
+            repository, new CharacterSaver(repository, TextWriter.Null), TestQuests.Data, "vila-de-tharn", 1, 1, log);
+        Assert.True((await service.CreateAsync(accountId, "Aldric", "dk")).Success);
+        var created = (await repository.ListByAccountAsync(accountId, CancellationToken.None)).Single();
+
+        Assert.True(await repository.SaveSnapshotAsync(
+            Snapshot(
+                created.Id,
+                1,
+                [
+                    new QuestProgressEntry("teste-derrotar", [9]),
+                    new QuestProgressEntry("teste-falar", [1, 1]),
+                    new QuestProgressEntry("teste-coletar", [0]),
+                    new QuestProgressEntry("missao-sumida", [1]),
+                ],
+                ["teste-carta", "concluida-sumida"],
+                [new InventoryEntry(0, "pedra-com-marca", 2)]),
+            CancellationToken.None));
+
+        var outcome = await service.EnterAsync(accountId, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(
+            [
+                new QuestProgressEntry("teste-coletar", [2]),
+                new QuestProgressEntry("teste-derrotar", [2]),
+                new QuestProgressEntry("teste-falar", [0]),
+            ],
+            outcome.Character!.ActiveQuests!);
+        Assert.Equal(["teste-carta"], outcome.Character.CompletedQuests!);
+        var lines = log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(3, lines.Length);
+        Assert.Contains(lines, l => l.Contains("'missao-sumida'", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("'concluida-sumida'", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("'teste-falar'", StringComparison.Ordinal) && l.Contains("zero", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task NewCharacter_EntersWithoutAnyQuest()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var accountId = await AddAccountAsync(factory);
+        var service = new CharacterService(
+            repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 1, 1, new StringWriter());
+
+        Assert.True((await service.CreateAsync(accountId, "Aldric", "mago")).Success);
+        var outcome = await service.EnterAsync(accountId, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Empty(outcome.Character!.ActiveQuests!);
+        Assert.Empty(outcome.Character.CompletedQuests!);
+        Assert.Equal((0, 0), await CountAsync(factory));
+    }
+
+    private sealed class SavedQuestsComparer : IEqualityComparer<SavedQuests>
+    {
+        public bool Equals(SavedQuests? x, SavedQuests? y) =>
+            x is not null && y is not null
+            && x.Active.SequenceEqual(y.Active)
+            && x.Completed.SequenceEqual(y.Completed, StringComparer.Ordinal);
+
+        public int GetHashCode(SavedQuests obj) => obj.Active.Count;
+    }
+}

@@ -1,5 +1,6 @@
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
 
 namespace Valdren.Server.Characters;
 
@@ -35,6 +36,11 @@ public enum CharacterRequestKind
 /// Ids das skills aprendidas, em ordem ordinal, já sem os ids inexistentes em
 /// <c>data/skills.json</c> ou de outra classe; nulo = nenhuma.
 /// </param>
+/// <param name="ActiveQuests">
+/// Missões ativas com o progresso, já sem as inexistentes em
+/// <c>data/quests.json</c> e com o progresso normalizado; nulo = nenhuma.
+/// </param>
+/// <param name="CompletedQuests">Ids das missões concluídas, já sem as inexistentes; nulo = nenhuma.</param>
 public sealed record LoadedCharacter(
     long Id,
     string Name,
@@ -48,7 +54,9 @@ public sealed record LoadedCharacter(
     int? CurrentMp = null,
     IReadOnlyList<InventoryEntry>? Inventory = null,
     IReadOnlyList<EquipmentEntry>? Equipment = null,
-    IReadOnlyList<string>? LearnedSkills = null);
+    IReadOnlyList<string>? LearnedSkills = null,
+    IReadOnlyList<QuestProgressEntry>? ActiveQuests = null,
+    IReadOnlyList<string>? CompletedQuests = null);
 
 /// <summary>
 /// Resultado de um pedido de personagem, levado do serviço ao ciclo pela fila

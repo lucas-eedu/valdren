@@ -3,6 +3,7 @@ using Valdren.Server.Network;
 using Valdren.Shared;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
 
 namespace Valdren.Tests;
 
@@ -41,7 +42,7 @@ public sealed class FakeCharacterRequests : ICharacterRequests
 
     /// <summary>
     /// Cria o personagem direto, sem pedido; devolve o id. Padrão: DK nível 1,
-    /// vida e mana nulas (cheias), inventário vazio, nada equipado e nenhuma skill aprendida.
+    /// vida e mana nulas (cheias), inventário vazio, nada equipado, nenhuma skill aprendida e nenhuma missão.
     /// </summary>
     public long Seed(
         long accountId,
@@ -55,13 +56,29 @@ public sealed class FakeCharacterRequests : ICharacterRequests
         int level = 1,
         IReadOnlyList<InventoryEntry>? inventory = null,
         IReadOnlyList<EquipmentEntry>? equipment = null,
-        IReadOnlyList<string>? learnedSkills = null)
+        IReadOnlyList<string>? learnedSkills = null,
+        IReadOnlyList<QuestProgressEntry>? activeQuests = null,
+        IReadOnlyList<string>? completedQuests = null)
     {
         var id = _characters.Count + 1;
         _characters.Add((
             accountId,
             new LoadedCharacter(
-                id, name, classId, level, 0, zoneId, x, y, currentHp, currentMp, inventory, equipment, learnedSkills)));
+                id,
+                name,
+                classId,
+                level,
+                0,
+                zoneId,
+                x,
+                y,
+                currentHp,
+                currentMp,
+                inventory,
+                equipment,
+                learnedSkills,
+                activeQuests,
+                completedQuests)));
         return id;
     }
 

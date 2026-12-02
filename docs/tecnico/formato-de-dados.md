@@ -6,8 +6,8 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
-- `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`), `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`), `DialogNodeData` (com `DialogChoiceData`) e `NpcData`: um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`). `DialogActionIds` lista as ações de diálogo conhecidas e `DialogRules.VisibleChoices` é a regra das escolhas visíveis.
-- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `UnlockedSkills(classe, nível)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
+- `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`), `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`), `DialogNodeData` (com `DialogChoiceData`), `NpcData` e `QuestData` (com `QuestObjectiveData`, `QuestDropData` e os enums `QuestCategory` e `QuestObjectiveType`): um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`). `DialogActionIds` lista as ações de diálogo conhecidas e `DialogRules.VisibleChoices` é a regra das escolhas visíveis.
+- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `Quests`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `TryGetQuest`, `UnlockedSkills(classe, nível)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
 - `DataError`: um erro, com arquivo, id (ou posição) e campo.
@@ -25,10 +25,10 @@ Todo arquivo é um objeto com exatamente duas chaves:
 }
 ```
 
-- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os sete arquivos estão com `true`.
-- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`, `skills.json` → `skills`, `items.json` → `items`, `dialogs.json` → `dialogs`, `npcs.json` → `npcs`).
+- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os oito arquivos estão com `true`.
+- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`, `skills.json` → `skills`, `items.json` → `items`, `dialogs.json` → `dialogs`, `npcs.json` → `npcs`, `quests.json` → `quests`).
 
-Os arquivos são carregados nesta ordem (`GameDataLoader.DefaultSpecs`): `classes`, `monsters`, `levels`, `skills`, `items`, `dialogs`, `npcs` (cada um depois das coleções que ele referencia: `items` e `dialogs` depois de `classes`, `npcs` depois de `dialogs`).
+Os arquivos são carregados nesta ordem (`GameDataLoader.DefaultSpecs`): `classes`, `monsters`, `levels`, `skills`, `items`, `dialogs`, `npcs`, `quests` (cada um depois das coleções que ele referencia: `items` e `dialogs` depois de `classes`, `npcs` depois de `dialogs`, `quests` depois de `npcs`, `monsters` e `items`). Como `dialogs` vem antes de `quests`, o `questId` das escolhas é conferido numa validação cruzada depois da carga das missões (seção de `data/quests.json`).
 
 Qualquer outra chave no envelope é recusada.
 
@@ -101,8 +101,9 @@ Os monstros. Faixas e comportamentos da tabela de monstros **decidida** de `docs
 | `chaseRadiusTiles` | inteiro | Distância máxima do ponto de surgimento até onde o monstro persegue ou foge, em tiles (pelo menos 1 e pelo menos `perceptionRadiusTiles`). |
 | `respawnMs` | inteiro | Tempo entre a morte e o reaparecimento, em milissegundos (pelo menos 1000). |
 | `experience` / `experiencePerLevel` | inteiro | Experiência dada no nível 1 / a mais por nível (pelo menos 0); é a base do abate, antes da redução por diferença de nível (ver `docs/tecnico/progressao.md`). |
+| `boss` | booleano | **Opcional** (tarefa 6.2); ausente é `false` (`MonsterData.Boss`). Marca o chefe: só monstro com `boss: true` serve de alvo de objetivo `chefe` em `data/quests.json`. Valor que não é booleano: `monsters.json: saqueador: boss: esperado booleano (true ou false), veio texto`. |
 
-Todos os campos são obrigatórios. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
+Todos os campos são obrigatórios, menos `boss`. Hoje nenhum monstro real é chefe (os chefes entram na tarefa 8.3). O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
 
 Hoje: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`) e `saqueador` (2–7, `agressivo`). "Foge" e "anda em grupo" são comportamento do código (`docs/tecnico/monstros.md`), não campos deste arquivo; o grupo vem da `quantidade` do ponto no mapa.
 
@@ -223,15 +224,19 @@ Cada escolha:
 | --- | --- | --- |
 | `text` | texto | Obrigatório, não vazio. |
 | `next` | texto | Id de outro nó de `dialogs.json` (ciclos são permitidos, como o "Voltar."). |
-| `action` | texto | Id de ação conhecida: `fechar` ou `ensinar-skill` (`DialogActionIds.All`). |
+| `action` | texto | Id de ação conhecida: `fechar`, `ensinar-skill`, `aceitar_missao` ou `entregar_missao` (`DialogActionIds.All`). |
 | `minLevel` | inteiro | Opcional, de 1 a 30: a escolha só aparece a partir desse nível. |
 | `classId` | texto | Opcional, id de `classes.json`: a escolha só aparece para essa classe. |
 | `skillId` | texto | Só com `action` `ensinar-skill`, e obrigatório nela: id de `skills.json`, a skill que o mestre ensina. |
+| `questId` | texto | Só com `action` `aceitar_missao` ou `entregar_missao`, e obrigatório nelas: id de `quests.json`, a missão aceita ou entregue (tarefa 6.2). |
 
-Exatamente um de `next` ou `action`. A escolha com `minLevel` ou `classId` é **com condição**; todo nó precisa de pelo menos uma escolha **sem condição**, para o jogador sempre ter como sair. A validação extra (`ValidateDialogs`) roda depois da especificação; mensagens, uma por caso:
+Exatamente um de `next` ou `action`. A escolha com `minLevel`, `classId` ou `questId` é **com condição** (a de missão só aparece quando a missão cabe, ver `docs/tecnico/missoes.md`); todo nó precisa de pelo menos uma escolha **sem condição**, para o jogador sempre ter como sair. A validação extra (`ValidateDialogs`) roda depois da especificação; mensagens, uma por caso:
 
 - `next` inexistente: `dialogs.json: a: choices[0].next: id 'sumido' não existe em dialogs.json`;
-- `action` desconhecida: `dialogs.json: a: choices[0].action: valor 'curar' não é fechar nem ensinar-skill`;
+- `action` desconhecida: `dialogs.json: a: choices[0].action: valor 'curar' não é fechar, ensinar-skill, aceitar_missao nem entregar_missao`;
+- `aceitar_missao` ou `entregar_missao` sem `questId`: `dialogs.json: a: choices[0].questId: a ação aceitar_missao precisa de questId`;
+- `questId` com outra ação ou com `next`: `dialogs.json: a: choices[0].questId: questId só vale com as ações aceitar_missao e entregar_missao`;
+- `questId` inexistente (conferido depois da carga de `quests.json`, só quando os dois arquivos não tiveram outros erros): `dialogs.json: a: choices[0].questId: id 'sumida' não existe em quests.json`;
 - `ensinar-skill` sem `skillId`: `dialogs.json: a: choices[0].skillId: a ação ensinar-skill precisa de skillId`;
 - `skillId` com outra ação ou com `next`: `dialogs.json: a: choices[0].skillId: skillId só vale com a ação ensinar-skill`;
 - `skillId` inexistente: `dialogs.json: a: choices[0].skillId: id 'golpe-sumido' não existe em skills.json`;
@@ -245,7 +250,7 @@ Exatamente um de `next` ou `action`. A escolha com `minLevel` ou `classId` é **
 - nó sem escolha sem condição: `dialogs.json: a: choices: o nó precisa de pelo menos uma escolha sem condição`;
 - `choices` vazia: `dialogs.json: a: choices: lista vazia`.
 
-O `GameData` guarda os nós em `Dialogs` (ordem do arquivo) e responde `TryGetDialog(id)`. As escolhas visíveis para um personagem saem de `DialogRules.VisibleChoices(nó, nível, classe)`: `minLevel` até o nível e `classId` igual à classe (comparação exata), na ordem do arquivo, com o índice original de cada uma.
+O `GameData` guarda os nós em `Dialogs` (ordem do arquivo) e responde `TryGetDialog(id)`. As escolhas visíveis para um personagem saem de `DialogRules.VisibleChoices(nó, nível, classe, missões)`: `minLevel` até o nível e `classId` igual à classe (comparação exata), na ordem do arquivo, com o índice original de cada uma; a escolha com `questId` só aparece com o contexto das missões (`QuestChoiceContext`: os dados, o estado das missões do personagem e o NPC do diálogo) e quando a missão cabe (`QuestRules.CanOfferAccept` e `CanOfferDeliver`).
 
 ## `data/npcs.json`
 
@@ -257,7 +262,50 @@ Os NPCs (tarefa 6.1). A posição vem dos pontos `npc` das zonas (`docs/tecnico/
 | `name` | texto | Nome de exibição, não vazio (vai no `EntitySpawned` e no `DialogShown`). |
 | `dialog` | referência | Id do nó inicial em `dialogs.json`, por exemplo `npcs.json: ferreira: dialog: id 'sumido' não existe em dialogs.json`. |
 
-Hoje o arquivo tem só a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`). O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
+Hoje o arquivo tem a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`) e os quatro mestres de classe. O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
+
+## `data/quests.json`
+
+As missões (tarefa 6.2). As regras de jogo (aceitar, entregar, abandonar, avanço dos objetivos, coleta, marcadores, protocolo e gravação) estão em `docs/tecnico/missoes.md`; os cinco tipos de objetivo são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Hoje o arquivo tem só a missão de exemplo provisória `coelhos-dos-pastos` (a Capitã dá e recebe; derrotar 5 `coelho-de-chifre`), ver `docs/design/2026-12-02-valores-provisorios-missoes.md`. As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` e nunca aparecem no jogo.
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `id` | texto | Convenção de id; é o que o banco grava (`CharacterQuests.QuestId`) e o `questId` das escolhas referencia. |
+| `name` | texto | Não vazio. |
+| `category` | texto | `principal`, `secundaria` ou `repetivel` (`QuestCategory.Main`, `Side`, `Repeatable`). Só a `repetivel` pode ser aceita de novo depois de entregue. |
+| `offerText` / `progressText` / `completionText` | texto | Não vazios: oferta, andamento e conclusão (campos de primeiro nível porque o carregador valida campos de primeiro nível). |
+| `giverNpcId` / `receiverNpcId` | referência | Ids de `npcs.json`: quem dá e quem recebe. |
+| `minLevel` | inteiro | Obrigatório, de 1 a 30. |
+| `requiredQuests` | lista de referências | Opcional: ids de `quests.json` que precisam estar concluídos; lista não vazia, sem repetição, sem a própria missão e sem ciclo. |
+| `objectives` | lista de objetos | Não vazia; cada objeto é um objetivo, conferido pelo tipo (abaixo). |
+
+Cada objetivo tem `type` e só os campos do tipo, todos obrigatórios salvo onde dito:
+
+| `type` | Campos |
+| --- | --- |
+| `falar` (`QuestObjectiveType.Talk`) | `npcId` (id de `npcs.json`). |
+| `derrotar` (`Defeat`) | `monsterId` (id de `monsters.json`), `count` (pelo menos 1). |
+| `coletar` (`Collect`) | `itemId` (id de `items.json`, do tipo `missao`), `count` (pelo menos 1), `drops` opcional: lista não vazia de `{ "monsterId", "chancePercent" }` (monstro existente, sem repetir monstro na lista, chance de 1 a 100). |
+| `ir_ate` (`GoTo`) | `localId` (texto na convenção de id; a existência num ponto `local` é conferida pelo servidor ao carregar as zonas, ver `docs/tecnico/formato-de-zona.md`). |
+| `chefe` (`Boss`) | `monsterId` (id de `monsters.json` de um monstro com `boss: true`). Conta 1 abate. |
+
+`falar`, `ir_ate` e `chefe` pedem 1 (`QuestObjectiveData.Count` é 1 neles). O mesmo `itemId` de `coletar` só pode aparecer em uma missão (deixa abandonar e entregar sem ambiguidade). A validação extra (`ValidateQuests`) roda depois da especificação e das referências; as mensagens trazem o caminho do objetivo no campo:
+
+- categoria desconhecida: `quests.json: q: category: valor 'diaria' não é principal, secundaria nem repetivel`;
+- nível acima de 30: `quests.json: q: minLevel: 31 é maior que o máximo 30`;
+- NPC inexistente: `quests.json: q: giverNpcId: id 'sumido' não existe em npcs.json`;
+- tipo de objetivo: `quests.json: q: objectives[0].type: valor 'escoltar' não é falar, derrotar, coletar, ir_ate nem chefe` (ou `campo obrigatório ausente`);
+- campo ausente, de outro tipo ou repetido: `quests.json: q: objectives[0].count: campo obrigatório ausente`, `objectives[0].count: campo desconhecido` e `objectives[0].npcId: campo repetido`;
+- referência inexistente: `quests.json: q: objectives[0].monsterId: id 'sumido' não existe em monsters.json` (vale para `npcId`, `itemId` e `drops[n].monsterId`);
+- quantidade: `quests.json: q: objectives[0].count: 0 é menor que o mínimo 1`;
+- item que não é de missão: `quests.json: q: objectives[0].itemId: o item 'espada-de-desbravador' não é do tipo missao`;
+- chefe sem `boss`: `quests.json: q: objectives[0].monsterId: o monstro 'rato-de-teste' não é chefe (boss)`;
+- lugar fora da convenção: `quests.json: q: objectives[0].localId: id 'Marco' fora da convenção (…)`;
+- quedas: `objectives[0].drops[0].chancePercent: 0 é menor que o mínimo 1`, `101 é maior que o máximo 100`, `objectives[0].drops[1].monsterId: monstro 'rato-de-teste' repetido em drops`, `objectives[0].drops[0].quantidade: campo desconhecido` e `objectives[0].drops: lista vazia`;
+- item coletado em duas missões: `quests.json: b: objectives[0].itemId: o item 'pedra-com-marca' já é coletado na missão 'a'`;
+- pré-requisitos: `quests.json: q: requiredQuests[0]: id 'sumida' não existe em quests.json`, `requiredQuests[0]: a missão não pode exigir a si mesma`, `requiredQuests: lista vazia`, `requiredQuests[1]: id 'a' repetido` e, em cada missão de um ciclo, `quests.json: a: requiredQuests: pré-requisitos em ciclo: a missão acaba exigindo a si mesma`.
+
+O `GameData` guarda as missões em `Quests` (ordem do arquivo) e responde `TryGetQuest(id)`. Quem monta o `GameData` à mão (testes) pode deixar as missões vazias (parâmetro opcional).
 
 ## Como a validação funciona
 
@@ -289,7 +337,8 @@ Recusa, cada caso com uma mensagem:
 - skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo;
 - item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
 - equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos;
-- nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, `skillId` ausente com `ensinar-skill`, presente em outra escolha ou inexistente, campo desconhecido, ou nó sem escolha sem condição.
+- nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, `skillId` ausente com `ensinar-skill`, presente em outra escolha ou inexistente, `questId` ausente com `aceitar_missao` ou `entregar_missao`, presente em outra escolha ou inexistente, campo desconhecido, ou nó sem escolha sem condição;
+- missão fora das regras de `data/quests.json` (seção acima): categoria, nível, NPC, objetivo (tipo, campos, valores, referências, item que não é de missão, chefe sem `boss`, quedas), item coletado em duas missões, pré-requisito inexistente, da própria missão ou em ciclo.
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 
@@ -310,7 +359,7 @@ Os mesmos arquivos entram no assembly do cliente como recursos embutidos (nome l
 
 ### Nos testes
 
-`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo, inclusive as 12 skills reais de `data/skills.json` (ids, níveis por classe, papel de cada classe e textos preenchidos): mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem `levels.json`, `skills.json`, `items.json`, `dialogs.json` e `npcs.json` válidos, para a lista de erros esperada não mudar). `tests/Valdren.Tests/DialogDataLoaderTests.cs` cobre a carga de `dialogs.json` e `npcs.json` e cada recusa, com a mensagem exata; `tests/Valdren.Tests/DialogRulesTests.cs` cobre as escolhas visíveis; o conteúdo real (a Capitã e os três nós) é conferido em `GameDataContentTests`. `tests/Valdren.Tests/SkillDataLoaderTests.cs` cobre a carga das skills de teste (`tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, carregadas com os arquivos reais pelo `TestSkills`) e cada recusa de `skills.json`. `tests/Valdren.Tests/ItemDataLoaderTests.cs` cobre a carga de itens e cada recusa de `items.json`, com a mensagem exata; o conteúdo real de `data/items.json` é conferido em `GameDataContentTests`. `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
+`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo, inclusive as 12 skills reais de `data/skills.json` (ids, níveis por classe, papel de cada classe e textos preenchidos): mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem `levels.json`, `skills.json`, `items.json`, `dialogs.json`, `npcs.json` e `quests.json` válidos, para a lista de erros esperada não mudar). `tests/Valdren.Tests/QuestDataLoaderTests.cs` cobre a carga de `quests.json` e cada recusa, com a mensagem exata, sobre os arquivos reais somados aos de `tests/Valdren.Tests/GameData/missoes-de-teste/` (`TestQuests`: missões, monstros, inclusive um chefe de teste, NPCs e nós de teste); o `questId` das escolhas fica em `DialogDataLoaderTests` e o `boss` em `GameDataLoaderTests`. `tests/Valdren.Tests/DialogDataLoaderTests.cs` cobre a carga de `dialogs.json` e `npcs.json` e cada recusa, com a mensagem exata; `tests/Valdren.Tests/DialogRulesTests.cs` cobre as escolhas visíveis; o conteúdo real (a Capitã e os três nós) é conferido em `GameDataContentTests`. `tests/Valdren.Tests/SkillDataLoaderTests.cs` cobre a carga das skills de teste (`tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, carregadas com os arquivos reais pelo `TestSkills`) e cada recusa de `skills.json`. `tests/Valdren.Tests/ItemDataLoaderTests.cs` cobre a carga de itens e cada recusa de `items.json`, com a mensagem exata; o conteúdo real de `data/items.json` é conferido em `GameDataContentTests`. `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
 
 ## Como acrescentar um arquivo novo
 

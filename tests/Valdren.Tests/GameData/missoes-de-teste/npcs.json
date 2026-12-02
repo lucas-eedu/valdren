@@ -1,0 +1,7 @@
+{
+  "provisorio": true,
+  "npcs": [
+    { "id": "contratante-de-teste", "name": "Contratante de Teste", "dialog": "contratante-inicio" },
+    { "id": "vigia-de-teste", "name": "Vigia de Teste", "dialog": "vigia-inicio" }
+  ]
+}

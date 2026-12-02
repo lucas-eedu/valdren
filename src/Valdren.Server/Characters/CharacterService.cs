@@ -5,6 +5,7 @@ using Valdren.Shared;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Server.Characters;
@@ -171,7 +172,8 @@ public sealed class CharacterService
     /// <see cref="RejectReason.CharacterNotFound"/>. Classe, nível,
     /// inventário ou equipamento salvo inválidos: <see cref="RejectReason.Unknown"/>, com log.
     /// Skill aprendida inexistente em <c>data/skills.json</c> ou de outra classe
-    /// é descartada com uma linha de log, sem recusar a entrada.
+    /// é descartada com uma linha de log, sem recusar a entrada. Missões
+    /// inexistentes em <c>data/quests.json</c> também (ver <c>docs/tecnico/missoes.md</c>).
     /// </summary>
     public async Task<CharacterOutcome> EnterAsync(long accountId, string? name, CancellationToken cancellationToken = default)
     {
@@ -212,7 +214,7 @@ public sealed class CharacterService
             // Entrada inválida recusa a entrada: descartar o item em silêncio
             // faria a próxima gravação apagá-lo do banco.
             var inventory = await _repository.LoadInventoryAsync(fresh.Id, cancellationToken);
-            if (!Inventory.TryFromEntries(inventory, _gameData, out _, out var problem))
+            if (!Inventory.TryFromEntries(inventory, _gameData, out var loadedInventory, out var problem))
             {
                 await _log.WriteLineAsync($"Entrada recusada do personagem {fresh.Id}: inventário inválido: {problem}.");
                 return CharacterOutcome.Failed(kind, RejectReason.Unknown);
@@ -245,6 +247,8 @@ public sealed class CharacterService
                 }
             }
 
+            var (activeQuests, completedQuests) = await LoadQuestsAsync(fresh.Id, loadedInventory, cancellationToken);
+
             await _repository.MarkLastSeenAsync(fresh.Id, _utcNow(), cancellationToken);
 
             return CharacterOutcome.Entered(new LoadedCharacter(
@@ -260,13 +264,66 @@ public sealed class CharacterService
                 fresh.CurrentMp,
                 inventory.ToArray(),
                 equipment.ToArray(),
-                learned.Order(StringComparer.Ordinal).ToArray()));
+                learned.Order(StringComparer.Ordinal).ToArray(),
+                activeQuests,
+                completedQuests));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {
             await LogFailureAsync("carregar personagem", ex);
             return CharacterOutcome.Failed(kind, RejectReason.Unknown);
         }
+    }
+
+    /// <summary>
+    /// Carrega as missões do personagem: missão (ativa ou concluída) que não
+    /// existe em <c>data/quests.json</c> é descartada com uma linha de log,
+    /// sem recusar a entrada; ativa com tamanho de progresso diferente do
+    /// número de objetivos volta a zero, com log; os valores ficam entre 0 e
+    /// a quantidade pedida e o <c>coletar</c> é recalculado pelo inventário.
+    /// </summary>
+    private async Task<(QuestProgressEntry[] Active, string[] Completed)> LoadQuestsAsync(
+        long characterId, Inventory inventory, CancellationToken cancellationToken)
+    {
+        var saved = await _repository.LoadQuestsAsync(characterId, cancellationToken);
+        var active = new List<QuestProgressEntry>();
+        foreach (var entry in saved.Active)
+        {
+            if (!_gameData.TryGetQuest(entry.QuestId, out var quest))
+            {
+                await _log.WriteLineAsync(
+                    $"Missão ativa '{entry.QuestId}' do personagem {characterId} descartada: não existe em data/quests.json.");
+                continue;
+            }
+
+            var progress = QuestRules.Normalize(quest, entry.Progress ?? [], inventory.CountOf, out var reset);
+            if (reset)
+            {
+                await _log.WriteLineAsync(
+                    $"Progresso da missão '{quest.Id}' do personagem {characterId} voltou a zero: " +
+                    $"{(entry.Progress ?? []).Count} valores para {quest.Objectives.Count} objetivos.");
+            }
+
+            active.Add(new QuestProgressEntry(quest.Id, progress));
+        }
+
+        var completed = new List<string>();
+        foreach (var questId in saved.Completed)
+        {
+            if (_gameData.TryGetQuest(questId, out _))
+            {
+                completed.Add(questId);
+            }
+            else
+            {
+                await _log.WriteLineAsync(
+                    $"Missão concluída '{questId}' do personagem {characterId} descartada: não existe em data/quests.json.");
+            }
+        }
+
+        return (
+            active.OrderBy(q => q.QuestId, StringComparer.Ordinal).ToArray(),
+            completed.Order(StringComparer.Ordinal).ToArray());
     }
 
     /// <summary>Monta o equipamento inicial da classe (<see cref="ClassData.StartingEquipment"/>).</summary>

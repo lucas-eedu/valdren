@@ -28,6 +28,7 @@ public sealed class GameWorld
     private readonly List<long> _damaged = [];
     private readonly List<long> _statusChanged = [];
     private readonly List<LearnedSkillEvent> _learned = [];
+    private readonly List<long> _questSaves = [];
     private readonly List<MonsterKill> _kills = [];
     private readonly List<long> _deaths = [];
     private readonly Zone _startZone;
@@ -104,6 +105,13 @@ public sealed class GameWorld
     /// a lista é refeita a cada passo.
     /// </summary>
     public IReadOnlyList<LearnedSkillEvent> LearnedSkills => _learned;
+
+    /// <summary>
+    /// Sessões que aceitaram, entregaram ou abandonaram missão no último
+    /// <see cref="Step"/>, juntadas das zonas (<see cref="Zone.QuestSaveSessions"/>)
+    /// na ordem delas; a lista é refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> QuestSaveSessions => _questSaves;
 
     /// <summary>
     /// Abates com quem recebe a experiência no último <see cref="Step"/>,
@@ -259,6 +267,27 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>Entrega o pedido de abandonar missão à zona em que a sessão está (ver <see cref="Zone.AbandonQuest"/>).</summary>
+    public void AbandonQuest(long sessionId, string? questId)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.AbandonQuest(sessionId, questId);
+        }
+    }
+
+    /// <summary>
+    /// Confere os objetivos <c>ir_ate</c> do jogador na zona em que ele está
+    /// (ver <see cref="Zone.CheckLocals(long)"/>); usado depois da entrada no mundo.
+    /// </summary>
+    public void CheckQuestLocals(long sessionId)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.CheckLocals(sessionId);
+        }
+    }
+
     /// <summary>
     /// Entrega o nível e os atributos base novos do jogador à zona em que ele
     /// está (ver <see cref="Zone.SetPlayerProgress(long, int, CharacterStats)"/>).
@@ -385,12 +414,14 @@ public sealed class GameWorld
         _deaths.Clear();
         _statusChanged.Clear();
         _learned.Clear();
+        _questSaves.Clear();
         foreach (var zone in _order)
         {
             zone.Step();
             _damaged.AddRange(zone.DamagedSessions);
             _statusChanged.AddRange(zone.StatusChangedSessions);
             _learned.AddRange(zone.LearnedSkills);
+            _questSaves.AddRange(zone.QuestSaveSessions);
             _kills.AddRange(zone.Kills);
             _deaths.AddRange(zone.Deaths);
         }

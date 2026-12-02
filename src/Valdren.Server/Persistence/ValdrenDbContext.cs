@@ -7,8 +7,10 @@ namespace Valdren.Server.Persistence;
 /// Contexto do EF Core do banco do Valdren (PostgreSQL, provedor Npgsql).
 /// Tabelas: contas (<see cref="Accounts"/>), personagens (<see cref="Characters"/>)
 /// os itens do inventário de cada personagem (<see cref="CharacterItems"/>),
-/// os itens equipados de cada personagem (<see cref="CharacterEquipment"/>) e
-/// as skills aprendidas de cada personagem (<see cref="CharacterSkills"/>).
+/// os itens equipados de cada personagem (<see cref="CharacterEquipment"/>),
+/// as skills aprendidas de cada personagem (<see cref="CharacterSkills"/>) e
+/// as missões ativas e concluídas (<see cref="CharacterQuests"/> e
+/// <see cref="CharacterCompletedQuests"/>).
 /// </summary>
 /// <remarks>
 /// Regras de uso (decisão 7 do plano do primeiro entregável):
@@ -43,6 +45,18 @@ public sealed class ValdrenDbContext : DbContext
 
     /// <summary>Skills aprendidas pelos personagens, uma linha por skill.</summary>
     public DbSet<CharacterSkill> CharacterSkills => Set<CharacterSkill>();
+
+    /// <summary>Missões ativas dos personagens, com o progresso, uma linha por missão.</summary>
+    public DbSet<CharacterQuest> CharacterQuests => Set<CharacterQuest>();
+
+    /// <summary>Missões concluídas dos personagens, uma linha por missão.</summary>
+    public DbSet<CharacterCompletedQuest> CharacterCompletedQuests => Set<CharacterCompletedQuest>();
+
+    /// <summary>
+    /// Tamanho máximo da coluna do id da missão. PROVISÓRIO: igual ao
+    /// <see cref="ItemIdMaxLength"/> (ver <c>docs/tecnico/banco.md</c>).
+    /// </summary>
+    public const int QuestIdMaxLength = 64;
 
     /// <summary>
     /// Tamanho máximo da coluna do id da skill. PROVISÓRIO: igual ao
@@ -132,6 +146,27 @@ public sealed class ValdrenDbContext : DbContext
         characterSkill.HasOne<Character>()
             .WithMany()
             .HasForeignKey(s => s.CharacterId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var characterQuest = modelBuilder.Entity<CharacterQuest>();
+        characterQuest.HasKey(q => new { q.CharacterId, q.QuestId });
+        characterQuest.Property(q => q.QuestId).HasMaxLength(QuestIdMaxLength).IsRequired();
+        characterQuest.Property(q => q.Progress).IsRequired();
+
+        // A missão ativa não existe sem o personagem: apagar o personagem apaga as missões.
+        characterQuest.HasOne<Character>()
+            .WithMany()
+            .HasForeignKey(q => q.CharacterId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var completedQuest = modelBuilder.Entity<CharacterCompletedQuest>();
+        completedQuest.HasKey(q => new { q.CharacterId, q.QuestId });
+        completedQuest.Property(q => q.QuestId).HasMaxLength(QuestIdMaxLength).IsRequired();
+
+        // A missão concluída também sai em cascata com o personagem.
+        completedQuest.HasOne<Character>()
+            .WithMany()
+            .HasForeignKey(q => q.CharacterId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

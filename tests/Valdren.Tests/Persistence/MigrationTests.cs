@@ -36,9 +36,11 @@ public sealed class MigrationTests
 
         // A migração da vida e da mana vem depois da dos personagens, a dos
         // itens do inventário depois da vida e da mana, a do equipamento
-        // depois da dos itens, e a das skills aprendidas é a última, depois
-        // da do equipamento.
-        Assert.Equal("20261202180000_AddCharacterSkills", known[^1]);
+        // depois da dos itens, a das skills aprendidas depois da do
+        // equipamento, e a das missões é a última, depois da das skills.
+        Assert.Equal("20261202190000_AddCharacterQuests", known[^1]);
+        Assert.True(
+            known.IndexOf("20261202180000_AddCharacterSkills") < known.IndexOf("20261202190000_AddCharacterQuests"));
         Assert.True(
             known.IndexOf("20261202140000_AddCharacters") < known.IndexOf("20261202150000_AddCharacterVitals"));
         Assert.True(
@@ -94,6 +96,73 @@ public sealed class MigrationTests
             "FROM information_schema.key_column_usage k " +
             "WHERE k.constraint_name = 'PK_CharacterSkills'";
         Assert.Equal("CharacterId,SkillId", (string?)await pk.ExecuteScalarAsync());
+    }
+
+    private static async Task<List<(string, string, int?, string)>> ColumnsAsync(NpgsqlConnection connection, string table)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT column_name, udt_name, character_maximum_length, is_nullable FROM information_schema.columns " +
+            "WHERE table_name = @table ORDER BY column_name";
+        command.Parameters.AddWithValue("table", table);
+        var columns = new List<(string, string, int?, string)>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            columns.Add((
+                reader.GetString(0),
+                reader.GetString(1),
+                reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                reader.GetString(3)));
+        }
+
+        return columns;
+    }
+
+    private static async Task<string?> ScalarAsync(NpgsqlConnection connection, string sql, string name)
+    {
+        await using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.Parameters.AddWithValue("name", name);
+        return (string?)await command.ExecuteScalarAsync();
+    }
+
+    [Fact]
+    public async Task TryMigrate_QuestTablesHaveTheKeyColumnsAndCascade()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        Assert.True(await DatabaseSetup.TryMigrateAsync(connectionString, new StringWriter(), CancellationToken.None));
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        Assert.Equal(
+            new (string, string, int?, string)[]
+            {
+                ("CharacterId", "int8", null, "NO"),
+                ("Progress", "_int4", null, "NO"),
+                ("QuestId", "varchar", 64, "NO"),
+            },
+            await ColumnsAsync(connection, "CharacterQuests"));
+        Assert.Equal(
+            new (string, string, int?, string)[]
+            {
+                ("CharacterId", "int8", null, "NO"),
+                ("QuestId", "varchar", 64, "NO"),
+            },
+            await ColumnsAsync(connection, "CharacterCompletedQuests"));
+
+        const string deleteRule =
+            "SELECT rc.delete_rule FROM information_schema.referential_constraints rc WHERE rc.constraint_name = @name";
+        Assert.Equal("CASCADE", await ScalarAsync(connection, deleteRule, "FK_CharacterQuests_Characters_CharacterId"));
+        Assert.Equal(
+            "CASCADE", await ScalarAsync(connection, deleteRule, "FK_CharacterCompletedQuests_Characters_CharacterId"));
+
+        const string keyColumns =
+            "SELECT string_agg(k.column_name, ',' ORDER BY k.ordinal_position) " +
+            "FROM information_schema.key_column_usage k WHERE k.constraint_name = @name";
+        Assert.Equal("CharacterId,QuestId", await ScalarAsync(connection, keyColumns, "PK_CharacterQuests"));
+        Assert.Equal("CharacterId,QuestId", await ScalarAsync(connection, keyColumns, "PK_CharacterCompletedQuests"));
     }
 
     [Fact]

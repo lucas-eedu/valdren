@@ -43,12 +43,19 @@ public sealed class DialogActionRegistry
     /// (<see cref="DialogActionIds.TeachSkill"/>) ensina a skill do
     /// <c>skillId</c> da escolha (<see cref="Zone.TeachSkill"/>) e fecha só
     /// quando o jogador aprende; na recusa o diálogo continua no mesmo nó.
+    /// <c>aceitar_missao</c> (<see cref="DialogActionIds.AcceptQuest"/>) e
+    /// <c>entregar_missao</c> (<see cref="DialogActionIds.DeliverQuest"/>)
+    /// aceitam e entregam a missão do <c>questId</c> da escolha
+    /// (<see cref="Zone.AcceptQuest"/> e <see cref="Zone.DeliverQuest"/>),
+    /// com a mesma regra de fechar.
     /// </summary>
     public static DialogActionRegistry Default { get; } = new(
         new Dictionary<string, DialogAction>(StringComparer.Ordinal)
         {
             [DialogActionIds.Close] = _ => true,
             [DialogActionIds.TeachSkill] = c => c.Zone.TeachSkill(c.SessionId, c.NpcEntityId, c.Choice.SkillId),
+            [DialogActionIds.AcceptQuest] = c => c.Zone.AcceptQuest(c.SessionId, c.NpcEntityId, c.Choice.QuestId),
+            [DialogActionIds.DeliverQuest] = c => c.Zone.DeliverQuest(c.SessionId, c.NpcEntityId, c.Choice.QuestId),
         });
 
     /// <summary>Ids registrados, em ordem ordinal.</summary>

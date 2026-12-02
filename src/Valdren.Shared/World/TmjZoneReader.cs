@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Valdren.Shared.Data;
 
 namespace Valdren.Shared.World;
 
@@ -43,10 +44,17 @@ public static class TmjZoneReader
     public const string QuantityProperty = "quantidade";
 
     /// <summary>
-    /// Propriedade dos pontos <c>monstro</c> com o raio de surgimento, em
-    /// tiles (tipo <c>int</c>, ≥ 0; ausente é 0).
+    /// Propriedade dos pontos <c>monstro</c> com o raio de surgimento, e dos
+    /// pontos <c>local</c> com o raio de chegada, em tiles (tipo <c>int</c>,
+    /// ≥ 0; ausente é 0).
     /// </summary>
     public const string RadiusProperty = "raio";
+
+    /// <summary>
+    /// Propriedade obrigatória dos pontos <c>coleta</c> com o tempo de
+    /// reaparecimento do item, em segundos (tipo <c>int</c>, ≥ 1).
+    /// </summary>
+    public const string RespawnProperty = "reaparecimento";
 
     /// <summary>
     /// Propriedade dos pontos <c>monstro</c> com o nível dos monstros (tipo
@@ -443,17 +451,25 @@ public static class TmjZoneReader
                     "renascimento" => ZonePointType.Respawn,
                     "monstro" => ZonePointType.Monster,
                     "npc" => ZonePointType.Npc,
-                    _ => throw Error($"{label} tem 'tipo' igual a '{typeText}', mas o esperado é 'entrada', 'renascimento', 'monstro' ou 'npc'."),
+                    "local" => ZonePointType.Local,
+                    "coleta" => ZonePointType.Gather,
+                    _ => throw Error($"{label} tem 'tipo' igual a '{typeText}', mas o esperado é 'entrada', 'renascimento', 'monstro', 'npc', 'local' ou 'coleta'."),
                 };
 
                 string? id;
-                if (type is ZonePointType.Monster or ZonePointType.Npc)
+                if (type is ZonePointType.Monster or ZonePointType.Npc or ZonePointType.Local or ZonePointType.Gather)
                 {
                     id = RequireStringProperty(properties, "id", label);
                 }
                 else
                 {
                     id = OptionalStringProperty(properties, "id", label);
+                }
+
+                if (type is ZonePointType.Local or ZonePointType.Gather && !GameDataLoader.IsValidId(id))
+                {
+                    throw Error(
+                        $"{label} tem 'id' igual a '{id}', fora da convenção de id (minúsculas sem acento, algarismos e hífen simples entre as partes).");
                 }
 
                 if (type == ZonePointType.Monster)
@@ -463,6 +479,18 @@ public static class TmjZoneReader
                     var radius = OptionalIntProperty(properties, RadiusProperty, label, 0) ?? 0;
                     var level = OptionalIntProperty(properties, LevelProperty, label, 1);
                     points.Add(new ZonePoint(tileX, tileY, type, id, quantity, radius, level));
+                }
+                else if (type == ZonePointType.Local)
+                {
+                    var radius = OptionalIntProperty(properties, RadiusProperty, label, 0) ?? 0;
+                    points.Add(new ZonePoint(tileX, tileY, type, id, Radius: radius));
+                }
+                else if (type == ZonePointType.Gather)
+                {
+                    var respawn = OptionalIntProperty(properties, RespawnProperty, label, 1)
+                        ?? throw Error(
+                            $"{label} não tem a propriedade '{RespawnProperty}' (inteiro maior ou igual a 1, em segundos, tipo 'int' no Tiled).");
+                    points.Add(new ZonePoint(tileX, tileY, type, id, RespawnSeconds: respawn));
                 }
                 else
                 {

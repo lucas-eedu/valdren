@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Valdren.Shared.Data;
 
 /// <summary>
-/// Dados do jogo já validados (classes, monstros, a curva de níveis, as skills, os itens, os nós de diálogo e os NPCs), na
+/// Dados do jogo já validados (classes, monstros, a curva de níveis, as skills, os itens, os nós de diálogo, os NPCs e as missões), na
 /// ordem dos arquivos e indexados por id com comparação exata (ordinal).
 /// Imutável: pode ser lido de qualquer thread. Montado por <see cref="GameDataLoader"/>.
 /// </summary>
@@ -16,6 +16,7 @@ public sealed class GameData
     private readonly Dictionary<string, ItemData> _items = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DialogNodeData> _dialogs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, NpcData> _npcs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, QuestData> _quests = new(StringComparer.Ordinal);
 
     /// <summary>Monta o conjunto. Ids repetidos numa coleção são recusados.</summary>
     /// <param name="classes">Classes.</param>
@@ -30,6 +31,7 @@ public sealed class GameData
     /// <param name="items">Itens; padrão nenhum (para quem monta à mão).</param>
     /// <param name="dialogs">Nós de diálogo; padrão nenhum (para quem monta à mão).</param>
     /// <param name="npcs">NPCs; padrão nenhum (para quem monta à mão).</param>
+    /// <param name="quests">Missões; padrão nenhuma (para quem monta à mão).</param>
     /// <exception cref="ArgumentException">Id ou nível repetido.</exception>
     public GameData(
         IEnumerable<ClassData> classes,
@@ -38,7 +40,8 @@ public sealed class GameData
         IEnumerable<SkillData>? skills = null,
         IEnumerable<ItemData>? items = null,
         IEnumerable<DialogNodeData>? dialogs = null,
-        IEnumerable<NpcData>? npcs = null)
+        IEnumerable<NpcData>? npcs = null,
+        IEnumerable<QuestData>? quests = null)
     {
         ArgumentNullException.ThrowIfNull(classes);
         ArgumentNullException.ThrowIfNull(monsters);
@@ -85,6 +88,12 @@ public sealed class GameData
             _npcs.Add(item.Id, item);
         }
 
+        var questList = quests?.ToArray() ?? [];
+        foreach (var item in questList)
+        {
+            _quests.Add(item.Id, item);
+        }
+
         Classes = classList;
         Monsters = monsterList;
         Levels = levelList;
@@ -92,6 +101,23 @@ public sealed class GameData
         Items = itemList;
         Dialogs = dialogList;
         Npcs = npcList;
+        Quests = questList;
+    }
+
+    /// <summary>Missões, na ordem de <c>data/quests.json</c>.</summary>
+    public IReadOnlyList<QuestData> Quests { get; }
+
+    /// <summary>Missão pelo id, com comparação exata; <c>false</c> para id desconhecido ou nulo.</summary>
+    public bool TryGetQuest(string? id, [NotNullWhen(true)] out QuestData? found)
+    {
+        if (id is not null && _quests.TryGetValue(id, out var item))
+        {
+            found = item;
+            return true;
+        }
+
+        found = null;
+        return false;
     }
 
     /// <summary>Nós de diálogo, na ordem de <c>data/dialogs.json</c>.</summary>

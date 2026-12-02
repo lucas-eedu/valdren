@@ -1,4 +1,6 @@
 using Valdren.Shared.Combat;
+using Valdren.Shared.Items;
+using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Server.World;
@@ -26,9 +28,19 @@ namespace Valdren.Server.World;
 /// Ids das skills aprendidas com o mestre da classe (conjunto, sem ordem);
 /// nulo é nenhuma. Vai junto na troca de zona e no renascimento.
 /// </param>
+/// <param name="Quests">
+/// Missões do personagem: a mesma instância do personagem em jogo (como o
+/// <see cref="Vitals"/>); nula é sem missões (a zona ignora tudo de missão
+/// para esse jogador). Vai junto na troca de zona e no renascimento.
+/// </param>
+/// <param name="Inventory">
+/// Inventário do personagem, a mesma instância do personagem em jogo, para a
+/// zona dar e tirar itens de missão; nulo é sem inventário.
+/// </param>
 /// <remarks>
 /// A igualdade compara o conteúdo da aparência, com nulo igual a tudo vazio,
-/// e o conjunto das skills aprendidas, com nulo igual a vazio.
+/// o conjunto das skills aprendidas, com nulo igual a vazio, e as missões e o
+/// inventário por referência.
 /// </remarks>
 public sealed record PlayerCombatant(
     int Level,
@@ -37,7 +49,9 @@ public sealed record PlayerCombatant(
     AttackType BasicAttack,
     string? ClassId = null,
     IReadOnlyList<string>? Appearance = null,
-    IReadOnlyCollection<string>? LearnedSkills = null)
+    IReadOnlyCollection<string>? LearnedSkills = null,
+    QuestLog? Quests = null,
+    Inventory? Inventory = null)
 {
     /// <summary>Igualdade pelo conteúdo, inclusive o da aparência e o das skills aprendidas.</summary>
     public bool Equals(PlayerCombatant? other) =>
@@ -48,7 +62,9 @@ public sealed record PlayerCombatant(
         && BasicAttack == other.BasicAttack
         && string.Equals(ClassId, other.ClassId, StringComparison.Ordinal)
         && AppearanceOrEmpty(Appearance).SequenceEqual(AppearanceOrEmpty(other.Appearance), StringComparer.Ordinal)
-        && SortedSkills(LearnedSkills).SequenceEqual(SortedSkills(other.LearnedSkills), StringComparer.Ordinal);
+        && SortedSkills(LearnedSkills).SequenceEqual(SortedSkills(other.LearnedSkills), StringComparer.Ordinal)
+        && ReferenceEquals(Quests, other.Quests)
+        && ReferenceEquals(Inventory, other.Inventory);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -69,6 +85,8 @@ public sealed record PlayerCombatant(
             hash.Add(skillId, StringComparer.Ordinal);
         }
 
+        hash.Add(Quests is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Quests));
+        hash.Add(Inventory is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Inventory));
         return hash.ToHashCode();
     }
 

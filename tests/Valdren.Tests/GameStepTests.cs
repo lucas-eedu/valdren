@@ -127,6 +127,7 @@ public class GameStepTests
                 FullDkLevel1,
                 new LearnedSkills([]),
                 new InventoryState(30, []),
+                new ActiveQuests([]),
             },
             _sessions.SentTo(1));
         Assert.Equal(1, _step.Online.Count);

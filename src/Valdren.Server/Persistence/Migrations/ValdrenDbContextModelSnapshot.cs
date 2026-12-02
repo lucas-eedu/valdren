@@ -120,6 +120,20 @@ namespace Valdren.Server.Persistence.Migrations
                     b.ToTable("Characters");
                 });
 
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterCompletedQuest", b =>
+                {
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("QuestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("CharacterId", "QuestId");
+
+                    b.ToTable("CharacterCompletedQuests");
+                });
+
             modelBuilder.Entity("Valdren.Server.Persistence.CharacterEquipment", b =>
                 {
                     b.Property<long>("CharacterId")
@@ -159,6 +173,24 @@ namespace Valdren.Server.Persistence.Migrations
                     b.ToTable("CharacterItems");
                 });
 
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterQuest", b =>
+                {
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("QuestId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.PrimitiveCollection<int[]>("Progress")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.HasKey("CharacterId", "QuestId");
+
+                    b.ToTable("CharacterQuests");
+                });
+
             modelBuilder.Entity("Valdren.Server.Persistence.CharacterSkill", b =>
                 {
                     b.Property<long>("CharacterId")
@@ -182,6 +214,15 @@ namespace Valdren.Server.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterCompletedQuest", b =>
+                {
+                    b.HasOne("Valdren.Server.Persistence.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Valdren.Server.Persistence.CharacterEquipment", b =>
                 {
                     b.HasOne("Valdren.Server.Persistence.Character", null)
@@ -192,6 +233,15 @@ namespace Valdren.Server.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Valdren.Server.Persistence.CharacterItem", b =>
+                {
+                    b.HasOne("Valdren.Server.Persistence.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterQuest", b =>
                 {
                     b.HasOne("Valdren.Server.Persistence.Character", null)
                         .WithMany()

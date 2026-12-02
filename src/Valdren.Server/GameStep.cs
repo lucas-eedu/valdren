@@ -5,6 +5,7 @@ using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Progression;
+using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Server;
@@ -178,6 +179,10 @@ public sealed class GameStep
                             _world.ChooseDialogOption(command.SessionId, choose.ChoiceIndex);
                             break;
 
+                        case AbandonQuest abandon:
+                            HandleAbandonQuest(command.SessionId, abandon.QuestId);
+                            break;
+
                         case RespawnRequest:
                             Respawn(command.SessionId);
                             break;
@@ -257,6 +262,12 @@ public sealed class GameStep
             }
         }
 
+        // Missões aceitas, entregues ou abandonadas: salvam na hora, como a subida de nível.
+        foreach (var sessionId in _world.QuestSaveSessions)
+        {
+            SaveSession(sessionId);
+        }
+
         foreach (var kill in _world.Kills)
         {
             ApplyKill(kill);
@@ -311,7 +322,9 @@ public sealed class GameStep
     /// (cheias se nulas, cortadas no máximo), passa a aparência e as skills
     /// aprendidas à zona e envia o <see cref="PlayerStatus"/> logo depois do
     /// <see cref="ServerWelcome"/>, o <see cref="LearnedSkills"/> logo depois
-    /// dele e então o <see cref="InventoryState"/>. Personagem salvo com
+    /// dele, então o <see cref="InventoryState"/> e, por fim, o
+    /// <see cref="ActiveQuests"/> (sempre, vazio sem missão); as missões e o
+    /// inventário passam à zona como as mesmas instâncias. Personagem salvo com
     /// vida 0 (desconectou morto) entra direto no ponto de renascimento, com
     /// vida e mana cheias, sem nova perda. Classe, nível, inventário ou
     /// equipamento inválidos (o serviço já recusa, mas o ciclo nunca deixa exceção
@@ -342,6 +355,7 @@ public sealed class GameStep
         var stats = StatCalculator.Compute(cls, character.Level, [equipment.TotalBonuses()]);
         var vitals = Vitals.FromStats(stats, character.CurrentHp, character.CurrentMp);
         var learned = (character.LearnedSkills ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
+        var quests = new QuestLog(character.ActiveQuests, character.CompletedQuests);
         var online = new OnlineCharacter(
             character.Id,
             character.Name,
@@ -352,11 +366,13 @@ public sealed class GameStep
             vitals,
             inventory,
             equipment,
-            learned);
+            learned,
+            quests);
 
-        // A zona recebe a mesma instância de vida e mana do personagem em jogo.
+        // A zona recebe a mesma instância de vida e mana, das missões e do
+        // inventário do personagem em jogo.
         var combat = new PlayerCombatant(
-            character.Level, stats, vitals, cls.BasicAttack, cls.Id, equipment.AppearanceIds(), learned);
+            character.Level, stats, vitals, cls.BasicAttack, cls.Id, equipment.AppearanceIds(), learned, quests, inventory);
         if (vitals.IsDead)
         {
             vitals.RestoreFull();
@@ -376,6 +392,25 @@ public sealed class GameStep
             new InventoryState(
                 Inventory.SlotCount,
                 inventory.ToEntries().Select(e => new InventorySlotState(e.Slot, e.ItemId, e.Quantity)).ToArray()));
+        _sessions.TrySend(
+            sessionId,
+            new ActiveQuests(quests.ActiveEntries().Select(q => new QuestProgressState(q.QuestId, q.Progress.ToArray())).ToArray()));
+
+        // Objetivo ir_ate na chegada: só depois do ActiveQuests, para o cliente já conhecer as missões.
+        _world.CheckQuestLocals(sessionId);
+    }
+
+    /// <summary>
+    /// Pedido de abandonar missão: entregue à zona da sessão (ver
+    /// <see cref="Zone.AbandonQuest"/>); sessão fora do jogo: ignorado. O
+    /// salvamento sai depois do passo, pelo <see cref="GameWorld.QuestSaveSessions"/>.
+    /// </summary>
+    private void HandleAbandonQuest(long sessionId, string? questId)
+    {
+        if (_online.TryGet(sessionId, out _))
+        {
+            _world.AbandonQuest(sessionId, questId);
+        }
     }
 
     /// <summary>

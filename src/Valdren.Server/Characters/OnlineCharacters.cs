@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.World;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Server.Characters;
@@ -9,7 +10,7 @@ namespace Valdren.Server.Characters;
 /// <summary>
 /// Estado de um personagem dentro do jogo que não fica na zona: id no banco,
 /// nome, classe, nível, experiência, atributos calculados, vida e mana
-/// atuais, o inventário, o equipamento e as skills aprendidas. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
+/// atuais, o inventário, o equipamento, as skills aprendidas e as missões. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
 /// de zona não precisa levar nada daqui.
 /// </summary>
 public sealed class OnlineCharacter
@@ -25,6 +26,7 @@ public sealed class OnlineCharacter
     /// <param name="inventory">Inventário do personagem.</param>
     /// <param name="equipment">Equipamento do personagem.</param>
     /// <param name="learnedSkills">Ids das skills aprendidas; nulo é nenhuma.</param>
+    /// <param name="quests">Missões do personagem; nulo é nenhuma (um estado vazio novo).</param>
     public OnlineCharacter(
         long characterId,
         string name,
@@ -35,7 +37,8 @@ public sealed class OnlineCharacter
         Vitals vitals,
         Inventory inventory,
         Equipment equipment,
-        IEnumerable<string>? learnedSkills = null)
+        IEnumerable<string>? learnedSkills = null,
+        QuestLog? quests = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(classId);
@@ -53,11 +56,18 @@ public sealed class OnlineCharacter
         Vitals = vitals;
         Inventory = inventory;
         Equipment = equipment;
+        Quests = quests ?? new QuestLog();
         foreach (var skillId in learnedSkills ?? [])
         {
             _learnedSkills.Add(skillId);
         }
     }
+
+    /// <summary>
+    /// Missões do personagem: a mesma instância que a zona usa (mutável, só
+    /// na thread do ciclo).
+    /// </summary>
+    public QuestLog Quests { get; }
 
     private readonly HashSet<string> _learnedSkills = new(StringComparer.Ordinal);
 
@@ -223,7 +233,9 @@ public sealed class OnlineCharacters
             takenAt,
             character.Inventory.ToEntries(),
             character.Equipment.ToEntries(),
-            character.LearnedSkills.Order(StringComparer.Ordinal).ToArray());
+            character.LearnedSkills.Order(StringComparer.Ordinal).ToArray(),
+            character.Quests.ActiveEntries(),
+            character.Quests.CompletedIds);
     }
 
     /// <summary>Monta a cópia de todos os personagens dentro do jogo.</summary>

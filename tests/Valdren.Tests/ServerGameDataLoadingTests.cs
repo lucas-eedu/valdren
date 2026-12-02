@@ -25,6 +25,7 @@ public class ServerGameDataLoadingTests
         Assert.Equal(11, data.Items.Count);
         Assert.Equal(7, data.Dialogs.Count);
         Assert.Equal(5, data.Npcs.Count);
+        Assert.Single(data.Quests);
         Assert.Equal(string.Empty, log.ToString());
     }
 
@@ -59,5 +60,6 @@ public class ServerGameDataLoadingTests
         Assert.Contains("items.json: arquivo ausente", log.ToString());
         Assert.Contains("dialogs.json: arquivo ausente", log.ToString());
         Assert.Contains("npcs.json: arquivo ausente", log.ToString());
+        Assert.Contains("quests.json: arquivo ausente", log.ToString());
     }
 }

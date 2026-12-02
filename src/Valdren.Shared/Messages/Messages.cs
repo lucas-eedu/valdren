@@ -28,6 +28,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(14, typeof(UnequipItem))]
 [MemoryPackUnion(15, typeof(InteractWithEntity))]
 [MemoryPackUnion(16, typeof(ChooseDialogOption))]
+[MemoryPackUnion(17, typeof(AbandonQuest))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -58,6 +59,14 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(127, typeof(SkillLearned))]
 [MemoryPackUnion(128, typeof(SkillLearnRejected))]
 [MemoryPackUnion(129, typeof(LearnedSkills))]
+[MemoryPackUnion(130, typeof(ActiveQuests))]
+[MemoryPackUnion(131, typeof(QuestAccepted))]
+[MemoryPackUnion(132, typeof(QuestProgress))]
+[MemoryPackUnion(133, typeof(QuestCompleted))]
+[MemoryPackUnion(134, typeof(QuestAbandoned))]
+[MemoryPackUnion(135, typeof(QuestRejected))]
+[MemoryPackUnion(136, typeof(NpcQuestMarker))]
+[MemoryPackUnion(137, typeof(GatherRejected))]
 public partial interface IMessage
 {
 }
@@ -295,6 +304,12 @@ public enum EntityKind : byte
 
     /// <summary>Personagem não jogador: pode ser escolhido como alvo, não atacado.</summary>
     Npc = 2,
+
+    /// <summary>
+    /// Item de coleta de missão (ponto <c>coleta</c> do mapa): parado, sem
+    /// combate; pego com <see cref="InteractWithEntity"/>.
+    /// </summary>
+    Gatherable = 3,
 }
 
 /// <summary>
@@ -831,6 +846,233 @@ public sealed partial record LearnedSkills(string[] SkillIds) : IServerMessage
         return true;
     }
 }
+
+/// <summary>
+/// Pedido do jogador para abandonar uma missão ativa (ver
+/// <c>docs/tecnico/missoes.md</c>). Aceito: <see cref="QuestAbandoned"/>;
+/// missão não ativa: <see cref="QuestRejected"/> com
+/// <see cref="QuestRejectReason.NotActive"/>. Jogador morto: ignorado.
+/// </summary>
+/// <param name="QuestId">Id da missão em <c>data/quests.json</c>.</param>
+[MemoryPackable]
+public sealed partial record AbandonQuest(string QuestId) : IClientMessage;
+
+/// <summary>
+/// Progresso de uma missão ativa no <see cref="ActiveQuests"/>. Não é uma
+/// mensagem: não entra na união.
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+/// <param name="Progress">Valor de cada objetivo, na ordem de <c>objectives</c>.</param>
+[MemoryPackable]
+public sealed partial record QuestProgressState(string QuestId, int[] Progress)
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o do progresso (em ordem).</summary>
+    public bool Equals(QuestProgressState? other) =>
+        other is not null
+        && string.Equals(QuestId, other.QuestId, StringComparison.Ordinal)
+        && (Progress ?? []).SequenceEqual(other.Progress ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(QuestId, StringComparer.Ordinal);
+        foreach (var value in Progress ?? [])
+        {
+            hash.Add(value);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("QuestId = ").Append(QuestId)
+            .Append(", Progress = [").AppendJoin(", ", Progress ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// Missões ativas do próprio personagem, enviadas ao entrar no mundo logo
+/// depois do <see cref="InventoryState"/> (sempre, vazia sem missão).
+/// </summary>
+/// <param name="Quests">Missões ativas com o progresso, em ordem ordinal de id.</param>
+[MemoryPackable]
+public sealed partial record ActiveQuests(QuestProgressState[] Quests) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo (em ordem).</summary>
+    public bool Equals(ActiveQuests? other) =>
+        other is not null && (Quests ?? []).SequenceEqual(other.Quests ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var quest in Quests ?? [])
+        {
+            hash.Add(quest);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Quests = [").AppendJoin<QuestProgressState>(", ", Quests ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// O próprio jogador aceitou uma missão. Só ele recebe; o diálogo fecha em
+/// seguida (<see cref="DialogClosed"/>).
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+/// <param name="Progress">Progresso inicial de cada objetivo (o de <c>coletar</c> vem do inventário).</param>
+[MemoryPackable]
+public sealed partial record QuestAccepted(string QuestId, int[] Progress) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o do progresso (em ordem).</summary>
+    public bool Equals(QuestAccepted? other) =>
+        other is not null
+        && string.Equals(QuestId, other.QuestId, StringComparison.Ordinal)
+        && (Progress ?? []).SequenceEqual(other.Progress ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(QuestId, StringComparer.Ordinal);
+        foreach (var value in Progress ?? [])
+        {
+            hash.Add(value);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("QuestId = ").Append(QuestId)
+            .Append(", Progress = [").AppendJoin(", ", Progress ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// O valor de um objetivo de uma missão ativa do próprio jogador mudou. Só ele recebe.
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+/// <param name="ObjectiveIndex">Posição do objetivo em <c>objectives</c>.</param>
+/// <param name="Value">Valor novo (0 até a quantidade pedida).</param>
+[MemoryPackable]
+public sealed partial record QuestProgress(string QuestId, int ObjectiveIndex, int Value) : IServerMessage;
+
+/// <summary>
+/// O próprio jogador entregou a missão: ela saiu das ativas e entrou nas
+/// concluídas. Só ele recebe; o diálogo fecha em seguida.
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+[MemoryPackable]
+public sealed partial record QuestCompleted(string QuestId) : IServerMessage;
+
+/// <summary>O próprio jogador abandonou a missão (o progresso some). Só ele recebe.</summary>
+/// <param name="QuestId">Id da missão.</param>
+[MemoryPackable]
+public sealed partial record QuestAbandoned(string QuestId) : IServerMessage;
+
+/// <summary>Motivo da recusa de aceitar, entregar ou abandonar uma missão.</summary>
+public enum QuestRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Missão inexistente em <c>data/quests.json</c>.</summary>
+    UnknownQuest = 1,
+
+    /// <summary>NPC longe demais (mesmo alcance da conversa).</summary>
+    OutOfRange = 2,
+
+    /// <summary>O NPC não dá (ou não recebe) esta missão.</summary>
+    WrongNpc = 3,
+
+    /// <summary>A missão já está ativa.</summary>
+    AlreadyActive = 4,
+
+    /// <summary>A missão já foi entregue e não é repetível.</summary>
+    AlreadyCompleted = 5,
+
+    /// <summary>Nível do personagem abaixo do mínimo da missão.</summary>
+    LevelTooLow = 6,
+
+    /// <summary>Alguma missão exigida ainda não foi entregue.</summary>
+    MissingPrerequisite = 7,
+
+    /// <summary>O personagem já tem o máximo de missões ativas.</summary>
+    TooManyActive = 8,
+
+    /// <summary>A missão não está ativa.</summary>
+    NotActive = 9,
+
+    /// <summary>Algum objetivo da missão ainda não foi cumprido.</summary>
+    ObjectivesIncomplete = 10,
+}
+
+/// <summary>
+/// O pedido de missão foi recusado. Só quem pediu recebe; nada mudou e, se
+/// veio de um diálogo, ele continua aberto no mesmo nó.
+/// </summary>
+/// <param name="QuestId">Id da missão pedida.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record QuestRejected(string QuestId, QuestRejectReason Reason) : IServerMessage;
+
+/// <summary>Marcador de missão de um NPC, para o próprio jogador.</summary>
+public enum QuestMarker : byte
+{
+    /// <summary>Nada a mostrar.</summary>
+    None = 0,
+
+    /// <summary>O NPC tem missão que o jogador pode aceitar.</summary>
+    Available = 1,
+
+    /// <summary>O NPC recebe missão do jogador com todos os objetivos cumpridos (vence o <see cref="Available"/>).</summary>
+    Deliverable = 2,
+}
+
+/// <summary>
+/// Marcador de missão de um NPC à vista do próprio jogador. Enviado logo
+/// depois do <see cref="EntitySpawned"/> do NPC quando não é
+/// <see cref="QuestMarker.None"/>, e a cada mudança (inclusive para
+/// <see cref="QuestMarker.None"/>). Só o próprio jogador recebe.
+/// </summary>
+/// <param name="NpcEntityId">Id da entidade do NPC.</param>
+/// <param name="Marker">Marcador.</param>
+[MemoryPackable]
+public sealed partial record NpcQuestMarker(int NpcEntityId, QuestMarker Marker) : IServerMessage;
+
+/// <summary>Motivo da recusa de pegar um item de coleta.</summary>
+public enum GatherRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Item longe demais (mesmo alcance da conversa com NPC).</summary>
+    OutOfRange = 1,
+
+    /// <summary>Nenhuma missão ativa precisa do item.</summary>
+    NotNeeded = 2,
+
+    /// <summary>O item não cabe no inventário; o ponto não some.</summary>
+    InventoryFull = 3,
+}
+
+/// <summary>O pedido de pegar o item de coleta foi recusado. Só quem pediu recebe; nada mudou.</summary>
+/// <param name="EntityId">Id da entidade do item de coleta.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record GatherRejected(int EntityId, GatherRejectReason Reason) : IServerMessage;
 
 /// <summary>
 /// Estado do próprio personagem: nível, experiência, vida e mana e os demais
