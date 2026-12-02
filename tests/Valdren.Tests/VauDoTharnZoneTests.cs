@@ -111,7 +111,7 @@ public class VauDoTharnZoneTests
             {
                 (76, 158, 8, 2, Pastos, 79, 4, false),
                 (36, 0, 8, 2, "colinas-do-vigia", 120, 155, false),
-                (116, 0, 8, 2, "granjas-queimadas", 40, 155, true),
+                (116, 0, 8, 2, "granjas-queimadas", 40, 155, false),
             },
             map.Exits.Select(e => (e.X, e.Y, e.Width, e.Height, e.DestinationZone, e.DestinationX, e.DestinationY, reserved[e.DestinationZone])).ToArray());
 
