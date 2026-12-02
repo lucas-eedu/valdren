@@ -72,6 +72,23 @@ public sealed record QuestObjectiveData(
     public IReadOnlyList<QuestDropData> DropsOrEmpty => Drops ?? [];
 }
 
+/// <summary>Um item de recompensa de missão (<c>rewards.items</c>).</summary>
+/// <param name="ItemId">Id do item em <c>data/items.json</c> (nunca do tipo <c>missao</c>).</param>
+/// <param name="Quantity">Quantidade, pelo menos 1.</param>
+public sealed record QuestRewardItemData(string ItemId, int Quantity);
+
+/// <summary>
+/// Recompensa de uma missão (<c>rewards</c> em <c>data/quests.json</c>),
+/// dada na entrega (ver <c>docs/tecnico/missoes.md</c>).
+/// </summary>
+/// <param name="Experience">Experiência, 0 ou mais (sem redução por nível).</param>
+/// <param name="Items">Itens, na ordem do arquivo; vazia é nenhum.</param>
+public sealed record QuestRewardData(long Experience, IReadOnlyList<QuestRewardItemData> Items)
+{
+    /// <summary>Sem recompensa: experiência 0 e nenhum item.</summary>
+    public static QuestRewardData None { get; } = new(0, []);
+}
+
 /// <summary>
 /// Uma missão, lida de <c>data/quests.json</c> (ver
 /// <c>docs/tecnico/missoes.md</c> e <c>docs/tecnico/formato-de-dados.md</c>).
@@ -87,6 +104,7 @@ public sealed record QuestObjectiveData(
 /// <param name="MinLevel">Nível mínimo para aceitar (1 a 30).</param>
 /// <param name="RequiredQuests">Missões que precisam estar concluídas; vazia é nenhuma.</param>
 /// <param name="Objectives">Objetivos, na ordem do arquivo; pelo menos um.</param>
+/// <param name="Rewards">Recompensa da entrega; nula é nenhuma.</param>
 public sealed record QuestData(
     string Id,
     string Name,
@@ -98,8 +116,12 @@ public sealed record QuestData(
     string ReceiverNpcId,
     int MinLevel,
     IReadOnlyList<string> RequiredQuests,
-    IReadOnlyList<QuestObjectiveData> Objectives)
+    IReadOnlyList<QuestObjectiveData> Objectives,
+    QuestRewardData? Rewards = null)
 {
     /// <summary>Se a missão pode ser aceita de novo depois de entregue.</summary>
     public bool IsRepeatable => Category == QuestCategory.Repeatable;
+
+    /// <summary>A recompensa; <see cref="QuestRewardData.None"/> quando <see cref="Rewards"/> é nulo.</summary>
+    public QuestRewardData RewardsOrNone => Rewards ?? QuestRewardData.None;
 }

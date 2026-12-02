@@ -277,7 +277,9 @@ public static class GameDataLoader
     /// <c>docs/tecnico/formato-de-dados.md</c>): <c>minLevel</c> até
     /// <see cref="StatCalculator.MaxLevel"/>; pré-requisito sem a própria
     /// missão e sem ciclo; cada objetivo conferido pelo tipo; o mesmo item de
-    /// <c>coletar</c> em uma só missão.
+    /// <c>coletar</c> em uma só missão; a recompensa opcional (<c>rewards</c>)
+    /// com <c>experience</c> (0 ou mais) e <c>items</c> (item existente, fora
+    /// do tipo <c>missao</c>, sem repetir, quantidade 1 ou mais).
     /// </summary>
     public static DataFileSpec QuestsSpec { get; } = new(
         "quests",
@@ -293,6 +295,7 @@ public static class GameDataLoader
             new DataFieldSpec(
                 RequiredQuestsField, DataFieldKind.ReferenceList, Required: false, ReferencedCollection: "quests"),
             new DataFieldSpec(ObjectivesField, DataFieldKind.ObjectList),
+            new DataFieldSpec(RewardsField, DataFieldKind.Object, Required: false),
         ]);
 
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
@@ -784,6 +787,12 @@ public static class GameDataLoader
     private static readonly DataFieldSpec DropMonsterId = new("monsterId", DataFieldKind.Text);
     private static readonly DataFieldSpec DropChance = new("chancePercent", DataFieldKind.Integer, MinValue: 1);
 
+    private const string RewardsField = "rewards";
+    private static readonly DataFieldSpec RewardExperience = new("experience", DataFieldKind.Integer, Required: false, MinValue: 0);
+    private static readonly DataFieldSpec RewardItems = new("items", DataFieldKind.ObjectList, Required: false);
+    private static readonly DataFieldSpec RewardItemId = new("itemId", DataFieldKind.Text);
+    private static readonly DataFieldSpec RewardQuantity = new("quantity", DataFieldKind.Integer, MinValue: 1);
+
     /// <summary>Maior chance de queda aceita, em porcentagem.</summary>
     private const int MaxDropChancePercent = 100;
 
@@ -878,6 +887,11 @@ public static class GameDataLoader
 
                     index++;
                 }
+            }
+
+            if (quest.Values.TryGetValue(RewardsField, out var rewards) && rewards.ValueKind == JsonValueKind.Object)
+            {
+                ValidateRewards(file, quest.Id, rewards, itemById, errors);
             }
         }
 
@@ -1107,6 +1121,108 @@ public static class GameDataLoader
         }
     }
 
+    /// <summary>
+    /// Confere a recompensa (<c>rewards</c>, já um objeto): só
+    /// <c>experience</c> (inteiro 0 ou mais) e <c>items</c> (lista não vazia);
+    /// cada item com <c>itemId</c> existente em <c>items.json</c>, fora do
+    /// tipo <c>missao</c> e sem repetir, e <c>quantity</c> 1 ou mais.
+    /// </summary>
+    private static void ValidateRewards(
+        string file,
+        string quest,
+        JsonElement rewards,
+        Dictionary<string, ParsedItem>? items,
+        List<DataError> errors)
+    {
+        var values = ReadObjectFields(file, quest, RewardsField, rewards, errors);
+        foreach (var name in values.Keys)
+        {
+            if (name != RewardExperience.Name && name != RewardItems.Name)
+            {
+                errors.Add(new DataError(file, quest, $"{RewardsField}.{name}", "campo desconhecido"));
+            }
+        }
+
+        if (values.TryGetValue(RewardExperience.Name, out var experience)
+            && ValidateValue(RewardExperience, experience, out _) is { } experienceProblem)
+        {
+            errors.Add(new DataError(file, quest, $"{RewardsField}.{RewardExperience.Name}", experienceProblem));
+        }
+
+        if (!values.TryGetValue(RewardItems.Name, out var list))
+        {
+            return;
+        }
+
+        var listPath = $"{RewardsField}.{RewardItems.Name}";
+        if (ValidateValue(RewardItems, list, out _) is { } listProblem)
+        {
+            errors.Add(new DataError(file, quest, listPath, listProblem));
+            return;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var entry in list.EnumerateArray())
+        {
+            var entryPath = $"{listPath}[{index}]";
+            index++;
+            var fields = ReadObjectFields(file, quest, entryPath, entry, errors);
+            foreach (var name in fields.Keys)
+            {
+                if (name != RewardItemId.Name && name != RewardQuantity.Name)
+                {
+                    errors.Add(new DataError(file, quest, $"{entryPath}.{name}", "campo desconhecido"));
+                }
+            }
+
+            foreach (var field in new[] { RewardItemId, RewardQuantity })
+            {
+                var fieldPath = $"{entryPath}.{field.Name}";
+                if (!fields.TryGetValue(field.Name, out var value))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, "campo obrigatório ausente"));
+                    continue;
+                }
+
+                if (ValidateValue(field, value, out _) is { } problem)
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, problem));
+                    continue;
+                }
+
+                if (field != RewardItemId)
+                {
+                    continue;
+                }
+
+                var id = value.GetString()!;
+                if (!seen.Add(id))
+                {
+                    errors.Add(new DataError(file, quest, fieldPath, $"id '{id}' repetido"));
+                }
+                else if (items is not null && RewardItemProblem(id, items) is { } itemProblem)
+                {
+                    // Sem items.json carregado, o erro dele já foi registrado.
+                    errors.Add(new DataError(file, quest, fieldPath, itemProblem));
+                }
+            }
+        }
+    }
+
+    /// <summary>Problema de um item de recompensa: inexistente ou do tipo <c>missao</c>; <c>null</c> se serve.</summary>
+    private static string? RewardItemProblem(string id, Dictionary<string, ParsedItem> items)
+    {
+        if (!items.TryGetValue(id, out var item))
+        {
+            return $"id '{id}' não existe em {ItemsSpec.FileName}";
+        }
+
+        return TryChoice(item, "type", ItemTypeNames, out var itemType) && itemType == (int)ItemType.Quest
+            ? $"o item '{id}' é do tipo {ItemTypeNames[(int)ItemType.Quest]} e não pode ser recompensa"
+            : null;
+    }
+
     /// <summary>Lê os campos de um objeto, registrando os repetidos (vale o primeiro).</summary>
     private static Dictionary<string, JsonElement> ReadObjectFields(
         string file, string item, string path, JsonElement element, List<DataError> errors)
@@ -1136,7 +1252,18 @@ public static class GameDataLoader
         item.Values.TryGetValue(RequiredQuestsField, out var required)
             ? required.EnumerateArray().Select(e => e.GetString()!).ToArray()
             : [],
-        item.Values[ObjectivesField].EnumerateArray().Select(ReadObjective).ToArray());
+        item.Values[ObjectivesField].EnumerateArray().Select(ReadObjective).ToArray(),
+        item.Values.TryGetValue(RewardsField, out var rewards) ? ReadRewards(rewards) : null);
+
+    private static QuestRewardData ReadRewards(JsonElement rewards) => new(
+        rewards.TryGetProperty(RewardExperience.Name, out var experience) ? experience.GetInt32() : 0,
+        rewards.TryGetProperty(RewardItems.Name, out var items)
+            ? items.EnumerateArray()
+                .Select(i => new QuestRewardItemData(
+                    i.GetProperty(RewardItemId.Name).GetString()!,
+                    i.GetProperty(RewardQuantity.Name).GetInt32()))
+                .ToArray()
+            : []);
 
     private static QuestObjectiveData ReadObjective(JsonElement objective)
     {

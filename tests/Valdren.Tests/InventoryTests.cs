@@ -196,6 +196,109 @@ public class InventoryTests
         Assert.Equal(before, inventory.ToEntries());
     }
 
+    // Trocar (entrega de missão)
+
+    [Fact]
+    public void Exchange_FitsOnlyBecauseOfWhatLeaves()
+    {
+        // Cheio: as 3 pedras saem do espaço 4 e o escudo entra nele.
+        var inventory = FullOfSwordsExcept(new InventoryEntry(4, Stone, 3));
+        Assert.False(inventory.TryAdd(Shield, 1).Success);
+
+        var change = inventory.TryExchange([(Stone, 3)], [(Shield, 1)]);
+
+        Assert.True(change.Success);
+        Assert.Equal(InventoryRejectReason.None, change.Reason);
+        Assert.Equal([4], change.ChangedSlots);
+        Assert.Equal(new InventorySlot(Shield, 1), inventory[4]);
+        Assert.Equal(0, inventory.CountOf(Stone));
+    }
+
+    [Fact]
+    public void Exchange_DoesNotFit_IsFullAndNothingChanges()
+    {
+        // Saem 3 de 4 pedras: o espaço continua ocupado e o escudo não cabe.
+        var inventory = FullOfSwordsExcept(new InventoryEntry(4, Stone, 4));
+        var before = inventory.ToEntries();
+
+        var change = inventory.TryExchange([(Stone, 3)], [(Shield, 1)]);
+
+        Assert.False(change.Success);
+        Assert.Equal(InventoryRejectReason.Full, change.Reason);
+        Assert.Empty(change.ChangedSlots);
+        Assert.Equal(before, inventory.ToEntries());
+    }
+
+    [Fact]
+    public void Exchange_SecondRemovalFails_IsNotEnoughAndTheFirstIsUndone()
+    {
+        var inventory = New(new InventoryEntry(0, Stone, 5), new InventoryEntry(1, Letter, 1));
+        var before = inventory.ToEntries();
+
+        var change = inventory.TryExchange([(Stone, 5), (Letter, 2)], [(Shield, 1)]);
+
+        Assert.False(change.Success);
+        Assert.Equal(InventoryRejectReason.NotEnough, change.Reason);
+        Assert.Empty(change.ChangedSlots);
+        Assert.Equal(before, inventory.ToEntries());
+    }
+
+    [Fact]
+    public void Exchange_SecondAdditionFails_UndoesEverything()
+    {
+        var inventory = New(new InventoryEntry(0, Stone, 5));
+        var before = inventory.ToEntries();
+
+        Assert.Equal(
+            InventoryRejectReason.UnknownItem,
+            inventory.TryExchange([(Stone, 2)], [(Shield, 1), ("nao-existe", 1)]).Reason);
+        Assert.Equal(before, inventory.ToEntries());
+        Assert.Equal(
+            InventoryRejectReason.InvalidQuantity,
+            inventory.TryExchange([(Stone, 2)], [(Shield, 1), (Sword, 0)]).Reason);
+        Assert.Equal(before, inventory.ToEntries());
+    }
+
+    [Fact]
+    public void Exchange_ChangedSlots_AreTheFinalDifferencesInOrderWithoutRepeats()
+    {
+        // As pedras saem do 2 e do 6; a espada entra no 2, o escudo no 3; o 6 fica vazio.
+        var inventory = New(new InventoryEntry(0, Letter, 1), new InventoryEntry(2, Stone, 20), new InventoryEntry(6, Stone, 2));
+
+        var change = inventory.TryExchange([(Stone, 22)], [(Sword, 1), (Shield, 1)]);
+
+        Assert.True(change.Success);
+        Assert.Equal([1, 2, 6], change.ChangedSlots);
+        Assert.Equal(
+            [new InventoryEntry(0, Letter, 1), new InventoryEntry(1, Sword, 1), new InventoryEntry(2, Shield, 1)],
+            inventory.ToEntries());
+    }
+
+    [Fact]
+    public void Exchange_SlotThatEndsAsItWas_IsNotChanged()
+    {
+        // Sai a espada do espaço 0 e entra outra igual no mesmo espaço.
+        var inventory = New(new InventoryEntry(0, Sword, 1));
+
+        var change = inventory.TryExchange([(Sword, 1)], [(Sword, 1)]);
+
+        Assert.True(change.Success);
+        Assert.Empty(change.ChangedSlots);
+        Assert.Equal([new InventoryEntry(0, Sword, 1)], inventory.ToEntries());
+    }
+
+    [Fact]
+    public void Exchange_EmptyLists_SucceedWithoutChange()
+    {
+        var inventory = New(new InventoryEntry(0, Stone, 1));
+
+        var change = inventory.TryExchange([], []);
+
+        Assert.True(change.Success);
+        Assert.Empty(change.ChangedSlots);
+        Assert.Equal([new InventoryEntry(0, Stone, 1)], inventory.ToEntries());
+    }
+
     // Mover
 
     [Fact]

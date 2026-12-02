@@ -50,6 +50,12 @@ No `GameStep`, para cada abate do passo:
 2. se subiu: atributos recalculados por `StatCalculator.Compute(classe, nível novo)`; o `Vitals` compartilhado recebe `SetMax` com as máximas novas e `RestoreFull` (vida e mana cheias); a entidade da zona passa a ter o nível e os atributos novos (`GameWorld.SetPlayerProgress` → `Zone.SetPlayerProgress`), e quem vê o tile do jogador recebe `EntityLevelUp(id, nível)` (inclusive ele); quem passa a vê-lo depois recebe o `EntitySpawned` com o nível novo; a subida **salva**;
 3. o `PlayerStatus` sai no fim do passo.
 
+A parte comum (marcar o `PlayerStatus` e, se subiu, atributos, vida e mana cheias e `EntityLevelUp`) fica em `GameStep.ApplyGainedExperience`, usada pelo abate e pela recompensa de missão; o abate continua salvando na subida.
+
+## Experiência de missão (6.3)
+
+A recompensa de missão entregue (campo `rewards.experience` de `data/quests.json`) passa pela mesma regra: `ExperienceRules.ApplyGain`, **sem redução por nível** (a redução é só do abate de monstro; a missão já tem nível mínimo), podendo subir vários níveis de uma vez, com a mesma subida do abate (atributos com os bônus do equipamento, vida e mana cheias, `EntityLevelUp` a quem vê). O `GameStep` a aplica logo depois do `ChooseDialogOption` que entregou a missão; não envia `ExperienceGained` (o aviso é o `QuestRewarded`, com a experiência efetivamente ganha) e não salva à parte: a cópia da entrega sai depois do passo do mundo, com nível, experiência, inventário e missões juntos. No nível 30 a experiência é ignorada e o aviso traz 0. Regras completas em `docs/tecnico/missoes.md`.
+
 ## Morte do jogador
 
 Detectada quando o dano de monstro (fase 5, `TryMonsterAttack`) leva a vida do jogador a 0. No mesmo passo:
@@ -107,6 +113,6 @@ Além dos gatilhos de `docs/tecnico/personagens.md` (desconexão, troca de zona,
 ## O que fica fora
 
 - A parte do cliente (experiência, nível, tela de morte e botão de renascer, tarefa 3.6) está em `docs/tecnico/interface-de-combate.md`.
-- Experiência de missões (6.3) e dividida em grupo (7.2).
+- Experiência dividida em grupo (7.2), inclusive a de missão em grupo.
 - Saque e perda de itens (a morte não perde itens, **decidido**).
 - Ponto de renascimento por região (entra com a segunda região).

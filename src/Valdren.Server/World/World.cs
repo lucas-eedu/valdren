@@ -267,6 +267,27 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>
+    /// Tira e devolve as recompensas de missão pendentes das zonas (ver
+    /// <see cref="Zone.TakeQuestRewards"/>), na ordem das zonas e, em cada
+    /// uma, na ordem das entregas. Chamado logo depois de cada escolha de
+    /// diálogo, só a zona da sessão tem entrega nova.
+    /// </summary>
+    public IReadOnlyList<QuestReward> TakeQuestRewards()
+    {
+        List<QuestReward>? taken = null;
+        foreach (var zone in _order)
+        {
+            var rewards = zone.TakeQuestRewards();
+            if (rewards.Count > 0)
+            {
+                (taken ??= []).AddRange(rewards);
+            }
+        }
+
+        return taken is null ? [] : taken;
+    }
+
     /// <summary>Entrega o pedido de abandonar missão à zona em que a sessão está (ver <see cref="Zone.AbandonQuest"/>).</summary>
     public void AbandonQuest(long sessionId, string? questId)
     {

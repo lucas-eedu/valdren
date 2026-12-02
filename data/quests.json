@@ -13,7 +13,8 @@
       "minLevel": 1,
       "objectives": [
         { "type": "derrotar", "monsterId": "coelho-de-chifre", "count": 5 }
-      ]
+      ],
+      "rewards": { "experience": 120 }
     }
   ]
 }

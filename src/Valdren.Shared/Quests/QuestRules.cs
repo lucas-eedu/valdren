@@ -86,6 +86,33 @@ public static class QuestRules
     }
 
     /// <summary>
+    /// A troca de itens da entrega (regra 7, depois de <see cref="CheckDeliver"/>):
+    /// as retiradas são a quantidade pedida de cada item de <c>coletar</c>, na
+    /// ordem dos objetivos; as adições são os itens da recompensa, na ordem do
+    /// arquivo. A entrega só acontece se o inventário comporta as duas juntas
+    /// (<c>Inventory.TryExchange</c>); senão a recusa é
+    /// <see cref="QuestRejectReason.InventoryFull"/>.
+    /// </summary>
+    /// <param name="quest">A missão.</param>
+    public static (IReadOnlyList<(string ItemId, int Quantity)> Remove, IReadOnlyList<(string ItemId, int Quantity)> Add)
+        DeliveryExchange(QuestData quest)
+    {
+        ArgumentNullException.ThrowIfNull(quest);
+
+        var remove = new List<(string, int)>();
+        foreach (var objective in quest.Objectives)
+        {
+            if (objective.Type == QuestObjectiveType.Collect && objective.ItemId is { } itemId)
+            {
+                remove.Add((itemId, objective.Count));
+            }
+        }
+
+        var add = quest.RewardsOrNone.Items.Select(i => (i.ItemId, i.Quantity)).ToArray();
+        return (remove, add);
+    }
+
+    /// <summary>
     /// Se a escolha de aceitar a missão aparece: as regras de
     /// <see cref="CheckAccept"/> menos o alcance e o limite de ativas (com 20
     /// ativas a escolha aparece e a recusa é <see cref="QuestRejectReason.TooManyActive"/>).

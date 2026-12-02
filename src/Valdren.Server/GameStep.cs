@@ -23,7 +23,8 @@ namespace Valdren.Server;
 /// (<see cref="EquipItem"/> e <see cref="UnequipItem"/>, respondidos com
 /// <see cref="EquipmentRejected"/> na recusa), os pedidos de diálogo com NPC
 /// (<see cref="InteractWithEntity"/> e <see cref="ChooseDialogOption"/>,
-/// entregues à zona da sessão) e, no fim, avança o mundo (todas
+/// entregues à zona da sessão; a experiência das missões entregues é aplicada
+/// logo depois da escolha) e, no fim, avança o mundo (todas
 /// as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
@@ -177,6 +178,10 @@ public sealed class GameStep
 
                         case ChooseDialogOption choose:
                             _world.ChooseDialogOption(command.SessionId, choose.ChoiceIndex);
+
+                            // A escolha pode ter entregue missão: a experiência entra já,
+                            // para uma desconexão no mesmo passo salvar com ela.
+                            ApplyQuestRewards();
                             break;
 
                         case AbandonQuest abandon:
@@ -527,21 +532,85 @@ public sealed class GameStep
         }
 
         _sessions.TrySend(kill.SessionId, new ExperienceGained(amount, kill.MonsterEntityId));
+        if (ApplyGainedExperience(kill.SessionId, character, gain))
+        {
+            SaveSession(kill.SessionId);
+        }
+    }
+
+    /// <summary>
+    /// Aplica um ganho de experiência que valeu (<see cref="ExperienceGain.Applied"/>):
+    /// marca o <see cref="PlayerStatus"/> do fim do passo e, se subiu de um ou
+    /// vários níveis, recalcula os atributos (classe, nível novo e bônus do
+    /// equipamento; a zona devolve os efetivos e envia o
+    /// <see cref="EntityLevelUp"/> na área de interesse) e enche vida e mana
+    /// com as máximas novas. Não salva: quem chama decide.
+    /// </summary>
+    /// <returns><c>true</c> se subiu de nível.</returns>
+    private bool ApplyGainedExperience(long sessionId, OnlineCharacter character, ExperienceGain gain)
+    {
         character.StatusChanged = true;
 
         if (gain.LevelsGained == 0 || !_gameData.TryGetClass(character.ClassId, out var cls))
         {
             character.SetProgress(character.Level, gain.Experience, character.Stats);
-            return;
+            return false;
         }
 
         // A zona recebe a base e devolve os efetivos (com os efeitos ativos).
         var baseStats = StatCalculator.Compute(cls, gain.Level, [character.Equipment.TotalBonuses()]);
-        _world.SetPlayerProgress(kill.SessionId, gain.Level, baseStats, out var stats);
+        _world.SetPlayerProgress(sessionId, gain.Level, baseStats, out var stats);
         character.SetProgress(gain.Level, gain.Experience, stats);
         character.Vitals.SetMax(stats.MaxHp, stats.MaxMp);
         character.Vitals.RestoreFull();
-        SaveSession(kill.SessionId);
+        return true;
+    }
+
+    /// <summary>Aplica as recompensas das missões entregues desde a última chamada (ver <see cref="ApplyQuestReward"/>).</summary>
+    private void ApplyQuestRewards()
+    {
+        foreach (var reward in _world.TakeQuestRewards())
+        {
+            ApplyQuestReward(reward);
+        }
+    }
+
+    /// <summary>
+    /// Recompensa de missão entregue (os itens já entraram no inventário pela
+    /// zona): a experiência é somada por <see cref="ExperienceRules.ApplyGain"/>
+    /// sem redução por nível, o jogador recebe o <see cref="QuestRewarded"/>
+    /// (experiência efetivamente ganha, 0 no teto ou com a curva vazia, e os
+    /// itens) e, se subiu, a subida como no abate. Não envia
+    /// <see cref="ExperienceGained"/> nem salva aqui: a sessão já está em
+    /// <see cref="GameWorld.QuestSaveSessions"/> e a cópia sai depois do passo
+    /// do mundo, com tudo junto. Sessão fora do jogo: ignorada.
+    /// </summary>
+    private void ApplyQuestReward(QuestReward reward)
+    {
+        if (!_online.TryGet(reward.SessionId, out var character))
+        {
+            return;
+        }
+
+        var gain = ExperienceRules.ApplyGain(_gameData, character.Level, character.Experience, reward.Experience);
+        var gained = gain.Applied ? reward.Experience : 0;
+        _sessions.TrySend(
+            reward.SessionId,
+            new QuestRewarded(
+                reward.QuestId,
+                gained,
+                reward.Items.Select(i => new QuestRewardItemState(i.ItemId, i.Quantity)).ToArray()));
+
+        if (gain.Applied)
+        {
+            ApplyGainedExperience(reward.SessionId, character, gain);
+        }
+        else if (gain.Experience != character.Experience)
+        {
+            // No teto a experiência fica 0.
+            character.SetProgress(character.Level, gain.Experience, character.Stats);
+            character.StatusChanged = true;
+        }
     }
 
     /// <summary>

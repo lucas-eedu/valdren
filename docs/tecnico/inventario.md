@@ -17,6 +17,7 @@ Classe pura `Inventory` em `src/Valdren.Shared/Items/`, sem rede nem banco. No s
 - **Espaços:** 30 (`Inventory.SlotCount`, PROVISÓRIO), numerados de 0 a 29. Cada espaço está vazio ou tem um item com quantidade entre 1 e o `maxStack` do item.
 - **Dar** (`TryAdd(itemId, quantidade)`): a quantidade precisa ser pelo menos 1 (`InvalidQuantity`) e o item precisa existir (`UnknownItem`). Primeiro completa as pilhas do mesmo item, na ordem dos espaços; depois ocupa os espaços vazios, na ordem, com pilhas de até `maxStack`. Se a quantidade inteira não cabe, recusa com `Full` **sem mudar nada**: nem as pilhas parciais que caberiam uma parte são completadas.
 - **Tirar** (`TryRemove(itemId, quantidade)`): quantidade pelo menos 1. Se o total do item no inventário é menor que a quantidade, recusa com `NotEnough` sem mudar nada. Senão tira dos espaços do item do último para o primeiro, esvaziando os que chegam a 0.
+- **Trocar** (`TryExchange(retiradas, adições)`, tarefa 6.3, usada na entrega de missão): operação atômica que aplica as retiradas (regra do `TryRemove`), na ordem, e depois as adições (regra do `TryAdd`), na ordem, sobre o estado atual; o espaço liberado pelas retiradas conta para as adições. Se qualquer passo falha, o inventário volta exatamente ao que era e a recusa traz o motivo do passo (`NotEnough`, `Full`, `UnknownItem` ou `InvalidQuantity`). No sucesso, `ChangedSlots` traz os espaços cujo conteúdo **final** difere do inicial, em ordem crescente e sem repetição (um espaço que sai e volta igual não conta). Listas vazias: sucesso sem mudança.
 - **Mover** (`TryMove(de, para)`): os dois espaços de 0 a 29 (`InvalidSlot`), diferentes (`SameSlot`) e a origem ocupada (`EmptySource`); senão recusa sem mudar nada.
   - Destino vazio: o conteúdo passa para lá.
   - Destino com o mesmo item empilhável e espaço na pilha: junta até `maxStack`, e o que sobra fica na origem (a origem esvazia se tudo coube).
@@ -57,7 +58,7 @@ Tabela `CharacterItems` (migração `20261202160000_AddCharacterItems`): `Charac
 
 ## Testes
 
-- `tests/Valdren.Tests/InventoryTests.cs`: dar, tirar, mover e a carga, sem rede nem banco, com os itens reais.
+- `tests/Valdren.Tests/InventoryTests.cs`: dar, tirar, trocar (`TryExchange`), mover e a carga, sem rede nem banco, com os itens reais.
 - `tests/Valdren.Tests/ItemDataLoaderTests.cs`: carga e cada recusa de `items.json`.
 - `tests/Valdren.Tests/InventoryStepTests.cs`: `InventoryState` ao entrar, `MoveInventoryItem` com as mudanças, pedido inválido sem resposta e a cópia com o inventário.
 - `tests/Valdren.Tests/Persistence/InventoryPersistenceTests.cs` (Testcontainers): salvar e carregar, troca do inventário inteiro, erro no meio da transação sem gravação parcial e personagem inexistente.

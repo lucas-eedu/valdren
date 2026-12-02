@@ -67,6 +67,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(135, typeof(QuestRejected))]
 [MemoryPackUnion(136, typeof(NpcQuestMarker))]
 [MemoryPackUnion(137, typeof(GatherRejected))]
+[MemoryPackUnion(138, typeof(QuestRewarded))]
 public partial interface IMessage
 {
 }
@@ -982,6 +983,57 @@ public sealed partial record QuestCompleted(string QuestId) : IServerMessage;
 [MemoryPackable]
 public sealed partial record QuestAbandoned(string QuestId) : IServerMessage;
 
+/// <summary>
+/// Um item de recompensa no <see cref="QuestRewarded"/>. Não é uma mensagem:
+/// não entra na união.
+/// </summary>
+/// <param name="ItemId">Id do item em <c>data/items.json</c>.</param>
+/// <param name="Quantity">Quantidade entregue.</param>
+[MemoryPackable]
+public sealed partial record QuestRewardItemState(string ItemId, int Quantity);
+
+/// <summary>
+/// Recompensa da missão entregue pelo próprio jogador, enviada no mesmo passo
+/// do <see cref="QuestCompleted"/>. Só ele recebe. Os itens já chegaram ao
+/// inventário pelos <see cref="InventorySlotChanged"/>; a experiência já está
+/// somada (o <see cref="PlayerStatus"/> do fim do passo traz o total).
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+/// <param name="Experience">Experiência efetivamente ganha (0 no nível 30).</param>
+/// <param name="Items">Itens da recompensa, na ordem do arquivo; vazia sem itens.</param>
+[MemoryPackable]
+public sealed partial record QuestRewarded(string QuestId, long Experience, QuestRewardItemState[] Items) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos itens (em ordem).</summary>
+    public bool Equals(QuestRewarded? other) =>
+        other is not null
+        && string.Equals(QuestId, other.QuestId, StringComparison.Ordinal)
+        && Experience == other.Experience
+        && (Items ?? []).SequenceEqual(other.Items ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(QuestId, StringComparer.Ordinal);
+        hash.Add(Experience);
+        foreach (var item in Items ?? [])
+        {
+            hash.Add(item);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("QuestId = ").Append(QuestId)
+            .Append(", Experience = ").Append(Experience)
+            .Append(", Items = [").AppendJoin<QuestRewardItemState>(", ", Items ?? []).Append(']');
+        return true;
+    }
+}
+
 /// <summary>Motivo da recusa de aceitar, entregar ou abandonar uma missão.</summary>
 public enum QuestRejectReason : byte
 {
@@ -1017,6 +1069,12 @@ public enum QuestRejectReason : byte
 
     /// <summary>Algum objetivo da missão ainda não foi cumprido.</summary>
     ObjectivesIncomplete = 10,
+
+    /// <summary>
+    /// O inventário não comporta o resultado da entrega (itens de
+    /// <c>coletar</c> saindo e itens de recompensa entrando).
+    /// </summary>
+    InventoryFull = 11,
 }
 
 /// <summary>

@@ -248,6 +248,65 @@ public sealed class Inventory
     }
 
     /// <summary>
+    /// Troca atômica: aplica as retiradas (regra de <see cref="TryRemove"/>),
+    /// na ordem, e depois as adições (regra de <see cref="TryAdd"/>), na
+    /// ordem, sobre o estado atual; o espaço liberado pelas retiradas conta
+    /// para as adições. Se qualquer passo falha, o inventário volta
+    /// exatamente ao que era e a recusa traz o motivo do passo
+    /// (<see cref="InventoryRejectReason.NotEnough"/>,
+    /// <see cref="InventoryRejectReason.Full"/>,
+    /// <see cref="InventoryRejectReason.UnknownItem"/> ou
+    /// <see cref="InventoryRejectReason.InvalidQuantity"/>). No sucesso,
+    /// <see cref="InventoryChange.ChangedSlots"/> traz os espaços cujo
+    /// conteúdo final difere do inicial. Listas vazias: sucesso sem mudança.
+    /// </summary>
+    /// <param name="remove">Itens e quantidades a tirar.</param>
+    /// <param name="add">Itens e quantidades a dar.</param>
+    public InventoryChange TryExchange(
+        IReadOnlyList<(string ItemId, int Quantity)> remove,
+        IReadOnlyList<(string ItemId, int Quantity)> add)
+    {
+        ArgumentNullException.ThrowIfNull(remove);
+        ArgumentNullException.ThrowIfNull(add);
+
+        var before = (InventorySlot[])_slots.Clone();
+        foreach (var (itemId, quantity) in remove)
+        {
+            var change = TryRemove(itemId, quantity);
+            if (!change.Success)
+            {
+                return Restore(before, change.Reason);
+            }
+        }
+
+        foreach (var (itemId, quantity) in add)
+        {
+            var change = TryAdd(itemId, quantity);
+            if (!change.Success)
+            {
+                return Restore(before, change.Reason);
+            }
+        }
+
+        var changed = new List<int>();
+        for (var i = 0; i < SlotCount; i++)
+        {
+            if (_slots[i] != before[i])
+            {
+                changed.Add(i);
+            }
+        }
+
+        return InventoryChange.Accepted(changed);
+    }
+
+    private InventoryChange Restore(InventorySlot[] before, InventoryRejectReason reason)
+    {
+        Array.Copy(before, _slots, SlotCount);
+        return InventoryChange.Rejected(reason);
+    }
+
+    /// <summary>
     /// Move o conteúdo de um espaço para outro. Destino vazio: o conteúdo
     /// passa para lá. Destino com o mesmo item empilhável e espaço na pilha:
     /// junta até a pilha máxima e o que sobra fica na origem. Destino com

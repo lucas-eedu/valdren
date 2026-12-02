@@ -13,7 +13,8 @@
       "minLevel": 1,
       "objectives": [
         { "type": "falar", "npcId": "vigia-de-teste" }
-      ]
+      ],
+      "rewards": { "experience": 600 }
     },
     {
       "id": "teste-derrotar",
@@ -27,7 +28,11 @@
       "minLevel": 1,
       "objectives": [
         { "type": "derrotar", "monsterId": "rato-de-teste", "count": 2 }
-      ]
+      ],
+      "rewards": {
+        "experience": 50,
+        "items": [ { "itemId": "espada-de-desbravador", "quantity": 1 } ]
+      }
     },
     {
       "id": "teste-coletar",
@@ -46,7 +51,10 @@
           "count": 3,
           "drops": [ { "monsterId": "rato-de-teste", "chancePercent": 50 } ]
         }
-      ]
+      ],
+      "rewards": {
+        "items": [ { "itemId": "escudo-de-tabuas", "quantity": 1 } ]
+      }
     },
     {
       "id": "teste-ir-ate",

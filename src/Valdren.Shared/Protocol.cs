@@ -54,8 +54,11 @@ public static class Protocol
     /// <c>QuestRejected</c> (135), <c>NpcQuestMarker</c> (136), enviado logo
     /// depois do <c>EntitySpawned</c> de cada NPC com marcador, e
     /// <c>GatherRejected</c> (137); <c>EntityKind</c> ganha <c>Gatherable</c> (3).
+    /// Versão 15: recompensas de missão; entra <c>QuestRewarded</c> (tag 138),
+    /// enviado só ao jogador no passo da entrega, e <c>QuestRejectReason</c>
+    /// ganha <c>InventoryFull</c> (11).
     /// </summary>
-    public const int Version = 14;
+    public const int Version = 15;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),
