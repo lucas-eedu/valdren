@@ -2,7 +2,7 @@
 
 Data: 2026-12-02
 
-Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.1e (issue #76). Tudo aqui é disposição de mapa (posições, tamanhos e quantidades), gravada por `tools/gerar-zonas-rascunho.cs` em `data/zones/vila-de-tharn.tmj` e `data/zones/pastos-do-moinho.tmj`. Os dois mapas levam a propriedade `provisorio`; trocar qualquer valor é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). A arte continua provisória, de cor sólida, com o mesmo tileset de cinco cores (`data/tilesets/provisorio.png`). Retângulos em tiles, inclusivos.
+Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.1e (issue #76). Tudo aqui é disposição de mapa (posições, tamanhos e quantidades), gravada por `tools/gerar-zonas-rascunho.cs` em `data/zones/vila-de-tharn.tmj` e `data/zones/pastos-do-moinho.tmj`. Os dois mapas levam a propriedade `provisorio`; trocar qualquer valor é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). A arte continua provisória, de cor sólida, com o mesmo tileset provisório (`data/tilesets/provisorio.png`; tinha cinco cores na tarefa 8.1e e hoje tem 7 tiles). Retângulos em tiles, inclusivos.
 
 ## O que é decidido e não muda aqui
 
@@ -65,4 +65,4 @@ São 12 pontos e 29 monstros (11 coelhos, 8 javalis, 10 saqueadores; eram 6 pont
 ## Fica para depois
 
 - Arte final das construções e do chão (a arte continua de cor sólida).
-- As outras zonas dos Campos (tarefas 8.1b a 8.1d).
+- Nada das outras zonas dos Campos: o Vau do Tharn (tarefa 8.1a, `docs/design/2026-12-02-valores-provisorios-vau-do-tharn.md`), as Colinas do Vigia (tarefa 8.1b, `docs/design/2026-12-02-valores-provisorios-colinas-do-vigia.md`), as Granjas Queimadas (tarefa 8.1c, `docs/design/2026-12-02-valores-provisorios-granjas-queimadas.md`) e a Orla da Mata (tarefa 8.1d, `docs/design/2026-12-02-valores-provisorios-orla-da-mata.md`) já existem.

@@ -16,7 +16,7 @@ public class ColinasDoVigiaZoneTests
 
     private static readonly string ZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
-    /// <summary>Chegada nas Colinas vinda do Vau, a das Granjas e a futura, da Orla (tabela de passagens).</summary>
+    /// <summary>Chegada nas Colinas vinda do Vau, a das Granjas e a da Orla, todas existentes (tabela de passagens).</summary>
     private static readonly (int X, int Y)[] Arrivals = [(120, 155), (155, 80), (120, 4)];
 
     /// <summary>Tile de referência dentro da torre (ponto <c>local</c> futuro da tarefa 8.4c).</summary>
@@ -195,7 +195,7 @@ public class ColinasDoVigiaZoneTests
             {
                 (116, 158, 8, 2, Vau, 40, 4, false),
                 (158, 76, 2, 8, "granjas-queimadas", 4, 80, false),
-                (116, 0, 8, 2, "orla-da-mata", 40, 155, true),
+                (116, 0, 8, 2, "orla-da-mata", 40, 155, false),
             },
             map.Exits.Select(e => (e.X, e.Y, e.Width, e.Height, e.DestinationZone, e.DestinationX, e.DestinationY, reserved[e.DestinationZone])).ToArray());
 

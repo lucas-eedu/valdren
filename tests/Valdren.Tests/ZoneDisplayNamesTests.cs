@@ -12,6 +12,7 @@ public class ZoneDisplayNamesTests
     [InlineData("vau-do-tharn", "Vau do Tharn")]
     [InlineData("colinas-do-vigia", "Colinas do Vigia")]
     [InlineData("granjas-queimadas", "Granjas Queimadas")]
+    [InlineData("orla-da-mata", "Orla da Mata")]
     public void KnownZones_HaveDisplayName(string zoneId, string expected)
     {
         Assert.True(ZoneDisplayNames.TryGet(zoneId, out var name));

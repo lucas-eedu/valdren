@@ -34,7 +34,7 @@ Geometria da tabela de passagens da issue; cada passagem tem 8×2 tiles (ou 2×8
 | --- | --- | --- | --- | --- |
 | `saida_sul` | (36, 158), 8×2 | `vau-do-tharn` | (120, 4) | ativa |
 | `saida_colinas` | (0, 76), 2×8 | `colinas-do-vigia` | (155, 80) | ativa |
-| `saida_orla` | (36, 0), 8×2 | `orla-da-mata` | (120, 155) | `reservada` |
+| `saida_orla` | (36, 0), 8×2 | `orla-da-mata` | (120, 155) | ativa (era `reservada`; deixou de ser com a tarefa 8.1d, issue #75) |
 | Vau `saida_granjas` | (116, 0), 8×2 (inalterada) | `granjas-queimadas` | (40, 155) | passa a ativa |
 | Colinas `saida_granjas` | (158, 76), 2×8 (inalterada) | `granjas-queimadas` | (4, 80) | passa a ativa |
 
@@ -69,13 +69,13 @@ São 16 pontos e 37 monstros (19 Mortos, 13 Saqueadores e 5 arqueiros), um pouco
 
 - `tests/Valdren.Tests/GranjasQueimadasZoneTests.cs`: só grama, terra, pedra e madeira; paredes das três casas com a porta, interior livre e alcançável, e fechado sem a porta; celeiro 2 com porta e parede caída (alcançável com qualquer uma, fechado sem as duas); celeiros 1 e 3 bloqueados por inteiro; muro e lápides do cemitério, alcançável pelo portão ou pela brecha; cercas dos campos norte e sul com as quatro aberturas (qualquer uma basta; sem as quatro, o centro fica fechado); trechos de cerca do campo leste; chão de terra nos campos queimados; as três saídas da tabela, alcançáveis das chegadas do Vau e das Colinas; chegadas nos dois sentidos com o Vau e as Colinas; os 16 pontos de monstro, a regra de cada monstro e o raio de vagar livre e fora das áreas de interesse das chegadas.
 - `tests/Valdren.Tests/TharnDraftZonesTests.cs`: grade 160×160, zona não segura, tileset provisório, saídas livres e chegadas Vau ↔ Granjas e Colinas ↔ Granjas (a conferência da chegada na frente da saída de volta passou a aceitar as quatro bordas).
-- `tests/Valdren.Tests/VauDoTharnZoneTests.cs` e `tests/Valdren.Tests/ColinasDoVigiaZoneTests.cs`: a saída para as Granjas passou a ativa; a das Colinas para a Orla continua `reservada`.
-- `tests/Valdren.Tests/WorldLoaderTests.cs`: as cinco zonas sobem, só a Vila tem entrada, e só as saídas Colinas → Orla e Granjas → Orla ficam inativas, com uma linha de log cada.
+- `tests/Valdren.Tests/VauDoTharnZoneTests.cs` e `tests/Valdren.Tests/ColinasDoVigiaZoneTests.cs`: a saída para as Granjas passou a ativa.
+- `tests/Valdren.Tests/OrlaDaMataZoneTests.cs`: desde a tarefa 8.1d, a saída das Granjas para a Orla é ativa e a chegada (40, 4) nas Granjas, vinda da Orla, é conferida.
+- `tests/Valdren.Tests/WorldLoaderTests.cs`: as zonas de `data/zones/` sobem, só a Vila tem entrada, e as saídas das Granjas ficam todas ativas.
 - `tests/Valdren.Tests/ZoneMinimapTests.cs` e `tests/Valdren.Tests/ZoneDisplayNamesTests.cs`: o minimapa das Granjas, com a saída oeste reconhecida como saída de borda, e o nome "Granjas Queimadas".
 - `tests/Valdren.Tests/ZoneContentTests.cs`: integridade de todas as zonas de `data/zones/`.
 
 ## Fica para depois
 
-- A Orla da Mata (tarefa seguinte da 8.1); até lá, as saídas das Colinas e das Granjas para ela ficam reservadas.
 - Os pontos `local` e `coleta` das Granjas, para as missões (tarefas 8.4 e 8.5).
 - Arte final das granjas, dos celeiros e do cemitério, e um tile de terra queimada (a arte continua de cor sólida).

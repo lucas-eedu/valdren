@@ -602,11 +602,6 @@
               "name": "destino_zona",
               "type": "string",
               "value": "orla-da-mata"
-            },
-            {
-              "name": "reservada",
-              "type": "bool",
-              "value": true
             }
           ],
           "rotation": 0,

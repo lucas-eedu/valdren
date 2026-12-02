@@ -34,7 +34,7 @@ Geometria da tabela de passagens da issue; cada passagem tem 8×2 tiles (ou 2×8
 | --- | --- | --- | --- | --- |
 | `saida_sul` | (116, 158), 8×2 | `vau-do-tharn` | (40, 4) | ativa |
 | `saida_granjas` | (158, 76), 2×8 | `granjas-queimadas` | (4, 80) | ativa (era `reservada`; deixou de ser com a tarefa 8.1c, issue #74) |
-| `saida_orla` | (116, 0), 8×2 | `orla-da-mata` | (40, 155) | `reservada` |
+| `saida_orla` | (116, 0), 8×2 | `orla-da-mata` | (40, 155) | ativa (era `reservada`; deixou de ser com a tarefa 8.1d, issue #75) |
 | Vau `saida_colinas` | (36, 0), 8×2 (inalterada) | `colinas-do-vigia` | (120, 155) | passa a ativa |
 
 As chegadas nas Colinas, pela mesma tabela: vindo do Vau, (120, 155); vindo das Granjas, (155, 80); vindo da Orla, (120, 4). As três são livres, ficam fora das saídas e a pelo menos 2 tiles delas.
@@ -61,14 +61,13 @@ São 11 pontos e 32 monstros (27 lobos e 5 acólitos), perto dos 29 dos Pastos e
 
 ## Onde é conferido
 
-- `tests/Valdren.Tests/ColinasDoVigiaZoneTests.cs`: só grama, terra e pedra; encostas de ponta a ponta com as duas passagens cada; mais de um caminho (com qualquer passagem fechada as três saídas seguem alcançáveis; sem as duas da encosta sul, o leste e o norte ficam fora de alcance; sem as duas da encosta norte, o norte fica fora de alcance); anel da elevação com as duas rampas; paredes da torre com porta e brecha e interior livre, alcançável e sem monstro; saídas da tabela; chegadas Vau ↔ Colinas e as futuras; os 11 pontos de monstro com raio livre e fora das áreas de interesse das chegadas.
+- `tests/Valdren.Tests/ColinasDoVigiaZoneTests.cs`: só grama, terra e pedra; encostas de ponta a ponta com as duas passagens cada; mais de um caminho (com qualquer passagem fechada as três saídas seguem alcançáveis; sem as duas da encosta sul, o leste e o norte ficam fora de alcance; sem as duas da encosta norte, o norte fica fora de alcance); anel da elevação com as duas rampas; paredes da torre com porta e brecha e interior livre, alcançável e sem monstro; saídas da tabela; chegadas Vau ↔ Colinas, Granjas ↔ Colinas e Orla ↔ Colinas; os 11 pontos de monstro com raio livre e fora das áreas de interesse das chegadas.
 - `tests/Valdren.Tests/TharnDraftZonesTests.cs`: grade 160×160, zona não segura, tileset provisório, saídas livres e chegadas Vau ↔ Colinas.
-- `tests/Valdren.Tests/WorldLoaderTests.cs`: as zonas sobem e Vau ↔ Colinas fica ativa. Desde a tarefa 8.1c (issue #74), Colinas ↔ Granjas também fica ativa, e nas Colinas só a saída Colinas → Orla continua reservada e inativa, com uma linha de log.
+- `tests/Valdren.Tests/WorldLoaderTests.cs`: as zonas sobem e Vau ↔ Colinas fica ativa. Desde a tarefa 8.1c (issue #74), Colinas ↔ Granjas também fica ativa, e desde a tarefa 8.1d (issue #75), Colinas ↔ Orla: as três saídas das Colinas ficam ativas.
 - `tests/Valdren.Tests/ZoneMinimapTests.cs`: o minimapa das Colinas, com a saída leste reconhecida como saída de borda.
 - `tests/Valdren.Tests/ZoneContentTests.cs`: integridade de todas as zonas de `data/zones/`.
 
 ## Fica para depois
 
-- A Orla da Mata (tarefa seguinte da 8.1); até lá, a saída das Colinas para ela fica reservada. As Granjas Queimadas já existem (tarefa 8.1c, `docs/design/2026-12-02-valores-provisorios-granjas-queimadas.md`).
 - O ponto `local` da torre, para a missão do ato 3 (tarefa 8.4c), com referência no tile (40, 74).
 - Arte final das colinas, das encostas e da ruína (a arte continua de cor sólida).

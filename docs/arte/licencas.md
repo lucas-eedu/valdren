@@ -69,9 +69,9 @@ Limitação da arte provisória: o arco não tem animação de andar no material
 | Campo | Valor |
 | --- | --- |
 | Onde está | `data/tilesets/provisorio.png` e `data/tilesets/provisorio.tsj` |
-| Origem | Gerado por `tools/gerar-zonas-rascunho.cs`, no próprio repositório: cinco tiles de 32×32 de cor sólida (grama, terra, água, parede, madeira) |
+| Origem | Gerado por `tools/gerar-zonas-rascunho.cs`, no próprio repositório: sete tiles de 32×32 de cor sólida (grama, terra, água, parede, madeira, água rasa e árvore) |
 | Licença | Sem ativo de terceiros; não há licença de terceiros a registrar |
-| Uso | Só nos rascunhos das zonas (Vila de Tharn e Pastos do Moinho), até a arte final |
+| Uso | Só nos rascunhos das zonas dos Campos de Tharn, até a arte final |
 
 ### Ícones provisórios de cor sólida (gerados no repositório)
 
