@@ -123,7 +123,7 @@ public sealed partial class Zone
             return false;
         }
 
-        var (remove, add) = QuestRules.DeliveryExchange(quest!);
+        var (remove, add) = QuestRules.DeliveryExchange(quest!, player.ClassId);
         IReadOnlyList<int> changedSlots = [];
         if (remove.Count > 0 || add.Count > 0)
         {
@@ -151,8 +151,9 @@ public sealed partial class Zone
         RefreshMarkers(player);
         MarkQuestSave(player);
 
-        var rewards = quest.RewardsOrNone;
-        _pendingRewards.Add(new QuestReward(sessionId, quest.Id, rewards.Experience, rewards.Items));
+        // Só os itens que de fato entraram (os da classe e os sem classe).
+        _pendingRewards.Add(new QuestReward(
+            sessionId, quest.Id, quest.RewardsOrNone.Experience, QuestRules.RewardItemsFor(quest, player.ClassId)));
         return true;
     }
 

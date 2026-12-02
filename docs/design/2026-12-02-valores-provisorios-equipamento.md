@@ -113,7 +113,7 @@ Motivo: o documento da região **decide** nascer com o set e a arma iniciais equ
 - Peças comuns antigas mantidas em `data/items.json`, fora do equipamento inicial.
 - Armas do nível 1 iguais às de hoje (sem mudar id, nome, bônus nem visual).
 - Cetro do nível 10 com o cajado `simple`, sem a maça (ver o documento do boneco).
-- A entrega dos sets pelas missões fica para as tarefas 8.4a e 8.4c; hoje nenhuma missão dá equipamento.
+- A entrega dos sets pelas missões fica para as tarefas 8.4a e 8.4c. Atualização da 8.4a: o set do nível 5 já é entregue pela missão principal `ferro-e-pedra`, a última do ato 1 (cada personagem recebe só as 6 peças da própria classe; ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-1.md`). O set do nível 10 continua para a 8.4c.
 
 ## Regras de detalhe
 

@@ -63,7 +63,9 @@ public class ItemDataLoaderTests
         files["classes.json"] = TestGameData.ClassesWithoutStartingEquipment(files["classes.json"]);
 
         // Pelo mesmo motivo, as missões reais de coleta (que citam os itens
-        // reais de missão) saem, com as escolhas de diálogo delas.
+        // reais de missão) saem, com as escolhas de diálogo delas. A ferro-e-pedra
+        // (que também dá itens reais de recompensa) é de coleta e sai aqui; as
+        // outras principais do ato 1 não citam item.
         TestGameData.RemoveQuestsWithObjectives(files, "coletar");
         return GameDataLoader.Load(files);
     }

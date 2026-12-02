@@ -410,6 +410,44 @@ public class QuestDataLoaderTests
         Assert.Equal($"quests.json: q: {message}", SingleError(Load(Quest(extra: $"\"rewards\": {rewards},"))));
     }
 
+    /// <summary>
+    /// <c>classId</c> opcional em cada item da recompensa (tarefa 8.4a): lido
+    /// quando existe; item sem ele continua valendo (para toda classe).
+    /// </summary>
+    [Fact]
+    public void Rewards_ClassId_IsReadAndOptional()
+    {
+        var result = Load(Quest(
+            extra: """
+            "rewards": { "items": [
+              { "itemId": "cota-da-palicada", "quantity": 1, "classId": "dk" },
+              { "itemId": "gibao-do-rastreador", "quantity": 1, "classId": "arqueiro" },
+              { "itemId": "gibao-de-tharn", "quantity": 1 }
+            ] },
+            """));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.True(result.Data.TryGetQuest("q", out var quest));
+        Assert.Equal(
+            [
+                new QuestRewardItemData("cota-da-palicada", 1, "dk"),
+                new QuestRewardItemData("gibao-do-rastreador", 1, "arqueiro"),
+                new QuestRewardItemData("gibao-de-tharn", 1),
+            ],
+            quest.RewardsOrNone.Items);
+        Assert.Null(quest.RewardsOrNone.Items[2].ClassId);
+    }
+
+    [Theory]
+    [InlineData("""{ "items": [ { "itemId": "cota-da-palicada", "quantity": 1, "classId": "paladino" } ] }""", "rewards.items[0].classId: id 'paladino' não existe em classes.json")]
+    [InlineData("""{ "items": [ { "itemId": "cota-da-palicada", "quantity": 1, "classId": 3 } ] }""", "rewards.items[0].classId: esperado texto, veio número")]
+    [InlineData("""{ "items": [ { "itemId": "cota-da-palicada", "quantity": 1, "classId": "mago" } ] }""", "rewards.items[0].classId: a classe 'mago' não está nas classes permitidas do item 'cota-da-palicada'")]
+    [InlineData("""{ "items": [ { "itemId": "cota-da-palicada", "quantity": 1, "classId": "dk" }, { "itemId": "cota-da-palicada", "quantity": 1, "classId": "dk" } ] }""", "rewards.items[1].itemId: id 'cota-da-palicada' repetido")]
+    public void Rewards_ClassId_Invalid_IsRefused(string rewards, string message)
+    {
+        Assert.Equal($"quests.json: q: {message}", SingleError(Load(Quest(extra: $"\"rewards\": {rewards},"))));
+    }
+
     [Fact]
     public void ManualGameData_HasNoQuestsByDefault()
     {

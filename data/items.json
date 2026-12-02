@@ -1208,6 +1208,13 @@
       "type": "missao",
       "stackable": true,
       "maxStack": 20
+    },
+    {
+      "id": "pedra-trabalhada",
+      "name": "Pedra Trabalhada",
+      "type": "missao",
+      "stackable": true,
+      "maxStack": 20
     }
   ]
 }

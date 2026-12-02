@@ -254,6 +254,10 @@ static class Draft
         map.Clear(94, 61, 94, 64);
         map.Clear(111, 61, 111, 64);
 
+        // Carroça de suprimento roubada (PROVISÓRIO, tarefa 8.4a), a noroeste, entre os
+        // saqueadores do oeste e os da cerca, ao norte da cerca caída da fileira 40.
+        map.Block(44, 27, 47, 28, Madeira);
+
         // A saída norte chega no meio da passagem sul do Vau, 4 tiles para dentro da
         // borda (tabela de passagens da tarefa 8.1); ativa desde a tarefa 8.1a.
         var exits = new List<object>
@@ -289,9 +293,17 @@ static class Draft
             GatherPoint(17, "erva_moinho_3", 90, 75, "erva-de-cicatriz", respawnSeconds: 45),
             GatherPoint(18, "erva_moinho_4", 115, 75, "erva-de-cicatriz", respawnSeconds: 45),
             LocalPoint(19, "local_moinho", 102, 68, "moinho-abandonado", radius: 3),
+
+            // Pontos das missões principais do ato 1 (PROVISÓRIO, tarefa 8.4a): o local da
+            // carroça roubada, ao sul dela, e as pedras trabalhadas nos quatro cantos.
+            LocalPoint(20, "local_carroca", 45, 30, "carroca-roubada", radius: 3),
+            GatherPoint(21, "pedra_carroca_1", 42, 27, "pedra-trabalhada", respawnSeconds: 30),
+            GatherPoint(22, "pedra_carroca_2", 49, 27, "pedra-trabalhada", respawnSeconds: 30),
+            GatherPoint(23, "pedra_carroca_3", 42, 30, "pedra-trabalhada", respawnSeconds: 30),
+            GatherPoint(24, "pedra_carroca_4", 49, 30, "pedra-trabalhada", respawnSeconds: 30),
         };
 
-        return map.ToJson(exits, points, nextObjectId: 20);
+        return map.ToJson(exits, points, nextObjectId: 25);
     }
 
     public static Obj VauDoTharn()
