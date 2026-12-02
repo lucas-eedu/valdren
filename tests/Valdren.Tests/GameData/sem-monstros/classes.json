@@ -1,6 +1,6 @@
 {
   "provisorio": true,
   "classes": [
-    { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada" }
+    { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", "maxHp": 120, "maxHpPerLevel": 14, "maxMp": 30, "maxMpPerLevel": 3, "physicalAttack": 12, "physicalAttackPerLevel": 3, "magicAttack": 2, "magicAttackPerLevel": 1, "physicalDefense": 10, "physicalDefensePerLevel": 3, "magicDefense": 6, "magicDefensePerLevel": 2, "attackIntervalMs": 1500, "attackIntervalMsPerLevel": 0, "attackRangeTiles": 1, "attackRangeTilesPerLevel": 0, "hpRegenTenths": 20, "hpRegenTenthsPerLevel": 3, "mpRegenTenths": 5, "mpRegenTenthsPerLevel": 1 }
   ]
 }

@@ -1,8 +1,10 @@
 using Npgsql;
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
+using Valdren.Server.Persistence;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
 
 namespace Valdren.Tests;
 
@@ -42,6 +44,22 @@ public class CharacterServiceTests
         Assert.Equal(Now, character.CreatedAt);
         Assert.Equal(Now, character.LastSeenAt);
         Assert.Equal(TimeSpan.Zero, character.CreatedAt.Offset);
+
+        // Nasce cheio: vida e mana máximas do nível 1 do Arqueiro, gravadas explicitamente.
+        Assert.Equal((90, 40), (character.CurrentHp, character.CurrentMp));
+    }
+
+    [Theory]
+    [InlineData("dk", 120, 30)]
+    [InlineData("arqueiro", 90, 40)]
+    [InlineData("mago", 70, 80)]
+    [InlineData("healer", 85, 70)]
+    public async Task Create_NewCharacterIsBornWithFullHpAndMpOfItsClass(string classId, int hp, int mp)
+    {
+        Assert.True((await _service.CreateAsync(7, "Aldric", classId)).Success);
+
+        var character = Assert.Single(_repository.Characters);
+        Assert.Equal((hp, mp), (character.CurrentHp, character.CurrentMp));
     }
 
     [Theory]
@@ -90,7 +108,8 @@ public class CharacterServiceTests
     [Fact]
     public async Task Create_ClassesComeFromGameData()
     {
-        var data = new GameData([new ClassData("guerreiro", "Guerreiro", "Papel", "Arma")], []);
+        var stats = new CharacterStats(50, 20, 1, 1, 1, 1, 1000, 1, 10, 10);
+        var data = new GameData([new ClassData("guerreiro", "Guerreiro", "Papel", "Arma", stats, CharacterStats.Zero)], []);
         var service = new CharacterService(_repository, _saver, data, BirthZone, BirthX, BirthY, _log, () => Now);
 
         Assert.Equal(CharacterOutcome.Created(), await service.CreateAsync(7, "Aldric", "guerreiro"));
@@ -195,7 +214,7 @@ public class CharacterServiceTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _repository.BeforeSave = _ => release.Task;
 
-        _saver.Submit(new CharacterSnapshot(id, "pastos-do-moinho", 40, 41, 1, 0, Now));
+        _saver.Submit(new CharacterSnapshot(id, "pastos-do-moinho", 40, 41, 1, 0, 55, 12, Now));
         var entering = _service.EnterAsync(7, "Aldric");
         await Task.Delay(50);
         Assert.False(entering.IsCompleted);
@@ -204,6 +223,53 @@ public class CharacterServiceTests
         var outcome = await entering.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal(("pastos-do-moinho", 40, 41), (outcome.Character!.ZoneId, outcome.Character.X, outcome.Character.Y));
+        Assert.Equal((55, 12), (outcome.Character.CurrentHp, outcome.Character.CurrentMp));
+    }
+
+    [Fact]
+    public async Task Enter_CharacterBeforeVitalsColumns_LoadsNullHpAndMp()
+    {
+        await AddRaw("Velho", "dk", level: 3, hp: null, mp: null);
+
+        var outcome = await _service.EnterAsync(7, "Velho");
+
+        Assert.True(outcome.Success);
+        Assert.Null(outcome.Character!.CurrentHp);
+        Assert.Null(outcome.Character.CurrentMp);
+    }
+
+    [Theory]
+    [InlineData("guerreiro", 1)]
+    [InlineData("dk", 0)]
+    [InlineData("dk", 31)]
+    public async Task Enter_ClassMissingFromDataOrLevelOutOfRange_IsUnknownAndLogged(string classId, int level)
+    {
+        await AddRaw("Velho", classId, level, hp: 10, mp: 10);
+
+        var outcome = await _service.EnterAsync(7, "Velho");
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.Unknown), outcome);
+        Assert.Contains("Entrada recusada", _log.ToString());
+    }
+
+    /// <summary>Grava um personagem direto no repositório, sem as regras da criação.</summary>
+    private async Task AddRaw(string name, string classId, int level, int? hp, int? mp)
+    {
+        Assert.True(await _repository.TryAddAsync(
+            new Character
+            {
+                AccountId = 7,
+                Name = name,
+                NormalizedName = name.ToUpperInvariant(),
+                ClassId = classId,
+                Level = level,
+                ZoneId = BirthZone,
+                CurrentHp = hp,
+                CurrentMp = mp,
+                CreatedAt = Now,
+                LastSeenAt = Now,
+            },
+            CancellationToken.None));
     }
 
     [Fact]

@@ -2,12 +2,12 @@
 
 O servidor guarda os dados num **PostgreSQL** acessado pelo **EF Core** com o provedor Npgsql, com o esquema mantido por migrações do próprio EF Core (decisão 7 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`, **decidida**). Os testes de banco usam PostgreSQL real com Testcontainers (**decidido** em 2026-12-01). Versões e licenças em `docs/tecnico/dependencias.md`.
 
-Tabelas atuais (contexto `ValdrenDbContext`; migrações `InitialCreate`, vazia, `AddAccounts` e `AddCharacters`):
+Tabelas atuais (contexto `ValdrenDbContext`; migrações `InitialCreate`, vazia, `AddAccounts`, `AddCharacters` e `AddCharacterVitals`):
 
 | Tabela | Colunas | Observação |
 | --- | --- | --- |
 | `Accounts` | `Id` (`bigint`, identidade), `Username` (até 20), `NormalizedUsername` (até 20, **índice único**), `PasswordHash` (`text`), `CreatedAt` (`timestamp with time zone`, UTC) | Contas da tarefa 2.2. A unicidade sem diferença de caixa vem do índice único em `NormalizedUsername` (usuário em maiúsculas), sem `citext`. Fluxo, regras e hash em `docs/tecnico/contas.md`. |
-| `Characters` | `Id` (`bigint`, identidade), `AccountId` (`bigint`, chave estrangeira para `Accounts`, sem apagar em cascata, **com índice**), `Name` (até 16), `NormalizedName` (até 16, **índice único**), `ClassId` (até 16), `Level` (`integer`), `Experience` (`bigint`), `ZoneId` (até 64), `X`, `Y` (`integer`), `CreatedAt`, `LastSeenAt` (`timestamp with time zone`, UTC) | Personagens da tarefa 2.3. Nome único no servidor inteiro sem diferença de caixa pelo índice em `NormalizedName`. Fluxo, regras e salvamento em `docs/tecnico/personagens.md`. |
+| `Characters` | `Id` (`bigint`, identidade), `AccountId` (`bigint`, chave estrangeira para `Accounts`, sem apagar em cascata, **com índice**), `Name` (até 16), `NormalizedName` (até 16, **índice único**), `ClassId` (até 16), `Level` (`integer`), `Experience` (`bigint`), `ZoneId` (até 64), `X`, `Y` (`integer`), `CurrentHp`, `CurrentMp` (`integer`, **nulo permitido**), `CreatedAt`, `LastSeenAt` (`timestamp with time zone`, UTC) | Personagens da tarefa 2.3. Nome único no servidor inteiro sem diferença de caixa pelo índice em `NormalizedName`. Vida e mana atuais entraram na tarefa 3.2 (migração `AddCharacterVitals`): personagem novo grava os máximos do nível 1 da classe; nulo só aparece em personagens criados antes da coluna, que entram com vida e mana cheias. Fluxo, regras e salvamento em `docs/tecnico/personagens.md`. |
 
 ## Subir o banco local
 
@@ -45,7 +45,7 @@ dotnet tool run dotnet-ef migrations add <Nome> --project src/Valdren.Server --o
 dotnet tool run dotnet-ef migrations list --project src/Valdren.Server --no-connect
 ```
 
-As migrações ficam em `src/Valdren.Server/Persistence/Migrations/`, sempre geradas pelo EF Core em C#, sem SQL escrito à mão. O EF Core aplica as migrações na ordem do id (o carimbo de data e hora no começo do nome); confira que o id da migração nova fica depois do da última. A `InitialCreate` usa o id `20261202120000`, então a `AddAccounts`, gerada antes desse horário, teve só o id ajustado para `20261202130000` (nome dos arquivos e atributo `[Migration]`), sem mudar o conteúdo gerado. Pelo mesmo motivo, a `AddCharacters` (gerada com `20261202051020`) ficou com o id `20261202140000`. O `dotnet ef` usa a fábrica `ValdrenDbContextFactory`, que lê `VALDREN_DB` ou a conexão padrão e não precisa do banco no ar para gerar migração. Não é preciso aplicar à mão: basta subir o servidor. O EF Core recusa aplicar migrações se o modelo mudou sem migração nova; nesse caso, gere a migração que falta.
+As migrações ficam em `src/Valdren.Server/Persistence/Migrations/`, sempre geradas pelo EF Core em C#, sem SQL escrito à mão. O EF Core aplica as migrações na ordem do id (o carimbo de data e hora no começo do nome); confira que o id da migração nova fica depois do da última. A `InitialCreate` usa o id `20261202120000`, então a `AddAccounts`, gerada antes desse horário, teve só o id ajustado para `20261202130000` (nome dos arquivos e atributo `[Migration]`), sem mudar o conteúdo gerado. Pelo mesmo motivo, a `AddCharacters` (gerada com `20261202051020`) ficou com o id `20261202140000`, e a `AddCharacterVitals` (gerada com `20261202062118`) ficou com o id `20261202150000`. O `dotnet ef` usa a fábrica `ValdrenDbContextFactory`, que lê `VALDREN_DB` ou a conexão padrão e não precisa do banco no ar para gerar migração. Não é preciso aplicar à mão: basta subir o servidor. O EF Core recusa aplicar migrações se o modelo mudou sem migração nova; nesse caso, gere a migração que falta.
 
 ## Regras de uso no código (decisão 7)
 

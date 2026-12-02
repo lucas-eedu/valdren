@@ -1,7 +1,9 @@
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Server.World;
+using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
 
 namespace Valdren.Server;
 
@@ -28,22 +30,34 @@ public sealed class GameStep
     /// </summary>
     public static readonly TimeSpan CharacterSaveInterval = TimeSpan.FromSeconds(60);
 
+    /// <summary>
+    /// Intervalo do pulso de regeneração de vida e mana. PROVISÓRIO: um pulso
+    /// por segundo, para a regeneração "por segundo" dos dados ser literal (ver
+    /// <c>docs/design/2026-12-02-valores-provisorios-atributos.md</c>).
+    /// </summary>
+    public static readonly TimeSpan RegenInterval = TimeSpan.FromSeconds(1);
+
     private readonly CommandQueue _commands;
     private readonly HandshakeGate _gate;
     private readonly GameWorld _world;
     private readonly ICharacterSnapshotSink _saver;
     private readonly IClock _clock;
+    private readonly GameData _gameData;
+    private readonly ISessionControl _sessions;
     private readonly Func<DateTimeOffset> _utcNow;
     private readonly TimeSpan _saveInterval;
     private readonly OnlineCharacters _online = new();
     private TimeSpan _nextSaveAt;
+    private TimeSpan _nextRegenAt;
 
     /// <summary>Cria o passo do ciclo.</summary>
     /// <param name="commands">Fila de comandos.</param>
     /// <param name="gate">Handshake.</param>
     /// <param name="world">Mundo.</param>
     /// <param name="saver">Quem grava as cópias fora do ciclo.</param>
-    /// <param name="clock">Relógio do ciclo, para o salvamento periódico.</param>
+    /// <param name="clock">Relógio do ciclo, para o salvamento periódico e a regeneração.</param>
+    /// <param name="gameData">Dados do jogo: as classes, para calcular os atributos.</param>
+    /// <param name="sessions">Rede: envio do <see cref="PlayerStatus"/>.</param>
     /// <param name="saveInterval">Intervalo do salvamento periódico; padrão <see cref="CharacterSaveInterval"/>.</param>
     /// <param name="utcNow">Relógio de parede das cópias; padrão <see cref="DateTimeOffset.UtcNow"/>.</param>
     public GameStep(
@@ -52,6 +66,8 @@ public sealed class GameStep
         GameWorld world,
         ICharacterSnapshotSink saver,
         IClock clock,
+        GameData gameData,
+        ISessionControl sessions,
         TimeSpan? saveInterval = null,
         Func<DateTimeOffset>? utcNow = null)
     {
@@ -60,6 +76,8 @@ public sealed class GameStep
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(saver);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(gameData);
+        ArgumentNullException.ThrowIfNull(sessions);
 
         var interval = saveInterval ?? CharacterSaveInterval;
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero, nameof(saveInterval));
@@ -69,9 +87,12 @@ public sealed class GameStep
         _world = world;
         _saver = saver;
         _clock = clock;
+        _gameData = gameData;
+        _sessions = sessions;
         _saveInterval = interval;
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
         _nextSaveAt = clock.Elapsed + interval;
+        _nextRegenAt = clock.Elapsed + RegenInterval;
     }
 
     /// <summary>Mensagens de jogo recebidas de sessões dentro do jogo.</summary>
@@ -108,9 +129,7 @@ public sealed class GameStep
                         && !_world.HasSession(command.SessionId)
                         && _gate.TryGetCharacter(command.SessionId, out var character))
                     {
-                        _world.JoinAt(command.SessionId, character.Name, character.ZoneId, character.X, character.Y);
-                        _online.Add(command.SessionId, new OnlineCharacter(
-                            character.Id, character.Name, character.ClassId, character.Level, character.Experience));
+                        EnterWorld(command.SessionId, character);
                     }
 
                     break;
@@ -135,11 +154,19 @@ public sealed class GameStep
             SaveSession(sessionId);
         }
 
+        if (_clock.Elapsed >= _nextRegenAt)
+        {
+            _nextRegenAt = _clock.Elapsed + RegenInterval;
+            RegenPulse();
+        }
+
         if (_clock.Elapsed >= _nextSaveAt)
         {
             _nextSaveAt = _clock.Elapsed + _saveInterval;
             SnapshotAll();
         }
+
+        SendChangedStatus();
     }
 
     /// <summary>
@@ -157,6 +184,68 @@ public sealed class GameStep
         }
 
         return snapshots.Count;
+    }
+
+    /// <summary>
+    /// Põe a sessão no mundo, calcula os atributos, monta a vida e a mana
+    /// (cheias se nulas, cortadas no máximo) e envia o <see cref="PlayerStatus"/>
+    /// logo depois do <see cref="ServerWelcome"/>. Classe ou nível inválidos
+    /// (o serviço já recusa, mas o ciclo nunca deixa exceção escapar): a sessão
+    /// é fechada sem entrar.
+    /// </summary>
+    private void EnterWorld(long sessionId, LoadedCharacter character)
+    {
+        if (!_gameData.TryGetClass(character.ClassId, out var cls) || !StatCalculator.IsValidLevel(character.Level))
+        {
+            _sessions.Disconnect(
+                sessionId, $"personagem {character.Id} com classe '{character.ClassId}' ou nível {character.Level} inválidos");
+            return;
+        }
+
+        var stats = StatCalculator.Compute(cls, character.Level);
+        var vitals = Vitals.FromStats(stats, character.CurrentHp, character.CurrentMp);
+        var online = new OnlineCharacter(
+            character.Id, character.Name, character.ClassId, character.Level, character.Experience, stats, vitals);
+
+        _world.JoinAt(sessionId, character.Name, character.ZoneId, character.X, character.Y);
+        _online.Add(sessionId, online);
+        _sessions.TrySend(sessionId, online.ToStatus());
+    }
+
+    /// <summary>
+    /// Um pulso de regeneração para cada personagem em jogo, com o estado de
+    /// combate lido da entidade na zona naquele momento.
+    /// </summary>
+    private void RegenPulse()
+    {
+        foreach (var sessionId in _online.Sessions)
+        {
+            if (!_online.TryGet(sessionId, out var character))
+            {
+                continue;
+            }
+
+            var inCombat = _world.TryGetZoneOf(sessionId, out var zone)
+                && zone.TryGetEntity(sessionId, out var entity)
+                && entity.InCombat;
+            if (character.Vitals.ApplyRegenPulse(character.Stats, inCombat))
+            {
+                character.StatusChanged = true;
+            }
+        }
+    }
+
+    /// <summary>Envia o <see cref="PlayerStatus"/> só para quem mudou neste passo.</summary>
+    private void SendChangedStatus()
+    {
+        foreach (var sessionId in _online.Sessions)
+        {
+            if (_online.TryGet(sessionId, out var character) && character.StatusChanged)
+            {
+                character.StatusChanged = false;
+                _sessions.TrySend(sessionId, character.ToStatus());
+            }
+        }
     }
 
     private void SaveSession(long sessionId)

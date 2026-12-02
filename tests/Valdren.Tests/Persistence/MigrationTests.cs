@@ -33,6 +33,37 @@ public sealed class MigrationTests
         Assert.Contains(known, id => id.EndsWith("_InitialCreate", StringComparison.Ordinal));
         Assert.Equal(known, applied);
         Assert.Empty(pending);
+
+        // A migração da vida e da mana vem depois da dos personagens.
+        Assert.Equal("20261202150000_AddCharacterVitals", known[^1]);
+        Assert.True(
+            known.IndexOf("20261202140000_AddCharacters") < known.IndexOf("20261202150000_AddCharacterVitals"));
+    }
+
+    [Fact]
+    public async Task TryMigrate_CharactersHaveNullableIntegerHpAndMp()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        Assert.True(await DatabaseSetup.TryMigrateAsync(connectionString, new StringWriter(), CancellationToken.None));
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT column_name, data_type, is_nullable FROM information_schema.columns " +
+            "WHERE table_name = 'Characters' AND column_name IN ('CurrentHp', 'CurrentMp') ORDER BY column_name";
+        var columns = new List<(string, string, string)>();
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            while (await reader.ReadAsync())
+            {
+                columns.Add((reader.GetString(0), reader.GetString(1), reader.GetString(2)));
+            }
+        }
+
+        Assert.Equal(
+            new[] { ("CurrentHp", "integer", "YES"), ("CurrentMp", "integer", "YES") },
+            columns);
     }
 
     [Fact]

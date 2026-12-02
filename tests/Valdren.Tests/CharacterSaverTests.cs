@@ -41,7 +41,7 @@ public class CharacterSaverTests
     }
 
     private static CharacterSnapshot At(long id, int x, int minute = 0) =>
-        new(id, "vila-de-tharn", x, 0, 1, 0, Now.AddMinutes(minute));
+        new(id, "vila-de-tharn", x, 0, 1, 0, 120, 30, Now.AddMinutes(minute));
 
     [Fact]
     public async Task Submit_SavesSnapshot()
@@ -51,7 +51,9 @@ public class CharacterSaverTests
         _saver.Submit(At(id, 5));
         Assert.Equal(0, await _saver.FlushAsync(Wait));
 
-        Assert.Equal(5, Assert.Single(_repository.Characters).X);
+        var saved = Assert.Single(_repository.Characters);
+        Assert.Equal(5, saved.X);
+        Assert.Equal((120, 30), (saved.CurrentHp, saved.CurrentMp));
         Assert.Equal(1, _saver.SavedCount);
         Assert.Equal(0, _saver.PendingCount);
     }
@@ -174,7 +176,9 @@ public class CharacterSaverTests
         var characters = new FakeCharacterRequests(commands);
         var gate = new HandshakeGate(clock, sessions, accounts, characters);
         var zone = new Zone("zona-de-teste", TestZone.Grid, TestZone.EntryX, TestZone.EntryY, clock, sessions);
-        var step = new GameStep(commands, gate, new GameWorld([zone], "zona-de-teste", TextWriter.Null), _saver, clock);
+        var step = new GameStep(
+            commands, gate, new GameWorld([zone], "zona-de-teste", TextWriter.Null), _saver, clock,
+            TestGameData.Real, sessions);
 
         foreach (var (session, name) in new[] { (1L, "Ana"), (2L, "Brann") })
         {

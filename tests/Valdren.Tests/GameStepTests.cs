@@ -36,7 +36,7 @@ public class GameStepTests
         _zone = new Zone("zona-de-teste", TestZone.Grid, TestZone.EntryX, TestZone.EntryY, _clock, _sessions);
         _step = new GameStep(
             _commands, _gate, new GameWorld([_zone], "zona-de-teste", TextWriter.Null), _saver, _clock,
-            utcNow: () => Now);
+            TestGameData.Real, _sessions, utcNow: () => Now);
     }
 
     private static DateTimeOffset Now { get; } = new(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
@@ -69,10 +69,11 @@ public class GameStepTests
         Run();
     }
 
-    /// <summary>Entra com a conta e com o personagem de mesmo nome, criado na hora na posição indicada.</summary>
-    private long EnterGame(long id, string name, string zoneId = "zona-de-teste", int x = 3, int y = 3)
+    /// <summary>Entra com a conta e com o personagem de mesmo nome (DK nível 1), criado na hora na posição indicada.</summary>
+    private long EnterGame(
+        long id, string name, string zoneId = "zona-de-teste", int x = 3, int y = 3, int? hp = null, int? mp = null)
     {
-        var characterId = _characters.Seed(_accounts.IdOf(name), name, zoneId, x, y);
+        var characterId = _characters.Seed(_accounts.IdOf(name), name, zoneId, x, y, hp, mp);
         LogIn(id, name);
         Send(id, new EnterWorldRequest(name));
         Run();
@@ -121,11 +122,178 @@ public class GameStepTests
                 new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown),
                 new ServerWelcome(1, "zona-de-teste"),
                 new EntitySpawned(1, "Ana", 5, 4),
+                FullDkLevel1,
             },
             _sessions.SentTo(1));
         Assert.Equal(1, _step.Online.Count);
         Assert.Equal(0, _step.MessagesReceived);
     }
+
+    /// <summary>Estado do DK nível 1 com vida e mana cheias, pelos dados provisórios.</summary>
+    private static PlayerStatus FullDkLevel1 { get; } = new(1, 0, 120, 120, 30, 30, 12, 2, 10, 6, 1500, 1, 20, 5);
+
+    private PlayerStatus[] StatusSentTo(long id) => _sessions.SentTo(id).OfType<PlayerStatus>().ToArray();
+
+    [Fact]
+    public void EnterWorld_SendsPlayerStatusAfterWelcome()
+    {
+        EnterGame(1, "Ana");
+
+        var sent = _sessions.SentTo(1);
+        var welcome = Array.FindIndex(sent, m => m is ServerWelcome);
+        var status = Array.FindIndex(sent, m => m is PlayerStatus);
+        Assert.True(welcome >= 0 && status > welcome);
+        Assert.Equal(FullDkLevel1, Assert.Single(StatusSentTo(1)));
+    }
+
+    [Fact]
+    public void EnterWorld_SavedHpAndMpAboveMax_AreCut()
+    {
+        EnterGame(1, "Ana", hp: 999, mp: 500);
+
+        Assert.Equal(FullDkLevel1, Assert.Single(StatusSentTo(1)));
+    }
+
+    [Fact]
+    public void EnterWorld_ZeroHp_StaysAtZeroUntilRegen()
+    {
+        EnterGame(1, "Ana", hp: 0, mp: 30);
+
+        Assert.Equal(0, Assert.Single(StatusSentTo(1)).CurrentHp);
+        _sessions.Sends.Clear();
+
+        Run(1000);
+
+        Assert.Equal(2, Assert.Single(StatusSentTo(1)).CurrentHp);
+    }
+
+    [Fact]
+    public void EnterWorld_ClassMissingFromData_ClosesSessionWithoutJoining()
+    {
+        _characters.Seed(_accounts.IdOf("Ana"), "Ana", classId: "guerreiro");
+        LogIn(1, "Ana");
+
+        Send(1, new EnterWorldRequest("Ana"));
+        Run();
+
+        Assert.False(_zone.HasSession(1));
+        Assert.Equal(0, _step.Online.Count);
+        Assert.Single(_sessions.Disconnects);
+        Assert.Empty(StatusSentTo(1));
+    }
+
+    [Fact]
+    public void Regen_OutOfCombat_GainsRegenTenthsOverTenPerSecondAndSendsStatusEachChange()
+    {
+        // DK nível 1: vida 2,0/s e mana 0,5/s.
+        EnterGame(1, "Ana", hp: 100, mp: 20);
+        _sessions.Sends.Clear();
+
+        Run(1000);
+        Assert.Equal((102, 20), Vitals(Assert.Single(StatusSentTo(1))));
+
+        Run(1000);
+        Assert.Equal((104, 21), Vitals(StatusSentTo(1)[^1]));
+
+        for (var i = 0; i < 8; i++)
+        {
+            Run(1000);
+        }
+
+        Assert.Equal((120, 25), Vitals(StatusSentTo(1)[^1]));
+        Assert.Equal(10, StatusSentTo(1).Length);
+    }
+
+    [Fact]
+    public void Regen_InCombat_GainsAQuarterWithFractionsAccumulated()
+    {
+        // DK nível 1 em combate: vida 0,5/s e mana 0,125/s.
+        EnterGame(1, "Ana", hp: 100, mp: 20);
+        _zone.SetInCombat(1, true);
+        _sessions.Sends.Clear();
+
+        Run(1000);
+        Assert.Empty(StatusSentTo(1));
+
+        Run(1000);
+        Assert.Equal((101, 20), Vitals(Assert.Single(StatusSentTo(1))));
+
+        for (var i = 0; i < 6; i++)
+        {
+            Run(1000);
+        }
+
+        Assert.Equal((104, 21), Vitals(StatusSentTo(1)[^1]));
+    }
+
+    [Fact]
+    public void Regen_SmallStepsWithoutPulse_SendNothing()
+    {
+        EnterGame(1, "Ana", hp: 100, mp: 20);
+        _sessions.Sends.Clear();
+
+        // A entrada já andou 100 ms; o pulso vem a 1 s do início.
+        for (var i = 0; i < 17; i++)
+        {
+            Run();
+        }
+
+        Assert.Empty(StatusSentTo(1));
+        Run();
+        Assert.Single(StatusSentTo(1));
+        Run();
+        Assert.Single(StatusSentTo(1));
+    }
+
+    [Fact]
+    public void Regen_FullHpAndMp_SendsNothing()
+    {
+        EnterGame(1, "Ana");
+        _sessions.Sends.Clear();
+
+        for (var i = 0; i < 5; i++)
+        {
+            Run(1000);
+        }
+
+        Assert.Empty(StatusSentTo(1));
+    }
+
+    [Fact]
+    public void Regen_StopsAtMaxAndThenSendsNothing()
+    {
+        EnterGame(1, "Ana", hp: 119, mp: 30);
+        _sessions.Sends.Clear();
+
+        Run(1000);
+        Assert.Equal((120, 30), Vitals(Assert.Single(StatusSentTo(1))));
+
+        Run(1000);
+        Run(1000);
+        Assert.Single(StatusSentTo(1));
+    }
+
+    [Fact]
+    public void Snapshot_CarriesCurrentHpAndMp()
+    {
+        var anaId = EnterGame(1, "Ana", hp: 100, mp: 20);
+        Run(1000);
+
+        Drop(1);
+        Run();
+
+        Assert.Equal(
+            new CharacterSnapshot(anaId, "zona-de-teste", 3, 3, 1, 0, 102, 20, Now),
+            Assert.Single(_saver.Submitted));
+    }
+
+    [Fact]
+    public void RegenInterval_IsOneSecond()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(1), GameStep.RegenInterval);
+    }
+
+    private static (int Hp, int Mp) Vitals(PlayerStatus status) => (status.CurrentHp, status.CurrentMp);
 
     [Fact]
     public void ListCreateAndEnter_FlowThroughTheQueue()
@@ -210,7 +378,7 @@ public class GameStepTests
         Assert.False(_zone.HasSession(2));
         Assert.Equal(new IServerMessage[] { new EntityDespawned(2) }, _sessions.SentTo(1));
         Assert.Equal(
-            new CharacterSnapshot(brannId, "zona-de-teste", 4, 3, 1, 0, Now),
+            new CharacterSnapshot(brannId, "zona-de-teste", 4, 3, 1, 0, 120, 30, Now),
             Assert.Single(_saver.Submitted));
         Assert.Equal(1, _step.Online.Count);
     }

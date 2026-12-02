@@ -11,6 +11,8 @@ namespace Valdren.Server.Characters;
 /// <param name="Y">Fileira do tile.</param>
 /// <param name="Level">Nível.</param>
 /// <param name="Experience">Experiência.</param>
+/// <param name="CurrentHp">Vida atual.</param>
+/// <param name="CurrentMp">Mana atual.</param>
 /// <param name="TakenAt">Momento em que a cópia foi tirada, em UTC.</param>
 public sealed record CharacterSnapshot(
     long CharacterId,
@@ -19,6 +21,8 @@ public sealed record CharacterSnapshot(
     int Y,
     int Level,
     long Experience,
+    int CurrentHp,
+    int CurrentMp,
     DateTimeOffset TakenAt);
 
 /// <summary>

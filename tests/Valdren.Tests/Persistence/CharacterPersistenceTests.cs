@@ -108,8 +108,56 @@ public sealed class CharacterPersistenceTests
         var created = await ReadAsync(factory, "Ana");
         Assert.Equal((1, 0L, "vila-de-tharn", 12, 34), (created.Level, created.Experience, created.ZoneId, created.X, created.Y));
         Assert.Equal("healer", created.ClassId);
+        Assert.Equal((85, 70), (created.CurrentHp, created.CurrentMp));
         Assert.Equal(TimeSpan.Zero, created.CreatedAt.Offset);
         Assert.Equal(TimeSpan.Zero, created.LastSeenAt.Offset);
+    }
+
+    [Fact]
+    public async Task SavedHpAndMp_AreReadBackOnEnter()
+    {
+        var factory = await MigratedFactoryAsync();
+        var ana = await AddAccountAsync(factory, "conta_ana");
+        var repository = new EfCharacterRepository(factory);
+        var service = new CharacterService(
+            repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 12, 34, new StringWriter());
+        Assert.True((await service.CreateAsync(ana, "Aldric", "dk")).Success);
+        var id = (await ReadAsync(factory, "Aldric")).Id;
+
+        Assert.True(await repository.SaveSnapshotAsync(
+            new CharacterSnapshot(id, "vila-de-tharn", 12, 34, 1, 0, 47, 9, DateTimeOffset.UtcNow), CancellationToken.None));
+
+        var saved = await ReadAsync(factory, "Aldric");
+        Assert.Equal((47, 9), (saved.CurrentHp, saved.CurrentMp));
+        var outcome = await service.EnterAsync(ana, "Aldric");
+        Assert.Equal((47, 9), (outcome.Character!.CurrentHp, outcome.Character.CurrentMp));
+    }
+
+    [Fact]
+    public async Task CharacterWithoutSavedHpAndMp_LoadsNull()
+    {
+        var factory = await MigratedFactoryAsync();
+        var ana = await AddAccountAsync(factory, "conta_ana");
+        var repository = new EfCharacterRepository(factory);
+        Assert.True(await repository.TryAddAsync(
+            new Character
+            {
+                AccountId = ana,
+                Name = "Velho",
+                NormalizedName = "VELHO",
+                ClassId = "mago",
+                Level = 2,
+                ZoneId = "vila-de-tharn",
+                CreatedAt = DateTimeOffset.UtcNow,
+                LastSeenAt = DateTimeOffset.UtcNow,
+            },
+            CancellationToken.None));
+
+        var found = await repository.FindByAccountAndNormalizedNameAsync(ana, "VELHO", CancellationToken.None);
+
+        Assert.NotNull(found);
+        Assert.Null(found.CurrentHp);
+        Assert.Null(found.CurrentMp);
     }
 
     [Fact]
@@ -281,7 +329,7 @@ public sealed class CharacterPersistenceTests
                 owner.Sessions,
                 new UsernameAuthenticator(commands, accounts),
                 new QueuedCharacterRequests(service, commands, log));
-            var step = new GameStep(commands, gate, world, saver, owner.Clock);
+            var step = new GameStep(commands, gate, world, saver, owner.Clock, TestGameData.Real, owner.Sessions);
             return new Harness(owner, factory, commands, gate, world, saver, step, accounts);
         }
 

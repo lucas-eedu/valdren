@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Valdren.Shared.Stats;
 
 namespace Valdren.Shared.Data;
 
@@ -37,13 +38,28 @@ public static class GameDataLoader
     /// <summary>Valores de <c>behavior</c> no JSON, na ordem de <see cref="MonsterBehavior"/>.</summary>
     public static IReadOnlyList<string> BehaviorNames { get; } = ["passivo", "defensivo", "agressivo"];
 
-    /// <summary>Especificação de <c>data/classes.json</c>.</summary>
+    /// <summary>
+    /// Especificação de <c>data/classes.json</c>: textos e os 20 campos
+    /// inteiros dos atributos (valor no nível 1 e ganho por nível). Mínimos:
+    /// vida, mana e alcance ≥ 1, intervalo do ataque ≥ 100 ms, os demais
+    /// (inclusive todos os ganhos por nível) ≥ 0.
+    /// </summary>
     public static DataFileSpec ClassesSpec { get; } = new(
         "classes",
         [
             new DataFieldSpec("name", DataFieldKind.Text),
             new DataFieldSpec("role", DataFieldKind.Text),
             new DataFieldSpec("weapon", DataFieldKind.Text),
+            .. StatField("maxHp", 1),
+            .. StatField("maxMp", 1),
+            .. StatField("physicalAttack", 0),
+            .. StatField("magicAttack", 0),
+            .. StatField("physicalDefense", 0),
+            .. StatField("magicDefense", 0),
+            .. StatField("attackIntervalMs", 100),
+            .. StatField("attackRangeTiles", 1),
+            .. StatField("hpRegenTenths", 0),
+            .. StatField("mpRegenTenths", 0),
         ]);
 
     /// <summary>Especificação de <c>data/monsters.json</c>.</summary>
@@ -196,7 +212,13 @@ public static class GameDataLoader
         }
 
         var classes = collections.TryGetValue(ClassesSpec.Collection, out var classItems)
-            ? classItems.Select(i => new ClassData(i.Id, i.Text("name"), i.Text("role"), i.Text("weapon")))
+            ? classItems.Select(i => new ClassData(
+                i.Id,
+                i.Text("name"),
+                i.Text("role"),
+                i.Text("weapon"),
+                ReadStats(i, string.Empty),
+                ReadStats(i, PerLevelSuffix)))
             : [];
         var monsters = collections.TryGetValue(MonstersSpec.Collection, out var monsterItems)
             ? monsterItems.Select(i => new MonsterData(
@@ -209,6 +231,27 @@ public static class GameDataLoader
 
         return new GameDataLoadResult(new GameData(classes, monsters), []);
     }
+
+    private const string PerLevelSuffix = "PerLevel";
+
+    /// <summary>Campo do nível 1 (com o mínimo dado) e o de ganho por nível (mínimo 0).</summary>
+    private static DataFieldSpec[] StatField(string name, int minValue) =>
+    [
+        new DataFieldSpec(name, DataFieldKind.Integer, MinValue: minValue),
+        new DataFieldSpec(name + PerLevelSuffix, DataFieldKind.Integer, MinValue: 0),
+    ];
+
+    private static CharacterStats ReadStats(ParsedItem item, string suffix) => new(
+        item.Integer("maxHp" + suffix),
+        item.Integer("maxMp" + suffix),
+        item.Integer("physicalAttack" + suffix),
+        item.Integer("magicAttack" + suffix),
+        item.Integer("physicalDefense" + suffix),
+        item.Integer("magicDefense" + suffix),
+        item.Integer("attackIntervalMs" + suffix),
+        item.Integer("attackRangeTiles" + suffix),
+        item.Integer("hpRegenTenths" + suffix),
+        item.Integer("mpRegenTenths" + suffix));
 
     private static void CheckSpecs(IReadOnlyList<DataFileSpec> specs)
     {

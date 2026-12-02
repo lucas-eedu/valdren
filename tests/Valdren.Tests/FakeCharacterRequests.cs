@@ -38,11 +38,20 @@ public sealed class FakeCharacterRequests : ICharacterRequests
 
     public List<CharacterRequestRecord> Requests { get; } = [];
 
-    /// <summary>Cria o personagem direto, sem pedido; devolve o id.</summary>
-    public long Seed(long accountId, string name, string zoneId = DefaultZoneId, int x = DefaultX, int y = DefaultY)
+    /// <summary>Cria o personagem direto, sem pedido; devolve o id. Padrão: DK nível 1, vida e mana nulas (cheias).</summary>
+    public long Seed(
+        long accountId,
+        string name,
+        string zoneId = DefaultZoneId,
+        int x = DefaultX,
+        int y = DefaultY,
+        int? currentHp = null,
+        int? currentMp = null,
+        string classId = "dk",
+        int level = 1)
     {
         var id = _characters.Count + 1;
-        _characters.Add((accountId, new LoadedCharacter(id, name, "dk", 1, 0, zoneId, x, y)));
+        _characters.Add((accountId, new LoadedCharacter(id, name, classId, level, 0, zoneId, x, y, currentHp, currentMp)));
         return id;
     }
 

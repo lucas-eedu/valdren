@@ -26,6 +26,8 @@ public enum CharacterRequestKind
 /// <param name="ZoneId">Zona salva.</param>
 /// <param name="X">Coluna do tile salvo.</param>
 /// <param name="Y">Fileira do tile salvo.</param>
+/// <param name="CurrentHp">Vida salva; nulo (personagem anterior à coluna) entra cheio.</param>
+/// <param name="CurrentMp">Mana salva; nulo (personagem anterior à coluna) entra cheio.</param>
 public sealed record LoadedCharacter(
     long Id,
     string Name,
@@ -34,7 +36,9 @@ public sealed record LoadedCharacter(
     long Experience,
     string ZoneId,
     int X,
-    int Y);
+    int Y,
+    int? CurrentHp = null,
+    int? CurrentMp = null);
 
 /// <summary>
 /// Resultado de um pedido de personagem, levado do serviço ao ciclo pela fila

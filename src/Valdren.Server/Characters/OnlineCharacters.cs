@@ -1,18 +1,87 @@
 using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.World;
+using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
 
 namespace Valdren.Server.Characters;
 
 /// <summary>
-/// Dados de um personagem dentro do jogo que não ficam na zona: id no banco,
-/// nome, classe, nível e experiência. A zona e o tile ficam no <see cref="GameWorld"/>.
+/// Estado de um personagem dentro do jogo que não fica na zona: id no banco,
+/// nome, classe, nível, experiência, atributos calculados e vida e mana
+/// atuais. A zona e o tile ficam no <see cref="GameWorld"/>; por isso a troca
+/// de zona não precisa levar nada daqui.
 /// </summary>
-/// <param name="CharacterId">Id do personagem no banco.</param>
-/// <param name="Name">Nome.</param>
-/// <param name="ClassId">Id da classe.</param>
-/// <param name="Level">Nível.</param>
-/// <param name="Experience">Experiência.</param>
-public sealed record OnlineCharacter(long CharacterId, string Name, string ClassId, int Level, long Experience);
+public sealed class OnlineCharacter
+{
+    /// <summary>Cria o estado do personagem em jogo.</summary>
+    /// <param name="characterId">Id do personagem no banco.</param>
+    /// <param name="name">Nome.</param>
+    /// <param name="classId">Id da classe.</param>
+    /// <param name="level">Nível.</param>
+    /// <param name="experience">Experiência.</param>
+    /// <param name="stats">Atributos calculados (classe, nível e modificadores).</param>
+    /// <param name="vitals">Vida e mana atuais.</param>
+    public OnlineCharacter(
+        long characterId, string name, string classId, int level, long experience, CharacterStats stats, Vitals vitals)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(classId);
+        ArgumentNullException.ThrowIfNull(stats);
+        ArgumentNullException.ThrowIfNull(vitals);
+
+        CharacterId = characterId;
+        Name = name;
+        ClassId = classId;
+        Level = level;
+        Experience = experience;
+        Stats = stats;
+        Vitals = vitals;
+    }
+
+    /// <summary>Id do personagem no banco.</summary>
+    public long CharacterId { get; }
+
+    /// <summary>Nome.</summary>
+    public string Name { get; }
+
+    /// <summary>Id da classe.</summary>
+    public string ClassId { get; }
+
+    /// <summary>Nível.</summary>
+    public int Level { get; }
+
+    /// <summary>Experiência.</summary>
+    public long Experience { get; }
+
+    /// <summary>Atributos calculados.</summary>
+    public CharacterStats Stats { get; }
+
+    /// <summary>Vida e mana atuais (mutável, só na thread do ciclo).</summary>
+    public Vitals Vitals { get; }
+
+    /// <summary>
+    /// Se o estado mudou no passo atual e o <see cref="PlayerStatus"/> precisa
+    /// ser reenviado no fim dele.
+    /// </summary>
+    public bool StatusChanged { get; set; }
+
+    /// <summary>Monta o <see cref="PlayerStatus"/> com o estado atual.</summary>
+    public PlayerStatus ToStatus() => new(
+        Level,
+        Experience,
+        Vitals.CurrentHp,
+        Vitals.MaxHp,
+        Vitals.CurrentMp,
+        Vitals.MaxMp,
+        Stats.PhysicalAttack,
+        Stats.MagicAttack,
+        Stats.PhysicalDefense,
+        Stats.MagicDefense,
+        Stats.AttackIntervalMs,
+        Stats.AttackRangeTiles,
+        Stats.HpRegenTenths,
+        Stats.MpRegenTenths);
+}
 
 /// <summary>
 /// Personagens dentro do jogo, por sessão, e montagem das cópias
@@ -66,6 +135,8 @@ public sealed class OnlineCharacters
             entity.Y,
             character.Level,
             character.Experience,
+            character.Vitals.CurrentHp,
+            character.Vitals.CurrentMp,
             takenAt);
     }
 

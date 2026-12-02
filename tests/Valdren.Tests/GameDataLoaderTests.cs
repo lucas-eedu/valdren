@@ -1,4 +1,5 @@
 using Valdren.Shared.Data;
+using Valdren.Shared.Stats;
 
 namespace Valdren.Tests;
 
@@ -8,12 +9,29 @@ namespace Valdren.Tests;
 /// </summary>
 public class GameDataLoaderTests
 {
-    private const string ValidClasses = """
+    /// <summary>Os 20 campos de atributos, válidos, para completar as classes dos testes.</summary>
+    private const string S =
+        "\"maxHp\": 100, \"maxHpPerLevel\": 10, \"maxMp\": 50, \"maxMpPerLevel\": 5, " +
+        "\"physicalAttack\": 10, \"physicalAttackPerLevel\": 2, \"magicAttack\": 5, \"magicAttackPerLevel\": 1, " +
+        "\"physicalDefense\": 8, \"physicalDefensePerLevel\": 2, \"magicDefense\": 6, \"magicDefensePerLevel\": 1, " +
+        "\"attackIntervalMs\": 1500, \"attackIntervalMsPerLevel\": 0, \"attackRangeTiles\": 1, \"attackRangeTilesPerLevel\": 0, " +
+        "\"hpRegenTenths\": 20, \"hpRegenTenthsPerLevel\": 2, \"mpRegenTenths\": 10, \"mpRegenTenthsPerLevel\": 1";
+
+    private static readonly string[] StatFields =
+    [
+        "maxHp", "maxHpPerLevel", "maxMp", "maxMpPerLevel",
+        "physicalAttack", "physicalAttackPerLevel", "magicAttack", "magicAttackPerLevel",
+        "physicalDefense", "physicalDefensePerLevel", "magicDefense", "magicDefensePerLevel",
+        "attackIntervalMs", "attackIntervalMsPerLevel", "attackRangeTiles", "attackRangeTilesPerLevel",
+        "hpRegenTenths", "hpRegenTenthsPerLevel", "mpRegenTenths", "mpRegenTenthsPerLevel",
+    ];
+
+    private const string ValidClasses = $$"""
         {
           "provisorio": true,
           "classes": [
-            { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada" },
-            { "id": "mago", "name": "Mago", "role": "Magia", "weapon": "Cajado" }
+            { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", {{S}} },
+            { "id": "mago", "name": "Mago", "role": "Magia", "weapon": "Cajado", {{S}} }
           ]
         }
         """;
@@ -141,8 +159,8 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_MissingRequiredField_IsRefused()
     {
-        var result = Load(classes: """
-            { "provisorio": true, "classes": [ { "id": "dk", "name": "DK", "role": "Tanque" } ] }
+        var result = Load(classes: $$"""
+            { "provisorio": true, "classes": [ { "id": "dk", "name": "DK", "role": "Tanque", {{S}} } ] }
             """);
 
         Assert.Equal("classes.json: dk: weapon: campo obrigatório ausente", SingleError(result));
@@ -151,8 +169,8 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_MissingId_IsRefusedWithPosition()
     {
-        var result = Load(classes: """
-            { "provisorio": true, "classes": [ { "name": "DK", "role": "Tanque", "weapon": "Espada" } ] }
+        var result = Load(classes: $$"""
+            { "provisorio": true, "classes": [ { "name": "DK", "role": "Tanque", "weapon": "Espada", {{S}} } ] }
             """);
 
         Assert.Equal("classes.json: [0]: id: campo obrigatório ausente", SingleError(result));
@@ -175,8 +193,8 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_TextFieldWithNumber_IsRefused()
     {
-        var result = Load(classes: """
-            { "provisorio": true, "classes": [ { "id": "dk", "name": 7, "role": "Tanque", "weapon": "Espada" } ] }
+        var result = Load(classes: $$"""
+            { "provisorio": true, "classes": [ { "id": "dk", "name": 7, "role": "Tanque", "weapon": "Espada", {{S}} } ] }
             """);
 
         Assert.Equal("classes.json: dk: name: esperado texto, veio número", SingleError(result));
@@ -188,7 +206,7 @@ public class GameDataLoaderTests
     public void Load_EmptyText_IsRefused(string value)
     {
         var result = Load(classes: $$"""
-            { "provisorio": true, "classes": [ { "id": "dk", "name": "DK", "role": {{value}}, "weapon": "Espada" } ] }
+            { "provisorio": true, "classes": [ { "id": "dk", "name": "DK", "role": {{value}}, "weapon": "Espada", {{S}} } ] }
             """);
 
         Assert.Equal("classes.json: dk: role: texto vazio", SingleError(result));
@@ -210,9 +228,9 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_UnknownElementField_IsRefused()
     {
-        var result = Load(classes: """
+        var result = Load(classes: $$"""
             { "provisorio": true, "classes": [
-              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", "forca": 10 } ] }
+              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", "forca": 10, {{S}} } ] }
             """);
 
         Assert.Equal("classes.json: dk: forca: campo desconhecido", SingleError(result));
@@ -221,9 +239,9 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_RepeatedFieldInElement_IsRefused()
     {
-        var result = Load(classes: """
+        var result = Load(classes: $$"""
             { "provisorio": true, "classes": [
-              { "id": "dk", "name": "DK", "name": "Outro", "role": "Tanque", "weapon": "Espada" } ] }
+              { "id": "dk", "name": "DK", "name": "Outro", "role": "Tanque", "weapon": "Espada", {{S}} } ] }
             """);
 
         Assert.Equal("classes.json: dk: name: campo repetido", SingleError(result));
@@ -232,10 +250,10 @@ public class GameDataLoaderTests
     [Fact]
     public void Load_RepeatedId_IsRefusedWithPositions()
     {
-        var result = Load(classes: """
+        var result = Load(classes: $$"""
             { "provisorio": true, "classes": [
-              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada" },
-              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada" } ] }
+              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", {{S}} },
+              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", {{S}} } ] }
             """);
 
         Assert.Equal("classes.json: [1]: id: id 'dk' repetido (já usado em [0])", SingleError(result));
@@ -252,7 +270,7 @@ public class GameDataLoaderTests
     public void Load_IdOutsideConvention_IsRefusedWithPosition(string id)
     {
         var result = Load(classes: $$"""
-            { "provisorio": true, "classes": [ { "id": "{{id}}", "name": "DK", "role": "Tanque", "weapon": "Espada" } ] }
+            { "provisorio": true, "classes": [ { "id": "{{id}}", "name": "DK", "role": "Tanque", "weapon": "Espada", {{S}} } ] }
             """);
 
         Assert.StartsWith($"classes.json: [0]: id: id '{id}' fora da convenção", SingleError(result));
@@ -299,13 +317,99 @@ public class GameDataLoaderTests
         Assert.True(result.Success);
     }
 
+    /// <summary>Uma classe <c>dk</c> com os atributos de <see cref="S"/>, trocando ou tirando campos.</summary>
+    private static string DkWithStats(string? omit = null, params (string Field, string Value)[] overrides)
+    {
+        var values = new[] { 100, 10, 50, 5, 10, 2, 5, 1, 8, 2, 6, 1, 1500, 0, 1, 0, 20, 2, 10, 1 }
+            .Select((v, i) => (Field: StatFields[i], Value: v.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            .Where(f => f.Field != omit)
+            .Select(f => overrides.FirstOrDefault(x => x.Field == f.Field) is { Field: not null } hit ? hit : f)
+            .Select(f => $"\"{f.Field}\": {f.Value}");
+        return $$"""
+            { "provisorio": true, "classes": [
+              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", {{string.Join(", ", values)}} } ] }
+            """;
+    }
+
+    [Fact]
+    public void Load_ClassStats_BuildLevel1AndPerLevel()
+    {
+        var result = Load(classes: DkWithStats());
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        var dk = Assert.Single(result.Data.Classes);
+        Assert.Equal(new CharacterStats(100, 50, 10, 5, 8, 6, 1500, 1, 20, 10), dk.Level1);
+        Assert.Equal(new CharacterStats(10, 5, 2, 1, 2, 1, 0, 0, 2, 1), dk.PerLevel);
+    }
+
+    [Fact]
+    public void ClassesSpec_HasTheTwentyStatFieldsAsRequiredIntegers()
+    {
+        var integers = GameDataLoader.ClassesSpec.Fields.Where(f => f.Kind == DataFieldKind.Integer).ToArray();
+
+        Assert.Equal(StatFields, integers.Select(f => f.Name));
+        Assert.All(integers, f => Assert.True(f.Required));
+    }
+
+    [Theory]
+    [InlineData("maxHp")]
+    [InlineData("mpRegenTenthsPerLevel")]
+    [InlineData("attackRangeTiles")]
+    public void Load_MissingStatField_IsRefused(string field)
+    {
+        var result = Load(classes: DkWithStats(omit: field));
+
+        Assert.Equal($"classes.json: dk: {field}: campo obrigatório ausente", SingleError(result));
+    }
+
+    [Theory]
+    [InlineData("maxHp", "0", "0 é menor que o mínimo 1")]
+    [InlineData("maxMp", "0", "0 é menor que o mínimo 1")]
+    [InlineData("attackRangeTiles", "0", "0 é menor que o mínimo 1")]
+    [InlineData("attackIntervalMs", "99", "99 é menor que o mínimo 100")]
+    [InlineData("physicalAttack", "-1", "-1 é menor que o mínimo 0")]
+    [InlineData("maxHpPerLevel", "-1", "-1 é menor que o mínimo 0")]
+    [InlineData("attackIntervalMsPerLevel", "-5", "-5 é menor que o mínimo 0")]
+    [InlineData("hpRegenTenths", "2.5", "esperado número inteiro, veio 2.5")]
+    [InlineData("magicDefense", "\"6\"", "esperado número inteiro, veio texto")]
+    [InlineData("mpRegenTenthsPerLevel", "null", "esperado número inteiro, veio null")]
+    public void Load_InvalidStatValue_IsRefused(string field, string value, string message)
+    {
+        var result = Load(classes: DkWithStats(null, (field, value)));
+
+        Assert.Equal($"classes.json: dk: {field}: {message}", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_StatValuesAtTheMinimum_AreAccepted()
+    {
+        var result = Load(classes: DkWithStats(
+            null, ("maxHp", "1"), ("maxMp", "1"), ("attackRangeTiles", "1"), ("attackIntervalMs", "100"), ("physicalAttack", "0")));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+    }
+
+    [Fact]
+    public void Load_ManyStatProblems_ReportsAllInOneLoad()
+    {
+        var result = Load(classes: DkWithStats("maxMp", ("maxHp", "0"), ("hpRegenTenths", "1.5")));
+
+        Assert.Equal(
+            [
+                "classes.json: dk: maxHp: 0 é menor que o mínimo 1",
+                "classes.json: dk: maxMp: campo obrigatório ausente",
+                "classes.json: dk: hpRegenTenths: esperado número inteiro, veio 1.5",
+            ],
+            Messages(result));
+    }
+
     [Fact]
     public void Load_ManyProblems_ReportsAllInOneLoad()
     {
         // Dois erros em elementos diferentes (javali e saqueador) e dois no
         // mesmo elemento (coelho), mais erros no outro arquivo.
         var result = Load(
-            classes: """{ "classes": [ { "id": "dk", "name": "DK", "role": "Tanque" } ] }""",
+            classes: $$"""{ "classes": [ { "id": "dk", "name": "DK", "role": "Tanque", {{S}} } ] }""",
             monsters: """
                 { "provisorio": true, "monsters": [
                   { "id": "coelho-de-chifre", "name": 1, "minLevel": 1, "maxLevel": 2 },

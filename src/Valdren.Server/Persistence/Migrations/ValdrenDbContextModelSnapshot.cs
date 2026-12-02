@@ -74,6 +74,12 @@ namespace Valdren.Server.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("CurrentHp")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CurrentMp")
+                        .HasColumnType("integer");
+
                     b.Property<long>("Experience")
                         .HasColumnType("bigint");
 

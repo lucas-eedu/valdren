@@ -122,6 +122,8 @@ public sealed class FakeCharacterRepository : ICharacterRepository
                 character.Y = snapshot.Y;
                 character.Level = snapshot.Level;
                 character.Experience = snapshot.Experience;
+                character.CurrentHp = snapshot.CurrentHp;
+                character.CurrentMp = snapshot.CurrentMp;
                 character.LastSeenAt = snapshot.TakenAt;
                 return true;
             }
@@ -169,6 +171,8 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         ZoneId = c.ZoneId,
         X = c.X,
         Y = c.Y,
+        CurrentHp = c.CurrentHp,
+        CurrentMp = c.CurrentMp,
         CreatedAt = c.CreatedAt,
         LastSeenAt = c.LastSeenAt,
     };
