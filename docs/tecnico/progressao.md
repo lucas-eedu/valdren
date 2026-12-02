@@ -106,7 +106,7 @@ Além dos gatilhos de `docs/tecnico/personagens.md` (desconexão, troca de zona,
 
 ## O que fica fora
 
-- Mostrar no cliente a experiência, o nível, a morte e o botão de renascer (tarefa 3.6); o cliente só passa a embutir `levels.json`.
+- A parte do cliente (experiência, nível, tela de morte e botão de renascer, tarefa 3.6) está em `docs/tecnico/interface-de-combate.md`.
 - Experiência de missões (6.3) e dividida em grupo (7.2).
 - Saque e perda de itens (a morte não perde itens, **decidido**).
 - Ponto de renascimento por região (entra com a segunda região).

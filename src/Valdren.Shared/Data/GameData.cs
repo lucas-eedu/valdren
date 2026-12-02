@@ -111,4 +111,27 @@ public sealed class GameData
         found = null;
         return false;
     }
+
+    /// <summary>
+    /// Monstro pelo nome de exibição (o que chega no <c>EntitySpawned</c>),
+    /// com comparação exata (ordinal); com nomes repetidos, o primeiro na
+    /// ordem do arquivo. <c>false</c> para nome desconhecido ou nulo.
+    /// </summary>
+    public bool TryGetMonsterByName(string? name, [NotNullWhen(true)] out MonsterData? found)
+    {
+        if (name is not null)
+        {
+            foreach (var item in Monsters)
+            {
+                if (string.Equals(item.Name, name, StringComparison.Ordinal))
+                {
+                    found = item;
+                    return true;
+                }
+            }
+        }
+
+        found = null;
+        return false;
+    }
 }
