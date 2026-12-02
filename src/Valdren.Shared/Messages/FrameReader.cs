@@ -7,7 +7,7 @@ namespace Valdren.Shared.Messages;
 /// chega com <see cref="Append"/> e devolve cada quadro completo com
 /// <see cref="TryRead"/>, guardando o resto de um quadro incompleto para a
 /// próxima leitura. Usa <see cref="MessageCodec.TryDecode"/> e um buffer
-/// próprio, sem <c>System.IO.Pipelines</c>. Não é seguro entre threads: deve
+/// próprio, sem a biblioteca de pipelines. Não é seguro entre threads: deve
 /// ser usado por uma só thread (a de leitura da rede).
 /// </summary>
 public sealed class FrameReader
