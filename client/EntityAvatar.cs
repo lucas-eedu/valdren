@@ -1,27 +1,30 @@
 using System.Collections.Generic;
 using Godot;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Client;
 
 /// <summary>
-/// Boneco provisório de qualquer entidade: um círculo de cor sólida, menor que
-/// o tile, com o nome acima (e o nível, nos monstros). O próprio jogador tem
-/// outra cor e um contorno; NPCs e monstros têm cor por tipo. Mostra também o
-/// marcador de alvo e animações simples: piscar ao levar dano, avanço curto ao
-/// atacar e esmaecer ao morrer. Desenhado em código, sem nenhum arquivo de
-/// imagem; sai quando a arte dos personagens entrar. Os valores provisórios
-/// estão em <c>docs/design/2026-12-02-valores-provisorios-interface-de-combate.md</c>.
+/// Boneco de qualquer entidade, com o nome acima (e o nível, nos monstros), o
+/// passo interpolado, o marcador de alvo e o esmaecer ao morrer. Jogadores
+/// usam o boneco em camadas (<see cref="LayeredCharacter"/>, sprites LPC
+/// provisórios montados pela aparência), com andar, ataque pela arma, skill,
+/// reação ao dano e morte. Monstros e NPCs continuam com o círculo de cor
+/// sólida desenhado em código, que pisca ao levar dano e avança ao atacar.
+/// Valores provisórios em
+/// <c>docs/design/2026-12-02-valores-provisorios-interface-de-combate.md</c> e
+/// <c>docs/design/2026-12-02-valores-provisorios-boneco.md</c>.
 /// </summary>
-public partial class PlaceholderAvatar : Node2D
+public partial class EntityAvatar : Node2D
 {
-    /// <summary>Cor provisória dos outros jogadores.</summary>
+    /// <summary>Cor provisória dos outros jogadores (no minimapa e no círculo, sem uso hoje).</summary>
     public static readonly Color OtherColor = new(0.85f, 0.25f, 0.20f);
 
-    /// <summary>Cor provisória do próprio jogador.</summary>
+    /// <summary>Cor provisória do próprio jogador (marcador do minimapa).</summary>
     public static readonly Color SelfColor = new(0.20f, 0.45f, 0.90f);
 
-    /// <summary>Cor do contorno do próprio jogador.</summary>
+    /// <summary>Cor do contorno do próprio jogador (marcador do minimapa e nome).</summary>
     public static readonly Color SelfOutlineColor = new(1f, 0.95f, 0.40f);
 
     /// <summary>Cor dos NPCs. PROVISÓRIO: verde.</summary>
@@ -63,6 +66,16 @@ public partial class PlaceholderAvatar : Node2D
     /// <summary>Duração do esmaecer do jogador morto, em segundos. PROVISÓRIO.</summary>
     public const double DeadFadeSeconds = 0.3;
 
+    /// <summary>
+    /// Tempo que o boneco continua andando depois do fim de um passo, em
+    /// segundos, para o próximo passo emendar sem voltar ao quadro parado.
+    /// PROVISÓRIO: ajuste de interface.
+    /// </summary>
+    public const double WalkGraceSeconds = 0.06;
+
+    /// <summary>Espaço entre o alto do desenho e a base do nome, em pixels. PROVISÓRIO.</summary>
+    private const float NameGap = 28f;
+
     /// <summary>Cores provisórias dos monstros, pelo id de <c>data/monsters.json</c>.</summary>
     private static readonly Dictionary<string, Color> MonsterColors = new()
     {
@@ -72,11 +85,13 @@ public partial class PlaceholderAvatar : Node2D
     };
 
     private Label? _nameLabel;
+    private LayeredCharacter? _character;
     private Color _bodyColor = OtherColor;
     private Vector2 _from;
     private Vector2 _to;
     private double _stepElapsed;
     private double _stepDuration;
+    private double _walkGrace;
     private bool _targeted;
     private double _flashRemaining;
     private Vector2 _lungeDirection;
@@ -114,6 +129,13 @@ public partial class PlaceholderAvatar : Node2D
     /// <summary>Linha do tile atual (ou de destino, durante um passo).</summary>
     public int TileY { get; private set; }
 
+    /// <summary>
+    /// Altura do alto do desenho acima do centro do tile, em pixels: a cabeça
+    /// do boneco em camadas ou o raio do círculo. O nome e os números de dano
+    /// ficam acima dela.
+    /// </summary>
+    public float TopHeight => _character is not null ? CharacterAnimator.HeadTopAboveFeet : Radius;
+
     /// <summary>Prepara o boneco antes de entrar na árvore.</summary>
     /// <param name="entityId">Id da entidade.</param>
     /// <param name="name">Nome exibido.</param>
@@ -133,13 +155,21 @@ public partial class PlaceholderAvatar : Node2D
         Name = $"Avatar{entityId}";
         _bodyColor = ColorFor(isSelf, kind, monsterId);
 
+        // Jogador: boneco em camadas, com só a base até chegar o EntityAppearance.
+        if (kind == EntityKind.Player)
+        {
+            _character = new LayeredCharacter { Name = "Character" };
+            AddChild(_character);
+            _character.SetAppearance(null);
+        }
+
         _nameLabel = new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             Size = new Vector2(ZoneView.TileSize * 6, 0),
             MouseFilter = Control.MouseFilterEnum.Ignore,
         };
-        _nameLabel.Position = new Vector2(-_nameLabel.Size.X / 2f, -Radius - 28f);
+        _nameLabel.Position = new Vector2(-_nameLabel.Size.X / 2f, -TopHeight - NameGap);
         if (isSelf)
         {
             _nameLabel.AddThemeColorOverride("font_color", SelfOutlineColor);
@@ -148,6 +178,13 @@ public partial class PlaceholderAvatar : Node2D
         AddChild(_nameLabel);
         UpdateLabel();
         PlaceAt(tileX, tileY);
+    }
+
+    /// <summary>Troca as peças do boneco em camadas (só jogador; nas outras entidades não faz nada).</summary>
+    /// <param name="slots">8 ids na ordem de <c>EquipmentSlot</c>; <c>""</c> no espaço vazio.</param>
+    public void SetAppearance(IReadOnlyList<string>? slots)
+    {
+        _character?.SetAppearance(slots);
     }
 
     /// <summary>Posiciona direto no tile, sem animação.</summary>
@@ -164,10 +201,12 @@ public partial class PlaceholderAvatar : Node2D
 
     /// <summary>
     /// Começa a andar da posição atual até o centro do tile de destino, em
-    /// linha reta, durante <paramref name="durationMs"/> milissegundos.
+    /// linha reta, durante <paramref name="durationMs"/> milissegundos. O
+    /// boneco em camadas vira para o lado do passo.
     /// </summary>
     public void MoveTo(int tileX, int tileY, int durationMs)
     {
+        Face(tileX - TileX, tileY - TileY);
         if (durationMs <= 0)
         {
             PlaceAt(tileX, tileY);
@@ -189,7 +228,7 @@ public partial class PlaceholderAvatar : Node2D
         UpdateLabel();
     }
 
-    /// <summary>Liga ou desliga o marcador de alvo (anel em volta do círculo).</summary>
+    /// <summary>Liga ou desliga o marcador de alvo (anel em volta do centro do tile).</summary>
     public void SetTargeted(bool targeted)
     {
         if (_targeted != targeted)
@@ -199,29 +238,76 @@ public partial class PlaceholderAvatar : Node2D
         }
     }
 
-    /// <summary>Pisca o círculo em branco por um instante, ao levar dano.</summary>
-    public void Flash()
-    {
-        _flashRemaining = FlashSeconds;
-        QueueRedraw();
-    }
-
     /// <summary>
-    /// Avanço curto do desenho na direção indicada e volta, ao atacar. Não
-    /// mexe na posição do boneco (a do passo interpolado).
+    /// Ataque básico na direção de <paramref name="towards"/> (do centro do
+    /// boneco até o alvo). Jogador: vira para o alvo e toca a animação da
+    /// arma, se não estiver no meio de outro ataque ou de uma skill. Monstro e
+    /// NPC: avanço curto.
     /// </summary>
-    public void Lunge(Vector2 towards)
+    public void PlayBasicAttack(Vector2 towards)
     {
-        if (towards.LengthSquared() <= 0f)
+        if (_character is null)
+        {
+            Lunge(towards);
+            return;
+        }
+
+        if (IsDead || _character.IsAttacking)
         {
             return;
         }
 
-        _lungeDirection = towards.Normalized();
-        _lungeElapsed = 0;
+        Face(towards.X, towards.Y);
+        _character.Play(AttackAnimations.For(_character.Weapon, isSkill: false));
     }
 
-    /// <summary>Esmaece até a opacidade de jogador morto.</summary>
+    /// <summary>
+    /// Skill na direção de <paramref name="towards"/> (zero = sem virar).
+    /// Jogador: vira e toca a animação de skill da arma. Monstro e NPC: avanço curto.
+    /// </summary>
+    public void PlaySkill(Vector2 towards)
+    {
+        if (_character is null)
+        {
+            Lunge(towards);
+            return;
+        }
+
+        if (IsDead)
+        {
+            return;
+        }
+
+        Face(towards.X, towards.Y);
+        _character.Play(AttackAnimations.For(_character.Weapon, isSkill: true));
+    }
+
+    /// <summary>
+    /// Reação ao dano: pisca; o jogador vivo também recua (começo da queda),
+    /// se não estiver atacando.
+    /// </summary>
+    public void PlayHurt()
+    {
+        if (_character is null)
+        {
+            _flashRemaining = FlashSeconds;
+            QueueRedraw();
+            return;
+        }
+
+        if (IsDead)
+        {
+            return;
+        }
+
+        _character.Flash();
+        if (!_character.IsAttacking && HpPermille > 0)
+        {
+            _character.Play(CharacterAnimation.Hurt);
+        }
+    }
+
+    /// <summary>Morte do jogador: a queda inteira e o esmaecer até a opacidade de jogador morto.</summary>
     public void MarkDead()
     {
         if (IsDead)
@@ -231,6 +317,7 @@ public partial class PlaceholderAvatar : Node2D
 
         IsDead = true;
         SetTargeted(false);
+        _character?.PlayDeath();
         CreateTween().TweenProperty(this, "modulate:a", DeadOpacity, DeadFadeSeconds);
     }
 
@@ -256,11 +343,18 @@ public partial class PlaceholderAvatar : Node2D
             _stepElapsed += delta;
             var t = Math.Min(_stepElapsed / _stepDuration, 1.0);
             Position = _from.Lerp(_to, (float)t);
+            _walkGrace = WalkGraceSeconds;
             if (t >= 1.0)
             {
                 _stepDuration = 0;
             }
         }
+        else if (_walkGrace > 0)
+        {
+            _walkGrace -= delta;
+        }
+
+        _character?.SetMoving(_stepDuration > 0 || _walkGrace > 0);
 
         if (_flashRemaining > 0)
         {
@@ -299,15 +393,36 @@ public partial class PlaceholderAvatar : Node2D
 
     public override void _Draw()
     {
-        DrawCircle(_drawOffset, Radius, _flashRemaining > 0 ? FlashColor : _bodyColor);
-        if (IsSelf)
+        // O jogador é desenhado pelo LayeredCharacter; o círculo é só de monstro e NPC.
+        if (_character is null)
         {
-            DrawArc(_drawOffset, Radius, 0f, Mathf.Tau, 32, SelfOutlineColor, 4f);
+            DrawCircle(_drawOffset, Radius, _flashRemaining > 0 ? FlashColor : _bodyColor);
         }
 
         if (_targeted)
         {
             DrawArc(_drawOffset, Radius + TargetRingGap, 0f, Mathf.Tau, 40, TargetRingColor, TargetRingWidth);
+        }
+    }
+
+    /// <summary>Avanço curto do círculo na direção indicada e volta, sem mexer na posição do passo.</summary>
+    private void Lunge(Vector2 towards)
+    {
+        if (towards.LengthSquared() <= 0f)
+        {
+            return;
+        }
+
+        _lungeDirection = towards.Normalized();
+        _lungeElapsed = 0;
+    }
+
+    /// <summary>Vira o boneco em camadas pelo deslocamento (delta zero mantém a direção).</summary>
+    private void Face(double dx, double dy)
+    {
+        if (_character is not null)
+        {
+            _character.SetFacing(SpriteFacingRules.FromDelta(dx, dy, _character.Facing));
         }
     }
 

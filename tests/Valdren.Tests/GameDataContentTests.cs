@@ -405,22 +405,23 @@ public class GameDataContentTests
     public void Items_AreTheProvisionalExamples()
     {
         ItemData Equip(
-            string id, string name, EquipmentSlot slot, string[] classes, int level, bool twoHanded, ItemBonuses bonuses) =>
-            new(id, name, ItemType.Equipment, false, 1, new EquipmentData(slot, classes, level, twoHanded, bonuses));
+            string id, string name, EquipmentSlot slot, string[] classes, int level, bool twoHanded, ItemBonuses bonuses, ItemVisual visual) =>
+            new(id, name, ItemType.Equipment, false, 1, new EquipmentData(slot, classes, level, twoHanded, bonuses, visual));
 
+        // Peças e cores do boneco: docs/design/2026-12-02-valores-provisorios-boneco.md.
         string[] all = ["dk", "arqueiro", "mago", "healer"];
         Assert.Equal(
             new[]
             {
-                Equip("espada-de-desbravador", "Espada de Desbravador", EquipmentSlot.MainHand, ["dk"], 1, false, new ItemBonuses(PhysicalAttack: 3)),
-                Equip("escudo-de-tabuas", "Escudo de Tábuas", EquipmentSlot.OffHand, ["dk", "healer"], 1, false, new ItemBonuses(PhysicalDefense: 2)),
-                Equip("arco-de-freixo", "Arco de Freixo", EquipmentSlot.MainHand, ["arqueiro"], 1, true, new ItemBonuses(PhysicalAttack: 3)),
-                Equip("cajado-de-aprendiz", "Cajado de Aprendiz", EquipmentSlot.MainHand, ["mago"], 1, true, new ItemBonuses(MagicAttack: 3)),
-                Equip("cetro-do-templo", "Cetro do Templo", EquipmentSlot.MainHand, ["healer"], 1, false, new ItemBonuses(MaxMp: 5, MagicAttack: 2)),
-                Equip("gibao-de-tharn", "Gibão de Tharn", EquipmentSlot.Chest, all, 1, false, new ItemBonuses(MaxHp: 10, PhysicalDefense: 2)),
-                Equip("calcas-de-lavrador", "Calças de Lavrador", EquipmentSlot.Legs, all, 1, false, new ItemBonuses(PhysicalDefense: 1)),
-                Equip("botas-de-couro-cru", "Botas de Couro Cru", EquipmentSlot.Boots, all, 1, false, new ItemBonuses(PhysicalDefense: 1)),
-                Equip("capa-de-viagem", "Capa de Viagem", EquipmentSlot.Cloak, all, 5, false, new ItemBonuses(MagicDefense: 1)),
+                Equip("espada-de-desbravador", "Espada de Desbravador", EquipmentSlot.MainHand, ["dk"], 1, false, new ItemBonuses(PhysicalAttack: 3), new ItemVisual("weapon/sword/arming")),
+                Equip("escudo-de-tabuas", "Escudo de Tábuas", EquipmentSlot.OffHand, ["dk", "healer"], 1, false, new ItemBonuses(PhysicalDefense: 2), new ItemVisual("shield/crusader", "#a07848")),
+                Equip("arco-de-freixo", "Arco de Freixo", EquipmentSlot.MainHand, ["arqueiro"], 1, true, new ItemBonuses(PhysicalAttack: 3), new ItemVisual("weapon/ranged/bow/normal")),
+                Equip("cajado-de-aprendiz", "Cajado de Aprendiz", EquipmentSlot.MainHand, ["mago"], 1, true, new ItemBonuses(MagicAttack: 3), new ItemVisual("weapon/magic/simple")),
+                Equip("cetro-do-templo", "Cetro do Templo", EquipmentSlot.MainHand, ["healer"], 1, false, new ItemBonuses(MaxMp: 5, MagicAttack: 2), new ItemVisual("weapon/magic/simple", "#e0c070")),
+                Equip("gibao-de-tharn", "Gibão de Tharn", EquipmentSlot.Chest, all, 1, false, new ItemBonuses(MaxHp: 10, PhysicalDefense: 2), new ItemVisual("torso/armour/leather/male")),
+                Equip("calcas-de-lavrador", "Calças de Lavrador", EquipmentSlot.Legs, all, 1, false, new ItemBonuses(PhysicalDefense: 1), new ItemVisual("legs/pantaloons/male", "#8a7a5a")),
+                Equip("botas-de-couro-cru", "Botas de Couro Cru", EquipmentSlot.Boots, all, 1, false, new ItemBonuses(PhysicalDefense: 1), new ItemVisual("feet/boots/basic/male")),
+                Equip("capa-de-viagem", "Capa de Viagem", EquipmentSlot.Cloak, all, 5, false, new ItemBonuses(MagicDefense: 1), new ItemVisual("cape/solid", "#5a6a48")),
                 new ItemData("carta-do-comprador", "Carta do Comprador", ItemType.Quest, false, 1),
                 new ItemData("pedra-com-marca", "Pedra com Marca do Reino", ItemType.Quest, true, 20),
             },

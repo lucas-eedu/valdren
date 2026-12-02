@@ -136,7 +136,7 @@ public class ItemDataLoaderTests
     public void ItemsSpec_HasTheFields()
     {
         Assert.Equal(
-            ["name", "type", "stackable", "maxStack", "slot", "allowedClasses", "requiredLevel", "twoHanded", "bonuses"],
+            ["name", "type", "stackable", "maxStack", "slot", "allowedClasses", "requiredLevel", "twoHanded", "bonuses", "visual"],
             GameDataLoader.ItemsSpec.Fields.Select(f => f.Name));
         Assert.Equal("items.json", GameDataLoader.ItemsSpec.FileName);
     }
@@ -358,6 +358,148 @@ public class ItemDataLoaderTests
         Assert.Equal(
             "items.json: espada-x: bonuses: esperado objeto, veio lista",
             SingleError(Load(Equipment(null, ("bonuses", "[]")))));
+    }
+
+    // Visual
+
+    [Fact]
+    public void Visual_Loads()
+    {
+        var result = Load(Equipment(null, ("visual", "{ \"piece\": \"weapon/sword/arming\", \"modulate\": \"#A07848\" }")));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.Equal(
+            new ItemVisual("weapon/sword/arming", "#A07848"),
+            Assert.Single(result.Data.Items).Equipment!.Visual);
+    }
+
+    [Fact]
+    public void VisualWithoutModulate_Loads()
+    {
+        var result = Load(Equipment(null, ("visual", "{ \"piece\": \"weapon/magic/simple\" }")));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.Equal(new ItemVisual("weapon/magic/simple", null), Assert.Single(result.Data.Items).Equipment!.Visual);
+    }
+
+    [Fact]
+    public void MissingVisual_LoadsAsNull()
+    {
+        var result = Load(Equipment());
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.Null(Assert.Single(result.Data.Items).Equipment!.Visual);
+    }
+
+    [Theory]
+    [InlineData("elmo", "hat/helmet/kettle/adult")]
+    [InlineData("luva", "arms/hands/gloves/male")]
+    [InlineData("capa", "cape/solid")]
+    [InlineData("mao_secundaria", "shield/crusader")]
+    public void VisualOfTheSlotKind_Loads(string slot, string piece)
+    {
+        var result = Load(Equipment(null, ("slot", $"\"{slot}\""), ("visual", $"{{ \"piece\": \"{piece}\" }}")));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+    }
+
+    [Fact]
+    public void VisualInQuestItem_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: carta-x: visual: só equipamento tem visual",
+            SingleError(Load(Quest(
+                null,
+                ("id", "\"carta-x\""),
+                ("stackable", "false"),
+                ("maxStack", "1"),
+                ("visual", "{ \"piece\": \"cape/solid\" }")))));
+    }
+
+    [Fact]
+    public void VisualNotObject_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: espada-x: visual: esperado objeto, veio lista",
+            SingleError(Load(Equipment(null, ("visual", "[]")))));
+    }
+
+    [Fact]
+    public void VisualWithoutPiece_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: espada-x: visual.piece: campo obrigatório ausente",
+            SingleError(Load(Equipment(null, ("visual", "{ \"modulate\": \"#ffffff\" }")))));
+    }
+
+    [Theory]
+    [InlineData("\"x/y\"", "peça 'x/y' não existe no catálogo")]
+    [InlineData("\"Weapon/sword/arming\"", "peça 'Weapon/sword/arming' não existe no catálogo")]
+    [InlineData("\"cape/solid\"", "peça 'cape/solid' é de capa, o item é de mao_principal")]
+    [InlineData("\"shield/crusader\"", "peça 'shield/crusader' é de escudo, o item é de mao_principal")]
+    [InlineData("\"body/bodies/male\"", "peça 'body/bodies/male' é de corpo, o item é de mao_principal")]
+    [InlineData("3", "esperado texto, veio número")]
+    [InlineData("\"\"", "texto vazio")]
+    public void InvalidVisualPiece_IsRefused(string value, string message)
+    {
+        Assert.Equal(
+            $"items.json: espada-x: visual.piece: {message}",
+            SingleError(Load(Equipment(null, ("visual", $"{{ \"piece\": {value} }}")))));
+    }
+
+    [Fact]
+    public void WeaponPieceInTheTorso_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: gibao-x: visual.piece: peça 'weapon/sword/arming' é de arma, o item é de torso",
+            SingleError(Load(Equipment(
+                null, ("id", "\"gibao-x\""), ("slot", "\"torso\""), ("visual", "{ \"piece\": \"weapon/sword/arming\" }")))));
+    }
+
+    [Theory]
+    [InlineData("\"azul\"", "'azul'")]
+    [InlineData("\"#12345\"", "'#12345'")]
+    [InlineData("\"#1234567\"", "'#1234567'")]
+    [InlineData("\"12345678\"", "'12345678'")]
+    [InlineData("\"#gg0000\"", "'#gg0000'")]
+    [InlineData("255", "número")]
+    public void InvalidVisualModulate_IsRefused(string value, string came)
+    {
+        Assert.Equal(
+            $"items.json: espada-x: visual.modulate: esperado cor #RRGGBB, veio {came}",
+            SingleError(Load(Equipment(
+                null, ("visual", $"{{ \"piece\": \"weapon/sword/arming\", \"modulate\": {value} }}")))));
+    }
+
+    [Fact]
+    public void UnknownVisualField_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: espada-x: visual.cor: campo desconhecido",
+            SingleError(Load(Equipment(null, ("visual", "{ \"piece\": \"weapon/sword/arming\", \"cor\": \"#ffffff\" }")))));
+    }
+
+    [Fact]
+    public void RepeatedVisualField_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: espada-x: visual.piece: campo repetido",
+            SingleError(Load(Equipment(
+                null, ("visual", "{ \"piece\": \"weapon/sword/arming\", \"piece\": \"weapon/magic/simple\" }")))));
+    }
+
+    [Fact]
+    public void EquipmentData_EqualityComparesTheVisual()
+    {
+        var a = new EquipmentData(EquipmentSlot.Cloak, ["dk"], 1, false, new ItemBonuses(), new ItemVisual("cape/solid", "#5a6a48"));
+        var b = new EquipmentData(EquipmentSlot.Cloak, ["dk"], 1, false, new ItemBonuses(), new ItemVisual("cape/solid", "#5a6a48"));
+        var c = new EquipmentData(EquipmentSlot.Cloak, ["dk"], 1, false, new ItemBonuses(), new ItemVisual("cape/solid"));
+        var d = new EquipmentData(EquipmentSlot.Cloak, ["dk"], 1, false, new ItemBonuses());
+
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.NotEqual(a, c);
+        Assert.NotEqual(a, d);
     }
 
     [Fact]

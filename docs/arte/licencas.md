@@ -30,7 +30,30 @@ O que foi trazido, filtrado por licença:
 - **Animações:** caminhar, parado, parado em combate, golpe, estocada, tiro, magia e dano. Armas e escudos vêm com todas as animações próprias deles.
 - **Fora, por licença:** o chapéu de mago `celestial` (só CC-BY 3.0) e as partes do arco em CC-BY-SA ou GPL.
 
-O movimento é em 8 direções (plano técnico, item 1) e o LPC tem 4. Na diagonal, o boneco usa a direção horizontal mais próxima, como é comum em jogos com sprites de 4 direções.
+O movimento é em 8 direções (plano técnico, item 1) e o LPC tem 4. Na diagonal, o boneco usa a direção horizontal mais próxima, como é comum em jogos com sprites de 4 direções: com deslocamento `dx`, `dy`, `|dx| >= |dy|` vai para esquerda ou direita (`SpriteFacingRules` em `src/Valdren.Shared/Appearance/`; ver `docs/tecnico/boneco-em-camadas.md`).
+
+#### Peças usadas pelo boneco (tarefa 5.3)
+
+Das peças trazidas, o boneco usa hoje só estas (pasta relativa a `client/assets/provisorio/lpc/`, a mesma do catálogo `LpcPieces`). A licença escolhida é a primeira aceita na ordem da regra acima (CC0, depois OGA-BY, depois CC-BY 4.0), tirada das linhas da peça em `CREDITS.csv`; o teste `LpcPiecesTests` confere que toda folha usada tem linha em `CREDITS.csv` com licença aceita.
+
+| Peça (pasta) | Uso | Licenças no `CREDITS.csv` | Licença escolhida |
+| --- | --- | --- | --- |
+| `body/bodies/male` | corpo padrão | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `head/heads/human/male` | cabeça padrão | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `hair/plain/adult` | cabelo padrão | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `torso/armour/leather/male` | Gibão de Tharn | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `legs/pantaloons/male` | Calças de Lavrador | OGA-BY 3.0, GPL 2.0, GPL 3.0, CC-BY-SA 3.0 | OGA-BY 3.0 |
+| `feet/boots/basic/male` | Botas de Couro Cru | OGA-BY 3.0, CC-BY-SA 3.0, GPL 2.0, GPL 3.0 | OGA-BY 3.0 |
+| `cape/solid` (`bg` e `fg`) | Capa de Viagem | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `shield/crusader` (`bg` e `fg/male`) | Escudo de Tábuas | OGA-BY 3.0 | OGA-BY 3.0 |
+| `weapon/sword/arming` | Espada de Desbravador | OGA-BY 3.0 | OGA-BY 3.0 |
+| `weapon/magic/simple` | Cajado de Aprendiz e Cetro do Templo | CC0 | CC0 |
+| `weapon/ranged/bow/normal` | Arco de Freixo | OGA-BY 3.0+, GPL 3.0, CC-BY 4.0 | OGA-BY 3.0+ |
+| `weapon/ranged/bow/arrow` | flecha do Arco de Freixo, no tiro | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `hat/helmet/kettle/adult` | elmo no catálogo, sem item ainda | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `arms/hands/gloves/male` | luva no catálogo, sem item ainda | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+
+Limitação da arte provisória: o arco não tem animação de andar no material trazido (só vieram as partes do arco com licença aceita, ver acima), então ele some enquanto o boneco anda e só aparece no tiro e no dano.
 
 ### Pipoya RPG Tileset 32×32 — tiles do mapa (provisório, pendente)
 

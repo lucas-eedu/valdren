@@ -22,6 +22,7 @@ visible = false
 script = ExtResource("2_zone")
 
 [node name="Avatars" type="Node2D" parent="World"]
+y_sort_enabled = true
 
 [node name="LoginScreen" parent="." instance=ExtResource("3_login")]
 layout_mode = 0
