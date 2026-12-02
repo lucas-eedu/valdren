@@ -36,6 +36,14 @@ public class TharnDraftZonesTests
     }
 
     [Theory]
+    [InlineData(Vila, true)]
+    [InlineData(Pastos, false)]
+    public void OnlyVila_IsSafeZone(string name, bool expected)
+    {
+        Assert.Equal(expected, Load(name).IsSafe);
+    }
+
+    [Theory]
     [InlineData(Vila)]
     [InlineData(Pastos)]
     public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)

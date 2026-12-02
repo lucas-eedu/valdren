@@ -33,7 +33,7 @@ Qualquer outra chave no envelope é recusada.
 ## Convenção de nomes
 
 - Nomes de campo em inglês, em camelCase (`minLevel`), como os identificadores do código.
-- A chave `provisorio` e os valores de `behavior` ficam em português.
+- A chave `provisorio` e os valores de `behavior` e de `basicAttack` ficam em português.
 - Todo elemento tem `id`, obrigatório e único na coleção, no formato `^[a-z0-9]+(-[a-z0-9]+)*$`: letras minúsculas sem acento, algarismos e hífen simples entre as partes, sem hífen no começo ou no fim (`coelho-de-chifre`). O id é fixo: é o que o servidor grava (por exemplo, a classe do personagem) e o que outros arquivos referenciam. Comparação sempre exata: `DK` não é `dk`.
 
 ## `data/classes.json`
@@ -46,6 +46,7 @@ As classes jogáveis, na ordem em que aparecem na tela de criação (a primeira 
 | `name` | texto | Não vazio. Nome de exibição ("DK" é nome de trabalho). |
 | `role` | texto | Não vazio. Papel no grupo. |
 | `weapon` | texto | Não vazio. Arma da classe. |
+| `basicAttack` | texto | `fisico` ou `magico` (`AttackType.Physical`, `Magic`). Tipo do ataque básico: qual ataque da classe e qual defesa do alvo entram no dano (ver `docs/tecnico/combate.md`). |
 | `maxHp` / `maxHpPerLevel` | inteiro | Vida máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `maxMp` / `maxMpPerLevel` | inteiro | Mana máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `physicalAttack` / `physicalAttackPerLevel` | inteiro | Ataque físico (pelo menos 0) / ganho (pelo menos 0). |
@@ -58,6 +59,8 @@ As classes jogáveis, na ordem em que aparecem na tela de criação (a primeira 
 | `mpRegenTenths` / `mpRegenTenthsPerLevel` | inteiro | Regeneração de mana em décimos de ponto por segundo (pelo menos 0) / ganho (pelo menos 0). |
 
 Os 20 campos de atributos (tarefa 3.2) são todos obrigatórios. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `StatCalculator` (`src/Valdren.Shared/Stats/`), que vira um `CharacterStats` (`ClassData.Level1` e `ClassData.PerLevel`). O formato é plano porque o carregador só valida campos de primeiro nível. A regeneração fica em décimos para o ganho por nível ser inteiro, sem ponto flutuante. Os números são provisórios: ver `docs/design/2026-12-02-valores-provisorios-atributos.md`.
+
+O campo `basicAttack` (tarefa 3.3) também é obrigatório. Hoje DK e Arqueiro são `fisico`, Mago e Healer `magico` (provisório: ver `docs/design/2026-12-02-valores-provisorios-combate.md`). Valor fora dos dois é recusado, por exemplo `classes.json: dk: basicAttack: valor 'misto' não é fisico nem magico`.
 
 Hoje: `dk`, `arqueiro`, `mago`, `healer`. O servidor só aceita criar personagem com um desses ids (`InvalidClass` para o resto); o cliente monta a tela de criação e o nome da classe na lista de personagens a partir deste arquivo.
 
@@ -90,7 +93,7 @@ Recusa, cada caso com uma mensagem:
 - campo obrigatório faltando;
 - tipo errado (texto onde se espera número, número não inteiro ou fora de 32 bits, número onde se espera texto);
 - texto obrigatório vazio (ou só com espaços);
-- valor fora dos permitidos (`behavior`);
+- valor fora dos permitidos (`behavior`, `basicAttack`);
 - campo desconhecido, no envelope ou no elemento, e campo repetido no mesmo objeto;
 - `id` ausente, fora da convenção ou repetido na coleção;
 - referência a id que não existe na coleção alvo (campo do tipo referência; nenhum arquivo atual usa, mas o mecanismo existe e é testado);

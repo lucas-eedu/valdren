@@ -135,5 +135,47 @@ public class VitalsTests
         Assert.Equal(Vitals.UnitsPerPoint, Vitals.OutOfCombatFactor * 10);
     }
 
+    [Fact]
+    public void TakeDamage_TakesHpAndReportsChange()
+    {
+        var vitals = new Vitals(100, 50, currentHp: 40);
+
+        Assert.True(vitals.TakeDamage(15));
+        Assert.Equal(25, vitals.CurrentHp);
+        Assert.Equal(50, vitals.CurrentMp);
+        Assert.False(vitals.IsDead);
+    }
+
+    [Fact]
+    public void TakeDamage_StopsAtZeroAndIsDead()
+    {
+        var vitals = new Vitals(100, 50, currentHp: 10);
+
+        Assert.True(vitals.TakeDamage(999));
+        Assert.Equal(0, vitals.CurrentHp);
+        Assert.True(vitals.IsDead);
+
+        Assert.False(vitals.TakeDamage(5));
+        Assert.Equal(0, vitals.CurrentHp);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public void TakeDamage_ZeroOrNegative_ChangesNothing(int amount)
+    {
+        var vitals = new Vitals(100, 50, currentHp: 40);
+
+        Assert.False(vitals.TakeDamage(amount));
+        Assert.Equal(40, vitals.CurrentHp);
+    }
+
+    [Fact]
+    public void IsDead_OnlyWithZeroHp()
+    {
+        Assert.False(new Vitals(100, 50, currentHp: 1).IsDead);
+        Assert.True(new Vitals(100, 50, currentHp: 0).IsDead);
+    }
+
     private static (int Hp, int Mp) Current(Vitals vitals) => (vitals.CurrentHp, vitals.CurrentMp);
 }

@@ -19,9 +19,12 @@ public static class Protocol
     /// <c>CharacterList</c> (tag 107), <c>CharacterResult</c> (tag 108) e os
     /// motivos de recusa 8 a 11. Versão 6: atributos, vida e mana; entra
     /// <c>PlayerStatus</c> (tag 109), enviado ao entrar no mundo e a cada
-    /// mudança de vida ou mana.
+    /// mudança de vida ou mana. Versão 7: alvo e ataque básico; o
+    /// <c>EntitySpawned</c> passa a levar o tipo da entidade (jogador, monstro,
+    /// NPC) e o nível, e entram <c>SelectTarget</c> (tag 7), <c>ClearTarget</c>
+    /// (tag 8) e <c>EntityDamaged</c> (tag 110).
     /// </summary>
-    public const int Version = 6;
+    public const int Version = 7;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

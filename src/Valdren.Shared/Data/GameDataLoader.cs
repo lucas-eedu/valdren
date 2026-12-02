@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Valdren.Shared.Combat;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Shared.Data;
@@ -38,11 +39,15 @@ public static class GameDataLoader
     /// <summary>Valores de <c>behavior</c> no JSON, na ordem de <see cref="MonsterBehavior"/>.</summary>
     public static IReadOnlyList<string> BehaviorNames { get; } = ["passivo", "defensivo", "agressivo"];
 
+    /// <summary>Valores de <c>basicAttack</c> no JSON, na ordem de <see cref="AttackType"/>.</summary>
+    public static IReadOnlyList<string> AttackTypeNames { get; } = ["fisico", "magico"];
+
     /// <summary>
-    /// Especificação de <c>data/classes.json</c>: textos e os 20 campos
-    /// inteiros dos atributos (valor no nível 1 e ganho por nível). Mínimos:
-    /// vida, mana e alcance ≥ 1, intervalo do ataque ≥ 100 ms, os demais
-    /// (inclusive todos os ganhos por nível) ≥ 0.
+    /// Especificação de <c>data/classes.json</c>: textos, o tipo do ataque
+    /// básico (<c>basicAttack</c>: <c>fisico</c> ou <c>magico</c>) e os 20
+    /// campos inteiros dos atributos (valor no nível 1 e ganho por nível).
+    /// Mínimos: vida, mana e alcance ≥ 1, intervalo do ataque ≥ 100 ms, os
+    /// demais (inclusive todos os ganhos por nível) ≥ 0.
     /// </summary>
     public static DataFileSpec ClassesSpec { get; } = new(
         "classes",
@@ -50,6 +55,7 @@ public static class GameDataLoader
             new DataFieldSpec("name", DataFieldKind.Text),
             new DataFieldSpec("role", DataFieldKind.Text),
             new DataFieldSpec("weapon", DataFieldKind.Text),
+            new DataFieldSpec("basicAttack", DataFieldKind.Choice, AllowedValues: AttackTypeNames),
             .. StatField("maxHp", 1),
             .. StatField("maxMp", 1),
             .. StatField("physicalAttack", 0),
@@ -218,7 +224,8 @@ public static class GameDataLoader
                 i.Text("role"),
                 i.Text("weapon"),
                 ReadStats(i, string.Empty),
-                ReadStats(i, PerLevelSuffix)))
+                ReadStats(i, PerLevelSuffix),
+                (AttackType)IndexOf(AttackTypeNames, i.Text("basicAttack"))))
             : [];
         var monsters = collections.TryGetValue(MonstersSpec.Collection, out var monsterItems)
             ? monsterItems.Select(i => new MonsterData(

@@ -259,6 +259,58 @@ public class TmjZoneReaderTests
     }
 
     [Fact]
+    public void Read_WithoutSafeProperty_IsNotSafe()
+    {
+        Assert.False(TmjZoneReader.Read(Map(), Source).IsSafe);
+    }
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void Read_SafeProperty_IsRead(string value, bool expected)
+    {
+        var properties = $$"""
+            "properties": [
+              { "name": "provisorio", "type": "bool", "value": true },
+              { "name": "segura", "type": "bool", "value": {{value}} }
+            ],
+            """;
+
+        Assert.Equal(expected, TmjZoneReader.Read(Map(extraFields: properties), Source).IsSafe);
+    }
+
+    [Fact]
+    public void Read_OnlyUnknownMapProperties_AreIgnored()
+    {
+        var properties = """ "properties": [ { "name": "provisorio", "type": "bool", "value": true } ], """;
+
+        Assert.False(TmjZoneReader.Read(Map(extraFields: properties), Source).IsSafe);
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "segura", "type": "string", "value": "true" }""", "do tipo \"string\"")]
+    [InlineData("""{ "name": "segura", "value": true }""", "do tipo (sem tipo)")]
+    [InlineData("""{ "name": "segura", "type": "bool", "value": "sim" }""", "igual a \"sim\"")]
+    [InlineData("""{ "name": "segura", "type": "bool", "value": 1 }""", "igual a 1")]
+    [InlineData("""{ "name": "segura", "type": "bool" }""", "igual a (sem valor)")]
+    public void Read_SafePropertyWithWrongType_IsRejected(string property, string expected)
+    {
+        var ex = Rejects(Map(extraFields: $$""" "properties": [ {{property}} ], """));
+
+        Assert.Contains("'segura'", ex.Message);
+        Assert.Contains(expected, ex.Message);
+        Assert.Contains("o mapa", ex.Message);
+    }
+
+    [Fact]
+    public void Read_MapPropertiesNotAList_IsRejected()
+    {
+        var ex = Rejects(Map(extraFields: """ "properties": { "segura": true }, """));
+
+        Assert.Contains("'properties'", ex.Message);
+    }
+
+    [Fact]
     public void Read_IgnoresOtherLayers()
     {
         var map = TmjZoneReader.Read(

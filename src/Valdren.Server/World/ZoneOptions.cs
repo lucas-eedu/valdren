@@ -41,14 +41,35 @@ public sealed record ZoneOptions
     /// </summary>
     public int SectorSize { get; init; } = DefaultSectorSize;
 
+    /// <summary>
+    /// Duração padrão do estado "em combate" depois do último ataque dado ou
+    /// recebido, em milissegundos. PROVISÓRIO: 5 s, fixado na issue da tarefa
+    /// 3.3 (ver <c>docs/design/2026-12-02-valores-provisorios-combate.md</c>).
+    /// </summary>
+    public const int DefaultCombatTimeoutMs = 5000;
+
+    /// <summary>
+    /// Quanto tempo a entidade continua "em combate" depois do último ataque
+    /// dado ou recebido, em milissegundos. PROVISÓRIO; padrão 5000.
+    /// </summary>
+    public int CombatTimeoutMs { get; init; } = DefaultCombatTimeoutMs;
+
     /// <summary>Confere os valores.</summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Passo menor ou igual a zero, fator menor que 1 (ou não numérico),
-    /// duração diagonal grande demais para milissegundos inteiros ou setor
-    /// menor ou igual a zero.
+    /// duração diagonal grande demais para milissegundos inteiros, setor
+    /// menor ou igual a zero ou tempo do estado em combate menor ou igual a zero.
     /// </exception>
     public void Validate()
     {
+        if (CombatTimeoutMs <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(CombatTimeoutMs),
+                CombatTimeoutMs,
+                "O tempo do estado em combate precisa ser maior que zero.");
+        }
+
         if (SectorSize <= 0)
         {
             throw new ArgumentOutOfRangeException(

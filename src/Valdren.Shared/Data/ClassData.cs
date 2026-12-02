@@ -1,3 +1,4 @@
+using Valdren.Shared.Combat;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Shared.Data;
@@ -14,10 +15,15 @@ namespace Valdren.Shared.Data;
 /// <param name="Weapon">Arma da classe.</param>
 /// <param name="Level1">Atributos no nível 1.</param>
 /// <param name="PerLevel">Ganho de cada atributo a cada nível acima do 1.</param>
+/// <param name="BasicAttack">
+/// Tipo do ataque básico (campo <c>basicAttack</c>: <c>fisico</c> ou
+/// <c>magico</c>); provisório. Padrão físico, para quem monta a classe à mão.
+/// </param>
 public sealed record ClassData(
     string Id,
     string Name,
     string Role,
     string Weapon,
     CharacterStats Level1,
-    CharacterStats PerLevel);
+    CharacterStats PerLevel,
+    AttackType BasicAttack = AttackType.Physical);

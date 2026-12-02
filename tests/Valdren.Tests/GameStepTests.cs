@@ -5,6 +5,7 @@ using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
 
 namespace Valdren.Tests;
 
@@ -218,8 +219,10 @@ public class GameStepTests
         Run(1000);
         Assert.Equal((101, 20), Vitals(Assert.Single(StatusSentTo(1))));
 
+        // O estado em combate dura 5 s depois do último combate: renova a cada pulso.
         for (var i = 0; i < 6; i++)
         {
+            _zone.SetInCombat(1, true);
             Run(1000);
         }
 
@@ -447,6 +450,76 @@ public class GameStepTests
         Assert.Equal(Direction.East, entity.Intent);
         Assert.Equal(new IServerMessage[] { new EntityMoved(1, 4, 3, 250) }, _sessions.SentTo(1));
         Assert.Equal(1, _step.MessagesReceived);
+    }
+
+    [Fact]
+    public void SelectTargetAndClearTarget_ReachZoneAndAttackInTheSameStep()
+    {
+        var javali = _zone.AddCreature(
+            EntityKind.Monster, "Javali", 2, 4, 3, new CharacterStats(100, 10, 5, 5, 2, 1, 2000, 1, 0, 0));
+        EnterGame(1, "Ana");
+        _sessions.Sends.Clear();
+
+        Send(1, new SelectTarget(javali));
+        Run();
+
+        Assert.True(_zone.TryGetEntity(1, out var entity));
+        Assert.Equal(javali, entity.TargetId);
+        var damaged = Assert.Single(_sessions.SentTo(1).OfType<EntityDamaged>());
+        Assert.Equal((entity.EntityId, javali), (damaged.AttackerId, damaged.TargetId));
+        Assert.Equal(1, _step.MessagesReceived);
+
+        Send(1, new ClearTarget());
+        Run();
+
+        Assert.True(_zone.TryGetEntity(1, out entity));
+        Assert.Null(entity.TargetId);
+        Assert.Equal(2, _step.MessagesReceived);
+    }
+
+    [Fact]
+    public void SelectTarget_InvalidEntity_IsIgnored()
+    {
+        EnterGame(1, "Ana");
+        _sessions.Sends.Clear();
+
+        Send(1, new SelectTarget(9999));
+        Send(1, new SelectTarget(1));
+        Run();
+
+        Assert.True(_zone.TryGetEntity(1, out var entity));
+        Assert.Null(entity.TargetId);
+        Assert.Empty(_sessions.Disconnects);
+    }
+
+    [Fact]
+    public void EnterWorld_SpawnCarriesCharacterLevel()
+    {
+        _characters.Seed(_accounts.IdOf("Ana"), "Ana", level: 5);
+        LogIn(1, "Ana");
+        _sessions.Sends.Clear();
+
+        Send(1, new EnterWorldRequest("Ana"));
+        Run();
+
+        Assert.Contains(new EntitySpawned(1, "Ana", 3, 3, EntityKind.Player, 5), _sessions.SentTo(1));
+        Assert.True(_zone.TryGetEntity(1, out var entity));
+        Assert.Equal(5, entity.Level);
+    }
+
+    [Fact]
+    public void EnterWorld_ZoneSharesTheCharacterVitals()
+    {
+        EnterGame(1, "Ana", hp: 100, mp: 20);
+        Assert.True(_zone.TryGetEntity(1, out var entity));
+        Assert.Equal((100, 120), (entity.CurrentHp, entity.MaxHp));
+
+        Run(1000);
+
+        Assert.True(_zone.TryGetEntity(1, out entity));
+        Assert.Equal(102, entity.CurrentHp);
+        Assert.True(_step.Online.TryGet(1, out var character));
+        Assert.Equal(character.Vitals.CurrentHp, entity.CurrentHp);
     }
 
     [Fact]

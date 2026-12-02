@@ -143,7 +143,8 @@ static class Draft
             Point(3, "renascimento", 72, 72, "renascimento"),
         };
 
-        return map.ToJson(exits, points, nextObjectId: 4);
+        // Zona segura, sem combate (decidido no documento da região).
+        return map.ToJson(exits, points, nextObjectId: 4, safe: true);
     }
 
     public static Obj PastosDoMoinho()
@@ -369,7 +370,8 @@ sealed class DraftMap
     /// <summary>Tira obstáculo da decoração e da colisão (falhas e portões).</summary>
     public void Clear(int x0, int y0, int x1, int y1) => Block(x0, y0, x1, y1, 0);
 
-    public Obj ToJson(List<object> exits, List<object> points, int nextObjectId) => new()
+    /// <summary>Mapa completo; <paramref name="safe"/> grava a propriedade <c>segura</c> = true.</summary>
+    public Obj ToJson(List<object> exits, List<object> points, int nextObjectId, bool safe = false) => new()
     {
         ["compressionlevel"] = -1,
         ["height"] = Draft.Size,
@@ -385,7 +387,9 @@ sealed class DraftMap
         ["nextlayerid"] = 6,
         ["nextobjectid"] = nextObjectId,
         ["orientation"] = "orthogonal",
-        ["properties"] = new List<object> { Draft.Property("provisorio", "bool", true) },
+        ["properties"] = safe
+            ? new List<object> { Draft.Property("provisorio", "bool", true), Draft.Property("segura", "bool", true) }
+            : new List<object> { Draft.Property("provisorio", "bool", true) },
         ["renderorder"] = "right-down",
         ["tiledversion"] = "1.10.2",
         ["tileheight"] = Draft.Tile,
