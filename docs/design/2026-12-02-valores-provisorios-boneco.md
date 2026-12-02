@@ -16,7 +16,7 @@ Como funciona, no código, e o formato que a arte final precisa seguir: `docs/te
 | Arco de Freixo | `weapon/ranged/bow/normal` (com a flecha `weapon/ranged/bow/arrow` no tiro), sem cor | `data/items.json` e `LpcPieces` | Único arco; sem andar no material de licença aceita, some ao andar |
 | Cajado de Aprendiz | `weapon/magic/simple`, sem cor | `data/items.json` | Único cajado com magia (`spellcast`) |
 | Cetro do Templo | `weapon/magic/simple`, `#e0c070` | `data/items.json` | Mesmo desenho do cajado, diferenciado pela cor dourada |
-| Gibão de Tharn | `torso/armour/leather/male`, sem cor | `data/items.json` | Couro combina com o "gibão" do set inicial |
+| Gibão de Tharn | `torso/armour/leather/male`, sem cor | `data/items.json` | Couro combina com o "gibão" do set inicial da 5.2 (desde a 8.6 fora do equipamento inicial) |
 | Calças de Lavrador | `legs/pantaloons/male`, `#8a7a5a` | `data/items.json` | Calça simples de camponês, cor de linho cru |
 | Botas de Couro Cru | `feet/boots/basic/male`, sem cor | `data/items.json` | Bota simples |
 | Capa de Viagem | `cape/solid` (partes de trás e da frente), `#5a6a48` | `data/items.json` | Capa lisa; verde-musgo de viajante |
