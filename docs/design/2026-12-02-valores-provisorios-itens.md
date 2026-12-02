@@ -28,6 +28,8 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-11-30-base-do-jogo
 | `carta-do-comprador` | Carta do Comprador | missão | não empilha (pilha 1) | A carta que cai com Brask no ato 2 da região. |
 | `pedra-com-marca` | Pedra com Marca do Reino | missão | empilha até 20 | As pedras trabalhadas com marcas do antigo reino do ato 1; exemplo de item de coleta empilhável. |
 
+Desde a tarefa 8.6 (issue #83), os itens de exemplo continuam em `data/items.json` sem mudança, ao lado dos sets e armas dos Campos de Tharn. As armas e o escudo acima seguem sendo as armas do nível 1 de cada classe; o gibão, as calças, as botas e a capa de viagem deixaram de ser o equipamento inicial (que passou a ser o set do nível 1 da classe) e não fazem parte de nenhum set. Ficam para não trancar personagens já criados com elas. Detalhes em `docs/design/2026-12-02-valores-provisorios-equipamento.md`.
+
 ## Textos e detalhes escolhidos na implementação
 
 O plano não fixou estes pontos. São escolhas da implementação, todas fáceis de trocar:

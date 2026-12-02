@@ -50,8 +50,16 @@ Das peças trazidas, o boneco usa hoje só estas (pasta relativa a `client/asset
 | `weapon/magic/simple` | Cajado de Aprendiz e Cetro do Templo | CC0 | CC0 |
 | `weapon/ranged/bow/normal` | Arco de Freixo | OGA-BY 3.0+, GPL 3.0, CC-BY 4.0 | OGA-BY 3.0+ |
 | `weapon/ranged/bow/arrow` | flecha do Arco de Freixo, no tiro | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
-| `hat/helmet/kettle/adult` | elmo no catálogo, sem item ainda | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
-| `arms/hands/gloves/male` | luva no catálogo, sem item ainda | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `hat/helmet/kettle/adult` | elmos e capuzes dos sets (tarefa 8.6), menos o do DK no nível 10 | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `arms/hands/gloves/male` | luvas dos sets (tarefa 8.6), menos as Manoplas da Vigília | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `torso/chainmail/male` | Cota da Paliçada, Cota da Orla e Cota do Relicário (tarefa 8.6) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `torso/armour/plate/male` | Couraça da Vigília (tarefa 8.6) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `legs/armour/plate/male` | Grevas da Vigília (tarefa 8.6) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `feet/armour/plate/male` | Botas da Vigília (tarefa 8.6) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `arms/armour/plate/male` | Manoplas da Vigília (tarefa 8.6) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `hat/helmet/greathelm/male` | Elmo da Vigília (tarefa 8.6) | OGA-BY 3.0, CC-BY 3.0, CC-BY 4.0, GPL 2.0, GPL 3.0 | OGA-BY 3.0 |
+
+Desde a tarefa 8.6, as peças de couro, calças, botas e capa acima também vestem os sets de cada classe (peças e cores em `docs/design/2026-12-02-valores-provisorios-boneco.md`), e as armas e o escudo também vestem as armas e escudos do nível 10.
 
 Limitação da arte provisória: o arco não tem animação de andar no material trazido (só vieram as partes do arco com licença aceita, ver acima), então ele some enquanto o boneco anda e só aparece no tiro e no dano.
 

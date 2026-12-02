@@ -183,15 +183,18 @@ public sealed class EquipmentPersistenceTests
             new EquipmentEntry[]
             {
                 new(EquipmentSlot.MainHand, "arco-de-freixo"),
-                new(EquipmentSlot.Chest, "gibao-de-tharn"),
-                new(EquipmentSlot.Legs, "calcas-de-lavrador"),
-                new(EquipmentSlot.Boots, "botas-de-couro-cru"),
+                new(EquipmentSlot.Helmet, "capuz-do-batedor"),
+                new(EquipmentSlot.Chest, "gibao-do-batedor"),
+                new(EquipmentSlot.Legs, "calcas-do-batedor"),
+                new(EquipmentSlot.Gloves, "luvas-do-batedor"),
+                new(EquipmentSlot.Boots, "botas-do-batedor"),
+                new(EquipmentSlot.Cloak, "capa-do-batedor"),
             },
             outcome.Character!.Equipment);
         Assert.Empty(outcome.Character.Inventory!);
 
-        // Nasce cheio com o gibão: vida 90 + 10.
-        Assert.Equal((100, 40), (outcome.Character.CurrentHp, outcome.Character.CurrentMp));
+        // Nasce cheio com o set do Batedor: vida 90 + 8.
+        Assert.Equal((98, 40), (outcome.Character.CurrentHp, outcome.Character.CurrentMp));
     }
 
     [Fact]

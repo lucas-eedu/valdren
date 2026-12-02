@@ -10,9 +10,12 @@
       "startingEquipment": [
         "espada-de-desbravador",
         "escudo-de-tabuas",
-        "gibao-de-tharn",
-        "calcas-de-lavrador",
-        "botas-de-couro-cru"
+        "elmo-do-recruta",
+        "gibao-do-recruta",
+        "calcas-do-recruta",
+        "luvas-do-recruta",
+        "botas-do-recruta",
+        "capa-do-recruta"
       ],
       "maxHp": 120,
       "maxHpPerLevel": 14,
@@ -41,7 +44,15 @@
       "role": "Dano físico à distância",
       "weapon": "Arco (duas mãos)",
       "basicAttack": "fisico",
-      "startingEquipment": ["arco-de-freixo", "gibao-de-tharn", "calcas-de-lavrador", "botas-de-couro-cru"],
+      "startingEquipment": [
+        "arco-de-freixo",
+        "capuz-do-batedor",
+        "gibao-do-batedor",
+        "calcas-do-batedor",
+        "luvas-do-batedor",
+        "botas-do-batedor",
+        "capa-do-batedor"
+      ],
       "maxHp": 90,
       "maxHpPerLevel": 10,
       "maxMp": 40,
@@ -69,7 +80,15 @@
       "role": "Dano mágico em área",
       "weapon": "Cajado (duas mãos)",
       "basicAttack": "magico",
-      "startingEquipment": ["cajado-de-aprendiz", "gibao-de-tharn", "calcas-de-lavrador", "botas-de-couro-cru"],
+      "startingEquipment": [
+        "cajado-de-aprendiz",
+        "capuz-do-aprendiz",
+        "tunica-do-aprendiz",
+        "calcas-do-aprendiz",
+        "luvas-do-aprendiz",
+        "botas-do-aprendiz",
+        "capa-do-aprendiz"
+      ],
       "maxHp": 70,
       "maxHpPerLevel": 8,
       "maxMp": 80,
@@ -100,9 +119,12 @@
       "startingEquipment": [
         "cetro-do-templo",
         "escudo-de-tabuas",
-        "gibao-de-tharn",
-        "calcas-de-lavrador",
-        "botas-de-couro-cru"
+        "capuz-do-novico",
+        "tunica-do-novico",
+        "calcas-do-novico",
+        "luvas-do-novico",
+        "botas-do-novico",
+        "capa-do-novico"
       ],
       "maxHp": 85,
       "maxHpPerLevel": 9,

@@ -47,15 +47,15 @@ public class CharacterServiceTests
         Assert.Equal(TimeSpan.Zero, character.CreatedAt.Offset);
 
         // Nasce cheio: vida e mana máximas do nível 1 do Arqueiro com o
-        // equipamento inicial (gibão +10 de vida), gravadas explicitamente.
-        Assert.Equal((100, 40), (character.CurrentHp, character.CurrentMp));
+        // equipamento inicial (set do Batedor, +8 de vida), gravadas explicitamente.
+        Assert.Equal((98, 40), (character.CurrentHp, character.CurrentMp));
     }
 
     [Theory]
     [InlineData("dk", 130, 30)]
-    [InlineData("arqueiro", 100, 40)]
-    [InlineData("mago", 80, 80)]
-    [InlineData("healer", 95, 75)]
+    [InlineData("arqueiro", 98, 40)]
+    [InlineData("mago", 70, 90)]
+    [InlineData("healer", 90, 80)]
     public async Task Create_NewCharacterIsBornWithFullHpAndMpOfItsClassAndStartingEquipment(string classId, int hp, int mp)
     {
         Assert.True((await _service.CreateAsync(7, "Aldric", classId)).Success);
@@ -65,12 +65,12 @@ public class CharacterServiceTests
     }
 
     [Theory]
-    [InlineData("dk", "espada-de-desbravador", "escudo-de-tabuas")]
-    [InlineData("arqueiro", "arco-de-freixo", null)]
-    [InlineData("mago", "cajado-de-aprendiz", null)]
-    [InlineData("healer", "cetro-do-templo", "escudo-de-tabuas")]
+    [InlineData("dk", "espada-de-desbravador", "escudo-de-tabuas", "elmo", "gibao", "recruta")]
+    [InlineData("arqueiro", "arco-de-freixo", null, "capuz", "gibao", "batedor")]
+    [InlineData("mago", "cajado-de-aprendiz", null, "capuz", "tunica", "aprendiz")]
+    [InlineData("healer", "cetro-do-templo", "escudo-de-tabuas", "capuz", "tunica", "novico")]
     public async Task Create_NewCharacterIsBornWearingTheStartingEquipmentWithEmptyInventory(
-        string classId, string weapon, string? offHand)
+        string classId, string weapon, string? offHand, string helmet, string chest, string set)
     {
         Assert.True((await _service.CreateAsync(7, "Aldric", classId)).Success);
 
@@ -81,9 +81,13 @@ public class CharacterServiceTests
             expected.Add(new EquipmentEntry(EquipmentSlot.OffHand, offHand));
         }
 
-        expected.Add(new EquipmentEntry(EquipmentSlot.Chest, "gibao-de-tharn"));
-        expected.Add(new EquipmentEntry(EquipmentSlot.Legs, "calcas-de-lavrador"));
-        expected.Add(new EquipmentEntry(EquipmentSlot.Boots, "botas-de-couro-cru"));
+        // Set do nível 1 da classe (tarefa 8.6), na ordem dos espaços.
+        expected.Add(new EquipmentEntry(EquipmentSlot.Helmet, $"{helmet}-do-{set}"));
+        expected.Add(new EquipmentEntry(EquipmentSlot.Chest, $"{chest}-do-{set}"));
+        expected.Add(new EquipmentEntry(EquipmentSlot.Legs, $"calcas-do-{set}"));
+        expected.Add(new EquipmentEntry(EquipmentSlot.Gloves, $"luvas-do-{set}"));
+        expected.Add(new EquipmentEntry(EquipmentSlot.Boots, $"botas-do-{set}"));
+        expected.Add(new EquipmentEntry(EquipmentSlot.Cloak, $"capa-do-{set}"));
         Assert.Equal(expected, _repository.EquipmentOf(id));
         Assert.Empty(_repository.InventoryOf(id));
     }
@@ -115,9 +119,12 @@ public class CharacterServiceTests
             {
                 new(EquipmentSlot.MainHand, "espada-de-desbravador"),
                 new(EquipmentSlot.OffHand, "escudo-de-tabuas"),
-                new(EquipmentSlot.Chest, "gibao-de-tharn"),
-                new(EquipmentSlot.Legs, "calcas-de-lavrador"),
-                new(EquipmentSlot.Boots, "botas-de-couro-cru"),
+                new(EquipmentSlot.Helmet, "elmo-do-recruta"),
+                new(EquipmentSlot.Chest, "gibao-do-recruta"),
+                new(EquipmentSlot.Legs, "calcas-do-recruta"),
+                new(EquipmentSlot.Gloves, "luvas-do-recruta"),
+                new(EquipmentSlot.Boots, "botas-do-recruta"),
+                new(EquipmentSlot.Cloak, "capa-do-recruta"),
             },
             outcome.Character!.Equipment);
     }

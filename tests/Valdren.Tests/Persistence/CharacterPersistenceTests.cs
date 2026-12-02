@@ -109,7 +109,7 @@ public sealed class CharacterPersistenceTests
         Assert.Equal((1, 0L, "vila-de-tharn", 12, 34), (created.Level, created.Experience, created.ZoneId, created.X, created.Y));
         Assert.Equal("healer", created.ClassId);
         // Vida e mana do Healer no nível 1 com o equipamento inicial (gibão +10 de vida, cetro +5 de mana).
-        Assert.Equal((95, 75), (created.CurrentHp, created.CurrentMp));
+        Assert.Equal((90, 80), (created.CurrentHp, created.CurrentMp));
         Assert.Equal(TimeSpan.Zero, created.CreatedAt.Offset);
         Assert.Equal(TimeSpan.Zero, created.LastSeenAt.Offset);
     }
