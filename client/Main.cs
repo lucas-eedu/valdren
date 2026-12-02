@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Text;
 using Godot;
 using Valdren.Client.Network;
+using Valdren.Client.Screens;
 using Valdren.Shared;
 using Valdren.Shared.Messages;
 using Valdren.Shared.World;
@@ -9,15 +9,20 @@ using Valdren.Shared.World;
 namespace Valdren.Client;
 
 /// <summary>
-/// Cena principal do cliente, com dois estados: a tela inicial (servidor,
-/// porta, usuário, senha, Entrar e Criar conta) e o jogo (a zona indicada pelo servidor, com os
-/// bonecos, a câmera que segue o próprio boneco dentro das bordas da zona e o
-/// minimapa, alternado pela tecla M). Na troca de zona
+/// Cena principal do cliente. Conduz o fluxo entre as três telas
+/// (<see cref="LoginScreen"/>, <see cref="CharacterListScreen"/> e
+/// <see cref="CharacterCreateScreen"/>, que não conhecem a rede) e o jogo (a
+/// zona indicada pelo servidor, com os bonecos, a câmera que segue o próprio
+/// boneco dentro das bordas da zona e o minimapa, alternado pela tecla M).
+/// Depois do login, a sessão fica selecionando personagem: a lista pede
+/// <see cref="ListCharactersRequest"/>, a criação envia
+/// <see cref="CreateCharacterRequest"/> e Entrar envia
+/// <see cref="EnterWorldRequest"/>, sempre por ação do jogador e um pedido por
+/// vez. Falha de criação ou de entrada fica na tela, sem fechar a conexão;
+/// queda ou <see cref="ServerReject"/> volta ao login. Na troca de zona
 /// (<see cref="ZoneChange"/>), uma tela de carregamento curta cobre a troca
-/// do mapa. Depois do login, entra no primeiro personagem da conta ou cria um
-/// (até as telas da tarefa 2.4). A rede roda
-/// fora da thread principal; aqui os eventos dela são consumidos em
-/// <see cref="_Process"/>.
+/// do mapa. A rede roda fora da thread principal; aqui os eventos dela são
+/// consumidos em <see cref="_Process"/>.
 /// </summary>
 public partial class Main : Control
 {
@@ -42,21 +47,19 @@ public partial class Main : Control
     private Node2D _avatarLayer = null!;
     private ZoneView _zoneView = null!;
     private Camera2D? _camera;
-    private Control _startScreen = null!;
-    private LineEdit _serverEdit = null!;
-    private LineEdit _portEdit = null!;
-    private LineEdit _usernameEdit = null!;
-    private LineEdit _passwordEdit = null!;
-    private Button _enterButton = null!;
-    private Button _createAccountButton = null!;
-    private Label _noticeLabel = null!;
+    private LoginScreen _loginScreen = null!;
+    private CharacterListScreen _listScreen = null!;
+    private CharacterCreateScreen _createScreen = null!;
     private ColorRect _loadingScreen = null!;
     private Minimap _minimap = null!;
 
     private ServerConnection? _connection;
 
-    // Nome do personagem criado automaticamente, até a confirmação da criação.
-    private string? _pendingCharacterName;
+    // Nome pedido na criação em curso; aceito, vira o selecionado na lista refeita.
+    private string? _requestedCreateName;
+
+    // Personagem a selecionar quando a próxima lista chegar.
+    private string? _selectOnNextList;
     private int? _selfId;
     private bool _inGame;
     private bool _minimapEnabled = true;
@@ -69,19 +72,15 @@ public partial class Main : Control
         _world = GetNode<Node2D>("World");
         _avatarLayer = GetNode<Node2D>("World/Avatars");
         _zoneView = GetNode<ZoneView>("World/ZoneView");
-        _startScreen = GetNode<Control>("StartScreen");
-        _serverEdit = GetNode<LineEdit>("StartScreen/ServerEdit");
-        _portEdit = GetNode<LineEdit>("StartScreen/PortEdit");
-        _usernameEdit = GetNode<LineEdit>("StartScreen/UsernameEdit");
-        _passwordEdit = GetNode<LineEdit>("StartScreen/PasswordEdit");
-        _enterButton = GetNode<Button>("StartScreen/EnterButton");
-        _createAccountButton = GetNode<Button>("StartScreen/CreateAccountButton");
-        _noticeLabel = GetNode<Label>("StartScreen/NoticeLabel");
+        _loginScreen = GetNode<LoginScreen>("LoginScreen");
+        _listScreen = GetNode<CharacterListScreen>("CharacterListScreen");
+        _createScreen = GetNode<CharacterCreateScreen>("CharacterCreateScreen");
 
-        _enterButton.Pressed += () => StartSession(AccountOperation.Login);
-        _createAccountButton.Pressed += () => StartSession(AccountOperation.CreateAccount);
-        _usernameEdit.TextSubmitted += _ => StartSession(AccountOperation.Login);
-        _passwordEdit.TextSubmitted += _ => StartSession(AccountOperation.Login);
+        _loginScreen.LoginRequested += StartSession;
+        _listScreen.EnterRequested += RequestEnter;
+        _listScreen.CreateRequested += OpenCreateScreen;
+        _createScreen.CreateRequested += RequestCreate;
+        _createScreen.BackRequested += BackToList;
 
         // A tela de carregamento fica numa camada própria, presa à janela e por
         // cima do mundo: assim a câmera da zona nova não a tira da vista.
@@ -97,7 +96,7 @@ public partial class Main : Control
         _minimap = new Minimap { Name = "Minimap", Visible = false };
         minimapLayer.AddChild(_minimap);
 
-        ShowStartScreen(string.Empty);
+        ShowLoginScreen(string.Empty);
     }
 
     public override void _Process(double delta)
@@ -156,66 +155,33 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Valida os campos e conecta para entrar ou criar a conta (e entrar em
-    /// seguida, depois da confirmação do servidor).
+    /// Conecta com os campos já validados pela tela de login, para entrar ou
+    /// criar a conta (e entrar em seguida, depois da confirmação do servidor).
     /// </summary>
-    private void StartSession(AccountOperation operation)
+    private void StartSession(string host, int port, string username, string password, AccountOperation operation)
     {
         if (_connection is not null)
         {
             return;
         }
 
-        var host = _serverEdit.Text.Trim();
-        if (host.Length == 0)
-        {
-            _noticeLabel.Text = PlayerMessages.EmptyServer;
-            return;
-        }
-
-        if (!int.TryParse(_portEdit.Text.Trim(), out var port) || port < 1 || port > 65535)
-        {
-            _noticeLabel.Text = PlayerMessages.InvalidPort;
-            return;
-        }
-
-        var username = _usernameEdit.Text.Trim();
-        if (!AccountRules.IsValidUsername(username))
-        {
-            _noticeLabel.Text = PlayerMessages.InvalidUsername;
-            return;
-        }
-
-        // A senha vai como foi digitada, sem Trim: qualquer caractere vale.
-        var password = _passwordEdit.Text;
-        if (!AccountRules.IsValidPassword(password))
-        {
-            _noticeLabel.Text = PlayerMessages.InvalidPassword;
-            return;
-        }
-
-        _noticeLabel.Text = PlayerMessages.Connecting;
-        SetStartButtonsDisabled(true);
+        _loginScreen.SetNotice(PlayerMessages.Connecting);
+        _loginScreen.SetBusy(true);
         _movement.Reset();
         _connection = new ServerConnection(host, port, username, password, operation);
         _connection.Start();
     }
 
-    private void SetStartButtonsDisabled(bool disabled)
-    {
-        _enterButton.Disabled = disabled;
-        _createAccountButton.Disabled = disabled;
-    }
-
     /// <summary>
     /// Resposta a um pedido de conta: falha encerra a sessão com o texto do
-    /// motivo; a criação aceita segue para o login com os mesmos dados.
+    /// motivo e apaga a senha; a criação aceita segue para o login com os
+    /// mesmos dados; o login aceito abre a lista de personagens.
     /// </summary>
     private void HandleAccountResult(AccountResult result)
     {
         if (!result.Success)
         {
-            EndSession(PlayerMessages.ForReject(result.Reason));
+            EndSession(RejectReasonTexts.For(result.Reason), clearPassword: true);
             return;
         }
 
@@ -225,14 +191,30 @@ public partial class Main : Control
             return;
         }
 
-        // Login aceito: a seleção de personagem começa pela lista.
-        _connection?.Send(new ListCharactersRequest());
+        // Login aceito: a senha já saiu da conexão e não fica mais no campo.
+        _loginScreen.ClearPassword();
+        RequestList(null);
     }
 
     /// <summary>
-    /// Seleção mínima até as telas da tarefa 2.4: entra no primeiro personagem
-    /// da lista ou, sem nenhum, cria um <c>dk</c> com o nome derivado do usuário.
+    /// Mostra a lista travada, à espera, e pede os personagens da conta; ao
+    /// chegar, seleciona <paramref name="selectName"/> (ou o primeiro).
     /// </summary>
+    private void RequestList(string? selectName)
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        _selectOnNextList = selectName;
+        ShowOnly(_listScreen);
+        _listScreen.SetBusy(true);
+        _listScreen.Open(PlayerMessages.Waiting);
+        _connection.Send(new ListCharactersRequest());
+    }
+
+    /// <summary>Preenche a lista recebida e libera os botões.</summary>
     private void HandleCharacterList(CharacterList list)
     {
         if (_connection is null)
@@ -240,65 +222,100 @@ public partial class Main : Control
             return;
         }
 
-        if (list.Characters is { Length: > 0 } characters)
+        _listScreen.SetCharacters(list.Characters ?? [], _selectOnNextList);
+        _selectOnNextList = null;
+        _listScreen.SetNotice(string.Empty);
+        _listScreen.SetBusy(false);
+    }
+
+    /// <summary>Entrar escolhido na lista: um pedido por vez, com a lista travada.</summary>
+    private void RequestEnter(string name)
+    {
+        if (_connection is null)
         {
-            _connection.Send(new EnterWorldRequest(characters[0].Name));
             return;
         }
 
-        _pendingCharacterName = DeriveCharacterName(_connection.Username);
-        _connection.Send(new CreateCharacterRequest(_pendingCharacterName, CharacterClasses.Dk));
+        _listScreen.SetBusy(true);
+        _listScreen.SetNotice(PlayerMessages.Waiting);
+        _connection.Send(new EnterWorldRequest(name));
+    }
+
+    /// <summary>Abre a criação, sem enviar nada ao servidor.</summary>
+    private void OpenCreateScreen()
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        ShowOnly(_createScreen);
+        _createScreen.Open();
+    }
+
+    /// <summary>Volta da criação para a lista atual, sem enviar nada.</summary>
+    private void BackToList()
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        ShowOnly(_listScreen);
+        _listScreen.SetBusy(false);
+        _listScreen.Open(string.Empty);
+    }
+
+    /// <summary>Criar escolhido: um pedido por vez, com a criação travada.</summary>
+    private void RequestCreate(string name, string classId)
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        _requestedCreateName = name;
+        _createScreen.SetBusy(true);
+        _createScreen.SetNotice(PlayerMessages.Waiting);
+        _connection.Send(new CreateCharacterRequest(name, classId));
     }
 
     /// <summary>
-    /// Resposta a um pedido de personagem: falha encerra a sessão com o texto
-    /// do motivo; a criação aceita segue para a entrada com o mesmo nome; a
-    /// entrada aceita espera o <see cref="ServerWelcome"/>.
+    /// Resposta a um pedido de personagem. Criação aceita volta à lista
+    /// refeita, com o personagem novo selecionado; criação recusada fica na
+    /// criação com o motivo. Entrada recusada fica na lista com o motivo;
+    /// aceita, espera o <see cref="ServerWelcome"/>. A conexão continua.
     /// </summary>
     private void HandleCharacterResult(CharacterResult result)
     {
-        if (!result.Success)
+        if (result.Operation == CharacterOperation.Create)
         {
-            EndSession(PlayerMessages.ForReject(result.Reason));
+            var createdName = _requestedCreateName;
+            _requestedCreateName = null;
+            if (result.Success)
+            {
+                RequestList(createdName);
+                return;
+            }
+
+            _createScreen.SetNotice(RejectReasonTexts.For(result.Reason));
+            _createScreen.SetBusy(false);
             return;
         }
 
-        if (result.Operation == CharacterOperation.Create && _pendingCharacterName is { } name)
+        if (!result.Success)
         {
-            _pendingCharacterName = null;
-            _connection?.Send(new EnterWorldRequest(name));
+            _listScreen.SetNotice(RejectReasonTexts.For(result.Reason));
+            _listScreen.SetBusy(false);
         }
     }
 
-    /// <summary>
-    /// Nome de personagem derivado do usuário, só até a tela de criação (2.4).
-    /// PROVISÓRIO: tira os caracteres fora de <c>A-Z</c>, <c>a-z</c> e
-    /// <c>0-9</c> (o usuário aceita <c>_</c>, o nome não), corta em
-    /// <see cref="CharacterNameRules.MaxLength"/> e completa com <c>0</c> até
-    /// <see cref="CharacterNameRules.MinLength"/>.
-    /// </summary>
-    private static string DeriveCharacterName(string username)
+    /// <summary>Deixa visível só a tela indicada (ou nenhuma, com <c>null</c>).</summary>
+    private void ShowOnly(Control? screen)
     {
-        var builder = new StringBuilder(CharacterNameRules.MaxLength);
-        foreach (var c in username)
-        {
-            if (builder.Length == CharacterNameRules.MaxLength)
-            {
-                break;
-            }
-
-            if (c is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z') or (>= '0' and <= '9'))
-            {
-                builder.Append(c);
-            }
-        }
-
-        while (builder.Length < CharacterNameRules.MinLength)
-        {
-            builder.Append('0');
-        }
-
-        return builder.ToString();
+        _loginScreen.Visible = screen == _loginScreen;
+        _listScreen.Visible = screen == _listScreen;
+        _createScreen.Visible = screen == _createScreen;
     }
 
     private void HandleEvent(ConnectionEvent networkEvent)
@@ -368,7 +385,7 @@ public partial class Main : Control
             case ServerReject reject:
                 // Encerra já a conexão: a queda que o servidor faz logo depois
                 // não gera outro evento e não troca este texto.
-                EndSession(PlayerMessages.ForReject(reject.Reason));
+                EndSession(RejectReasonTexts.For(reject.Reason));
                 break;
         }
     }
@@ -472,20 +489,29 @@ public partial class Main : Control
     private void EnterGame()
     {
         _inGame = true;
-        _noticeLabel.Text = string.Empty;
+        _loginScreen.SetNotice(string.Empty);
+        _listScreen.SetNotice(string.Empty);
 
         // Dentro do jogo, a senha não fica mais no campo.
-        _passwordEdit.Text = string.Empty;
+        _loginScreen.ClearPassword();
         GetViewport().GuiReleaseFocus();
-        _startScreen.Visible = false;
+        ShowOnly(null);
         _world.Visible = true;
     }
 
-    /// <summary>Fecha a conexão, limpa os bonecos e volta à tela inicial com o aviso.</summary>
-    private void EndSession(string notice)
+    /// <summary>
+    /// Fecha a conexão, limpa os bonecos e volta ao login com o aviso; na
+    /// falha de conta, apaga também a senha digitada.
+    /// </summary>
+    private void EndSession(string notice, bool clearPassword = false)
     {
         CloseConnection();
-        ShowStartScreen(notice);
+        if (clearPassword)
+        {
+            _loginScreen.ClearPassword();
+        }
+
+        ShowLoginScreen(notice);
     }
 
     /// <summary>
@@ -559,7 +585,7 @@ public partial class Main : Control
         return screen;
     }
 
-    private void ShowStartScreen(string notice)
+    private void ShowLoginScreen(string notice)
     {
         ClearAvatars();
         _loadingScreen.Visible = false;
@@ -574,15 +600,15 @@ public partial class Main : Control
         UpdateMinimapVisibility();
 
         _world.Visible = false;
-        _startScreen.Visible = true;
-        SetStartButtonsDisabled(false);
-        _noticeLabel.Text = notice;
+        ShowOnly(_loginScreen);
+        _loginScreen.Open(notice);
     }
 
     private void CloseConnection()
     {
         _connection?.Dispose();
         _connection = null;
-        _pendingCharacterName = null;
+        _requestedCreateName = null;
+        _selectOnNextList = null;
     }
 }

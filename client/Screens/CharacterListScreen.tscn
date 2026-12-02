@@ -1,0 +1,35 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Screens/CharacterListScreen.cs" id="1_list"]
+
+[node name="CharacterListScreen" type="VBoxContainer"]
+offset_right = 480.0
+offset_bottom = 384.0
+script = ExtResource("1_list")
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 2
+text = "Personagens"
+
+[node name="CharacterList" type="ItemList" parent="."]
+custom_minimum_size = Vector2(0, 160)
+layout_mode = 2
+
+[node name="InfoLabel" type="Label" parent="."]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="EnterButton" type="Button" parent="Buttons"]
+layout_mode = 2
+text = "Entrar"
+
+[node name="CreateButton" type="Button" parent="Buttons"]
+layout_mode = 2
+text = "Criar personagem"
+
+[node name="NoticeLabel" type="Label" parent="."]
+layout_mode = 2
+autowrap_mode = 3

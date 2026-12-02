@@ -1,7 +1,10 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://ZoneView.cs" id="2_zone"]
+[ext_resource type="PackedScene" path="res://Screens/LoginScreen.tscn" id="3_login"]
+[ext_resource type="PackedScene" path="res://Screens/CharacterListScreen.tscn" id="4_list"]
+[ext_resource type="PackedScene" path="res://Screens/CharacterCreateScreen.tscn" id="5_create"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -20,57 +23,28 @@ script = ExtResource("2_zone")
 
 [node name="Avatars" type="Node2D" parent="World"]
 
-[node name="StartScreen" type="VBoxContainer" parent="."]
+[node name="LoginScreen" parent="." instance=ExtResource("3_login")]
 layout_mode = 0
 offset_left = 16.0
 offset_top = 56.0
 offset_right = 376.0
 offset_bottom = 440.0
 
-[node name="ServerLabel" type="Label" parent="StartScreen"]
-layout_mode = 2
-text = "Servidor"
+[node name="CharacterListScreen" parent="." instance=ExtResource("4_list")]
+visible = false
+layout_mode = 0
+offset_left = 16.0
+offset_top = 56.0
+offset_right = 496.0
+offset_bottom = 440.0
 
-[node name="ServerEdit" type="LineEdit" parent="StartScreen"]
-layout_mode = 2
-text = "127.0.0.1"
-
-[node name="PortLabel" type="Label" parent="StartScreen"]
-layout_mode = 2
-text = "Porta"
-
-[node name="PortEdit" type="LineEdit" parent="StartScreen"]
-layout_mode = 2
-text = "7700"
-
-[node name="UsernameLabel" type="Label" parent="StartScreen"]
-layout_mode = 2
-text = "Usuário"
-
-[node name="UsernameEdit" type="LineEdit" parent="StartScreen"]
-layout_mode = 2
-max_length = 20
-
-[node name="PasswordLabel" type="Label" parent="StartScreen"]
-layout_mode = 2
-text = "Senha"
-
-[node name="PasswordEdit" type="LineEdit" parent="StartScreen"]
-layout_mode = 2
-max_length = 128
-secret = true
-
-[node name="EnterButton" type="Button" parent="StartScreen"]
-layout_mode = 2
-text = "Entrar"
-
-[node name="CreateAccountButton" type="Button" parent="StartScreen"]
-layout_mode = 2
-text = "Criar conta"
-
-[node name="NoticeLabel" type="Label" parent="StartScreen"]
-layout_mode = 2
-autowrap_mode = 3
+[node name="CharacterCreateScreen" parent="." instance=ExtResource("5_create")]
+visible = false
+layout_mode = 0
+offset_left = 16.0
+offset_top = 56.0
+offset_right = 496.0
+offset_bottom = 440.0
 
 [node name="VersionLabel" type="Label" parent="."]
 layout_mode = 0
