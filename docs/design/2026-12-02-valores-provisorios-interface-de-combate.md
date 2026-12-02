@@ -6,7 +6,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores de interface e t
 
 Como funcionam, no código: `docs/tecnico/interface-de-combate.md`.
 
-Desde a tarefa 5.3 (#62), a classe do boneco provisório se chama `EntityAvatar` (era `PlaceholderAvatar`) e os jogadores usam o boneco em camadas com os sprites LPC provisórios: **o círculo, o piscar em branco do círculo e o avanço ao atacar passam a valer só para monstros e NPCs**. Nos jogadores, o piscar vira um clarear do boneco com a mesma duração (0,15 s) e o avanço vira a animação de ataque da arma; o marcador de alvo, o esmaecer do jogador morto (40 %, 0,3 s) e os números de dano continuam valendo para todos. Os valores do boneco em camadas estão em `docs/design/2026-12-02-valores-provisorios-boneco.md`.
+Desde a tarefa 5.3 (#62), a classe do boneco provisório se chama `EntityAvatar` (era `PlaceholderAvatar`) e os jogadores usam o boneco em camadas com os sprites LPC provisórios: **o círculo, o piscar em branco do círculo e o avanço ao atacar passam a valer só para monstros e NPCs**. Nos jogadores, o piscar vira um clarear do boneco com a mesma duração (0,15 s) e o avanço vira a animação de ataque da arma; o marcador de alvo, o esmaecer do jogador morto (40 %, 0,3 s) e os números de dano continuam valendo para todos. O contorno amarelo de 4 px em volta do círculo do próprio jogador **deixou de existir**: o boneco em camadas não tem círculo, e o próprio jogador fica identificado pelo nome em amarelo (`EntityAvatar.SelfOutlineColor`), pela câmera centrada nele e pelo marcador do minimapa. Os valores do boneco em camadas estão em `docs/design/2026-12-02-valores-provisorios-boneco.md`.
 
 ## Valores
 
@@ -19,7 +19,7 @@ Desde a tarefa 5.3 (#62), a classe do boneco provisório se chama `EntityAvatar`
 | Cor do saqueador | roxo escuro `#6a3a8a` | `EntityAvatar` (tabela por id) | Humano hostil; não confunde com o vermelho dos outros jogadores |
 | Cor de monstro sem cor na tabela | cinza `#808080` | `EntityAvatar.DefaultMonsterColor` | Monstros futuros aparecem até ganhar cor |
 | Cor de NPC | verde `#40a060` | `EntityAvatar.NpcColor` | Diferente de jogadores e monstros (NPCs entram na 6.x) |
-| Marcador de alvo | anel branco de 2 px, raio do círculo + 4 px | `EntityAvatar.TargetRingColor`, `TargetRingWidth`, `TargetRingGap` | Visível sobre qualquer cor de boneco e diferente do contorno amarelo do próprio jogador |
+| Marcador de alvo | anel branco de 2 px, raio do círculo + 4 px | `EntityAvatar.TargetRingColor`, `TargetRingWidth`, `TargetRingGap` | Visível sobre qualquer cor de boneco e diferente do amarelo do próprio jogador (o contorno do círculo saiu na 5.3; fica o nome em amarelo) |
 | Piscar ao levar dano | 0,15 s, círculo branco | `EntityAvatar.FlashSeconds`, `FlashColor` | Curto, perceptível no ritmo de ataque (≥ 1 s) |
 | Avanço ao atacar | 6 px na direção do alvo, 0,1 s ida e 0,1 s volta | `EntityAvatar.LungeDistance`, `LungeHalfSeconds` | Pequeno o bastante para não parecer passo |
 | Esmaecer de monstro morto | 0,5 s até opacidade 0 | `EntityAvatar.MonsterFadeSeconds` | Dá tempo de ver o último número de dano |

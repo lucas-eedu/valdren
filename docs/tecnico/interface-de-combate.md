@@ -43,6 +43,8 @@ Camadas presas à janela: HUD 4, minimapa 5, tela de morte 8, tela de carregamen
 - Jogador (desde a tarefa 5.3): o atacante vira para o alvo e toca a animação de ataque da arma; quem leva o dano clareia por um instante e recua (começo da queda do LPC); a skill (`SkillUsed`) toca a animação de skill da arma. Ver `docs/tecnico/boneco-em-camadas.md`.
 - Monstro com vida 0 que sai da vista (`EntityDespawned`) some esmaecendo; é tirado da lista de bonecos na hora. Jogador morto (`EntityDied`) cai (animação de morte) e fica esmaecido (40 %) até sair da vista ou renascer.
 - Monstros têm cor sólida por tipo (pelo id achado com `TryGetMonsterByName`) e o rótulo "Nome — Nv. N". NPCs têm cor própria. Monstros e NPCs continuam desenhados em código, sem imagem; o nome e os números de dano dos jogadores ficam acima da cabeça do boneco.
+- Desde a tarefa 5.3, a camada dos bonecos (`World/Avatars`) ordena por Y; o número de dano é filho dela com `ZIndex = 10`, que vale antes da ordem por Y, e por isso fica sempre por cima dos bonecos.
+- O próprio jogador não tem mais o contorno amarelo em volta do círculo (o boneco em camadas não tem círculo): é reconhecido pelo nome em amarelo, pela câmera centrada nele e pelo marcador do minimapa.
 
 ## Tela de morte
 

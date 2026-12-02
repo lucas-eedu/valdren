@@ -48,7 +48,7 @@ Das peças trazidas, o boneco usa hoje só estas (pasta relativa a `client/asset
 | `shield/crusader` (`bg` e `fg/male`) | Escudo de Tábuas | OGA-BY 3.0 | OGA-BY 3.0 |
 | `weapon/sword/arming` | Espada de Desbravador | OGA-BY 3.0 | OGA-BY 3.0 |
 | `weapon/magic/simple` | Cajado de Aprendiz e Cetro do Templo | CC0 | CC0 |
-| `weapon/ranged/bow/normal` | Arco de Freixo | OGA-BY 3.0+, GPL 3.0, CC-BY 4.0 | OGA-BY 3.0 |
+| `weapon/ranged/bow/normal` | Arco de Freixo | OGA-BY 3.0+, GPL 3.0, CC-BY 4.0 | OGA-BY 3.0+ |
 | `weapon/ranged/bow/arrow` | flecha do Arco de Freixo, no tiro | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
 | `hat/helmet/kettle/adult` | elmo no catálogo, sem item ainda | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
 | `arms/hands/gloves/male` | luva no catálogo, sem item ainda | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |

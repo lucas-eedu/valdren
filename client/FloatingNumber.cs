@@ -40,6 +40,8 @@ public partial class FloatingNumber : Label
         Text = damage.ToString();
         HorizontalAlignment = HorizontalAlignment.Center;
         MouseFilter = MouseFilterEnum.Ignore;
+        // A camada dos bonecos tem Y-sort: o ZIndex vale antes da ordem por Y,
+        // então o número fica sempre por cima de qualquer boneco (ZIndex 0).
         ZIndex = 10;
         Size = new Vector2(LabelWidth, 0);
         AddThemeColorOverride("font_color", onSelf ? SelfColor : OtherColor);
