@@ -312,4 +312,57 @@ public class TcpServerTests
         var command = await ReadMessageAsync();
         Assert.Equal(otherId, command.SessionId);
     }
+
+    [Fact]
+    public async Task SendAndDisconnect_DeliversMessageThenCloses()
+    {
+        await using var server = CreateServer();
+        using var client = await ConnectAsync(server);
+        var id = (await ReadCommandAsync(c => c.Kind == IncomingCommandKind.Connected)).SessionId;
+
+        server.SendAndDisconnect(id, new ServerReject(RejectReason.NameInUse), "recusa de teste");
+
+        var received = new byte[256];
+        var total = 0;
+        using (var timeout = new CancellationTokenSource(Deadline))
+        {
+            while (true)
+            {
+                var read = await client.GetStream().ReadAsync(received.AsMemory(total), timeout.Token);
+                Assert.NotEqual(0, read);
+                total += read;
+
+                var buffer = new ReadOnlySequence<byte>(received, 0, total);
+                if (MessageCodec.TryDecode(ref buffer, out var message))
+                {
+                    Assert.Equal(new ServerReject(RejectReason.NameInUse), message);
+                    break;
+                }
+            }
+        }
+
+        await AssertClosedByServerAsync(client);
+        var disconnected = await ReadCommandAsync(c => c.Kind == IncomingCommandKind.Disconnected);
+        Assert.Equal(id, disconnected.SessionId);
+        Assert.Equal("recusa de teste", disconnected.Reason);
+        await WaitUntilAsync(() => server.SessionCount == 0, "registro vazio");
+    }
+
+    [Fact]
+    public async Task SendAfterSendAndDisconnect_IsRefusedWithoutChangingReason()
+    {
+        await using var server = CreateServer();
+        using var client = await ConnectAsync(server);
+        var id = (await ReadCommandAsync(c => c.Kind == IncomingCommandKind.Connected)).SessionId;
+
+        server.SendAndDisconnect(id, new ServerReject(RejectReason.InvalidName), "recusa de teste");
+
+        Assert.False(server.TrySend(id, new ServerWelcome(1, 1)));
+
+        await AssertClosedByServerAsync(client);
+        var disconnected = await ReadCommandAsync(c => c.Kind == IncomingCommandKind.Disconnected);
+        Assert.Equal(id, disconnected.SessionId);
+        Assert.Equal("recusa de teste", disconnected.Reason);
+        Assert.DoesNotContain(_log, line => line.Contains("lento"));
+    }
 }

@@ -66,6 +66,9 @@ public enum RejectReason : byte
 
     /// <summary>Nome de personagem inválido.</summary>
     InvalidName = 2,
+
+    /// <summary>Nome de personagem já em uso por outro jogador conectado.</summary>
+    NameInUse = 3,
 }
 
 /// <summary>
