@@ -28,6 +28,7 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Vila)]
     [InlineData(Pastos)]
+    [InlineData(Vau)]
     public void Zone_LoadsWith160x160Grid(string name)
     {
         var map = Load(name);
@@ -39,6 +40,7 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Vila, true)]
     [InlineData(Pastos, false)]
+    [InlineData(Vau, false)]
     public void OnlyVila_IsSafeZone(string name, bool expected)
     {
         Assert.Equal(expected, Load(name).IsSafe);
@@ -47,6 +49,7 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Vila)]
     [InlineData(Pastos)]
+    [InlineData(Vau)]
     public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(name)));
@@ -72,6 +75,7 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Vila)]
     [InlineData(Pastos)]
+    [InlineData(Vau)]
     public void DrawnGids_AllExistInProvisionalTileset(string name)
     {
         var mapPath = $"data/zones/{name}.tmj";
@@ -103,6 +107,7 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Vila)]
     [InlineData(Pastos)]
+    [InlineData(Vau)]
     public void BlockedTiles_AllHaveSomethingDrawn(string name)
     {
         var map = Load(name);
@@ -122,14 +127,14 @@ public class TharnDraftZonesTests
     }
 
     [Fact]
-    public void TilesetPng_Is160x32()
+    public void TilesetPng_Is192x32()
     {
         var bytes = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "data", "tilesets", "provisorio.png"));
 
         Assert.True(bytes.Length > 24);
         Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, bytes[..8]);
         Assert.Equal("IHDR"u8.ToArray(), bytes[12..16]);
-        Assert.Equal(160, ReadBigEndian(bytes, 16));
+        Assert.Equal(192, ReadBigEndian(bytes, 16));
         Assert.Equal(32, ReadBigEndian(bytes, 20));
     }
 
@@ -216,7 +221,7 @@ public class TharnDraftZonesTests
     }
 
     [Fact]
-    public void Pastos_HasSouthExitToVilaAndReservedNorthExitToVau()
+    public void Pastos_HasSouthExitToVilaAndNorthExitToVau()
     {
         var map = Load(Pastos);
 
@@ -227,35 +232,51 @@ public class TharnDraftZonesTests
 
         var north = ExitTo(map, Vau);
         Assert.Equal(0, north.Y);
+        Assert.Equal((80, 155), (north.DestinationX, north.DestinationY));
     }
 
     [Fact]
-    public void Pastos_NorthExitIsReservedAndVauFileDoesNotExist()
+    public void Pastos_NoExitIsReservedAndVauFileExists()
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(Pastos)));
+        var reserved = ReservedByDestination(Pastos);
+
+        Assert.Equal(2, reserved.Count);
+        Assert.Contains(Vau, reserved.Keys);
+        Assert.All(reserved, pair => Assert.False(pair.Value, $"Saída dos Pastos para '{pair.Key}' marcada como reservada."));
+        Assert.True(File.Exists(ZonePath(Vau)));
+    }
+
+    /// <summary>
+    /// Destino de cada saída da zona e se ela tem a propriedade
+    /// <c>reservada</c> = true, lidos direto do <c>.tmj</c>.
+    /// </summary>
+    internal static Dictionary<string, bool> ReservedByDestination(string name)
+    {
+        using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(name)));
         var saidas = Assert.Single(
             document.RootElement.GetProperty("layers").EnumerateArray(),
             l => l.GetProperty("name").GetString() == "saidas");
 
+        var result = new Dictionary<string, bool>(StringComparer.Ordinal);
         foreach (var exit in saidas.GetProperty("objects").EnumerateArray())
         {
             var properties = exit.GetProperty("properties").EnumerateArray().ToList();
             var zone = properties.Single(p => p.GetProperty("name").GetString() == "destino_zona")
-                .GetProperty("value").GetString();
+                .GetProperty("value").GetString()!;
             var reserved = properties.SingleOrDefault(p => p.GetProperty("name").GetString() == "reservada");
-            var isReserved = reserved.ValueKind == JsonValueKind.Object
+            result.Add(zone, reserved.ValueKind == JsonValueKind.Object
                 && reserved.GetProperty("type").GetString() == "bool"
-                && reserved.GetProperty("value").GetBoolean();
-
-            Assert.Equal(zone == Vau, isReserved);
+                && reserved.GetProperty("value").GetBoolean());
         }
 
-        Assert.False(File.Exists(ZonePath(Vau)));
+        return result;
     }
 
     [Theory]
     [InlineData(Vila, Pastos)]
     [InlineData(Pastos, Vila)]
+    [InlineData(Pastos, Vau)]
+    [InlineData(Vau, Pastos)]
     public void ExitDestination_IsFreeInsideTargetAndInFrontOfReturnExit(string from, string to)
     {
         var exit = ExitTo(Load(from), to);
@@ -281,6 +302,8 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Vila, Pastos)]
     [InlineData(Pastos, Vila)]
+    [InlineData(Pastos, Vau)]
+    [InlineData(Vau, Pastos)]
     public void ExitDestination_IsAtLeastTwoTilesFromEveryTargetExit(string from, string to)
     {
         var exit = ExitTo(Load(from), to);
@@ -297,6 +320,7 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Vila)]
     [InlineData(Pastos)]
+    [InlineData(Vau)]
     public void ExitTiles_AreFree(string name)
     {
         var map = Load(name);

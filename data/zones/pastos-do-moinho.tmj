@@ -574,11 +574,6 @@
               "name": "destino_zona",
               "type": "string",
               "value": "vau-do-tharn"
-            },
-            {
-              "name": "reservada",
-              "type": "bool",
-              "value": true
             }
           ],
           "rotation": 0,

@@ -1,10 +1,14 @@
-// Gera os rascunhos PROVISÓRIOS das duas primeiras zonas dos Campos de Tharn
-// (Vila de Tharn e Pastos do Moinho) e o tileset provisório de cor sólida.
+// Gera os rascunhos PROVISÓRIOS das três primeiras zonas dos Campos de Tharn
+// (Vila de Tharn, Pastos do Moinho e Vau do Tharn) e o tileset provisório de cor sólida.
 //
-// O traçado dos mapas é o da tarefa 8.1e (construções e NPCs da Vila, cercado do
-// moinho e distribuição dos monstros dos Pastos), com posições ainda provisórias;
-// a arte continua provisória, de cor sólida, trocada pela arte final mais adiante.
-// Resumo da disposição: docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md.
+// O traçado da Vila e dos Pastos é o da tarefa 8.1e (construções e NPCs da Vila,
+// cercado do moinho e distribuição dos monstros dos Pastos); o do Vau é o da tarefa
+// 8.1a (rio, ponte quebrada, vau raso, tronco caído e acampamento dos saqueadores).
+// As posições são provisórias; a arte continua provisória, de cor sólida, trocada
+// pela arte final mais adiante.
+// Resumo da disposição:
+//     docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md
+//     docs/design/2026-12-02-valores-provisorios-vau-do-tharn.md
 // Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
 //
 // Como rodar (SDK do .NET 10, app de arquivo único), da pasta que quiser:
@@ -17,6 +21,7 @@
 //     data/tilesets/provisorio.tsj
 //     data/zones/vila-de-tharn.tmj
 //     data/zones/pastos-do-moinho.tmj
+//     data/zones/vau-do-tharn.tmj
 //
 // Os .tmj continuam editáveis no Tiled; rodar o script de novo desfaz as edições.
 
@@ -54,11 +59,12 @@ File.WriteAllBytes(Path.Combine(tilesetDir, "provisorio.png"), Draft.TilesetPng(
 Draft.WriteText(Path.Combine(tilesetDir, "provisorio.tsj"), Json.Write(Draft.Tileset()));
 Draft.WriteText(Path.Combine(zonesDir, "vila-de-tharn.tmj"), Json.Write(Draft.VilaDeTharn()));
 Draft.WriteText(Path.Combine(zonesDir, "pastos-do-moinho.tmj"), Json.Write(Draft.PastosDoMoinho()));
+Draft.WriteText(Path.Combine(zonesDir, "vau-do-tharn.tmj"), Json.Write(Draft.VauDoTharn()));
 
 Console.WriteLine($"Rascunhos gravados em {Path.Combine(root, "data")}.");
 return 0;
 
-/// <summary>Conteúdo provisório: tileset de cor sólida e os dois mapas.</summary>
+/// <summary>Conteúdo provisório: tileset de cor sólida e os três mapas.</summary>
 static class Draft
 {
     public const int Size = 160;
@@ -70,8 +76,10 @@ static class Draft
     public const int Agua = 3;
     public const int Parede = 4;
     public const int Madeira = 5;
+    public const int AguaRasa = 6;
 
-    private static readonly string[] Names = { "grama", "terra", "agua", "parede", "madeira" };
+    // Tiles novos entram no fim, para os GIDs já usados não mudarem.
+    private static readonly string[] Names = { "grama", "terra", "agua", "parede", "madeira", "agua-rasa" };
 
     // Cores provisórias, na ordem dos GIDs.
     private static readonly byte[][] Colors =
@@ -81,6 +89,7 @@ static class Draft
         new byte[] { 0x3A, 0x6E, 0xA8 },
         new byte[] { 0x6E, 0x6E, 0x6E },
         new byte[] { 0x7A, 0x4E, 0x2A },
+        new byte[] { 0x7A, 0xB4, 0xD8 },
     };
 
     public static void WriteText(string path, string text) =>
@@ -227,11 +236,11 @@ static class Draft
         map.Clear(111, 61, 111, 64);
 
         // A saída norte chega no meio da passagem sul do Vau, 4 tiles para dentro da
-        // borda (tabela de passagens da tarefa 8.1); reservada até o Vau existir.
+        // borda (tabela de passagens da tarefa 8.1); ativa desde a tarefa 8.1a.
         var exits = new List<object>
         {
             Exit(1, "saida_sul", 78, Size - 1, 4, 1, "vila-de-tharn", 79, 4, reserved: false),
-            Exit(2, "saida_norte", 78, 0, 4, 1, "vau-do-tharn", 80, 155, reserved: true),
+            Exit(2, "saida_norte", 78, 0, 4, 1, "vau-do-tharn", 80, 155, reserved: false),
         };
 
         // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1e, níveis 1 a 3):
@@ -255,6 +264,87 @@ static class Draft
         };
 
         return map.ToJson(exits, points, nextObjectId: 15);
+    }
+
+    public static Obj VauDoTharn()
+    {
+        var map = new DraftMap();
+        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
+
+        // Rio largo de oeste a leste, fileiras 70 a 89 (PROVISÓRIO).
+        map.Fill(map.Ground, 0, 70, Size - 1, 89, Agua);
+        map.Fill(map.Collision, 0, 70, Size - 1, 89, Agua);
+
+        // Vau raso, perto da passagem para as Colinas: água rasa, livre.
+        map.Fill(map.Ground, 32, 70, 47, 89, AguaRasa);
+        map.Fill(map.Collision, 32, 70, 47, 89, 0);
+
+        // Ponte quebrada na linha da trilha que vem dos Pastos: tabuleiro de madeira
+        // nas duas margens; o vão (fileiras 78 a 81) continua água e bloqueia.
+        map.Fill(map.Ground, 78, 70, 81, 77, Madeira);
+        map.Fill(map.Collision, 78, 70, 81, 77, 0);
+        map.Fill(map.Ground, 78, 82, 81, 89, Madeira);
+        map.Fill(map.Collision, 78, 82, 81, 89, 0);
+
+        // Segunda travessia: tronco caído, perto da passagem para as Granjas.
+        map.Fill(map.Ground, 119, 70, 120, 89, Madeira);
+        map.Fill(map.Collision, 119, 70, 120, 89, 0);
+
+        // Trilhas da margem sul: da passagem sul até a ponte, e a que liga o vau,
+        // a ponte e o tronco.
+        map.Fill(map.Ground, 78, 90, 81, Size - 1, Terra);
+        map.Fill(map.Ground, 32, 92, 121, 93, Terra);
+
+        // Trilhas da margem norte: vau → Colinas, tronco → Granjas, a que liga as
+        // duas e a do portão sul do acampamento até a ponte.
+        map.Fill(map.Ground, 38, 0, 41, 69, Terra);
+        map.Fill(map.Ground, 118, 0, 121, 69, Terra);
+        map.Fill(map.Ground, 38, 60, 121, 61, Terra);
+        map.Fill(map.Ground, 78, 57, 81, 69, Terra);
+
+        // Acampamento dos saqueadores na margem norte: chão de terra, paliçada com
+        // portão sul e portão oeste, e duas barracas (PROVISÓRIO).
+        map.Fill(map.Ground, 65, 29, 95, 55, Terra);
+        map.Outline(64, 28, 96, 56, Madeira);
+        map.Clear(78, 56, 81, 56);
+        map.Clear(64, 40, 64, 43);
+        map.Block(68, 44, 70, 46, Madeira);
+        map.Block(90, 44, 92, 46, Madeira);
+
+        // Passagens da tabela da tarefa 8.1: a do sul leva aos Pastos (chegada 4 tiles
+        // para dentro, na coluna da saída Vila → Pastos); as do norte ficam reservadas
+        // até as Colinas do Vigia e as Granjas Queimadas existirem.
+        var exits = new List<object>
+        {
+            Exit(1, "saida_sul", 76, Size - 2, 8, 2, "pastos-do-moinho", 79, 4, reserved: false),
+            Exit(2, "saida_colinas", 36, 0, 8, 2, "colinas-do-vigia", 120, 155, reserved: true),
+            Exit(3, "saida_granjas", 116, 0, 8, 2, "granjas-queimadas", 40, 155, reserved: true),
+        };
+
+        // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1a, níveis 3 a 5):
+        // javalis perto do vau e da ponte, saqueadores e arqueiros em volta e dentro do
+        // acampamento, e o Brask no centro. Todos ficam fora dos setores vizinhos das
+        // chegadas (80, 155), (40, 4) e (120, 4).
+        var points = new List<object>
+        {
+            MonsterPoint(4, "javalis_vau_sul", 40, 100, "javali-do-campo", quantity: 2, radius: 3, level: 3),
+            MonsterPoint(5, "javalis_ponte_sul", 90, 100, "javali-do-campo", quantity: 2, radius: 3, level: 3),
+            MonsterPoint(6, "javalis_vau_norte", 55, 62, "javali-do-campo", quantity: 2, radius: 3, level: 4),
+            MonsterPoint(7, "javalis_ponte_norte", 100, 63, "javali-do-campo", quantity: 2, radius: 3, level: 4),
+            MonsterPoint(8, "saqueadores_portao", 80, 64, "saqueador", quantity: 3, radius: 2, level: 4),
+            MonsterPoint(9, "arqueiro_portao", 70, 64, "saqueador-arqueiro", quantity: 1, radius: 1, level: 4),
+            MonsterPoint(10, "saqueadores_oeste", 52, 40, "saqueador", quantity: 2, radius: 2, level: 4),
+            MonsterPoint(11, "saqueadores_leste", 110, 40, "saqueador", quantity: 3, radius: 2, level: 5),
+            MonsterPoint(12, "saqueadores_norte", 74, 18, "saqueador", quantity: 2, radius: 2, level: 5),
+            MonsterPoint(13, "arqueiros_norte", 88, 20, "saqueador-arqueiro", quantity: 2, radius: 2, level: 5),
+            MonsterPoint(14, "arqueiros_dentro_oeste", 70, 34, "saqueador-arqueiro", quantity: 2, radius: 2, level: 5),
+            MonsterPoint(15, "arqueiros_dentro_leste", 90, 34, "saqueador-arqueiro", quantity: 2, radius: 2, level: 5),
+            MonsterPoint(16, "saqueadores_dentro", 80, 50, "saqueador", quantity: 3, radius: 2, level: 5),
+            MonsterPoint(17, "brask", 80, 42, "brask-o-meio-nome", quantity: 1, radius: 0, level: 5),
+        };
+
+        // Não é zona segura (decidido no documento da região).
+        return map.ToJson(exits, points, nextObjectId: 18);
     }
 
     public static Obj Property(string name, string type, object value) => new()
