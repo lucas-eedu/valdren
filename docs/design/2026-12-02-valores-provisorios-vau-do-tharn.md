@@ -18,7 +18,7 @@ Nada abaixo contradiz isso.
 
 | Item | Valor | Motivo |
 | --- | --- | --- |
-| Tile novo `agua-rasa` | GID 6, cor sólida RGB (0x7A, 0xB4, 0xD8); o tileset passa a ter 6 tiles (192×32) | O vau precisa se distinguir da água funda. Entra no fim para os GIDs 1 a 5 da Vila e dos Pastos não mudarem. |
+| Tile novo `agua-rasa` | GID 6, cor sólida RGB (0x7A, 0xB4, 0xD8); o tileset passa a ter 6 tiles (192×32), hoje 7 tiles, com `arvore` da 8.1d | O vau precisa se distinguir da água funda. Entra no fim para os GIDs 1 a 5 da Vila e dos Pastos não mudarem. |
 | Rio | fileiras 70 a 89, colunas 0 a 159; água no chão e na colisão | "Rio largo" de oeste a leste: 20 tiles, perto do meio, com espaço para o acampamento ao norte e para a caça ao sul. |
 | Vau raso | colunas 32 a 47 do rio, `agua-rasa`, livre | Perto da passagem para as Colinas (x = 40); 16 tiles para um grupo atravessar junto. |
 | Ponte quebrada | tabuleiro de madeira nas colunas 78 a 81, fileiras 70 a 77 e 82 a 89 (livre); vão nas fileiras 78 a 81, água e bloqueado | Na linha da trilha que vem dos Pastos (x = 80): quem chega vê a ponte e precisa contornar. |
@@ -66,7 +66,7 @@ São 14 pontos e 29 monstros (8 javalis, 13 saqueadores, 7 arqueiros e o Brask),
 ## Onde é conferido
 
 - `tests/Valdren.Tests/VauDoTharnZoneTests.cs`: rio de ponta a ponta, vau de água rasa, vão da ponte bloqueado, duas travessias (cada uma sozinha basta para chegar ao norte; sem as duas, não se chega), saídas da tabela, chegada dos Pastos, paliçada com exatamente duas aberturas cercando o Brask e os 14 pontos de monstro com raio livre e fora das áreas de interesse das chegadas.
-- `tests/Valdren.Tests/TharnDraftZonesTests.cs`: grade 160×160, zona não segura, tileset provisório de 6 tiles, saídas livres e chegadas Pastos ↔ Vau.
+- `tests/Valdren.Tests/TharnDraftZonesTests.cs`: grade 160×160, zona não segura, tileset provisório de 7 tiles (224×32), saídas livres e chegadas Pastos ↔ Vau.
 - `tests/Valdren.Tests/WorldLoaderTests.cs`: as zonas sobem, as passagens Pastos ↔ Vau, Vau ↔ Colinas e, desde a tarefa 8.1c, Vau ↔ Granjas ficam ativas; nenhuma saída do Vau fica reservada.
 - `tests/Valdren.Tests/ZoneContentTests.cs`: integridade de todas as zonas de `data/zones/`.
 
