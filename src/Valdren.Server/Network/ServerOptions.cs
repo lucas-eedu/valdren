@@ -170,7 +170,8 @@ public sealed record ServerOptions
 
             if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
             {
-                error = $"valor \"{value}\" de {name} não é um número inteiro válido.";
+                // Não repete o valor recebido: ele pode ser uma string de conexão com senha.
+                error = $"valor de {name} não é um número inteiro válido.";
                 return false;
             }
 

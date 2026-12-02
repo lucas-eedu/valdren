@@ -172,6 +172,18 @@ public class ServerOptionsTests
         Assert.False(string.IsNullOrWhiteSpace(error));
     }
 
+    [Theory]
+    [InlineData("--port")]
+    [InlineData("--max-connections")]
+    public void TryParse_NonNumericValue_DoesNotEchoValueInError(string name)
+    {
+        Assert.False(ServerOptions.TryParse([name, "--db=Host=a;Password=valdren_dev"], out var options, out var error));
+
+        Assert.Null(options);
+        Assert.False(string.IsNullOrWhiteSpace(error));
+        Assert.DoesNotContain("valdren_dev", error);
+    }
+
     [Fact]
     public void TryParse_MissingValue_IsRejected()
     {
