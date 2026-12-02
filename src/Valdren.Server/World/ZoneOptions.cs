@@ -29,13 +29,34 @@ public sealed record ZoneOptions
     /// </summary>
     public int DiagonalStepDurationMs => (int)Math.Round(StepDurationMs * DiagonalFactor);
 
+    /// <summary>
+    /// Lado padrão do setor da área de interesse, em tiles: 16×16, decidido no
+    /// plano técnico do primeiro entregável.
+    /// </summary>
+    public const int DefaultSectorSize = 16;
+
+    /// <summary>
+    /// Lado do setor da área de interesse, em tiles. Cada jogador recebe as
+    /// mensagens das entidades no próprio setor e nos 8 vizinhos. Padrão 16.
+    /// </summary>
+    public int SectorSize { get; init; } = DefaultSectorSize;
+
     /// <summary>Confere os valores.</summary>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// Passo menor ou igual a zero, fator menor que 1 (ou não numérico) ou
-    /// duração diagonal grande demais para milissegundos inteiros.
+    /// Passo menor ou igual a zero, fator menor que 1 (ou não numérico),
+    /// duração diagonal grande demais para milissegundos inteiros ou setor
+    /// menor ou igual a zero.
     /// </exception>
     public void Validate()
     {
+        if (SectorSize <= 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(SectorSize),
+                SectorSize,
+                "O lado do setor precisa ser maior que zero.");
+        }
+
         if (StepDurationMs <= 0)
         {
             throw new ArgumentOutOfRangeException(

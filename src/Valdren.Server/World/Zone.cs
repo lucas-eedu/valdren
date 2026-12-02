@@ -43,6 +43,15 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// pedidos de troca em <see cref="ExitRequests"/>, que o <see cref="GameWorld"/>
 /// executa. As saídas começam inativas; quem as ativa é o mundo, depois de
 /// conferir o destino.
+/// <para>
+/// Área de interesse: a zona é dividida em setores de
+/// <see cref="ZoneOptions.SectorSize"/> tiles (<see cref="SectorGrid"/>) e
+/// cada sessão só recebe <see cref="EntitySpawned"/>, <see cref="EntityMoved"/>
+/// e <see cref="EntityDespawned"/> das entidades no próprio setor e nos 8
+/// vizinhos. Ao mudar de setor, quem passou a ver a entidade recebe o
+/// <see cref="EntitySpawned"/> dela e quem deixou de ver recebe o
+/// <see cref="EntityDespawned"/>; a entidade recebe o mesmo das outras.
+/// </para>
 /// </remarks>
 public sealed class Zone
 {
@@ -58,6 +67,7 @@ public sealed class Zone
     private readonly int _diagonalDurationMs;
     private readonly ZoneExit[] _exits;
     private readonly bool[] _exitActive;
+    private readonly SectorGrid _sectors;
 
     // Lista para ordem estável de envio e de passo; dicionário para achar pela sessão.
     private readonly List<Entity> _entities = [];
@@ -139,6 +149,7 @@ public sealed class Zone
         _diagonalDurationMs = effective.DiagonalStepDurationMs;
         _straightDuration = TimeSpan.FromMilliseconds(_straightDurationMs);
         _diagonalDuration = TimeSpan.FromMilliseconds(_diagonalDurationMs);
+        _sectors = new SectorGrid(grid.Width, grid.Height, effective.SectorSize);
     }
 
     /// <summary>
@@ -195,6 +206,31 @@ public sealed class Zone
     /// <summary>Diz se a sessão tem uma entidade na zona.</summary>
     public bool HasSession(long sessionId) => _bySession.ContainsKey(sessionId);
 
+    /// <summary>Lado do setor da área de interesse, em tiles.</summary>
+    public int SectorSize => _sectors.SectorSize;
+
+    /// <summary>Quantidade de entidades registradas nos setores da zona.</summary>
+    public int SectorEntityCount => _sectors.Count;
+
+    /// <summary>Diz se a entidade está registrada em algum setor da zona.</summary>
+    public bool IsInSectors(int entityId) => _sectors.Contains(entityId);
+
+    /// <summary>
+    /// Diz se a sessão observadora vê a entidade da sessão alvo (setores a no
+    /// máximo 1 de distância). Uma sessão sempre vê a si mesma; sessão fora
+    /// da zona não vê nem é vista.
+    /// </summary>
+    public bool IsVisibleTo(long observerSessionId, long targetSessionId)
+    {
+        if (!_bySession.TryGetValue(observerSessionId, out var observer)
+            || !_bySession.TryGetValue(targetSessionId, out var target))
+        {
+            return false;
+        }
+
+        return ReferenceEquals(observer, target) || Sees(observer, target.X, target.Y);
+    }
+
     /// <summary>Diz se a saída da posição indicada está ativa.</summary>
     public bool IsExitActive(int exitIndex) =>
         exitIndex >= 0 && exitIndex < _exitActive.Length && _exitActive[exitIndex];
@@ -236,7 +272,7 @@ public sealed class Zone
     /// <summary>
     /// Põe a sessão na zona, no ponto de entrada, parada. Envia à própria sessão
     /// o <see cref="ServerWelcome"/> e depois um <see cref="EntitySpawned"/> para
-    /// cada entidade da zona, incluindo a dela; envia às outras sessões o
+    /// cada entidade no alcance, incluindo a dela; envia às sessões no alcance o
     /// <see cref="EntitySpawned"/> do novo jogador.
     /// </summary>
     /// <param name="sessionId">Sessão que entra.</param>
@@ -274,8 +310,8 @@ public sealed class Zone
     /// Põe na zona, parada no tile indicado, a entidade que veio de outra zona
     /// por uma saída, mantendo id, nome e estado de combate. Envia à própria
     /// sessão o <see cref="ZoneChange"/> e depois um <see cref="EntitySpawned"/>
-    /// para cada entidade da zona, incluindo a dela; envia às outras sessões o
-    /// <see cref="EntitySpawned"/> do recém-chegado.
+    /// para cada entidade no alcance, incluindo a dela; envia às sessões no
+    /// alcance o <see cref="EntitySpawned"/> do recém-chegado.
     /// </summary>
     /// <exception cref="InvalidOperationException">A sessão já está na zona.</exception>
     /// <exception cref="ArgumentException">Tile bloqueado ou fora da grade.</exception>
@@ -302,8 +338,8 @@ public sealed class Zone
     }
 
     /// <summary>
-    /// Tira a sessão da zona e envia <see cref="EntityDespawned"/> às outras.
-    /// Sessão que não está na zona: nada acontece.
+    /// Tira a sessão da zona e dos setores e envia <see cref="EntityDespawned"/>
+    /// às sessões que viam a entidade. Sessão que não está na zona: nada acontece.
     /// </summary>
     public void Leave(long sessionId)
     {
@@ -313,11 +349,15 @@ public sealed class Zone
         }
 
         _entities.Remove(entity);
+        _sectors.Remove(entity.Id);
 
         var despawned = new EntityDespawned(entity.Id);
         foreach (var other in _entities)
         {
-            _sessions.TrySend(other.SessionId, despawned);
+            if (Sees(other, entity.X, entity.Y))
+            {
+                _sessions.TrySend(other.SessionId, despawned);
+            }
         }
     }
 
@@ -354,7 +394,12 @@ public sealed class Zone
     /// um pedido de troca em <see cref="ExitRequests"/> e não a move neste
     /// passo. Senão, a entidade com direção desejada e sem passo em curso tenta
     /// andar um tile; movimento aceito ocupa o destino já neste passo e gera
-    /// <see cref="EntityMoved"/> para todas as sessões da zona.
+    /// <see cref="EntityMoved"/> para a própria sessão e para as que veem a
+    /// entidade antes e depois do passo. Se o passo muda o setor, quem passou a
+    /// vê-la recebe o <see cref="EntitySpawned"/> dela no tile de destino, quem
+    /// deixou de vê-la recebe o <see cref="EntityDespawned"/>, e ela recebe o
+    /// <see cref="EntitySpawned"/> de cada entidade que entrou no alcance e o
+    /// <see cref="EntityDespawned"/> de cada uma que saiu.
     /// </summary>
     public void Step()
     {
@@ -399,22 +444,58 @@ public sealed class Zone
                 continue;
             }
 
+            var fromX = entity.X;
+            var fromY = entity.Y;
             entity.X = targetX;
             entity.Y = targetY;
             entity.MoveEndsAt = now + (diagonal ? _diagonalDuration : _straightDuration);
             entity.StepPending = true;
+            var sectorChanged = _sectors.Move(entity.Id, targetX, targetY);
 
             var moved = new EntityMoved(
                 entity.Id,
                 targetX,
                 targetY,
                 diagonal ? _diagonalDurationMs : _straightDurationMs);
-            foreach (var receiver in _entities)
+            SendStep(entity, fromX, fromY, moved, sectorChanged);
+        }
+    }
+
+    /// <summary>
+    /// Envia as mensagens de um passo aceito, na ordem estável das entidades da zona.
+    /// </summary>
+    private void SendStep(Entity entity, int fromX, int fromY, EntityMoved moved, bool sectorChanged)
+    {
+        foreach (var other in _entities)
+        {
+            if (ReferenceEquals(other, entity))
             {
-                _sessions.TrySend(receiver.SessionId, moved);
+                _sessions.TrySend(entity.SessionId, moved);
+                continue;
+            }
+
+            var sawBefore = Sees(other, fromX, fromY);
+            var seesAfter = sectorChanged ? Sees(other, entity.X, entity.Y) : sawBefore;
+
+            if (sawBefore && seesAfter)
+            {
+                _sessions.TrySend(other.SessionId, moved);
+            }
+            else if (seesAfter)
+            {
+                _sessions.TrySend(other.SessionId, new EntitySpawned(entity.Id, entity.Name, entity.X, entity.Y));
+                _sessions.TrySend(entity.SessionId, new EntitySpawned(other.Id, other.Name, other.X, other.Y));
+            }
+            else if (sawBefore)
+            {
+                _sessions.TrySend(other.SessionId, new EntityDespawned(entity.Id));
+                _sessions.TrySend(entity.SessionId, new EntityDespawned(other.Id));
             }
         }
     }
+
+    /// <summary>Diz se o observador vê o tile (setores a no máximo 1 de distância).</summary>
+    private bool Sees(Entity observer, int x, int y) => _sectors.IsInRange(observer.X, observer.Y, x, y);
 
     private ZoneExit? FindActiveExit(int x, int y)
     {
@@ -435,26 +516,31 @@ public sealed class Zone
     private Entity Add(long sessionId, int entityId, string name, int x, int y, bool inCombat)
     {
         var entity = new Entity(entityId, sessionId, name, x, y) { InCombat = inCombat };
+        _sectors.Add(entityId, x, y);
         _entities.Add(entity);
         _bySession.Add(sessionId, entity);
         return entity;
     }
 
     /// <summary>
-    /// Envia ao recém-chegado um <see cref="EntitySpawned"/> por entidade da
-    /// zona (incluindo a dele) e aos outros o <see cref="EntitySpawned"/> dele.
+    /// Envia ao recém-chegado um <see cref="EntitySpawned"/> por entidade no
+    /// alcance (incluindo a dele) e às sessões no alcance o
+    /// <see cref="EntitySpawned"/> dele.
     /// </summary>
     private void AnnounceArrival(Entity entity)
     {
         foreach (var other in _entities)
         {
-            _sessions.TrySend(entity.SessionId, new EntitySpawned(other.Id, other.Name, other.X, other.Y));
+            if (ReferenceEquals(other, entity) || Sees(entity, other.X, other.Y))
+            {
+                _sessions.TrySend(entity.SessionId, new EntitySpawned(other.Id, other.Name, other.X, other.Y));
+            }
         }
 
         var spawned = new EntitySpawned(entity.Id, entity.Name, entity.X, entity.Y);
         foreach (var other in _entities)
         {
-            if (other.SessionId != entity.SessionId)
+            if (!ReferenceEquals(other, entity) && Sees(other, entity.X, entity.Y))
             {
                 _sessions.TrySend(other.SessionId, spawned);
             }
