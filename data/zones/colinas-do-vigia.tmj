@@ -574,11 +574,6 @@
               "name": "destino_zona",
               "type": "string",
               "value": "granjas-queimadas"
-            },
-            {
-              "name": "reservada",
-              "type": "bool",
-              "value": true
             }
           ],
           "rotation": 0,

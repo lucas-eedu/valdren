@@ -15,6 +15,7 @@ public static class ZoneDisplayNames
         ["pastos-do-moinho"] = "Pastos do Moinho",
         ["vau-do-tharn"] = "Vau do Tharn",
         ["colinas-do-vigia"] = "Colinas do Vigia",
+        ["granjas-queimadas"] = "Granjas Queimadas",
     };
 
     /// <summary>Nome de exibição; <c>false</c> para zona sem nome registrado.</summary>

@@ -1,18 +1,21 @@
-// Gera os rascunhos PROVISÓRIOS das quatro primeiras zonas dos Campos de Tharn
-// (Vila de Tharn, Pastos do Moinho, Vau do Tharn e Colinas do Vigia) e o tileset
-// provisório de cor sólida.
+// Gera os rascunhos PROVISÓRIOS das cinco primeiras zonas dos Campos de Tharn
+// (Vila de Tharn, Pastos do Moinho, Vau do Tharn, Colinas do Vigia e Granjas
+// Queimadas) e o tileset provisório de cor sólida.
 //
 // O traçado da Vila e dos Pastos é o da tarefa 8.1e (construções e NPCs da Vila,
 // cercado do moinho e distribuição dos monstros dos Pastos); o do Vau é o da tarefa
 // 8.1a (rio, ponte quebrada, vau raso, tronco caído e acampamento dos saqueadores);
 // o das Colinas é o da tarefa 8.1b (encostas de rocha com duas passagens cada,
-// elevação com a ruína da torre de vigia, trilhas, lobos e acólitos do culto).
+// elevação com a ruína da torre de vigia, trilhas, lobos e acólitos do culto); o das
+// Granjas é o da tarefa 8.1c (três granjas em ruína, campos queimados com cercas
+// caídas, cemitério, mortos e saqueadores).
 // As posições são provisórias; a arte continua provisória, de cor sólida, trocada
 // pela arte final mais adiante.
 // Resumo da disposição:
 //     docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md
 //     docs/design/2026-12-02-valores-provisorios-vau-do-tharn.md
 //     docs/design/2026-12-02-valores-provisorios-colinas-do-vigia.md
+//     docs/design/2026-12-02-valores-provisorios-granjas-queimadas.md
 // Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
 //
 // Como rodar (SDK do .NET 10, app de arquivo único), da pasta que quiser:
@@ -27,6 +30,7 @@
 //     data/zones/pastos-do-moinho.tmj
 //     data/zones/vau-do-tharn.tmj
 //     data/zones/colinas-do-vigia.tmj
+//     data/zones/granjas-queimadas.tmj
 //
 // Os .tmj continuam editáveis no Tiled; rodar o script de novo desfaz as edições.
 
@@ -66,6 +70,7 @@ Draft.WriteText(Path.Combine(zonesDir, "vila-de-tharn.tmj"), Json.Write(Draft.Vi
 Draft.WriteText(Path.Combine(zonesDir, "pastos-do-moinho.tmj"), Json.Write(Draft.PastosDoMoinho()));
 Draft.WriteText(Path.Combine(zonesDir, "vau-do-tharn.tmj"), Json.Write(Draft.VauDoTharn()));
 Draft.WriteText(Path.Combine(zonesDir, "colinas-do-vigia.tmj"), Json.Write(Draft.ColinasDoVigia()));
+Draft.WriteText(Path.Combine(zonesDir, "granjas-queimadas.tmj"), Json.Write(Draft.GranjasQueimadas()));
 
 Console.WriteLine($"Rascunhos gravados em {Path.Combine(root, "data")}.");
 return 0;
@@ -319,13 +324,12 @@ static class Draft
 
         // Passagens da tabela da tarefa 8.1: a do sul leva aos Pastos (chegada 4 tiles
         // para dentro, na coluna da saída Vila → Pastos); a das Colinas do Vigia está
-        // ativa desde a tarefa 8.1b, e só a das Granjas Queimadas continua reservada
-        // até a zona existir.
+        // ativa desde a tarefa 8.1b, e a das Granjas Queimadas, desde a tarefa 8.1c.
         var exits = new List<object>
         {
             Exit(1, "saida_sul", 76, Size - 2, 8, 2, "pastos-do-moinho", 79, 4, reserved: false),
             Exit(2, "saida_colinas", 36, 0, 8, 2, "colinas-do-vigia", 120, 155, reserved: false),
-            Exit(3, "saida_granjas", 116, 0, 8, 2, "granjas-queimadas", 40, 155, reserved: true),
+            Exit(3, "saida_granjas", 116, 0, 8, 2, "granjas-queimadas", 40, 155, reserved: false),
         };
 
         // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1a, níveis 3 a 5):
@@ -401,11 +405,12 @@ static class Draft
         map.Block(95, 140, 100, 144, Parede);
 
         // Passagens da tabela da tarefa 8.1: a do sul volta ao Vau; a do leste (Granjas
-        // Queimadas) e a do norte (Orla da Mata) ficam reservadas até as zonas existirem.
+        // Queimadas) está ativa desde a tarefa 8.1c, e só a do norte (Orla da Mata)
+        // continua reservada até a zona existir.
         var exits = new List<object>
         {
             Exit(1, "saida_sul", 116, Size - 2, 8, 2, "vau-do-tharn", 40, 4, reserved: false),
-            Exit(2, "saida_granjas", Size - 2, 76, 2, 8, "granjas-queimadas", 4, 80, reserved: true),
+            Exit(2, "saida_granjas", Size - 2, 76, 2, 8, "granjas-queimadas", 4, 80, reserved: false),
             Exit(3, "saida_orla", 116, 0, 8, 2, "orla-da-mata", 40, 155, reserved: true),
         };
 
@@ -430,6 +435,114 @@ static class Draft
 
         // Não é zona segura (decidido no documento da região).
         return map.ToJson(exits, points, nextObjectId: 15);
+    }
+
+    public static Obj GranjasQueimadas()
+    {
+        var map = new DraftMap();
+        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
+
+        // Estradas de terra (PROVISÓRIO), em anel com uma travessa: E1 a oeste, da
+        // passagem sul à passagem norte; E2 da passagem oeste até a E4; E3 ao norte;
+        // E4 a leste; E5 ao sul.
+        map.Fill(map.Ground, 38, 0, 41, Size - 1, Terra);
+        map.Fill(map.Ground, 0, 78, 121, 81, Terra);
+        map.Fill(map.Ground, 41, 28, 121, 31, Terra);
+        map.Fill(map.Ground, 118, 28, 121, 131, Terra);
+        map.Fill(map.Ground, 41, 128, 121, 131, Terra);
+
+        // Campos de terra queimada: norte, sul e leste.
+        map.Fill(map.Ground, 88, 36, 114, 74, Terra);
+        map.Fill(map.Ground, 64, 86, 80, 124, Terra);
+        map.Fill(map.Ground, 126, 66, 156, 90, Terra);
+
+        // Granja do Norte: casa 1 com porta ao sul, celeiro 1 desabado e a cerca caída
+        // do campo norte, aberta nos quatro lados.
+        map.Fill(map.Ground, 53, 39, 63, 47, Terra);
+        map.Outline(52, 38, 64, 48, Madeira);
+        map.Clear(57, 48, 59, 48);
+        map.Block(72, 36, 82, 44, Madeira);
+        map.Outline(86, 34, 116, 76, Madeira);
+        map.Clear(100, 34, 103, 34);
+        map.Clear(86, 44, 86, 47);
+        map.Clear(116, 54, 116, 57);
+        map.Clear(98, 76, 101, 76);
+
+        // Granja do Sul: casa 3 com porta ao norte, celeiro 3 desabado e a cerca caída
+        // do campo sul, aberta nos quatro lados.
+        map.Fill(map.Ground, 85, 101, 95, 109, Terra);
+        map.Outline(84, 100, 96, 110, Madeira);
+        map.Clear(89, 100, 91, 100);
+        map.Block(100, 112, 108, 120, Madeira);
+        map.Outline(62, 84, 82, 126, Madeira);
+        map.Clear(70, 84, 73, 84);
+        map.Clear(62, 100, 62, 103);
+        map.Clear(82, 112, 82, 115);
+        map.Clear(70, 126, 73, 126);
+
+        // Granja do Leste: casa 2 com porta a oeste; celeiro 2 com interior, porta ao
+        // norte e parede queimada caída a leste; trechos de cerca caída em volta do
+        // campo leste, sem fechar área.
+        map.Fill(map.Ground, 133, 51, 143, 59, Terra);
+        map.Outline(132, 50, 144, 60, Madeira);
+        map.Clear(132, 54, 132, 56);
+        map.Fill(map.Ground, 131, 97, 147, 109, Terra);
+        map.Outline(130, 96, 148, 110, Madeira);
+        map.Clear(138, 96, 140, 96);
+        map.Clear(148, 102, 148, 104);
+        map.Block(124, 64, 158, 64, Madeira);
+        map.Clear(130, 64, 133, 64);
+        map.Clear(148, 64, 151, 64);
+        map.Block(124, 92, 158, 92, Madeira);
+        map.Clear(138, 92, 141, 92);
+        map.Clear(152, 92, 155, 92);
+
+        // Cemitério no canto nordeste: muro de pedra com portão ao sul e uma brecha a
+        // oeste, e 12 lápides; o interior fica de grama.
+        map.Outline(128, 8, 152, 26, Parede);
+        map.Clear(138, 26, 141, 26);
+        map.Clear(128, 15, 128, 18);
+        foreach (var column in new[] { 131, 134, 137, 143, 146, 149 })
+        {
+            map.Block(column, 10, column, 10, Parede);
+            map.Block(column, 24, column, 24, Parede);
+        }
+
+        // Passagens da tabela da tarefa 8.1: a do sul volta ao Vau e a do oeste, às
+        // Colinas do Vigia; a do norte (Orla da Mata) fica reservada até a zona existir.
+        var exits = new List<object>
+        {
+            Exit(1, "saida_sul", 36, Size - 2, 8, 2, "vau-do-tharn", 120, 4, reserved: false),
+            Exit(2, "saida_colinas", 0, 76, 2, 8, "colinas-do-vigia", 155, 80, reserved: false),
+            Exit(3, "saida_orla", 36, 0, 8, 2, "orla-da-mata", 120, 155, reserved: true),
+        };
+
+        // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1c, níveis 6 a 8):
+        // Mortos das Granjas nos campos queimados e no cemitério, saqueadores em grupos
+        // de 2 ou 3 em volta das granjas e arqueiros saqueando as casas e o celeiro 2.
+        // Todos ficam fora dos setores vizinhos das chegadas (40, 155), (4, 80) e (40, 4).
+        var points = new List<object>
+        {
+            MonsterPoint(4, "mortos_campo_sul", 70, 104, "morto-das-granjas", quantity: 3, radius: 3, level: 6),
+            MonsterPoint(5, "mortos_campo_sul_fundo", 72, 118, "morto-das-granjas", quantity: 3, radius: 3, level: 6),
+            MonsterPoint(6, "mortos_campo_norte", 96, 46, "morto-das-granjas", quantity: 3, radius: 3, level: 7),
+            MonsterPoint(7, "mortos_campo_norte_sul", 106, 66, "morto-das-granjas", quantity: 3, radius: 3, level: 7),
+            MonsterPoint(8, "mortos_campo_leste", 140, 78, "morto-das-granjas", quantity: 3, radius: 3, level: 7),
+            MonsterPoint(9, "mortos_cemiterio_oeste", 135, 17, "morto-das-granjas", quantity: 2, radius: 1, level: 8),
+            MonsterPoint(10, "mortos_cemiterio_leste", 145, 17, "morto-das-granjas", quantity: 2, radius: 1, level: 8),
+            MonsterPoint(11, "saqueadores_estrada_sul", 100, 140, "saqueador", quantity: 2, radius: 2, level: 6),
+            MonsterPoint(12, "saqueadores_casa_sul", 90, 116, "saqueador", quantity: 3, radius: 2, level: 6),
+            MonsterPoint(13, "saqueadores_granja_norte", 58, 60, "saqueador", quantity: 3, radius: 2, level: 7),
+            MonsterPoint(14, "saqueadores_casa_leste", 126, 55, "saqueador", quantity: 2, radius: 2, level: 7),
+            MonsterPoint(15, "saqueadores_celeiro_leste", 139, 116, "saqueador", quantity: 3, radius: 2, level: 7),
+            MonsterPoint(16, "arqueiro_casa_norte", 58, 43, "saqueador-arqueiro", quantity: 1, radius: 0, level: 7),
+            MonsterPoint(17, "arqueiro_casa_leste", 138, 55, "saqueador-arqueiro", quantity: 1, radius: 0, level: 7),
+            MonsterPoint(18, "arqueiro_casa_sul", 90, 105, "saqueador-arqueiro", quantity: 1, radius: 0, level: 6),
+            MonsterPoint(19, "arqueiros_celeiro_leste", 139, 103, "saqueador-arqueiro", quantity: 2, radius: 1, level: 7),
+        };
+
+        // Não é zona segura (decidido no documento da região).
+        return map.ToJson(exits, points, nextObjectId: 20);
     }
 
     public static Obj Property(string name, string type, object value) => new()

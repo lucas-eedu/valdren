@@ -6,10 +6,11 @@ namespace Valdren.Tests;
 
 /// <summary>
 /// Confere os rascunhos provisórios dos Campos de Tharn (Vila de Tharn, Pastos do
-/// Moinho, Vau do Tharn e Colinas do Vigia, gerados por
+/// Moinho, Vau do Tharn, Colinas do Vigia e Granjas Queimadas, gerados por
 /// <c>tools/gerar-zonas-rascunho.cs</c>), copiados de <c>data/</c> para a saída
-/// dos testes. Os testes específicos do Vau e das Colinas ficam em
-/// <see cref="VauDoTharnZoneTests"/> e <see cref="ColinasDoVigiaZoneTests"/>.
+/// dos testes. Os testes específicos do Vau, das Colinas e das Granjas ficam em
+/// <see cref="VauDoTharnZoneTests"/>, <see cref="ColinasDoVigiaZoneTests"/> e
+/// <see cref="GranjasQueimadasZoneTests"/>.
 /// </summary>
 public class TharnDraftZonesTests
 {
@@ -17,6 +18,7 @@ public class TharnDraftZonesTests
     private const string Pastos = "pastos-do-moinho";
     private const string Vau = "vau-do-tharn";
     private const string Colinas = "colinas-do-vigia";
+    private const string Granjas = "granjas-queimadas";
     private const int ZoneSize = 160;
 
     private static readonly string ZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
@@ -33,6 +35,7 @@ public class TharnDraftZonesTests
     [InlineData(Pastos)]
     [InlineData(Vau)]
     [InlineData(Colinas)]
+    [InlineData(Granjas)]
     public void Zone_LoadsWith160x160Grid(string name)
     {
         var map = Load(name);
@@ -46,6 +49,7 @@ public class TharnDraftZonesTests
     [InlineData(Pastos, false)]
     [InlineData(Vau, false)]
     [InlineData(Colinas, false)]
+    [InlineData(Granjas, false)]
     public void OnlyVila_IsSafeZone(string name, bool expected)
     {
         Assert.Equal(expected, Load(name).IsSafe);
@@ -56,6 +60,7 @@ public class TharnDraftZonesTests
     [InlineData(Pastos)]
     [InlineData(Vau)]
     [InlineData(Colinas)]
+    [InlineData(Granjas)]
     public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(name)));
@@ -83,6 +88,7 @@ public class TharnDraftZonesTests
     [InlineData(Pastos)]
     [InlineData(Vau)]
     [InlineData(Colinas)]
+    [InlineData(Granjas)]
     public void DrawnGids_AllExistInProvisionalTileset(string name)
     {
         var mapPath = $"data/zones/{name}.tmj";
@@ -116,6 +122,7 @@ public class TharnDraftZonesTests
     [InlineData(Pastos)]
     [InlineData(Vau)]
     [InlineData(Colinas)]
+    [InlineData(Granjas)]
     public void BlockedTiles_AllHaveSomethingDrawn(string name)
     {
         var map = Load(name);
@@ -287,6 +294,10 @@ public class TharnDraftZonesTests
     [InlineData(Vau, Pastos)]
     [InlineData(Vau, Colinas)]
     [InlineData(Colinas, Vau)]
+    [InlineData(Vau, Granjas)]
+    [InlineData(Granjas, Vau)]
+    [InlineData(Colinas, Granjas)]
+    [InlineData(Granjas, Colinas)]
     public void ExitDestination_IsFreeInsideTargetAndInFrontOfReturnExit(string from, string to)
     {
         var exit = ExitTo(Load(from), to);
@@ -297,15 +308,29 @@ public class TharnDraftZonesTests
         Assert.False(target.Grid.IsBlocked(exit.DestinationX, exit.DestinationY));
 
         var back = ExitTo(target, from);
-        Assert.InRange(exit.DestinationX, back.X, back.X + back.Width - 1);
         if (back.Y == 0)
         {
+            Assert.InRange(exit.DestinationX, back.X, back.X + back.Width - 1);
             Assert.True(exit.DestinationY > back.Y + back.Height - 1);
+        }
+        else if (back.Y + back.Height == target.Grid.Height)
+        {
+            Assert.InRange(exit.DestinationX, back.X, back.X + back.Width - 1);
+            Assert.True(exit.DestinationY < back.Y);
+        }
+        else if (back.X == 0)
+        {
+            Assert.InRange(exit.DestinationY, back.Y, back.Y + back.Height - 1);
+            Assert.True(exit.DestinationX > back.X + back.Width - 1);
+        }
+        else if (back.X + back.Width == target.Grid.Width)
+        {
+            Assert.InRange(exit.DestinationY, back.Y, back.Y + back.Height - 1);
+            Assert.True(exit.DestinationX < back.X);
         }
         else
         {
-            Assert.Equal(target.Grid.Height, back.Y + back.Height);
-            Assert.True(exit.DestinationY < back.Y);
+            Assert.Fail($"A saída de '{to}' para '{from}' não fica em nenhuma borda.");
         }
     }
 
@@ -316,6 +341,10 @@ public class TharnDraftZonesTests
     [InlineData(Vau, Pastos)]
     [InlineData(Vau, Colinas)]
     [InlineData(Colinas, Vau)]
+    [InlineData(Vau, Granjas)]
+    [InlineData(Granjas, Vau)]
+    [InlineData(Colinas, Granjas)]
+    [InlineData(Granjas, Colinas)]
     public void ExitDestination_IsAtLeastTwoTilesFromEveryTargetExit(string from, string to)
     {
         var exit = ExitTo(Load(from), to);
@@ -334,6 +363,7 @@ public class TharnDraftZonesTests
     [InlineData(Pastos)]
     [InlineData(Vau)]
     [InlineData(Colinas)]
+    [InlineData(Granjas)]
     public void ExitTiles_AreFree(string name)
     {
         var map = Load(name);
