@@ -64,8 +64,12 @@ public static class Protocol
     /// <c>PartyRejected</c> (141), <c>PartyState</c> (142), enviado a cada
     /// membro uma vez por segundo e a cada mudança de membros ou de líder, e
     /// <c>PartyLeft</c> (143).
+    /// Versão 17: chat; entram <c>SendChatMessage</c> (tag 23),
+    /// <c>ChatMessageReceived</c> (144), entregue no canal local, no de grupo
+    /// e nas mensagens de sistema do grupo, e <c>ChatRejected</c> (145), só a
+    /// quem mandou.
     /// </summary>
-    public const int Version = 16;
+    public const int Version = 17;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

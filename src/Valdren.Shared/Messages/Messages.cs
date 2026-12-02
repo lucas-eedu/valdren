@@ -34,6 +34,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(20, typeof(PartyLeave))]
 [MemoryPackUnion(21, typeof(PartyKick))]
 [MemoryPackUnion(22, typeof(PartyPromote))]
+[MemoryPackUnion(23, typeof(SendChatMessage))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -78,6 +79,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(141, typeof(PartyRejected))]
 [MemoryPackUnion(142, typeof(PartyState))]
 [MemoryPackUnion(143, typeof(PartyLeft))]
+[MemoryPackUnion(144, typeof(ChatMessageReceived))]
+[MemoryPackUnion(145, typeof(ChatRejected))]
 public partial interface IMessage
 {
 }
@@ -1375,3 +1378,69 @@ public enum PartyLeftReason : byte
 /// <param name="Reason">Motivo.</param>
 [MemoryPackable]
 public sealed partial record PartyLeft(PartyLeftReason Reason) : IServerMessage;
+
+/// <summary>Canal de uma mensagem de chat (ver <c>docs/tecnico/chat.md</c>).</summary>
+public enum ChatChannel : byte
+{
+    /// <summary>Canal não especificado (recusado).</summary>
+    Unknown = 0,
+
+    /// <summary>Chat local: mesma zona, até o alcance em tiles de quem falou.</summary>
+    Local = 1,
+
+    /// <summary>Chat de grupo: todos os membros do grupo, em qualquer zona.</summary>
+    Party = 2,
+}
+
+/// <summary>Motivo da recusa de uma mensagem de chat.</summary>
+public enum ChatRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Canal desconhecido ou fora do enum.</summary>
+    InvalidChannel = 1,
+
+    /// <summary>Texto, depois da limpeza, maior que o tamanho máximo.</summary>
+    TooLong = 2,
+
+    /// <summary>Mensagens demais na janela do limite.</summary>
+    RateLimited = 3,
+
+    /// <summary>Chat de grupo sem estar num grupo.</summary>
+    NotInParty = 4,
+}
+
+/// <summary>
+/// Pedido de mandar uma mensagem de chat. Não leva nome: o servidor carimba
+/// o nome e o id de entidade de quem falou. O texto é limpo no servidor
+/// (caracteres de controle removidos, pontas aparadas); vazio é ignorado sem
+/// resposta. Recusa: <see cref="ChatRejected"/> só a quem mandou.
+/// </summary>
+/// <param name="Channel">Canal.</param>
+/// <param name="Text">Texto.</param>
+[MemoryPackable]
+public sealed partial record SendChatMessage(ChatChannel Channel, string? Text) : IClientMessage;
+
+/// <summary>
+/// Uma mensagem de chat chegou: de um jogador (com nome e id de entidade
+/// carimbados pelo servidor) ou do sistema (por exemplo, alguém entrou no
+/// grupo), com <paramref name="IsSystem"/> verdadeiro, id 0 e nome vazio.
+/// </summary>
+/// <param name="Channel">Canal.</param>
+/// <param name="IsSystem">Mensagem do sistema, não de um jogador.</param>
+/// <param name="SenderEntityId">Id da entidade de quem falou; 0 no sistema.</param>
+/// <param name="SenderName">Nome de quem falou; vazio no sistema.</param>
+/// <param name="Text">Texto já limpo.</param>
+[MemoryPackable]
+public sealed partial record ChatMessageReceived(
+    ChatChannel Channel,
+    bool IsSystem,
+    int SenderEntityId,
+    string SenderName,
+    string Text) : IServerMessage;
+
+/// <summary>A mensagem de chat foi recusada. Só quem mandou recebe; nada foi entregue.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record ChatRejected(ChatRejectReason Reason) : IServerMessage;

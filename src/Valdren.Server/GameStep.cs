@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.Characters;
+using Valdren.Server.Chat;
 using Valdren.Server.Network;
 using Valdren.Server.Parties;
 using Valdren.Server.World;
@@ -30,8 +31,10 @@ namespace Valdren.Server;
 /// logo depois da escolha), os comandos de grupo (<see cref="PartyInvite"/>,
 /// <see cref="PartyInviteResponse"/>, <see cref="PartyLeave"/>,
 /// <see cref="PartyKick"/> e <see cref="PartyPromote"/>, entregues ao
-/// <see cref="PartyManager"/>, ver <c>docs/tecnico/grupo.md</c>) e, no fim,
-/// avança o mundo (todas as zonas e as trocas de zona).
+/// <see cref="PartyManager"/>, ver <c>docs/tecnico/grupo.md</c>), as mensagens
+/// de chat (<see cref="SendChatMessage"/>, entregues ao <see cref="ChatManager"/>,
+/// ver <c>docs/tecnico/chat.md</c>) e, no fim, avança o mundo (todas as zonas
+/// e as trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
@@ -76,6 +79,7 @@ public sealed class GameStep
     private readonly TimeSpan _saveInterval;
     private readonly OnlineCharacters _online = new();
     private readonly PartyManager _parties;
+    private readonly ChatManager _chat;
     private TimeSpan _nextSaveAt;
     private TimeSpan _nextRegenAt;
     private TimeSpan _nextPartyStateAt;
@@ -128,6 +132,9 @@ public sealed class GameStep
         // Os grupos usam o mesmo relógio e a mesma rede; as zonas consultam os membros no abate.
         _parties = new PartyManager(clock, sessions, new PartyDirectory(_online, world));
         world.SetParties(_parties);
+
+        // O chat usa o mesmo relógio, a mesma rede e os grupos.
+        _chat = new ChatManager(clock, sessions, new ChatDirectory(_online, world), _parties);
     }
 
     /// <summary>Mensagens de jogo recebidas de sessões dentro do jogo.</summary>
@@ -138,6 +145,9 @@ public sealed class GameStep
 
     /// <summary>Grupos e convites (ver <c>docs/tecnico/grupo.md</c>).</summary>
     public PartyManager Parties => _parties;
+
+    /// <summary>Chat local e de grupo (ver <c>docs/tecnico/chat.md</c>).</summary>
+    public ChatManager Chat => _chat;
 
     /// <summary>Executa um passo. Chamado pelo <see cref="FixedTickLoop"/>.</summary>
     public void Run()
@@ -152,8 +162,9 @@ public sealed class GameStep
                     // A cópia sai antes de tirar a sessão da zona, com a posição final.
                     SaveSession(command.SessionId);
 
-                    // Sai do grupo no mesmo passo; os convites dele somem.
+                    // Sai do grupo no mesmo passo; os convites dele somem e o limite do chat é esquecido.
                     _parties.Remove(command.SessionId);
+                    _chat.Remove(command.SessionId);
                     _online.Remove(command.SessionId);
                     _world.Leave(command.SessionId);
                     break;
@@ -262,6 +273,11 @@ public sealed class GameStep
 
                         case PartyPromote promote:
                             _parties.Promote(command.SessionId, promote.MemberEntityId);
+                            break;
+
+                        // Chat: sessão fora do jogo é ignorada sem resposta (o gerenciador confere).
+                        case SendChatMessage chat:
+                            _chat.Send(command.SessionId, chat.Channel, chat.Text);
                             break;
                     }
 
@@ -793,5 +809,32 @@ public sealed class GameStep
             state = null;
             return false;
         }
+    }
+
+    /// <summary>
+    /// O que o <see cref="ChatManager"/> lê dos jogadores em jogo: o
+    /// personagem em jogo (<see cref="OnlineCharacters"/>) e a entidade na
+    /// zona (<see cref="GameWorld"/>). Só fala quem tem os dois.
+    /// </summary>
+    private sealed class ChatDirectory(OnlineCharacters online, GameWorld world) : IChatDirectory
+    {
+        public bool TryGetSpeaker(long sessionId, out string name, out int entityId)
+        {
+            if (online.TryGet(sessionId, out var character)
+                && world.TryGetZoneOf(sessionId, out var zone)
+                && zone.TryGetEntity(sessionId, out var info))
+            {
+                name = character.Name;
+                entityId = info.EntityId;
+                return true;
+            }
+
+            name = string.Empty;
+            entityId = 0;
+            return false;
+        }
+
+        public IReadOnlyList<long> PlayersNear(long sessionId, int rangeTiles) =>
+            world.PlayerSessionsNear(sessionId, rangeTiles);
     }
 }

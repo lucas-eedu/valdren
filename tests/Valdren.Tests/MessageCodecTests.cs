@@ -132,6 +132,9 @@ public class MessageCodecTests
             (new PartyRejected(PartyRejectReason.PartyFull), 141),
             (new PartyState(1, []), 142),
             (new PartyLeft(PartyLeftReason.Kicked), 143),
+            (new SendChatMessage(ChatChannel.Local, "oi"), 23),
+            (new ChatMessageReceived(ChatChannel.Party, false, 1, "Ana", "oi"), 144),
+            (new ChatRejected(ChatRejectReason.RateLimited), 145),
         ];
 
         foreach (var (message, tag) in expected)
@@ -305,6 +308,47 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_ChatMessages()
+    {
+        IMessage[] originals =
+        [
+            new SendChatMessage(ChatChannel.Local, "Olá, Tharn!"),
+            new SendChatMessage(ChatChannel.Party, string.Empty),
+            new SendChatMessage(ChatChannel.Unknown, null),
+            new SendChatMessage((ChatChannel)200, "x"),
+            new ChatMessageReceived(ChatChannel.Local, false, 42, "Brann", "Bom dia."),
+            new ChatMessageReceived(ChatChannel.Party, true, 0, string.Empty, "Ana entrou no grupo."),
+            new ChatRejected(ChatRejectReason.NotInParty),
+            new ChatRejected((ChatRejectReason)200),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void ChatEnums_ValuesAreFixed()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1, 2 },
+            new[] { ChatChannel.Unknown, ChatChannel.Local, ChatChannel.Party }.Select(c => (byte)c));
+        Assert.Equal(3, Enum.GetValues<ChatChannel>().Length);
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3, 4 },
+            new[]
+            {
+                ChatRejectReason.Unknown,
+                ChatRejectReason.InvalidChannel,
+                ChatRejectReason.TooLong,
+                ChatRejectReason.RateLimited,
+                ChatRejectReason.NotInParty,
+            }.Select(r => (byte)r));
+        Assert.Equal(5, Enum.GetValues<ChatRejectReason>().Length);
     }
 
     [Fact]

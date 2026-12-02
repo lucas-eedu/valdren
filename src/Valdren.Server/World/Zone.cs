@@ -468,6 +468,29 @@ public sealed partial class Zone
         return false;
     }
 
+    /// <summary>
+    /// Sessões de jogador a até <paramref name="rangeTiles"/> tiles (Chebyshev,
+    /// pelo tile atual) da entidade da sessão, ela incluída, em ordem crescente
+    /// de id de entidade. Não usa a área de interesse: vale a distância, não os
+    /// setores (o chat local, ver <c>docs/tecnico/chat.md</c>).
+    /// </summary>
+    /// <returns>Vazia se a sessão não está na zona.</returns>
+    public IReadOnlyList<long> PlayerSessionsNear(long sessionId, int rangeTiles)
+    {
+        if (!_bySession.TryGetValue(sessionId, out var center))
+        {
+            return [];
+        }
+
+        return _entities
+            .Where(e => e.HasSession
+                && e.Kind == EntityKind.Player
+                && TileDistance.Chebyshev(center.X, center.Y, e.X, e.Y) <= rangeTiles)
+            .OrderBy(e => e.Id)
+            .Select(e => e.SessionId)
+            .ToArray();
+    }
+
     /// <summary>Lê o estado de qualquer entidade da zona (jogador ou criatura) pelo id.</summary>
     /// <returns><c>false</c> se não há entidade com esse id na zona.</returns>
     public bool TryGetEntityById(int entityId, out ZoneEntityInfo info)
