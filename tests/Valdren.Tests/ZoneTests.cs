@@ -11,7 +11,7 @@ namespace Valdren.Tests;
 /// </summary>
 public class ZoneTests
 {
-    private const int ZoneId = 7;
+    private const string ZoneId = "zona-de-teste";
 
     private readonly FakeClock _clock = new();
     private readonly RecordingSessionControl _sessions = new();

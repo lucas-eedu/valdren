@@ -24,6 +24,7 @@
     <!-- Zonas do jogo e tileset provisório, conferidos pelos testes das zonas de Tharn. -->
     <None Include="..\..\data\zones\*.tmj" Link="data\zones\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\data\tilesets\provisorio.png" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\tilesets\provisorio.tsj" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

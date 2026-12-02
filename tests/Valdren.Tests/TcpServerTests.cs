@@ -169,7 +169,7 @@ public class TcpServerTests
         using var client = await ConnectAsync(server);
         var connected = await ReadCommandAsync(c => c.Kind == IncomingCommandKind.Connected);
 
-        Assert.True(server.TrySend(connected.SessionId, new ServerWelcome(42, 7)));
+        Assert.True(server.TrySend(connected.SessionId, new ServerWelcome(42, "vila-de-tharn")));
 
         var received = new byte[256];
         var total = 0;
@@ -183,7 +183,7 @@ public class TcpServerTests
             var buffer = new ReadOnlySequence<byte>(received, 0, total);
             if (MessageCodec.TryDecode(ref buffer, out var message))
             {
-                Assert.Equal(new ServerWelcome(42, 7), message);
+                Assert.Equal(new ServerWelcome(42, "vila-de-tharn"), message);
                 break;
             }
         }
@@ -357,7 +357,7 @@ public class TcpServerTests
 
         server.SendAndDisconnect(id, new ServerReject(RejectReason.InvalidName), "recusa de teste");
 
-        Assert.False(server.TrySend(id, new ServerWelcome(1, 1)));
+        Assert.False(server.TrySend(id, new ServerWelcome(1, "vila-de-tharn")));
 
         await AssertClosedByServerAsync(client);
         var disconnected = await ReadCommandAsync(c => c.Kind == IncomingCommandKind.Disconnected);

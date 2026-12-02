@@ -47,10 +47,21 @@ public class MessageCodecTests
     [Fact]
     public void RoundTrip_ServerWelcome()
     {
-        var original = new ServerWelcome(42, 7);
+        var original = new ServerWelcome(42, "vila-de-tharn");
 
         var decoded = Assert.IsType<ServerWelcome>(RoundTrip(original));
         Assert.Equal(original, decoded);
+        Assert.Equal("vila-de-tharn", decoded.ZoneId);
+    }
+
+    [Fact]
+    public void RoundTrip_ServerWelcome_KeepsZoneIdTextAsIs()
+    {
+        // O codec não valida o id: quem recebe confere o formato antes de usar.
+        var original = new ServerWelcome(1, "../Fora");
+
+        var decoded = Assert.IsType<ServerWelcome>(RoundTrip(original));
+        Assert.Equal("../Fora", decoded.ZoneId);
     }
 
     [Fact]
@@ -158,7 +169,7 @@ public class MessageCodecTests
     public void TryDecode_TwoFrames_ReturnsOneMessageAtATime()
     {
         var first = MessageCodec.Encode(new MoveIntent(Direction.East));
-        var second = MessageCodec.Encode(new ServerWelcome(5, 1));
+        var second = MessageCodec.Encode(new ServerWelcome(5, "vila-de-tharn"));
         var bytes = first.Concat(second).ToArray();
         var buffer = new ReadOnlySequence<byte>(bytes);
 
@@ -167,7 +178,7 @@ public class MessageCodecTests
         Assert.Equal(second.Length, buffer.Length);
 
         Assert.True(MessageCodec.TryDecode(ref buffer, out var message2));
-        Assert.Equal(new ServerWelcome(5, 1), message2);
+        Assert.Equal(new ServerWelcome(5, "vila-de-tharn"), message2);
         Assert.Equal(0, buffer.Length);
 
         Assert.False(MessageCodec.TryDecode(ref buffer, out _));

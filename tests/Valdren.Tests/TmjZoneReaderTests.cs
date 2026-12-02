@@ -36,10 +36,13 @@ public class TmjZoneReaderTests
         string exits = ValidExit,
         string points = ValidPoint,
         string collision = "[0, 1, 0, 0]",
-        string extraLayers = "")
+        string extraLayers = "",
+        string extraFields = "",
+        string decoration = "[0, 0, 0, 0]")
     {
         return $$"""
             {
+              {{extraFields}}
               "orientation": {{orientation}},
               "infinite": {{infinite}},
               "tilewidth": {{tileWidth}},
@@ -48,7 +51,7 @@ public class TmjZoneReaderTests
               "height": 2,
               "layers": [
                 { "name": "chao", "type": "tilelayer", "width": 2, "height": 2, "data": [1, 1, 1, 1] },
-                { "name": "decoracao", "type": "tilelayer", "width": 2, "height": 2, "data": [0, 0, 0, 0] },
+                { "name": "decoracao", "type": "tilelayer", "width": 2, "height": 2, "data": {{decoration}} },
                 { "name": "colisao", "type": "tilelayer", "width": 2, "height": 2, "data": {{collision}} },
                 { "name": "saidas", "type": "objectgroup", "objects": [ {{exits}} ] },
                 { "name": "pontos", "type": "objectgroup", "objects": [ {{points}} ] }
@@ -122,6 +125,101 @@ public class TmjZoneReaderTests
                 new ZonePoint(0, 4, ZonePointType.Npc, "npc_teste"),
             },
             map.Points);
+    }
+
+    [Fact]
+    public void ReadFile_ValidMap_ReadsDrawableLayers()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("valida.tmj"));
+
+        Assert.Equal((6, 5), (map.Ground.Width, map.Ground.Height));
+        Assert.Equal((6, 5), (map.Decoration.Width, map.Decoration.Height));
+        for (var y = 0; y < 5; y++)
+        {
+            for (var x = 0; x < 6; x++)
+            {
+                Assert.Equal(1u, map.Ground.GetGid(x, y));
+                var decorated = (x, y) is (1, 1) or (4, 3);
+                Assert.Equal(decorated ? 2u : 0u, map.Decoration.GetGid(x, y));
+            }
+        }
+    }
+
+    [Fact]
+    public void ReadFile_ValidMapWithEmptyTilesets_IsAccepted()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("valida.tmj"));
+
+        Assert.Empty(map.Tilesets);
+    }
+
+    [Fact]
+    public void Read_WithoutTilesetsField_HasEmptyList()
+    {
+        Assert.Empty(TmjZoneReader.Read(Map(), Source).Tilesets);
+    }
+
+    [Fact]
+    public void Read_ExternalTilesets_AreReadInFileOrder()
+    {
+        var json = Map(extraFields: """
+            "tilesets": [
+              { "firstgid": 1, "source": "../tilesets/provisorio.tsj" },
+              { "firstgid": 6, "source": "../tilesets/outro.tsj" }
+            ],
+            """);
+
+        var map = TmjZoneReader.Read(json, Source);
+
+        Assert.Equal(
+            new[] { new ZoneTilesetRef(1, "../tilesets/provisorio.tsj"), new ZoneTilesetRef(6, "../tilesets/outro.tsj") },
+            map.Tilesets);
+    }
+
+    [Fact]
+    public void Read_DrawableLayers_KeepFlipBits()
+    {
+        var map = TmjZoneReader.Read(Map(decoration: "[2147483650, 0, 0, 3]"), Source);
+
+        Assert.Equal(2147483650u, map.Decoration.GetGid(0, 0));
+        Assert.Equal(3u, map.Decoration.GetGid(1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.Decoration.GetGid(2, 0));
+    }
+
+    [Fact]
+    public void Read_EmbeddedTileset_IsRejected()
+    {
+        var json = Map(extraFields: """
+            "tilesets": [ { "firstgid": 1, "name": "embutido", "image": "x.png", "tilewidth": 32, "tileheight": 32 } ],
+            """);
+
+        var ex = Rejects(json);
+
+        Assert.Contains("embutido", ex.Message);
+        Assert.Contains("tileset externo .tsj", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("""{ "firstgid": 0, "source": "a.tsj" }""", "'firstgid'")]
+    [InlineData("""{ "source": "a.tsj" }""", "'firstgid'")]
+    [InlineData("""{ "firstgid": "1", "source": "a.tsj" }""", "'firstgid'")]
+    [InlineData("""{ "firstgid": 1, "source": "" }""", "'source'")]
+    [InlineData("""{ "firstgid": 1, "source": 5 }""", "'source'")]
+    [InlineData("""{ "firstgid": 1, "source": "a.tsj" }, { "firstgid": 1, "source": "b.tsj" }""", "'firstgid' 1")]
+    [InlineData("42", "objeto")]
+    public void Read_InvalidTilesetEntry_IsRejected(string items, string expected)
+    {
+        var ex = Rejects(Map(extraFields: $"\"tilesets\": [ {items} ],"));
+
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Fact]
+    public void Read_TilesetsNotAList_IsRejected()
+    {
+        var ex = Rejects(Map(extraFields: "\"tilesets\": {},"));
+
+        Assert.Contains("'tilesets'", ex.Message);
     }
 
     [Fact]

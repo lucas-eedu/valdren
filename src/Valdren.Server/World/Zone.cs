@@ -27,7 +27,7 @@ public readonly record struct ZoneEntityInfo(int EntityId, string Name, int X, i
 /// </remarks>
 public sealed class Zone
 {
-    private readonly int _zoneId;
+    private readonly string _zoneId;
     private readonly ZoneGrid _grid;
     private readonly int _entryX;
     private readonly int _entryY;
@@ -44,17 +44,22 @@ public sealed class Zone
     private int _nextEntityId = 1;
 
     /// <summary>Cria a zona.</summary>
-    /// <param name="zoneId">Id da zona, enviado no <see cref="ServerWelcome"/>.</param>
+    /// <param name="zoneId">
+    /// Id textual da zona (nome do arquivo sem extensão, <c>^[a-z0-9-]+$</c>),
+    /// enviado no <see cref="ServerWelcome"/>.
+    /// </param>
     /// <param name="grid">Grade de bloqueio.</param>
     /// <param name="entryX">Coluna do ponto de entrada (tile livre).</param>
     /// <param name="entryY">Fileira do ponto de entrada (tile livre).</param>
     /// <param name="clock">Relógio do ciclo.</param>
     /// <param name="sessions">Controle das sessões na rede.</param>
     /// <param name="options">Valores do movimento; padrão <see cref="ZoneOptions"/> (provisórios).</param>
-    /// <exception cref="ArgumentException">Ponto de entrada bloqueado ou fora da grade.</exception>
+    /// <exception cref="ArgumentException">
+    /// Id de zona fora do formato, ou ponto de entrada bloqueado ou fora da grade.
+    /// </exception>
     /// <exception cref="ArgumentOutOfRangeException">Opções inválidas.</exception>
     public Zone(
-        int zoneId,
+        string zoneId,
         ZoneGrid grid,
         int entryX,
         int entryY,
@@ -62,9 +67,17 @@ public sealed class Zone
         ISessionControl sessions,
         ZoneOptions? options = null)
     {
+        ArgumentNullException.ThrowIfNull(zoneId);
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(sessions);
+
+        if (!ZoneAssets.IsValidZoneId(zoneId))
+        {
+            throw new ArgumentException(
+                $"O id da zona '{zoneId}' precisa ter só letras minúsculas sem acento, algarismos e hífen.",
+                nameof(zoneId));
+        }
 
         if (grid.IsBlocked(entryX, entryY))
         {
@@ -88,8 +101,37 @@ public sealed class Zone
         _diagonalDuration = TimeSpan.FromMilliseconds(_diagonalDurationMs);
     }
 
-    /// <summary>Id da zona.</summary>
-    public int ZoneId => _zoneId;
+    /// <summary>
+    /// Cria a zona a partir de um mapa lido do Tiled: a grade do mapa é a
+    /// colisão e o primeiro ponto <c>entrada</c> é o ponto de entrada.
+    /// </summary>
+    /// <param name="zoneId">Id textual da zona (nome do arquivo sem extensão).</param>
+    /// <param name="map">Mapa lido pelo <see cref="TmjZoneReader"/>.</param>
+    /// <param name="clock">Relógio do ciclo.</param>
+    /// <param name="sessions">Controle das sessões na rede.</param>
+    /// <param name="options">Valores do movimento; padrão <see cref="ZoneOptions"/> (provisórios).</param>
+    /// <exception cref="ArgumentException">
+    /// Id fora do formato, mapa sem ponto de entrada, ou entrada bloqueada.
+    /// </exception>
+    public static Zone FromMap(
+        string zoneId,
+        ZoneMap map,
+        IClock clock,
+        ISessionControl sessions,
+        ZoneOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+
+        var entry = map.Points.FirstOrDefault(p => p.Type == ZonePointType.Entry)
+            ?? throw new ArgumentException(
+                $"O mapa da zona '{zoneId}' não tem ponto de entrada (ponto com 'tipo' igual a 'entrada' na camada 'pontos').",
+                nameof(map));
+
+        return new Zone(zoneId, map.Grid, entry.X, entry.Y, clock, sessions, options);
+    }
+
+    /// <summary>Id textual da zona (nome do arquivo sem extensão).</summary>
+    public string ZoneId => _zoneId;
 
     /// <summary>Quantidade de entidades na zona.</summary>
     public int Count => _entities.Count;

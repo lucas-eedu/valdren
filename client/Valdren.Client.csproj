@@ -11,4 +11,15 @@
     <ProjectReference Include="..\src\Valdren.Shared\Valdren.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!--
+      Zonas e tilesets de data/ entram no assembly como recursos embutidos, com o
+      caminho relativo como nome lógico (por exemplo data/zones/vila-de-tharn.tmj).
+      Funciona no editor e no export, sem cópia manual para dentro de client/.
+    -->
+    <EmbeddedResource Include="..\data\zones\*.tmj" LogicalName="data/zones/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\data\tilesets\*.tsj" LogicalName="data/tilesets/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\data\tilesets\*.png" LogicalName="data/tilesets/%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

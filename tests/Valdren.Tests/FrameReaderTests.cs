@@ -59,7 +59,7 @@ public class FrameReaderTests
     [Fact]
     public void IncompleteFrame_ReturnsNothingAndKeepsBytes()
     {
-        var frame = MessageCodec.Encode(new ServerWelcome(1, 1));
+        var frame = MessageCodec.Encode(new ServerWelcome(1, "vila-de-tharn"));
         var reader = new FrameReader();
 
         reader.Append(frame.AsSpan(0, frame.Length - 1));
@@ -72,7 +72,7 @@ public class FrameReaderTests
     [Fact]
     public void FrameAfterPartialRead_KeepsRemainder()
     {
-        var first = new ServerWelcome(1, 1);
+        var first = new ServerWelcome(1, "vila-de-tharn");
         var second = new EntitySpawned(1, "Aldric", 3, 3);
         var secondFrame = MessageCodec.Encode(second);
         var reader = new FrameReader(initialCapacity: 8);

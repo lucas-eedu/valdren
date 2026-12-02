@@ -6,6 +6,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Zonas do jogo, lidas do Tiled (.tmj) ao lado do executável. -->
+    <None Include="..\..\data\zones\*.tmj" Link="data\zones\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Valdren.Shared\Valdren.Shared.csproj" />
   </ItemGroup>
 

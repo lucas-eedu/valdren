@@ -39,6 +39,9 @@ public static class PlayerMessages
     public static readonly string InvalidName =
         $"Nome inválido. Use de {CharacterNameRules.MinLength} a {CharacterNameRules.MaxLength} letras ou números, sem espaços nem acentos.";
 
+    /// <summary>A zona indicada pelo servidor não pôde ser carregada.</summary>
+    public const string ZoneLoadFailed = "Não foi possível carregar a zona.";
+
     /// <summary>Aviso enquanto a conexão é aberta.</summary>
     public const string Connecting = "Conectando...";
 
