@@ -109,6 +109,9 @@ public class MessageCodecTests
             (new DialogShown(1, "Capitã", "Olá.", ["Até logo."]), 124),
             (new DialogClosed(1), 125),
             (new DialogRejected(DialogRejectReason.OutOfRange), 126),
+            (new SkillLearned("talho-firme"), 127),
+            (new SkillLearnRejected("talho-firme", SkillLearnRejectReason.LevelTooLow), 128),
+            (new LearnedSkills(["talho-firme"]), 129),
         ];
 
         foreach (var (message, tag) in expected)
@@ -195,6 +198,55 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_SkillLearningMessages()
+    {
+        IMessage[] originals =
+        [
+            new SkillLearned("talho-firme"),
+            new SkillLearned(string.Empty),
+            new SkillLearnRejected("postura-de-muralha", SkillLearnRejectReason.LevelTooLow),
+            new SkillLearnRejected(string.Empty, SkillLearnRejectReason.Unknown),
+            new SkillLearnRejected("x", (SkillLearnRejectReason)200),
+            new LearnedSkills(["postura-de-muralha", "talho-firme"]),
+            new LearnedSkills([]),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void SkillLearnRejectReason_ValuesAreFixed()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3, 4, 5 },
+            new[]
+            {
+                SkillLearnRejectReason.Unknown,
+                SkillLearnRejectReason.UnknownSkill,
+                SkillLearnRejectReason.OutOfRange,
+                SkillLearnRejectReason.WrongClass,
+                SkillLearnRejectReason.LevelTooLow,
+                SkillLearnRejectReason.AlreadyKnown,
+            }.Select(r => (byte)r));
+        Assert.Equal(6, Enum.GetValues<SkillLearnRejectReason>().Length);
+    }
+
+    [Fact]
+    public void LearnedSkills_EqualityIsByContentInOrder()
+    {
+        string[] ids = ["a", "b"];
+        var learned = new LearnedSkills(ids);
+
+        Assert.Equal(new LearnedSkills(ids.ToArray()), learned);
+        Assert.Equal(new LearnedSkills(ids.ToArray()).GetHashCode(), learned.GetHashCode());
+        Assert.NotEqual(new LearnedSkills(["b", "a"]), learned);
+        Assert.Equal("LearnedSkills { SkillIds = [a, b] }", learned.ToString());
     }
 
     [Fact]

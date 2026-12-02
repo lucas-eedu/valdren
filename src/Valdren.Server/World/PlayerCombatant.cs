@@ -22,8 +22,13 @@ namespace Valdren.Server.World;
 /// Aparência: os 8 ids de item do equipamento, na ordem de
 /// <c>EquipmentSlot</c>, com <c>""</c> no vazio; nulo é tudo vazio.
 /// </param>
+/// <param name="LearnedSkills">
+/// Ids das skills aprendidas com o mestre da classe (conjunto, sem ordem);
+/// nulo é nenhuma. Vai junto na troca de zona e no renascimento.
+/// </param>
 /// <remarks>
-/// A igualdade compara o conteúdo da aparência, com nulo igual a tudo vazio.
+/// A igualdade compara o conteúdo da aparência, com nulo igual a tudo vazio,
+/// e o conjunto das skills aprendidas, com nulo igual a vazio.
 /// </remarks>
 public sealed record PlayerCombatant(
     int Level,
@@ -31,9 +36,10 @@ public sealed record PlayerCombatant(
     Vitals Vitals,
     AttackType BasicAttack,
     string? ClassId = null,
-    IReadOnlyList<string>? Appearance = null)
+    IReadOnlyList<string>? Appearance = null,
+    IReadOnlyCollection<string>? LearnedSkills = null)
 {
-    /// <summary>Igualdade pelo conteúdo, inclusive o da aparência.</summary>
+    /// <summary>Igualdade pelo conteúdo, inclusive o da aparência e o das skills aprendidas.</summary>
     public bool Equals(PlayerCombatant? other) =>
         other is not null
         && Level == other.Level
@@ -41,7 +47,8 @@ public sealed record PlayerCombatant(
         && ReferenceEquals(Vitals, other.Vitals)
         && BasicAttack == other.BasicAttack
         && string.Equals(ClassId, other.ClassId, StringComparison.Ordinal)
-        && AppearanceOrEmpty(Appearance).SequenceEqual(AppearanceOrEmpty(other.Appearance), StringComparer.Ordinal);
+        && AppearanceOrEmpty(Appearance).SequenceEqual(AppearanceOrEmpty(other.Appearance), StringComparer.Ordinal)
+        && SortedSkills(LearnedSkills).SequenceEqual(SortedSkills(other.LearnedSkills), StringComparer.Ordinal);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -57,9 +64,18 @@ public sealed record PlayerCombatant(
             hash.Add(itemId, StringComparer.Ordinal);
         }
 
+        foreach (var skillId in SortedSkills(LearnedSkills))
+        {
+            hash.Add(skillId, StringComparer.Ordinal);
+        }
+
         return hash.ToHashCode();
     }
 
     private static IEnumerable<string> AppearanceOrEmpty(IReadOnlyList<string>? appearance) =>
         appearance ?? Enumerable.Repeat(string.Empty, Valdren.Shared.Items.Equipment.SlotCount);
+
+    /// <summary>As aprendidas sem repetição, em ordem ordinal; nulo vira vazio.</summary>
+    private static IEnumerable<string> SortedSkills(IReadOnlyCollection<string>? skills) =>
+        (skills ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
 }

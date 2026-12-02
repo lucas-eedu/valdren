@@ -94,8 +94,9 @@ public sealed class EfCharacterRepository : ICharacterRepository
 
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
 
-        // Uma transação para o personagem e o inventário: sem o CommitAsync, o
-        // descarte da transação desfaz tudo (inclusive quando uma exceção sobe).
+        // Uma transação para o personagem, o inventário, o equipamento e as
+        // skills: sem o CommitAsync, o descarte da transação desfaz tudo
+        // (inclusive quando uma exceção sobe).
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var updated = await context.Characters
             .Where(c => c.Id == snapshot.CharacterId)
@@ -138,9 +139,35 @@ public sealed class EfCharacterRepository : ICharacterRepository
             Slot = (int)e.Slot,
             ItemId = e.ItemId,
         }));
+
+        // As skills aprendidas também são trocadas inteiras, na mesma transação.
+        await context.CharacterSkills
+            .Where(s => s.CharacterId == snapshot.CharacterId)
+            .ExecuteDeleteAsync(cancellationToken);
+        context.CharacterSkills.AddRange(snapshot.LearnedSkillsOrEmpty
+            .Distinct(StringComparer.Ordinal)
+            .Select(id => new CharacterSkill
+            {
+                CharacterId = snapshot.CharacterId,
+                SkillId = id,
+            }));
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<string>> LoadSkillsAsync(long characterId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var ids = await context.CharacterSkills
+            .AsNoTracking()
+            .Where(s => s.CharacterId == characterId)
+            .Select(s => s.SkillId)
+            .ToListAsync(cancellationToken);
+
+        // Ordem ordinal no C#: a ordenação do banco depende da collation.
+        return ids.Order(StringComparer.Ordinal).ToArray();
     }
 
     /// <inheritdoc />

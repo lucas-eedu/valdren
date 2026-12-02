@@ -27,6 +27,7 @@ public sealed class GameWorld
     private readonly List<long> _transfers = [];
     private readonly List<long> _damaged = [];
     private readonly List<long> _statusChanged = [];
+    private readonly List<LearnedSkillEvent> _learned = [];
     private readonly List<MonsterKill> _kills = [];
     private readonly List<long> _deaths = [];
     private readonly Zone _startZone;
@@ -96,6 +97,13 @@ public sealed class GameWorld
     /// refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> StatusChangedSessions => _statusChanged;
+
+    /// <summary>
+    /// Skills aprendidas com os mestres no último <see cref="Step"/>,
+    /// juntadas das zonas (<see cref="Zone.LearnedSkills"/>) na ordem delas;
+    /// a lista é refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<LearnedSkillEvent> LearnedSkills => _learned;
 
     /// <summary>
     /// Abates com quem recebe a experiência no último <see cref="Step"/>,
@@ -376,11 +384,13 @@ public sealed class GameWorld
         _kills.Clear();
         _deaths.Clear();
         _statusChanged.Clear();
+        _learned.Clear();
         foreach (var zone in _order)
         {
             zone.Step();
             _damaged.AddRange(zone.DamagedSessions);
             _statusChanged.AddRange(zone.StatusChangedSessions);
+            _learned.AddRange(zone.LearnedSkills);
             _kills.AddRange(zone.Kills);
             _deaths.AddRange(zone.Deaths);
         }

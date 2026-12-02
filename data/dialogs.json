@@ -25,6 +25,46 @@
         { "text": "Voltar.", "next": "mareth-boas-vindas" },
         { "text": "Até logo.", "action": "fechar" }
       ]
+    },
+    {
+      "id": "bram-inicio",
+      "text": "Só ensino a quem luta de espada e escudo. Quem segura a linha volta para casa; quem foge dela, não.",
+      "choices": [
+        { "text": "Aprender Talho Firme (nível 1).", "action": "ensinar-skill", "skillId": "talho-firme", "classId": "dk" },
+        { "text": "Aprender Postura de Muralha (nível 5).", "action": "ensinar-skill", "skillId": "postura-de-muralha", "classId": "dk" },
+        { "text": "Aprender Pancada de Escudo (nível 10).", "action": "ensinar-skill", "skillId": "pancada-de-escudo", "classId": "dk" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "kaela-inicio",
+      "text": "Só ensino a quem vive do arco. Respire, mire, solte. Pressa erra o alvo e acerta o companheiro.",
+      "choices": [
+        { "text": "Aprender Flecha Certeira (nível 1).", "action": "ensinar-skill", "skillId": "flecha-certeira", "classId": "arqueiro" },
+        { "text": "Aprender Disparo Rasteiro (nível 5).", "action": "ensinar-skill", "skillId": "disparo-rasteiro", "classId": "arqueiro" },
+        { "text": "Aprender Flecha Rompe-guarda (nível 10).", "action": "ensinar-skill", "skillId": "flecha-rompe-guarda", "classId": "arqueiro" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "velmor-inicio",
+      "text": "Só ensino a quem estudou a chama e o gelo. Fogo mal contido queima primeiro a mão que o acende.",
+      "choices": [
+        { "text": "Aprender Seta de Brasa (nível 1).", "action": "ensinar-skill", "skillId": "seta-de-brasa", "classId": "mago" },
+        { "text": "Aprender Círculo de Brasas (nível 5).", "action": "ensinar-skill", "skillId": "circulo-de-brasas", "classId": "mago" },
+        { "text": "Aprender Geada Rasteira (nível 10).", "action": "ensinar-skill", "skillId": "geada-rasteira", "classId": "mago" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "ilsa-inicio",
+      "text": "Só ensino a quem carrega o cetro. Curar é segurar a vida dos outros; não é ofício para mãos trêmulas.",
+      "choices": [
+        { "text": "Aprender Toque de Alívio (nível 1).", "action": "ensinar-skill", "skillId": "toque-de-alivio", "classId": "healer" },
+        { "text": "Aprender Lampejo do Cetro (nível 5).", "action": "ensinar-skill", "skillId": "lampejo-do-cetro", "classId": "healer" },
+        { "text": "Aprender Guarda Partilhada (nível 10).", "action": "ensinar-skill", "skillId": "guarda-partilhada", "classId": "healer" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
     }
   ]
 }

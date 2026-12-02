@@ -3,11 +3,12 @@ using Valdren.Shared.Data;
 
 namespace Valdren.Server.World;
 
-/// <summary>Contexto de uma ação de diálogo: a zona, o jogador e o NPC.</summary>
+/// <summary>Contexto de uma ação de diálogo: a zona, o jogador, o NPC e a escolha feita.</summary>
 /// <param name="Zone">Zona do jogador.</param>
 /// <param name="SessionId">Sessão do jogador que escolheu.</param>
 /// <param name="NpcEntityId">Id da entidade do NPC.</param>
-public sealed record DialogActionContext(Zone Zone, long SessionId, int NpcEntityId);
+/// <param name="Choice">A escolha (com os campos extras da ação, como o <c>skillId</c>).</param>
+public sealed record DialogActionContext(Zone Zone, long SessionId, int NpcEntityId, DialogChoiceData Choice);
 
 /// <summary>
 /// Executa uma ação de diálogo. Devolve <c>true</c> quando o diálogo fecha
@@ -38,12 +39,16 @@ public sealed class DialogActionRegistry
 
     /// <summary>
     /// O registro do jogo: <c>fechar</c> (<see cref="DialogActionIds.Close"/>)
-    /// só fecha o diálogo.
+    /// só fecha o diálogo; <c>ensinar-skill</c>
+    /// (<see cref="DialogActionIds.TeachSkill"/>) ensina a skill do
+    /// <c>skillId</c> da escolha (<see cref="Zone.TeachSkill"/>) e fecha só
+    /// quando o jogador aprende; na recusa o diálogo continua no mesmo nó.
     /// </summary>
     public static DialogActionRegistry Default { get; } = new(
         new Dictionary<string, DialogAction>(StringComparer.Ordinal)
         {
             [DialogActionIds.Close] = _ => true,
+            [DialogActionIds.TeachSkill] = c => c.Zone.TeachSkill(c.SessionId, c.NpcEntityId, c.Choice.SkillId),
         });
 
     /// <summary>Ids registrados, em ordem ordinal.</summary>

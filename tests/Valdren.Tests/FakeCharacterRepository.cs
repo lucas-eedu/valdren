@@ -15,6 +15,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
     private readonly Dictionary<long, Character> _byId = new();
     private readonly Dictionary<long, InventoryEntry[]> _inventories = new();
     private readonly Dictionary<long, EquipmentEntry[]> _equipment = new();
+    private readonly Dictionary<long, string[]> _skills = new();
     private readonly object _lock = new();
     private long _nextId = 1;
     private int _savesRunning;
@@ -136,6 +137,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
                 character.LastSeenAt = snapshot.TakenAt;
                 _inventories[snapshot.CharacterId] = snapshot.Inventory.ToArray();
                 _equipment[snapshot.CharacterId] = snapshot.Equipment.ToArray();
+                _skills[snapshot.CharacterId] = snapshot.LearnedSkillsOrEmpty.ToArray();
                 return true;
             }
         }
@@ -205,6 +207,36 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         lock (_lock)
         {
             return _equipment.TryGetValue(characterId, out var saved) ? saved.ToArray() : [];
+        }
+    }
+
+    public Task<IReadOnlyList<string>> LoadSkillsAsync(long characterId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            IReadOnlyList<string> ids = _skills.TryGetValue(characterId, out var saved)
+                ? saved.Order(StringComparer.Ordinal).ToArray()
+                : [];
+            return Task.FromResult(ids);
+        }
+    }
+
+    /// <summary>Troca as skills aprendidas gravadas do personagem, sem passar pela gravação.</summary>
+    public void SetSkills(long characterId, params string[] skillIds)
+    {
+        lock (_lock)
+        {
+            _skills[characterId] = skillIds.ToArray();
+        }
+    }
+
+    /// <summary>Skills aprendidas gravadas do personagem (cópia); vazio se nunca gravado.</summary>
+    public IReadOnlyList<string> SkillsOf(long characterId)
+    {
+        lock (_lock)
+        {
+            return _skills.TryGetValue(characterId, out var saved) ? saved.ToArray() : [];
         }
     }
 

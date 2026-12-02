@@ -6,8 +6,9 @@ namespace Valdren.Server.Persistence;
 /// <summary>
 /// Contexto do EF Core do banco do Valdren (PostgreSQL, provedor Npgsql).
 /// Tabelas: contas (<see cref="Accounts"/>), personagens (<see cref="Characters"/>)
-/// os itens do inventário de cada personagem (<see cref="CharacterItems"/>) e
-/// os itens equipados de cada personagem (<see cref="CharacterEquipment"/>).
+/// os itens do inventário de cada personagem (<see cref="CharacterItems"/>),
+/// os itens equipados de cada personagem (<see cref="CharacterEquipment"/>) e
+/// as skills aprendidas de cada personagem (<see cref="CharacterSkills"/>).
 /// </summary>
 /// <remarks>
 /// Regras de uso (decisão 7 do plano do primeiro entregável):
@@ -39,6 +40,16 @@ public sealed class ValdrenDbContext : DbContext
 
     /// <summary>Itens equipados dos personagens, um por espaço de equipamento ocupado.</summary>
     public DbSet<CharacterEquipment> CharacterEquipment => Set<CharacterEquipment>();
+
+    /// <summary>Skills aprendidas pelos personagens, uma linha por skill.</summary>
+    public DbSet<CharacterSkill> CharacterSkills => Set<CharacterSkill>();
+
+    /// <summary>
+    /// Tamanho máximo da coluna do id da skill. PROVISÓRIO: igual ao
+    /// <see cref="ItemIdMaxLength"/>, cobre os ids de skill com folga (ver
+    /// <c>docs/tecnico/banco.md</c>).
+    /// </summary>
+    public const int SkillIdMaxLength = 64;
 
     /// <summary>
     /// Tamanho máximo da coluna do id do item. PROVISÓRIO: igual ao
@@ -111,6 +122,16 @@ public sealed class ValdrenDbContext : DbContext
         characterEquipment.HasOne<Character>()
             .WithMany()
             .HasForeignKey(e => e.CharacterId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var characterSkill = modelBuilder.Entity<CharacterSkill>();
+        characterSkill.HasKey(s => new { s.CharacterId, s.SkillId });
+        characterSkill.Property(s => s.SkillId).HasMaxLength(SkillIdMaxLength).IsRequired();
+
+        // A skill aprendida não existe sem o personagem: apagar o personagem apaga as skills.
+        characterSkill.HasOne<Character>()
+            .WithMany()
+            .HasForeignKey(s => s.CharacterId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -144,10 +144,17 @@ static class Draft
 
             // Capitã Mareth Ivenn no terreiro central (posição PROVISÓRIA), perto de quem chega.
             NpcPoint(4, "mareth", 84, 76, "mareth-ivenn"),
+
+            // Mestres de classe na fileira 86 do terreiro, abaixo da entrada, 3 tiles
+            // entre eles (posições PROVISÓRIAS; a disposição final é da tarefa 8.1e).
+            NpcPoint(5, "bram", 74, 86, "mestre-bram"),
+            NpcPoint(6, "kaela", 77, 86, "mestra-kaela"),
+            NpcPoint(7, "velmor", 83, 86, "mestre-velmor"),
+            NpcPoint(8, "ilsa", 86, 86, "irma-ilsa"),
         };
 
         // Zona segura, sem combate (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 5, safe: true);
+        return map.ToJson(exits, points, nextObjectId: 9, safe: true);
     }
 
     public static Obj PastosDoMoinho()

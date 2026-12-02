@@ -1,6 +1,7 @@
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Skills;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
@@ -35,6 +36,11 @@ public sealed record TransferredEffect(string SkillId, int EffectIndex, StatModi
 public sealed record PlayerSkillState(
     IReadOnlyList<TransferredEffect> Effects, IReadOnlyDictionary<string, TimeSpan> Cooldowns);
 
+/// <summary>Uma skill aprendida com o mestre, registrada pela zona para o passo.</summary>
+/// <param name="SessionId">Sessão do jogador que aprendeu.</param>
+/// <param name="SkillId">Id da skill.</param>
+public readonly record struct LearnedSkillEvent(long SessionId, string SkillId);
+
 /// <summary>
 /// Skills na zona (ver <c>docs/tecnico/skills.md</c>): fila de pedidos,
 /// validação na ordem documentada, aplicação dos efeitos, efeitos com
@@ -44,6 +50,8 @@ public sealed partial class Zone
 {
     private readonly List<SkillRequest> _skillRequests = [];
     private readonly List<long> _statusChangedSessions = [];
+    private readonly List<LearnedSkillEvent> _pendingLearned = [];
+    private LearnedSkillEvent[] _learnedInStep = [];
 
     /// <summary>
     /// Sessões cujo jogador gastou mana, foi curado ou teve os atributos
@@ -51,6 +59,75 @@ public sealed partial class Zone
     /// é refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> StatusChangedSessions => _statusChangedSessions;
+
+    /// <summary>
+    /// Skills aprendidas com o mestre no passo: as ensinadas desde o
+    /// <see cref="Step"/> anterior (os pedidos de diálogo chegam antes do
+    /// passo), na ordem em que aconteceram. A lista é refeita no começo de
+    /// cada <see cref="Step"/>.
+    /// </summary>
+    public IReadOnlyList<LearnedSkillEvent> LearnedSkills => _learnedInStep;
+
+    /// <summary>Ids das skills aprendidas pelo jogador da sessão, em ordem ordinal.</summary>
+    /// <returns><c>false</c> se a sessão não está na zona.</returns>
+    public bool TryGetLearnedSkills(long sessionId, out IReadOnlyList<string> skillIds)
+    {
+        if (_bySession.TryGetValue(sessionId, out var entity))
+        {
+            skillIds = entity.LearnedSkills.Order(StringComparer.Ordinal).ToArray();
+            return true;
+        }
+
+        skillIds = [];
+        return false;
+    }
+
+    /// <summary>
+    /// Ação <c>ensinar-skill</c> do mestre (ver
+    /// <c>docs/tecnico/mestres-e-barra-de-skills.md</c>). Sessão fora da zona
+    /// ou jogador morto: ignorado sem resposta. Senão confere, nesta ordem,
+    /// skill inexistente, mestre a mais de
+    /// <see cref="ZoneOptions.NpcInteractRangeTiles"/> (Chebyshev; NPC fora da
+    /// zona conta como longe), classe, nível e skill já aprendida (ver
+    /// <see cref="SkillLearning"/>); a recusa manda só ao jogador o
+    /// <see cref="SkillLearnRejected"/> e não muda nada. Aceito: a skill entra
+    /// nas aprendidas do jogador, vai para <see cref="LearnedSkills"/> e o
+    /// jogador recebe o <see cref="SkillLearned"/>.
+    /// </summary>
+    /// <param name="sessionId">Sessão do jogador.</param>
+    /// <param name="npcEntityId">Id da entidade do mestre.</param>
+    /// <param name="skillId">Id da skill da escolha.</param>
+    /// <returns><c>true</c> quando aprendeu (o diálogo fecha); <c>false</c> na recusa ou quando ignorado.</returns>
+    public bool TeachSkill(long sessionId, int npcEntityId, string? skillId)
+    {
+        if (!_bySession.TryGetValue(sessionId, out var player) || IsDeadPlayer(player))
+        {
+            return false;
+        }
+
+        SkillData? skill = null;
+        _npcData?.TryGetSkill(skillId, out skill);
+        var distance = _byId.TryGetValue(npcEntityId, out var npc)
+            ? TileDistance.Chebyshev(player.X, player.Y, npc.X, npc.Y)
+            : int.MaxValue;
+        if (SkillLearning.Check(skill, player.ClassId, player.Level, player.LearnedSkills, distance, _npcRange) is { } reason)
+        {
+            Send(player, new SkillLearnRejected(skillId ?? string.Empty, reason));
+            return false;
+        }
+
+        player.LearnedSkills.Add(skill!.Id);
+        _pendingLearned.Add(new LearnedSkillEvent(sessionId, skill.Id));
+        Send(player, new SkillLearned(skill.Id));
+        return true;
+    }
+
+    /// <summary>Começo do passo: as aprendidas desde o passo anterior passam a ser as do passo.</summary>
+    private void RollLearnedSkills()
+    {
+        _learnedInStep = _pendingLearned.ToArray();
+        _pendingLearned.Clear();
+    }
 
     /// <summary>
     /// Enfileira o pedido de skill com alvo da sessão; é tratado na fase das
@@ -282,8 +359,10 @@ public sealed partial class Zone
     {
         target = null;
 
-        // 2. Skill desconhecida, de outra classe ou acima do nível.
-        if (request.Skill is not { } skill || !GameData.Knows(skill, caster.ClassId, caster.Level))
+        // 2. Skill desconhecida: inexistente, não aprendida, de outra classe ou acima do nível.
+        if (request.Skill is not { } skill
+            || !caster.LearnedSkills.Contains(skill.Id)
+            || !GameData.IsUnlocked(skill, caster.ClassId, caster.Level))
         {
             return SkillRejectReason.UnknownSkill;
         }

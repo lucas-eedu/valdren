@@ -67,11 +67,18 @@ public class NpcDialogTests
             behaviorRandom: new FixedCombatRandom(0));
     }
 
+    /// <summary>Jogador da classe que já aprendeu todas as skills de teste dela.</summary>
     private static PlayerCombatant Combatant(string classId, int level = 1, int? hp = null)
     {
         Assert.True(TestSkills.Data.TryGetClass(classId, out var cls));
         var stats = StatCalculator.Compute(cls, level);
-        return new PlayerCombatant(level, stats, Vitals.FromStats(stats, hp), cls.BasicAttack, cls.Id);
+        return new PlayerCombatant(
+            level,
+            stats,
+            Vitals.FromStats(stats, hp),
+            cls.BasicAttack,
+            cls.Id,
+            LearnedSkills: TestSkills.Data.Skills.Where(s => s.ClassId == cls.Id).Select(s => s.Id).ToArray());
     }
 
     private static int Npc(Zone zone) => Assert.Single(zone.NpcEntityIds);

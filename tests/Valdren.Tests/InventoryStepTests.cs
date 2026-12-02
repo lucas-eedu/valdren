@@ -65,16 +65,17 @@ public class InventoryStepTests
     private InventorySlotChanged[] ChangesSentTo(long id) => _sessions.SentTo(id).OfType<InventorySlotChanged>().ToArray();
 
     [Fact]
-    public void EnterWorld_SendsInventoryStateRightAfterPlayerStatus()
+    public void EnterWorld_SendsInventoryStateRightAfterPlayerStatusAndLearnedSkills()
     {
         EnterGame(1, "Ana", new InventoryEntry(7, Stone, 12), new InventoryEntry(2, Sword, 1));
 
         var sent = _sessions.SentTo(1);
         var status = Array.FindIndex(sent, m => m is PlayerStatus);
         Assert.True(status >= 0);
+        Assert.IsType<LearnedSkills>(sent[status + 1]);
         Assert.Equal(
             new InventoryState(30, [new InventorySlotState(2, Sword, 1), new InventorySlotState(7, Stone, 12)]),
-            sent[status + 1]);
+            sent[status + 2]);
         Assert.Single(sent.OfType<InventoryState>());
     }
 

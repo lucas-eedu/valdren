@@ -5,7 +5,7 @@ namespace Valdren.Server.Characters;
 /// <summary>
 /// Cópia imutável do estado salvo de um personagem, tirada na thread do ciclo
 /// e gravada fora dela pelo <see cref="CharacterSaver"/> (decisão 7 do plano
-/// técnico), inclusive o inventário inteiro.
+/// técnico), inclusive o inventário inteiro, o equipamento e as skills aprendidas.
 /// </summary>
 /// <param name="CharacterId">Id do personagem no banco.</param>
 /// <param name="ZoneId">Zona em que o personagem estava.</param>
@@ -24,6 +24,10 @@ namespace Valdren.Server.Characters;
 /// Espaços ocupados do equipamento, na ordem de espaço: um array montado no
 /// ciclo (<see cref="Valdren.Shared.Items.Equipment.ToEntries"/>).
 /// </param>
+/// <param name="LearnedSkills">
+/// Ids das skills aprendidas com o mestre, em ordem ordinal: um array montado
+/// no ciclo; nulo é nenhuma (a gravação troca as linhas por nenhuma).
+/// </param>
 public sealed record CharacterSnapshot(
     long CharacterId,
     string ZoneId,
@@ -35,9 +39,13 @@ public sealed record CharacterSnapshot(
     int CurrentMp,
     DateTimeOffset TakenAt,
     IReadOnlyList<InventoryEntry> Inventory,
-    IReadOnlyList<EquipmentEntry> Equipment)
+    IReadOnlyList<EquipmentEntry> Equipment,
+    IReadOnlyList<string>? LearnedSkills = null)
 {
-    /// <summary>Igualdade pelo conteúdo, inclusive o das entradas do inventário e do equipamento (em ordem).</summary>
+    /// <summary>As skills aprendidas; vazio quando <see cref="LearnedSkills"/> é nulo.</summary>
+    public IReadOnlyList<string> LearnedSkillsOrEmpty => LearnedSkills ?? [];
+
+    /// <summary>Igualdade pelo conteúdo, inclusive o das entradas do inventário, do equipamento e das skills (em ordem).</summary>
     public bool Equals(CharacterSnapshot? other) =>
         other is not null
         && CharacterId == other.CharacterId
@@ -50,7 +58,8 @@ public sealed record CharacterSnapshot(
         && CurrentMp == other.CurrentMp
         && TakenAt == other.TakenAt
         && Inventory.SequenceEqual(other.Inventory)
-        && Equipment.SequenceEqual(other.Equipment);
+        && Equipment.SequenceEqual(other.Equipment)
+        && LearnedSkillsOrEmpty.SequenceEqual(other.LearnedSkillsOrEmpty, StringComparer.Ordinal);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -75,6 +84,11 @@ public sealed record CharacterSnapshot(
             hash.Add(entry);
         }
 
+        foreach (var skillId in LearnedSkillsOrEmpty)
+        {
+            hash.Add(skillId, StringComparer.Ordinal);
+        }
+
         return hash.ToHashCode();
     }
 
@@ -90,7 +104,8 @@ public sealed record CharacterSnapshot(
             .Append(", CurrentMp = ").Append(CurrentMp)
             .Append(", TakenAt = ").Append(TakenAt)
             .Append(", Inventory = [").AppendJoin(", ", Inventory).Append(']')
-            .Append(", Equipment = [").AppendJoin(", ", Equipment).Append(']');
+            .Append(", Equipment = [").AppendJoin(", ", Equipment).Append(']')
+            .Append(", LearnedSkills = [").AppendJoin(", ", LearnedSkillsOrEmpty).Append(']');
         return true;
     }
 }

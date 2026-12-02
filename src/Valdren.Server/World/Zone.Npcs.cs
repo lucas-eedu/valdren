@@ -117,7 +117,9 @@ public sealed partial class Zone
     /// <see cref="DialogRejectReason.InvalidChoice"/>, e o diálogo continua.
     /// Escolha com <c>next</c>: mostra o nó seguinte, com as escolhas visíveis
     /// recalculadas. Escolha com <c>action</c>: executa a ação do
-    /// <see cref="DialogActions"/>; se ela pede, fecha com <see cref="DialogClosed"/>.
+    /// <see cref="DialogActions"/> (com a escolha no contexto); se ela pede,
+    /// fecha com <see cref="DialogClosed"/>. A ação <c>ensinar-skill</c> fecha
+    /// só quando o jogador aprende (ver <see cref="TeachSkill"/>).
     /// </summary>
     /// <param name="sessionId">Sessão que escolhe.</param>
     /// <param name="choiceIndex">Índice na lista de escolhas visíveis.</param>
@@ -165,7 +167,7 @@ public sealed partial class Zone
         }
 
         var closes = !_dialogActions.TryGet(choice.ActionId, out var action)
-            || action(new DialogActionContext(this, sessionId, npcEntity.Id));
+            || action(new DialogActionContext(this, sessionId, npcEntity.Id, choice));
         if (closes && player.Dialog is not null)
         {
             CloseDialog(player);

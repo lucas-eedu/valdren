@@ -5,9 +5,12 @@ using Valdren.Client.Network;
 using Valdren.Client.Screens;
 using Valdren.Shared;
 using Valdren.Shared.Combat;
+using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Skills;
 using Valdren.Shared.World;
+using SharedSkillBar = Valdren.Shared.Skills.SkillBar;
 
 namespace Valdren.Client;
 
@@ -35,6 +38,13 @@ namespace Valdren.Client;
 /// janelas de inventário e equipamento, espelhos do estado enviado pelo
 /// servidor; todo gesto nelas vira pedido (<see cref="ItemActions"/>) e Esc
 /// as fecha antes de limpar o alvo (ver <c>docs/tecnico/telas-de-itens.md</c>).
+/// As teclas 1 a 5 usam as skills da barra (<see cref="SkillBar"/>), com a
+/// mira de área (<see cref="AreaAimIndicator"/>) para as skills de chão; o
+/// clique num NPC o escolhe e abre a conversa (<see cref="InteractWithEntity"/>),
+/// mostrada na <see cref="DialogWindow"/>; Esc sai da mira, depois esconde o
+/// diálogo, depois fecha as janelas de itens e por último limpa o alvo (ver
+/// <c>docs/tecnico/mestres-e-barra-de-skills.md</c>). Recusas e o
+/// aprendizado aparecem como aviso curto acima da barra.
 /// A rede roda fora da thread principal; aqui os eventos dela são consumidos
 /// em <see cref="_Process"/>.
 /// </summary>
@@ -66,6 +76,15 @@ public partial class Main : Control
     /// </summary>
     private const float ClickHalfSize = ZoneView.TileSize / 2f;
 
+    /// <summary>
+    /// Tempo dos avisos curtos (recusas e aprendizado), em segundos.
+    /// PROVISÓRIO: igual ao aviso de subida de nível.
+    /// </summary>
+    private const double NoticeSeconds = CombatHud.LevelUpSeconds;
+
+    // Teclas físicas da barra de skills, na ordem dos espaços.
+    private static readonly Key[] SkillKeys = [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5];
+
     private readonly Dictionary<int, EntityAvatar> _avatars = new();
 
     // Última aparência recebida de cada jogador; aplicada também ao boneco criado depois dela.
@@ -91,6 +110,17 @@ public partial class Main : Control
     private DeathScreen _deathScreen = null!;
     private InventoryWindow _inventoryWindow = null!;
     private EquipmentWindow _equipmentWindow = null!;
+    private DialogWindow _dialogWindow = null!;
+    private SkillBar _skillBar = null!;
+    private AreaAimIndicator _areaAim = null!;
+    private Label _noticeLabel = null!;
+    private ulong _noticeHideAtMs;
+
+    // Estado da barra de skills do personagem em jogo; nulo fora do jogo ou sem dados.
+    private SharedSkillBar? _skills;
+
+    // Skill de área em mira; nula fora da mira.
+    private SkillData? _aimingSkill;
 
     private ServerConnection? _connection;
 
@@ -156,6 +186,16 @@ public partial class Main : Control
         _hud = new CombatHud { Name = "CombatHud", Visible = false };
         hudLayer.AddChild(_hud);
 
+        // A barra de skills e a linha dos avisos curtos ficam na camada do HUD.
+        _skillBar = new SkillBar { Name = "SkillBar", Visible = false };
+        hudLayer.AddChild(_skillBar);
+        _noticeLabel = CreateNoticeLabel();
+        hudLayer.AddChild(_noticeLabel);
+
+        // A mira de área fica no mundo, por cima dos bonecos.
+        _areaAim = new AreaAimIndicator { Name = "AreaAim", Visible = false };
+        _world.AddChild(_areaAim);
+
         var deathLayer = new CanvasLayer { Name = "DeathLayer", Layer = 8 };
         AddChild(deathLayer);
         _deathScreen = new DeathScreen { Name = "DeathScreen" };
@@ -176,6 +216,9 @@ public partial class Main : Control
         _equipmentWindow.SlotDoubleClicked += HandleSlotDoubleClick;
         _equipmentWindow.ItemDropped += HandleItemDrop;
         _equipmentWindow.CloseRequested += _equipmentWindow.Close;
+        _dialogWindow = GD.Load<PackedScene>("res://Screens/DialogWindow.tscn").Instantiate<DialogWindow>();
+        windowsLayer.AddChild(_dialogWindow);
+        _dialogWindow.ChoiceSelected += RequestDialogChoice;
 
         ShowLoginScreen(string.Empty);
     }
@@ -201,16 +244,35 @@ public partial class Main : Control
         }
 
         UpdateMinimapMarker();
+
+        if (_noticeLabel.Text.Length > 0 && Time.GetTicksMsec() >= _noticeHideAtMs)
+        {
+            _noticeLabel.Text = string.Empty;
+        }
+
+        if (_aimingSkill is not null && _selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
+        {
+            _areaAim.Refresh(self.TileX, self.TileY);
+        }
     }
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        // Clique esquerdo no mundo: o que nenhum controle pegou chega aqui.
+        // Clique esquerdo no mundo: o que nenhum controle pegou chega aqui. Na
+        // mira de área, o clique no chão lança a skill.
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
         {
             if (_inGame)
             {
-                HandleWorldClick();
+                if (_aimingSkill is not null)
+                {
+                    ConfirmAim();
+                }
+                else
+                {
+                    HandleWorldClick();
+                }
+
                 GetViewport().SetInputAsHandled();
             }
 
@@ -245,15 +307,31 @@ public partial class Main : Control
                 ToggleWindow(_equipmentWindow);
                 break;
             case Key.Escape:
-                // Esc fecha primeiro as janelas abertas; sem janela aberta, limpa o alvo.
-                if (!CloseItemWindows())
+                // Esc: sai da mira; senão esconde o diálogo; senão fecha as
+                // janelas de itens; sem nada disso, limpa o alvo.
+                if (_aimingSkill is not null)
+                {
+                    CancelAim();
+                }
+                else if (_dialogWindow.Visible)
+                {
+                    _dialogWindow.Close();
+                }
+                else if (!CloseItemWindows())
                 {
                     RequestClearTarget();
                 }
 
                 break;
             default:
-                return;
+                var slot = Array.IndexOf(SkillKeys, key.PhysicalKeycode);
+                if (slot < 0)
+                {
+                    return;
+                }
+
+                PressSkill(slot);
+                break;
         }
 
         GetViewport().SetInputAsHandled();
@@ -396,7 +474,135 @@ public partial class Main : Control
         if (picked is { } id)
         {
             RequestSelectTarget(id);
+
+            // Clique num NPC também abre a conversa.
+            if (_avatars.TryGetValue(id, out var avatar) && avatar.Kind == EntityKind.Npc)
+            {
+                _connection?.Send(new InteractWithEntity(id));
+            }
         }
+    }
+
+    /// <summary>
+    /// Tecla de um espaço da barra (<see cref="SharedSkillBar.Press"/>): pede
+    /// a skill com alvo, entra na mira de área ou mostra a recusa local. Com a
+    /// mira ligada, apertar a tecla da mesma skill cancela a mira e a de
+    /// outra troca. Espaço vazio não faz nada.
+    /// </summary>
+    private void PressSkill(int slot)
+    {
+        if (!CanTarget() || _skills is null || _selfId is not { } selfId)
+        {
+            return;
+        }
+
+        var slotSkill = _skills.SkillAt(slot);
+        if (_aimingSkill is { } aiming)
+        {
+            var same = slotSkill is not null && string.Equals(slotSkill.Id, aiming.Id, StringComparison.Ordinal);
+            CancelAim();
+            if (same)
+            {
+                return;
+            }
+        }
+
+        EntityKind? targetKind = _targetId is { } targetId && _avatars.TryGetValue(targetId, out var target)
+            ? target.Kind
+            : null;
+        var action = _skills.Press(slot, selfId, _targetId, targetKind);
+        switch (action.Kind)
+        {
+            case SkillBarActionKind.UseOnEntity:
+                _connection?.Send(new UseSkill(action.Skill!.Id, action.TargetEntityId));
+                break;
+            case SkillBarActionKind.StartAreaAim:
+                BeginAim(action.Skill!);
+                break;
+            case SkillBarActionKind.RejectNoTarget:
+                ShowNotice(SkillTexts.NoTarget);
+                break;
+        }
+    }
+
+    /// <summary>Liga a mira de área da skill e mostra a dica.</summary>
+    private void BeginAim(SkillData skill)
+    {
+        _aimingSkill = skill;
+        _areaAim.Begin(skill.AreaRadiusTiles, skill.RangeTiles);
+        if (_selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
+        {
+            _areaAim.Refresh(self.TileX, self.TileY);
+        }
+
+        ShowNotice(SkillTexts.AimHint);
+    }
+
+    /// <summary>Clique no chão com a mira: pede a skill no tile do cursor e sai da mira.</summary>
+    private void ConfirmAim()
+    {
+        if (_aimingSkill is not { } skill)
+        {
+            return;
+        }
+
+        if (CanTarget() && _selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
+        {
+            _areaAim.Refresh(self.TileX, self.TileY);
+            var (x, y) = _areaAim.Tile;
+            _connection?.Send(new UseSkillAtPoint(skill.Id, x, y));
+        }
+
+        CancelAim();
+    }
+
+    /// <summary>Sai da mira de área, sem enviar nada.</summary>
+    private void CancelAim()
+    {
+        _aimingSkill = null;
+        _areaAim.End();
+    }
+
+    /// <summary>Clique numa escolha do diálogo: manda o índice ao servidor.</summary>
+    private void RequestDialogChoice(int index)
+    {
+        if (_inGame && !_loadingScreen.Visible)
+        {
+            _connection?.Send(new ChooseDialogOption(index));
+        }
+    }
+
+    /// <summary>Skill pelo id nos dados do cliente; <c>null</c> sem dados ou id desconhecido.</summary>
+    private static SkillData? FindSkill(string? skillId) =>
+        ClientGameData.Data is { } data && data.TryGetSkill(skillId, out var skill) ? skill : null;
+
+    /// <summary>Nome de exibição da skill; o próprio id quando o cliente não a conhece.</summary>
+    private static string SkillName(string? skillId) => FindSkill(skillId)?.Name ?? skillId ?? string.Empty;
+
+    /// <summary>Mostra um aviso curto acima da barra por <see cref="NoticeSeconds"/>.</summary>
+    private void ShowNotice(string text)
+    {
+        _noticeLabel.Text = text;
+        _noticeHideAtMs = Time.GetTicksMsec() + (ulong)(NoticeSeconds * 1000);
+    }
+
+    /// <summary>Linha dos avisos curtos, no centro inferior, logo acima da barra de skills. PROVISÓRIO.</summary>
+    private static Label CreateNoticeLabel()
+    {
+        var label = new Label
+        {
+            Name = "NoticeLabel",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        label.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        label.GrowHorizontal = GrowDirection.Both;
+        label.GrowVertical = GrowDirection.Begin;
+        label.OffsetLeft = -300;
+        label.OffsetRight = 300;
+        label.OffsetBottom = -(CombatHud.Margin + SkillBar.SlotPixels + 8);
+        label.OffsetTop = label.OffsetBottom - 24;
+        return label;
     }
 
     /// <summary>
@@ -744,7 +950,31 @@ public partial class Main : Control
                     status.CurrentMp, status.MaxMp, ClientGameData.Data);
                 _lastStatus = status;
                 _selfLevel = status.Level;
+                _skillBar.CurrentMp = status.CurrentMp;
                 RefreshItemWindows();
+                break;
+            case LearnedSkills learned:
+                _skills?.SetLearned(learned.SkillIds ?? []);
+                break;
+            case SkillLearned skillLearned:
+                _skills?.AddLearned(skillLearned.SkillId ?? string.Empty);
+                ShowNotice(SkillTexts.Learned(SkillName(skillLearned.SkillId)));
+                break;
+            case SkillLearnRejected learnRejected:
+                ShowNotice(SkillTexts.LearnRejected(
+                    learnRejected.Reason, FindSkill(learnRejected.SkillId), learnRejected.SkillId));
+                break;
+            case SkillRejected skillRejected:
+                ShowNotice(SkillTexts.Rejected(skillRejected.Reason));
+                break;
+            case DialogShown shown:
+                _dialogWindow.ShowDialog(shown);
+                break;
+            case DialogClosed:
+                _dialogWindow.Close();
+                break;
+            case DialogRejected dialogRejected:
+                ShowNotice(SkillTexts.DialogRejected(dialogRejected.Reason));
                 break;
             case InventoryState inventory:
                 _items.Apply(inventory);
@@ -762,6 +992,11 @@ public partial class Main : Control
                 break;
             case SkillUsed skillUsed:
                 ShowSkill(skillUsed);
+                if (_selfId is { } ownId)
+                {
+                    _skills?.OnSkillUsed(skillUsed, ownId, (long)Time.GetTicksMsec());
+                }
+
                 break;
             case EquipmentRejected rejected:
                 // Nada mudou no servidor: só o aviso nas janelas abertas.
@@ -953,6 +1188,8 @@ public partial class Main : Control
         {
             _selfDead = true;
             ClearLocalTarget();
+            CancelAim();
+            _dialogWindow.Close();
             _deathScreen.Open();
         }
         else if (entityId == _targetId)
@@ -1069,6 +1306,11 @@ public partial class Main : Control
         ShowOnly(null);
         _world.Visible = true;
         _hud.Visible = true;
+
+        // Barra vazia até o LearnedSkills, que chega logo depois do primeiro PlayerStatus.
+        _skills = ClientGameData.Data is { } data ? new SharedSkillBar(data) : null;
+        _skillBar.Model = _skills;
+        _skillBar.Visible = true;
     }
 
     /// <summary>
@@ -1108,6 +1350,10 @@ public partial class Main : Control
         _deathScreen.Close();
         ClearLocalTarget();
         ClearAvatars();
+
+        // O servidor descarta o diálogo na troca de zona, sem mensagem; a mira também sai.
+        _dialogWindow.Close();
+        CancelAim();
 
         // A direção segurada volta a ser enviada depois da troca.
         _movement.Reset();
@@ -1186,6 +1432,15 @@ public partial class Main : Control
         _lastCharacters.Clear();
         CloseItemWindows();
         RefreshItemWindows();
+
+        // Barra, mira, diálogo e avisos também recomeçam do zero.
+        CancelAim();
+        _dialogWindow.Close();
+        _skills = null;
+        _skillBar.Model = null;
+        _skillBar.CurrentMp = 0;
+        _skillBar.Visible = false;
+        _noticeLabel.Text = string.Empty;
 
         // A escolha da tecla M vale só para a sessão; a próxima começa com o minimapa ligado.
         _minimapEnabled = true;

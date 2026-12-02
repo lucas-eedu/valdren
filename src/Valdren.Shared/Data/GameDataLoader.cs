@@ -232,8 +232,10 @@ public static class GameDataLoader
     /// exatamente um de <c>next</c> (id de outro nó) ou <c>action</c> (id de
     /// <see cref="DialogActionIds.All"/>); opcionais <c>minLevel</c> (1 a
     /// <see cref="StatCalculator.MaxLevel"/>) e <c>classId</c> (id de
-    /// <c>classes.json</c>); nenhum outro campo. Cada nó precisa de pelo menos
-    /// uma escolha sem condição.
+    /// <c>classes.json</c>); <c>skillId</c> (id de <c>skills.json</c>)
+    /// obrigatório com a ação <c>ensinar-skill</c> e proibido nas outras
+    /// escolhas; nenhum outro campo. Cada nó precisa de pelo menos uma escolha
+    /// sem condição.
     /// </summary>
     public static DataFileSpec DialogsSpec { get; } = new(
         "dialogs",
@@ -426,6 +428,7 @@ public static class GameDataLoader
             ValidateDialogs(
                 dialogItems,
                 collections.TryGetValue(ClassesSpec.Collection, out var dialogClasses) ? dialogClasses : null,
+                collections.TryGetValue(SkillsSpec.Collection, out var dialogSkills) ? dialogSkills : null,
                 errors);
         }
 
@@ -484,22 +487,28 @@ public static class GameDataLoader
     private static readonly DataFieldSpec ChoiceMinLevel = new(
         "minLevel", DataFieldKind.Integer, Required: false, MinValue: StatCalculator.MinLevel);
     private static readonly DataFieldSpec ChoiceClassId = new("classId", DataFieldKind.Text, Required: false);
+    private static readonly DataFieldSpec ChoiceSkillId = new("skillId", DataFieldKind.Text, Required: false);
 
     /// <summary>Campos de cada escolha de diálogo, na ordem em que são conferidos.</summary>
-    private static DataFieldSpec[] ChoiceFields => [ChoiceText, ChoiceNext, ChoiceAction, ChoiceMinLevel, ChoiceClassId];
+    private static DataFieldSpec[] ChoiceFields =>
+        [ChoiceText, ChoiceNext, ChoiceAction, ChoiceMinLevel, ChoiceClassId, ChoiceSkillId];
 
     /// <summary>
     /// Validações dos nós de diálogo depois da especificação: cada escolha
     /// conferida campo a campo (<c>next</c> contra os nós, <c>classId</c>
-    /// contra as classes quando <c>classes.json</c> carregou), exatamente um
-    /// de <c>next</c> ou <c>action</c>, e pelo menos uma escolha sem condição
-    /// por nó.
+    /// contra as classes quando <c>classes.json</c> carregou, <c>skillId</c>
+    /// contra as skills quando <c>skills.json</c> carregou), exatamente um
+    /// de <c>next</c> ou <c>action</c>, <c>skillId</c> obrigatório com a ação
+    /// <c>ensinar-skill</c> e proibido nas outras escolhas, e pelo menos uma
+    /// escolha sem condição por nó.
     /// </summary>
-    private static void ValidateDialogs(List<ParsedItem> nodes, List<ParsedItem>? classes, List<DataError> errors)
+    private static void ValidateDialogs(
+        List<ParsedItem> nodes, List<ParsedItem>? classes, List<ParsedItem>? skills, List<DataError> errors)
     {
         var file = DialogsSpec.FileName;
         var nodeIds = new HashSet<string>(nodes.Select(n => n.Id), StringComparer.Ordinal);
         var classIds = classes is null ? null : new HashSet<string>(classes.Select(c => c.Id), StringComparer.Ordinal);
+        var skillIds = skills is null ? null : new HashSet<string>(skills.Select(s => s.Id), StringComparer.Ordinal);
         foreach (var node in nodes)
         {
             if (!node.Values.TryGetValue(ChoicesField, out var choices)
@@ -514,7 +523,7 @@ public static class GameDataLoader
             {
                 var path = $"{ChoicesField}[{index}]";
                 index++;
-                if (ValidateChoice(file, node.Id, path, choice, nodeIds, classIds, errors))
+                if (ValidateChoice(file, node.Id, path, choice, nodeIds, classIds, skillIds, errors))
                 {
                     hasUnconditional = true;
                 }
@@ -536,6 +545,7 @@ public static class GameDataLoader
         JsonElement choice,
         HashSet<string> nodeIds,
         HashSet<string>? classIds,
+        HashSet<string>? skillIds,
         List<DataError> errors)
     {
         var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
@@ -590,6 +600,11 @@ public static class GameDataLoader
                 errors.Add(new DataError(
                     file, node, fieldPath, $"{number} é maior que o máximo {StatCalculator.MaxLevel}"));
             }
+            else if (field == ChoiceSkillId && skillIds is not null && !skillIds.Contains(value.GetString()!))
+            {
+                errors.Add(new DataError(
+                    file, node, fieldPath, $"id '{value.GetString()}' não existe em {SkillsSpec.FileName}"));
+            }
         }
 
         var hasNext = values.ContainsKey(ChoiceNext.Name);
@@ -601,6 +616,21 @@ public static class GameDataLoader
         else if (!hasNext && !hasAction)
         {
             errors.Add(new DataError(file, node, path, "a escolha precisa de next ou action"));
+        }
+
+        var teaches = values.TryGetValue(ChoiceAction.Name, out var actionValue)
+            && actionValue.ValueKind == JsonValueKind.String
+            && string.Equals(actionValue.GetString(), DialogActionIds.TeachSkill, StringComparison.Ordinal);
+        var hasSkill = values.ContainsKey(ChoiceSkillId.Name);
+        if (teaches && !hasSkill)
+        {
+            errors.Add(new DataError(
+                file, node, $"{path}.{ChoiceSkillId.Name}", $"a ação {DialogActionIds.TeachSkill} precisa de skillId"));
+        }
+        else if (hasSkill && !teaches)
+        {
+            errors.Add(new DataError(
+                file, node, $"{path}.{ChoiceSkillId.Name}", $"skillId só vale com a ação {DialogActionIds.TeachSkill}"));
         }
 
         return !values.ContainsKey(ChoiceMinLevel.Name) && !values.ContainsKey(ChoiceClassId.Name);
@@ -621,7 +651,8 @@ public static class GameDataLoader
             OptionalText(ChoiceNext),
             OptionalText(ChoiceAction),
             choice.TryGetProperty(ChoiceMinLevel.Name, out var minLevel) ? minLevel.GetInt32() : null,
-            OptionalText(ChoiceClassId));
+            OptionalText(ChoiceClassId),
+            OptionalText(ChoiceSkillId));
     }
 
     private const string BonusesField = "bonuses";

@@ -159,18 +159,35 @@ public sealed class GameData
     }
 
     /// <summary>
-    /// Skills que um personagem da classe conhece no nível: as da classe com
+    /// Skills liberadas para um personagem da classe no nível: as da classe com
     /// <see cref="SkillData.RequiredLevel"/> até o nível, na ordem do arquivo.
-    /// PROVISÓRIO até a tarefa 4.3 (mestre de skills): conhecer é só ter o nível.
+    /// Liberada não é conhecida: o personagem só usa a skill que aprendeu com o
+    /// mestre da classe (ver <c>docs/tecnico/mestres-e-barra-de-skills.md</c>)
+    /// e que, além disso, está liberada.
     /// </summary>
-    public IReadOnlyList<SkillData> KnownSkills(string? classId, int level) =>
-        Skills.Where(s => string.Equals(s.ClassId, classId, StringComparison.Ordinal) && s.RequiredLevel <= level).ToArray();
+    public IReadOnlyList<SkillData> UnlockedSkills(string? classId, int level) =>
+        Skills.Where(s => IsUnlocked(s, classId, level)).ToArray();
 
-    /// <summary>Diz se um personagem da classe, no nível, conhece a skill (ver <see cref="KnownSkills"/>).</summary>
-    public static bool Knows(SkillData skill, string? classId, int level)
+    /// <summary>Diz se a skill está liberada para a classe no nível (ver <see cref="UnlockedSkills"/>).</summary>
+    public static bool IsUnlocked(SkillData skill, string? classId, int level)
     {
         ArgumentNullException.ThrowIfNull(skill);
         return string.Equals(skill.ClassId, classId, StringComparison.Ordinal) && skill.RequiredLevel <= level;
+    }
+
+    /// <summary>
+    /// Ordem da barra de skills: as skills dos ids dados que existem nos
+    /// dados, em ordem de <see cref="SkillData.RequiredLevel"/>, com empate
+    /// pela ordem do arquivo. Ids desconhecidos ou repetidos são ignorados.
+    /// </summary>
+    /// <param name="skillIds">Ids das skills aprendidas.</param>
+    public IReadOnlyList<SkillData> InBarOrder(IEnumerable<string> skillIds)
+    {
+        ArgumentNullException.ThrowIfNull(skillIds);
+        var wanted = new HashSet<string>(skillIds, StringComparer.Ordinal);
+
+        // OrderBy é estável: o empate fica na ordem do arquivo.
+        return Skills.Where(s => wanted.Contains(s.Id)).OrderBy(s => s.RequiredLevel).ToArray();
     }
 
     /// <summary>Classes, na ordem de <c>data/classes.json</c>.</summary>

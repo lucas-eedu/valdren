@@ -349,6 +349,37 @@ public class CharacterServiceTests
         Assert.Equal(inventory, outcome.Character!.Inventory);
     }
 
+    [Fact]
+    public async Task Enter_NewCharacter_HasNoLearnedSkill()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Empty(outcome.Character!.LearnedSkills!);
+    }
+
+    [Fact]
+    public async Task Enter_LoadsLearnedSkillsInOrdinalOrder_AndDropsInvalidOnesWithOneLogLineEach()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetSkills(id, "talho-firme", "golpe-sumido", "seta-de-brasa", "postura-de-muralha");
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(["postura-de-muralha", "talho-firme"], outcome.Character!.LearnedSkills);
+        var log = _log.ToString();
+        Assert.Contains($"Skill 'golpe-sumido' do personagem {id} descartada", log);
+        Assert.Contains($"Skill 'seta-de-brasa' do personagem {id} descartada", log);
+        Assert.Equal(2, log.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
+
+        // Nada é apagado na entrada: a próxima gravação troca as linhas.
+        Assert.Equal(4, _repository.SkillsOf(id).Count);
+    }
+
     [Theory]
     [MemberData(nameof(InvalidInventories))]
     public async Task Enter_InvalidSavedInventory_IsUnknownAndLoggedWithoutDeletingAnything(InventoryEntry[] inventory, string problem)
