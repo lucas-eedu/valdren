@@ -61,8 +61,12 @@ public partial class Main : Control
         _enterButton.Pressed += OnEnterPressed;
         _nameEdit.TextSubmitted += _ => OnEnterPressed();
 
+        // A tela de carregamento fica numa camada própria, presa à janela e por
+        // cima do mundo: assim a câmera da zona nova não a tira da vista.
+        var loadingLayer = new CanvasLayer { Name = "LoadingLayer", Layer = 10 };
+        AddChild(loadingLayer);
         _loadingScreen = CreateLoadingScreen();
-        AddChild(_loadingScreen);
+        loadingLayer.AddChild(_loadingScreen);
 
         ShowStartScreen(string.Empty);
     }
