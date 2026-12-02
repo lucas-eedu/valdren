@@ -8,6 +8,7 @@ using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Quests;
 using Valdren.Shared.Skills;
 using Valdren.Shared.World;
 using SharedSkillBar = Valdren.Shared.Skills.SkillBar;
@@ -39,12 +40,21 @@ namespace Valdren.Client;
 /// servidor; todo gesto nelas vira pedido (<see cref="ItemActions"/>) e Esc
 /// as fecha antes de limpar o alvo (ver <c>docs/tecnico/telas-de-itens.md</c>).
 /// As teclas 1 a 5 usam as skills da barra (<see cref="SkillBar"/>), com a
-/// mira de área (<see cref="AreaAimIndicator"/>) para as skills de chão; o
-/// clique num NPC o escolhe e abre a conversa (<see cref="InteractWithEntity"/>),
-/// mostrada na <see cref="DialogWindow"/>; Esc sai da mira, depois esconde o
-/// diálogo, depois fecha as janelas de itens e por último limpa o alvo (ver
-/// <c>docs/tecnico/mestres-e-barra-de-skills.md</c>). Recusas e o
-/// aprendizado aparecem como aviso curto acima da barra.
+/// mira de área (<see cref="AreaAimIndicator"/>) para as skills de chão (ver
+/// <c>docs/tecnico/mestres-e-barra-de-skills.md</c>). O primeiro clique num
+/// NPC só o escolhe como alvo; o segundo clique nele, ou a tecla F com ele no
+/// alvo, abre a conversa (<see cref="InteractWithEntity"/>, que também pega o
+/// item de coleta), mostrada na <see cref="DialogWindow"/>, onde as teclas 1 a
+/// 9 escolhem a opção com precedência sobre a barra. As missões ativas vêm do
+/// servidor para o <see cref="ClientQuestState"/> e aparecem no
+/// <see cref="QuestTracker"/> e no <see cref="QuestJournal"/> (tecla L, com o
+/// abandono confirmado); os marcadores "!" e "?" são sempre os do último
+/// <see cref="NpcQuestMarker"/>, acima do NPC e no minimapa, que também mostra
+/// os NPCs e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos (ver
+/// <c>docs/tecnico/interface-de-missoes.md</c>). Esc sai da mira, depois
+/// esconde o diálogo, depois fecha o diário, depois as janelas de itens e por
+/// último limpa o alvo. Recusas, o aprendizado e os avisos de missão aparecem
+/// como aviso curto acima da barra.
 /// A rede roda fora da thread principal; aqui os eventos dela são consumidos
 /// em <see cref="_Process"/>.
 /// </summary>
@@ -85,6 +95,14 @@ public partial class Main : Control
     // Teclas físicas da barra de skills, na ordem dos espaços.
     private static readonly Key[] SkillKeys = [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5];
 
+    // Teclas físicas das escolhas do diálogo (1 a 9), com precedência sobre a barra
+    // enquanto a janela está visível. PROVISÓRIO.
+    private static readonly Key[] DialogChoiceKeys =
+        [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5, Key.Key6, Key.Key7, Key.Key8, Key.Key9];
+
+    // Missões ativas e marcadores dos NPCs, como o servidor os enviou.
+    private readonly ClientQuestState _quests = new();
+
     private readonly Dictionary<int, EntityAvatar> _avatars = new();
 
     // Última aparência recebida de cada jogador; aplicada também ao boneco criado depois dela.
@@ -111,6 +129,8 @@ public partial class Main : Control
     private InventoryWindow _inventoryWindow = null!;
     private EquipmentWindow _equipmentWindow = null!;
     private DialogWindow _dialogWindow = null!;
+    private QuestTracker _questTracker = null!;
+    private QuestJournal _questJournal = null!;
     private SkillBar _skillBar = null!;
     private AreaAimIndicator _areaAim = null!;
     private Label _noticeLabel = null!;
@@ -179,6 +199,10 @@ public partial class Main : Control
         _minimap = new Minimap { Name = "Minimap", Visible = false };
         minimapLayer.AddChild(_minimap);
 
+        // O rastreador de missões fica na camada do minimapa, logo abaixo dele.
+        _questTracker = GD.Load<PackedScene>("res://Screens/QuestTracker.tscn").Instantiate<QuestTracker>();
+        minimapLayer.AddChild(_questTracker);
+
         // O HUD de combate fica abaixo do minimapa; a tela de morte, por cima
         // dos dois e abaixo da tela de carregamento.
         var hudLayer = new CanvasLayer { Name = "HudLayer", Layer = 4 };
@@ -219,6 +243,10 @@ public partial class Main : Control
         _dialogWindow = GD.Load<PackedScene>("res://Screens/DialogWindow.tscn").Instantiate<DialogWindow>();
         windowsLayer.AddChild(_dialogWindow);
         _dialogWindow.ChoiceSelected += RequestDialogChoice;
+        _questJournal = GD.Load<PackedScene>("res://Screens/QuestJournal.tscn").Instantiate<QuestJournal>();
+        windowsLayer.AddChild(_questJournal);
+        _questJournal.AbandonRequested += RequestAbandonQuest;
+        _questJournal.CloseRequested += _questJournal.Close;
 
         ShowLoginScreen(string.Empty);
     }
@@ -291,6 +319,19 @@ public partial class Main : Control
             return;
         }
 
+        // Com o diálogo visível, 1 a 9 escolhem a opção e nunca usam skill
+        // (sem a opção daquele número, a tecla não faz nada).
+        if (_dialogWindow.Visible)
+        {
+            var choice = Array.IndexOf(DialogChoiceKeys, key.PhysicalKeycode);
+            if (choice >= 0)
+            {
+                _dialogWindow.TryChooseByNumber(choice + 1);
+                GetViewport().SetInputAsHandled();
+                return;
+            }
+        }
+
         switch (key.PhysicalKeycode)
         {
             case Key.M:
@@ -306,9 +347,16 @@ public partial class Main : Control
             case Key.C:
                 ToggleWindow(_equipmentWindow);
                 break;
+            case Key.F:
+                InteractWithTarget();
+                break;
+            case Key.L:
+                ToggleJournal();
+                break;
             case Key.Escape:
-                // Esc: sai da mira; senão esconde o diálogo; senão fecha as
-                // janelas de itens; sem nada disso, limpa o alvo.
+                // Esc: sai da mira; senão esconde o diálogo; senão fecha o
+                // diário; senão fecha as janelas de itens; sem nada disso,
+                // limpa o alvo.
                 if (_aimingSkill is not null)
                 {
                     CancelAim();
@@ -316,6 +364,10 @@ public partial class Main : Control
                 else if (_dialogWindow.Visible)
                 {
                     _dialogWindow.Close();
+                }
+                else if (_questJournal.Visible)
+                {
+                    _questJournal.Close();
                 }
                 else if (!CloseItemWindows())
                 {
@@ -443,8 +495,9 @@ public partial class Main : Control
 
     /// <summary>
     /// Clique esquerdo em jogo: escolhe a entidade sob o ponto (qualquer uma,
-    /// menos o próprio boneco). O ponto vem do mundo, já com a câmera
-    /// aplicada. Clique no chão vazio não faz nada.
+    /// menos o próprio boneco). Clique no NPC ou item de coleta que já é o
+    /// alvo pede a interação. O ponto vem do mundo, já com a câmera aplicada.
+    /// Clique no chão vazio não faz nada.
     /// </summary>
     private void HandleWorldClick()
     {
@@ -471,16 +524,148 @@ public partial class Main : Control
             GD.Print($"Clique no tile ({tileX}, {tileY}): entidade {picked?.ToString() ?? "nenhuma"}");
         }
 
-        if (picked is { } id)
+        if (picked is not { } id)
+        {
+            return;
+        }
+
+        // O primeiro clique só escolhe o alvo; o segundo, no NPC (ou item de
+        // coleta) já escolhido, abre a conversa (ou pega o item).
+        if (id == _targetId && IsInteractable(id))
+        {
+            _connection?.Send(new InteractWithEntity(id));
+        }
+        else
         {
             RequestSelectTarget(id);
+        }
+    }
 
-            // Clique num NPC também abre a conversa.
-            if (_avatars.TryGetValue(id, out var avatar) && avatar.Kind == EntityKind.Npc)
+    /// <summary>Se a entidade é NPC ou item de coleta (o que o <see cref="InteractWithEntity"/> aceita).</summary>
+    private bool IsInteractable(int entityId) =>
+        _avatars.TryGetValue(entityId, out var avatar)
+        && avatar.Kind is EntityKind.Npc or EntityKind.Gatherable;
+
+    /// <summary>
+    /// Tecla F: pede a interação com o alvo, se for NPC ou item de coleta;
+    /// sem um desses no alvo, só o aviso local. A distância fica com o servidor.
+    /// </summary>
+    private void InteractWithTarget()
+    {
+        if (!CanTarget())
+        {
+            return;
+        }
+
+        if (_targetId is { } targetId && IsInteractable(targetId))
+        {
+            _connection?.Send(new InteractWithEntity(targetId));
+        }
+        else
+        {
+            ShowNotice(QuestTexts.SelectNpc);
+        }
+    }
+
+    /// <summary>Tecla L: abre o diário com o estado atual ou o fecha. Nada com a tela de carregamento visível.</summary>
+    private void ToggleJournal()
+    {
+        if (_loadingScreen.Visible)
+        {
+            return;
+        }
+
+        if (_questJournal.Visible)
+        {
+            _questJournal.Close();
+            return;
+        }
+
+        _questJournal.Refresh(_quests, ClientGameData.Data);
+        _questJournal.Visible = true;
+    }
+
+    /// <summary>Abandono confirmado no diário: manda o pedido; a lista só muda com o <see cref="QuestAbandoned"/>.</summary>
+    private void RequestAbandonQuest(string questId)
+    {
+        if (_inGame && !_loadingScreen.Visible)
+        {
+            _connection?.Send(new AbandonQuest(questId));
+        }
+    }
+
+    /// <summary>Refaz o rastreador, o diário e a camada de missões do minimapa com o estado atual.</summary>
+    private void RefreshQuestViews()
+    {
+        var data = ClientGameData.Data;
+        _questTracker.Refresh(_quests, data);
+        UpdateQuestTrackerPlacement();
+        _questJournal.Refresh(_quests, data);
+        RefreshMinimapQuests();
+    }
+
+    /// <summary>
+    /// Rastreador visível só em jogo e com missão ativa; logo abaixo do
+    /// minimapa, ou no topo quando ele está escondido.
+    /// </summary>
+    private void UpdateQuestTrackerPlacement()
+    {
+        _questTracker.Visible = _inGame && _questTracker.HasQuests;
+        var top = _minimap.Visible
+            ? Minimap.Margin + _minimap.DrawnHeight + QuestTracker.Margin
+            : QuestTracker.Margin;
+        _questTracker.PlaceAt(top);
+    }
+
+    /// <summary>
+    /// Passa ao minimapa os marcadores recebidos (na posição do boneco do NPC)
+    /// e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos da zona atual.
+    /// </summary>
+    private void RefreshMinimapQuests()
+    {
+        var markers = new List<(Vector2I Tile, QuestMarker Marker)>();
+        foreach (var (entityId, marker) in _quests.Markers)
+        {
+            if (_avatars.TryGetValue(entityId, out var npc))
             {
-                _connection?.Send(new InteractWithEntity(id));
+                markers.Add((new Vector2I(npc.TileX, npc.TileY), marker));
             }
         }
+
+        var locals = _zoneView.Map is { } map
+            ? QuestMapPoints.LocalsToShow(map.Points, _quests.ActiveGoToLocalIds(ClientGameData.Data))
+            : [];
+        _minimap.SetQuestOverlay(markers, locals);
+    }
+
+    /// <summary>Marcador de missão de um NPC: guarda, troca no boneco (se existe) e no minimapa.</summary>
+    private void ApplyQuestMarker(NpcQuestMarker message)
+    {
+        _quests.Apply(message);
+        if (_avatars.TryGetValue(message.NpcEntityId, out var avatar))
+        {
+            avatar.SetQuestMarker(_quests.MarkerFor(message.NpcEntityId));
+        }
+
+        RefreshMinimapQuests();
+    }
+
+    /// <summary>Progresso de objetivo: aplica, avisa quando o objetivo foi cumprido agora e refaz as telas.</summary>
+    private void ApplyQuestProgress(QuestProgress progress)
+    {
+        var data = ClientGameData.Data;
+        var completes = _quests.CompletesObjective(progress, data);
+        if (!_quests.Apply(progress))
+        {
+            return;
+        }
+
+        if (completes)
+        {
+            ShowNotice(QuestTexts.ObjectiveDone(QuestTexts.QuestName(progress.QuestId, data)));
+        }
+
+        RefreshQuestViews();
     }
 
     /// <summary>
@@ -927,6 +1112,7 @@ public partial class Main : Control
                 _selfId = welcome.EntityId;
                 EnterGame();
                 RebuildMinimap();
+                RefreshQuestViews();
                 break;
             case ZoneChange change:
                 ChangeZone(change);
@@ -975,6 +1161,42 @@ public partial class Main : Control
                 break;
             case DialogRejected dialogRejected:
                 ShowNotice(SkillTexts.DialogRejected(dialogRejected.Reason));
+                break;
+            case ActiveQuests activeQuests:
+                _quests.Apply(activeQuests);
+                RefreshQuestViews();
+                break;
+            case QuestAccepted accepted:
+                _quests.Apply(accepted);
+                ShowNotice(QuestTexts.Accepted(QuestTexts.QuestName(accepted.QuestId, ClientGameData.Data)));
+                RefreshQuestViews();
+                break;
+            case QuestProgress progress:
+                ApplyQuestProgress(progress);
+                break;
+            case QuestCompleted completed:
+                _quests.Apply(completed);
+                ShowNotice(QuestTexts.Completed(QuestTexts.QuestName(completed.QuestId, ClientGameData.Data)));
+                RefreshQuestViews();
+                break;
+            case QuestRewarded rewarded:
+                // Chega logo depois do QuestCompleted: troca o aviso pelo combinado.
+                // A barra de experiência muda com o PlayerStatus seguinte.
+                ShowNotice(QuestTexts.Rewarded(rewarded, ClientGameData.Data));
+                break;
+            case QuestAbandoned abandoned:
+                _quests.Apply(abandoned);
+                ShowNotice(QuestTexts.Abandoned(QuestTexts.QuestName(abandoned.QuestId, ClientGameData.Data)));
+                RefreshQuestViews();
+                break;
+            case QuestRejected questRejected:
+                ShowNotice(QuestTexts.Rejected(questRejected.Reason));
+                break;
+            case NpcQuestMarker questMarker:
+                ApplyQuestMarker(questMarker);
+                break;
+            case GatherRejected gatherRejected:
+                ShowNotice(QuestTexts.GatherRejected(gatherRejected.Reason));
                 break;
             case InventoryState inventory:
                 _items.Apply(inventory);
@@ -1061,6 +1283,13 @@ public partial class Main : Control
         _avatars.Add(spawned.EntityId, avatar);
         _avatarLayer.AddChild(avatar);
 
+        // NPC com marcador já recebido: mostra acima dele e no minimapa.
+        if (spawned.Kind == EntityKind.Npc && _quests.MarkerFor(spawned.EntityId) != QuestMarker.None)
+        {
+            avatar.SetQuestMarker(_quests.MarkerFor(spawned.EntityId));
+            RefreshMinimapQuests();
+        }
+
         if (avatar.IsSelf && _camera is null)
         {
             CreateCamera(avatar);
@@ -1078,8 +1307,15 @@ public partial class Main : Control
             ClearLocalTarget();
         }
 
-        // Quem volta à vista recebe outro EntityAppearance logo depois do EntitySpawned.
+        // Quem volta à vista recebe outro EntityAppearance logo depois do EntitySpawned
+        // (e o NPC, outro NpcQuestMarker).
         _appearances.Remove(entityId);
+        if (_quests.MarkerFor(entityId) != QuestMarker.None)
+        {
+            _quests.ForgetEntity(entityId);
+            RefreshMinimapQuests();
+        }
+
         if (!_avatars.Remove(entityId, out var gone))
         {
             return;
@@ -1190,6 +1426,7 @@ public partial class Main : Control
             ClearLocalTarget();
             CancelAim();
             _dialogWindow.Close();
+            _questJournal.Close();
             _deathScreen.Open();
         }
         else if (entityId == _targetId)
@@ -1261,10 +1498,14 @@ public partial class Main : Control
         UpdateMinimapVisibility();
     }
 
-    /// <summary>O minimapa só aparece em jogo, com zona montada e ligado pela tecla M.</summary>
+    /// <summary>
+    /// O minimapa só aparece em jogo, com zona montada e ligado pela tecla M;
+    /// o rastreador acompanha (abaixo dele, ou no topo).
+    /// </summary>
     private void UpdateMinimapVisibility()
     {
         _minimap.Visible = _inGame && _minimapEnabled && _zoneView.Map is not null;
+        UpdateQuestTrackerPlacement();
     }
 
     /// <summary>Põe o marcador do minimapa na posição (interpolada) do próprio boneco.</summary>
@@ -1366,7 +1607,11 @@ public partial class Main : Control
             return;
         }
 
+        // Os marcadores eram dos NPCs da zona antiga; as missões ficam (o
+        // servidor não reenvia o ActiveQuests na troca).
+        _quests.ClearMarkers();
         RebuildMinimap();
+        RefreshMinimapQuests();
     }
 
     /// <summary>Apaga todos os bonecos, as aparências guardadas e a câmera.</summary>
@@ -1433,9 +1678,14 @@ public partial class Main : Control
         CloseItemWindows();
         RefreshItemWindows();
 
-        // Barra, mira, diálogo e avisos também recomeçam do zero.
+        // Barra, mira, diálogo, missões e avisos também recomeçam do zero.
         CancelAim();
         _dialogWindow.Close();
+        _quests.Clear();
+        _questJournal.Close();
+        _questJournal.Refresh(_quests, ClientGameData.Data);
+        _questTracker.Refresh(_quests, ClientGameData.Data);
+        _questTracker.Visible = false;
         _skills = null;
         _skillBar.Model = null;
         _skillBar.CurrentMp = 0;

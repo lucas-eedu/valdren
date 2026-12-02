@@ -76,19 +76,19 @@ O estado fica em `Valdren.Shared.Skills.SkillBar` (puro, testado); o controle `c
 - **Espaços**: as aprendidas (do `LearnedSkills` e de cada `SkillLearned`) em ordem de `requiredLevel`, empate pela ordem do arquivo (`GameData.InBarOrder`), no máximo 5. Tecla de espaço vazio não faz nada.
 - **Recarga**: começa ao receber `SkillUsed` com `CasterId` igual à própria entidade e dura `cooldownMs` da skill; o espaço fica escurecido com os segundos restantes (arredondados para cima).
 - **Falta de mana**: `CurrentMp` do último `PlayerStatus` menor que `manaCost` pinta o espaço de vermelho.
-- **Teclas físicas 1 a 5** (mesma posição em qualquer layout), só em jogo, vivo e sem a tela de carregamento:
+- **Teclas físicas 1 a 5** (mesma posição em qualquer layout), só em jogo, vivo, sem a tela de carregamento e com a janela de diálogo escondida (com ela visível, as teclas 1 a 9 escolhem a opção do diálogo e nunca usam skill; ver `docs/tecnico/interface-de-missoes.md`):
   - `inimigo`: com um monstro no alvo, `UseSkill(skill, alvo)`; sem, recusa local "Selecione um alvo.", sem mandar nada;
   - `aliado`: o alvo se for jogador, senão o próprio;
   - `proprio`: `UseSkill(skill, própria entidade)`;
   - `area_no_chao`: entra no modo de mira.
 - **Mira**: `AreaAimIndicator` desenha sob o cursor o quadrado do raio (`2r+1` tiles), branco translúcido no alcance e vermelho fora dele (`AreaAim`, Chebyshev como no servidor). Clique esquerdo no chão manda `UseSkillAtPoint(skill, x, y)` do tile e sai da mira; Esc cancela; a tecla da mesma skill cancela; a de outra skill troca. O servidor continua validando alcance, linha de visão e tile livre.
-- **Esc**, em ordem: sai da mira; senão esconde a janela de diálogo; senão fecha as janelas de itens; senão limpa o alvo.
+- **Esc**, em ordem: sai da mira; senão esconde a janela de diálogo; senão fecha o diário de missões; senão fecha as janelas de itens; senão limpa o alvo.
 - **Avisos**: `SkillRejected`, `SkillLearnRejected`, `DialogRejected`, as recusas locais, a dica da mira e "Você aprendeu <skill>." aparecem como texto curto acima da barra por 3 s (`SkillTexts`).
 - **Ícones**: `client/assets/provisorio/icones/skills/<id>.png`, 32×32, gerados por `tools/gerar-icones-de-skills-provisorios.cs` (cores provisórias por classe e nível; rodar de novo grava os mesmos bytes). Licença em `docs/arte/licencas.md`.
 
-## Janela de diálogo mínima
+## Janela de diálogo
 
-O clique esquerdo num NPC o escolhe como alvo e já manda `InteractWithEntity`. `DialogShown` abre a `DialogWindow` (nome, fala e um botão por escolha); o clique num botão manda `ChooseDialogOption(i)`. `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela. É o mínimo para aprender; a tarefa 6.4 acrescenta o resto (ver `docs/tecnico/npcs-e-dialogos.md`).
+Desde a 6.4, o clique esquerdo num NPC só o escolhe como alvo; o segundo clique no NPC já escolhido, ou a tecla F com ele no alvo, manda `InteractWithEntity`. `DialogShown` abre a `DialogWindow` (nome, fala e um botão numerado por escolha); o clique num botão, ou a tecla do número, manda `ChooseDialogOption(i)`. `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela. Detalhes em `docs/tecnico/npcs-e-dialogos.md` e `docs/tecnico/interface-de-missoes.md`.
 
 ## Testes
 
@@ -103,4 +103,3 @@ O clique esquerdo num NPC o escolhe como alvo e já manda `InteractWithEntity`. 
 
 - Custo para aprender e as skills dos níveis 15 e 20.
 - Arrastar skills na barra, mais de 5 espaços e teclas configuráveis.
-- Interface completa de diálogo (tarefa 6.4).

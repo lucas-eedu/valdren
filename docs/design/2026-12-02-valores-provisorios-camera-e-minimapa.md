@@ -21,4 +21,6 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores de interface da 
 ## O que fica de fora
 
 - Zoom da câmera.
-- Membros do grupo (marco 7), NPCs e seus marcadores (tarefa 6.4), outros jogadores e PK (depois do nível 30) no minimapa.
+- Membros do grupo (marco 7), outros jogadores e PK (depois do nível 30) no minimapa.
+
+Os NPCs, os marcadores de missão e os pontos `local` no minimapa entraram com a tarefa 6.4; os valores deles estão em `docs/design/2026-12-02-valores-provisorios-interface-de-missoes.md`.

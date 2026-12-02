@@ -1,0 +1,71 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Screens/QuestJournal.cs" id="1_journal"]
+
+[node name="QuestJournal" type="PanelContainer"]
+custom_minimum_size = Vector2(520, 360)
+mouse_filter = 0
+script = ExtResource("1_journal")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="Header" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="TitleLabel" type="Label" parent="Content/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Diário de missões"
+
+[node name="CloseButton" type="Button" parent="Content/Header"]
+layout_mode = 2
+text = "X"
+
+[node name="EmptyLabel" type="Label" parent="Content"]
+layout_mode = 2
+text = "Nenhuma missão ativa."
+
+[node name="Body" type="HBoxContainer" parent="Content"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 1
+
+[node name="List" type="ItemList" parent="Content/Body"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+allow_search = false
+
+[node name="Details" type="VBoxContainer" parent="Content/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+
+[node name="NameLabel" type="Label" parent="Content/Body/Details"]
+layout_mode = 2
+
+[node name="CategoryLabel" type="Label" parent="Content/Body/Details"]
+layout_mode = 2
+
+[node name="DescriptionLabel" type="Label" parent="Content/Body/Details"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="ObjectivesLabel" type="Label" parent="Content/Body/Details"]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_vertical = 3
+autowrap_mode = 3
+
+[node name="AbandonButton" type="Button" parent="Content/Body/Details"]
+layout_mode = 2
+size_flags_horizontal = 8
+text = "Abandonar"
+
+[node name="ConfirmAbandon" type="ConfirmationDialog" parent="."]
+title = "Abandonar missão"
+ok_button_text = "Confirmar"
+cancel_button_text = "Cancelar"

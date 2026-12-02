@@ -74,9 +74,9 @@ A versão 13 acrescenta as mensagens do aprendizado (`SkillLearned`, `SkillLearn
 
 O `GameStep` repassa os dois pedidos ao `GameWorld`, que entrega à zona da sessão (como o `SelectTarget`).
 
-## Janela mínima no cliente
+## Janela de diálogo no cliente
 
-Desde a 4.3 o cliente tem uma **janela de diálogo mínima** (`client/Screens/DialogWindow.cs`), o bastante para aprender com os mestres: o clique esquerdo num NPC o escolhe como alvo e já manda `InteractWithEntity`; o `DialogShown` abre a janela no centro inferior da tela, com o nome do NPC, a fala e um botão por escolha; o clique num botão manda `ChooseDialogOption` com o índice da lista. `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela; Esc a esconde só no cliente. `DialogRejected` vira um aviso curto na tela. Marcadores de NPC, rastreador de missões e o resto da interface de diálogo continuam na tarefa 6.4, que parte desta janela.
+A janela de diálogo (`client/Screens/DialogWindow.cs`) veio da 4.3 e foi completada na 6.4. O primeiro clique esquerdo num NPC só o escolhe como alvo; o segundo clique nele, já escolhido, ou a tecla F com ele no alvo, manda `InteractWithEntity` (F sem NPC nem item de coleta no alvo só mostra "Selecione um NPC."). O `DialogShown` abre a janela no centro inferior da tela, com o nome do NPC, a fala e um botão numerado por escolha ("1. texto"); o clique num botão, ou a tecla do número (1 a 9, com precedência sobre a barra de skills enquanto a janela está visível), manda `ChooseDialogOption` com o índice da lista. `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela; Esc a esconde só no cliente. `DialogRejected` vira um aviso curto na tela. Marcadores de NPC, rastreador e diário de missões estão em `docs/tecnico/interface-de-missoes.md`.
 
 ## Testes
 
@@ -90,7 +90,7 @@ Desde a 4.3 o cliente tem uma **janela de diálogo mínima** (`client/Screens/Di
 
 ## O que fica fora
 
-- Interface completa de diálogo no cliente (marcadores, rastreador de missões): tarefa 6.4, a partir da janela mínima da 4.3.
-- Recompensas das missões (6.3) e interface de missões no cliente (6.4). As missões e as ações de missão entraram na tarefa 6.2 (`docs/tecnico/missoes.md`).
+- Avisar o servidor quando o jogador fecha a conversa com Esc (exigiria mensagem nova; ver `docs/tecnico/interface-de-missoes.md`).
+- Mostrar `offerText`, `progressText` e `completionText` dentro da janela de diálogo (o `DialogShown` não diz qual missão a conversa oferece).
 - NPCs que andam, loja e outras ações (curar): tarefas seguintes, pelo registro de ações.
 - Linha de visão para conversar e tempo máximo de conversa.
