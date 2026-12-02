@@ -383,8 +383,9 @@ public class TharnDraftZonesTests
     {
         var map = Load(Vila);
 
+        string[] others = ["mareth-ivenn", "quadro-de-avisos-tharn", "irmao-doran", "olna-ferreira", "velho-tobias"];
         var masters = map.Points
-            .Where(p => p.Type == ZonePointType.Npc && p.Id != "mareth-ivenn" && p.Id != "quadro-de-avisos-tharn")
+            .Where(p => p.Type == ZonePointType.Npc && !others.Contains(p.Id))
             .ToArray();
         Assert.Equal(
             new[]
@@ -404,7 +405,34 @@ public class TharnDraftZonesTests
 
         var zone = Valdren.Server.World.Zone.FromMap(
             Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
-        Assert.Equal(6, zone.NpcEntityIds.Count);
+        Assert.Equal(9, zone.NpcEntityIds.Count);
+    }
+
+    /// <summary>
+    /// Irmão Doran, Olna e o Velho Tobias no terreiro (posições provisórias de
+    /// <c>docs/design/2026-12-02-valores-provisorios-npcs-da-vila.md</c>).
+    /// </summary>
+    [Theory]
+    [InlineData("irmao-doran", 74, 72, "Irmão Doran")]
+    [InlineData("olna-ferreira", 88, 80, "Olna, a ferreira")]
+    [InlineData("velho-tobias", 86, 72, "Velho Tobias")]
+    public void Vila_HasTheVillageFolkOnFreeTilesOutsideExits_ResolvedAgainstRealData(
+        string npcId, int x, int y, string name)
+    {
+        var map = Load(Vila);
+
+        var point = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == npcId);
+        Assert.Equal(new ZonePoint(x, y, ZonePointType.Npc, npcId), point);
+        Assert.False(map.Grid.IsBlocked(x, y));
+        Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(x, y, e) == 0);
+        Assert.True(TestGameData.Real.TryGetNpc(npcId, out var data), $"Id '{npcId}' fora de data/npcs.json.");
+        Assert.Equal(name, data.Name);
+
+        var zone = Valdren.Server.World.Zone.FromMap(
+            Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
+        var entity = Assert.Single(zone.NpcEntityIds, id => zone.TryGetNpcId(id, out var found) && found == npcId);
+        Assert.True(zone.TryGetEntityById(entity, out var info));
+        Assert.Equal((name, x, y, Valdren.Shared.Messages.EntityKind.Npc), (info.Name, info.X, info.Y, info.Kind));
     }
 
     /// <summary>

@@ -919,6 +919,7 @@ public sealed partial class Zone
         _kills.Clear();
         _deaths.Clear();
         _statusChangedSessions.Clear();
+        RollHealed();
         RollLearnedSkills();
         RollQuestSaves();
 

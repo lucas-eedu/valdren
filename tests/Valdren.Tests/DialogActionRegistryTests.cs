@@ -16,14 +16,27 @@ public class DialogActionRegistryTests
     }
 
     [Fact]
-    public void KnownIds_AreTheFourActions()
+    public void KnownIds_AreTheFiveActions()
     {
-        Assert.Equal(["fechar", "ensinar-skill", "aceitar_missao", "entregar_missao"], DialogActionIds.All);
+        Assert.Equal(["fechar", "ensinar-skill", "aceitar_missao", "entregar_missao", "curar"], DialogActionIds.All);
         Assert.Equal("fechar", DialogActionIds.Close);
         Assert.Equal("ensinar-skill", DialogActionIds.TeachSkill);
         Assert.Equal("aceitar_missao", DialogActionIds.AcceptQuest);
         Assert.Equal("entregar_missao", DialogActionIds.DeliverQuest);
-        Assert.Equal(4, DialogActionRegistry.Default.Ids.Count);
+        Assert.Equal("curar", DialogActionIds.Heal);
+        Assert.Equal(5, DialogActionRegistry.Default.Ids.Count);
+    }
+
+    [Fact]
+    public void Curar_PlayerOutsideTheZone_IsIgnoredAndKeepsTheDialog()
+    {
+        Assert.True(DialogActionRegistry.Default.TryGet(DialogActionIds.Heal, out var heal));
+        var sessions = new RecordingSessionControl();
+        var zone = new Zone("zona", ZoneGrid(), 0, 0, new FakeClock(), sessions);
+        var choice = new DialogChoiceData("Cuide dos meus ferimentos.", ActionId: DialogActionIds.Heal);
+
+        Assert.False(heal(new DialogActionContext(zone, 1, 2, choice)));
+        Assert.Empty(sessions.Sends);
     }
 
     [Theory]
@@ -62,7 +75,7 @@ public class DialogActionRegistryTests
     }
 
     [Theory]
-    [InlineData("curar")]
+    [InlineData("vender")]
     [InlineData("Fechar")]
     [InlineData(null)]
     public void UnknownId_IsNotFound(string? id)

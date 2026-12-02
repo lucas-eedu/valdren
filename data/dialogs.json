@@ -9,6 +9,8 @@
         { "text": "Estou pronto para servir.", "next": "mareth-pronto" },
         { "text": "Há trabalho nos pastos?", "action": "aceitar_missao", "questId": "coelhos-dos-pastos" },
         { "text": "Os coelhos foram abatidos.", "action": "entregar_missao", "questId": "coelhos-dos-pastos" },
+        { "text": "Quem são os Desbravadores?", "next": "mareth-desbravadores" },
+        { "text": "Do que o posto precisa?", "next": "mareth-suprimentos" },
         { "text": "Até logo.", "action": "fechar" }
       ]
     },
@@ -23,6 +25,22 @@
     {
       "id": "mareth-pronto",
       "text": "Servir é fazer o que é pedido, quando é pedido. Quando eu tiver trabalho para você, vai saber.",
+      "choices": [
+        { "text": "Voltar.", "next": "mareth-boas-vindas" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "mareth-desbravadores",
+      "text": "A Regência governa do sul o que restou do reino, e abriu o norte a quem quiser trabalhar por ele. Cada palmo retomado vale terra e título. Vocês são os Desbravadores. Eu cuido para que vivam o bastante para receber.",
+      "choices": [
+        { "text": "Voltar.", "next": "mareth-boas-vindas" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "mareth-suprimentos",
+      "text": "Comida e madeira. Chega mais gente do que a vila consegue alimentar, e tudo vem do sul, de carroça, pela estrada dos pastos. Os saqueadores atacam as carroças no caminho. Cada carroça perdida é uma semana de fome aqui dentro.",
       "choices": [
         { "text": "Voltar.", "next": "mareth-boas-vindas" },
         { "text": "Até logo.", "action": "fechar" }
@@ -75,6 +93,91 @@
         { "text": "Aviso: javalis nas cercas.", "action": "aceitar_missao", "questId": "javalis-nas-cercas" },
         { "text": "Entregar: javalis nas cercas.", "action": "entregar_missao", "questId": "javalis-nas-cercas" },
         { "text": "Afastar-se.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "doran-inicio",
+      "text": "O templo é pouco mais que um telhado e uma mesa, mas aqui ninguém sangra sozinho. Sou o Irmão Doran. Se estiver ferido, deite ali e me deixe ver.",
+      "choices": [
+        { "text": "Cuide dos meus ferimentos.", "action": "curar" },
+        { "text": "Que templo é este?", "next": "doran-templo" },
+        { "text": "O que acontece com quem cai lá fora?", "next": "doran-renascimento" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "doran-templo",
+      "text": "Era a capela da vila antes de Tharn ficar vazia. O telhado caiu, as paredes ficaram. Levantei o resto com as mãos que a Regência mandou. Não peço que reze. Peço que volte vivo.",
+      "choices": [
+        { "text": "Voltar.", "next": "doran-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "doran-renascimento",
+      "text": "Quem cai nos campos acorda aqui, ao lado do altar, inteiro, mas com parte do que aprendeu lá fora perdida. Eu cuido do corpo. O resto, você recupera com o tempo. Só não volte para o mesmo erro.",
+      "choices": [
+        { "text": "Voltar.", "next": "doran-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "olna-inicio",
+      "text": "Cuidado com a bigorna. Sou Olna. Faço o que dá com o ferro que chega, e chega pouco.",
+      "choices": [
+        { "text": "Por que falta ferro?", "next": "olna-ferro" },
+        { "text": "O que você forja?", "next": "olna-sets" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "olna-ferro",
+      "text": "Ferro novo vem do sul, nas mesmas carroças da comida. O que havia por aqui ficou nas ruínas, enferrujando desde a Noite das Cinzas. Quando uma carroça não chega, a forja esfria.",
+      "choices": [
+        { "text": "Voltar.", "next": "olna-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "olna-sets",
+      "text": "Armadura não é para quem só passa. Quando alguém ajuda o posto, a Capitã me avisa, e eu preparo um conjunto à medida, conforme o ofício de cada um. Faça o seu trabalho lá fora e volte quando ela mandar.",
+      "choices": [
+        { "text": "Voltar.", "next": "olna-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "tobias-inicio",
+      "text": "Senta, se quiser. Sou Tobias. Nasci nesta vila, quando ainda havia gente de Tharn nela. Sou o último que sobrou.",
+      "choices": [
+        { "text": "Conte sobre a Noite das Cinzas.", "next": "tobias-noite" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "tobias-noite",
+      "text": "Em Tharn se conta assim: o céu do norte ficou vermelho, para os lados da capital. Depois veio a cinza, fina como farinha, por três dias. Os guardas da torre nas colinas acenderam o alarme, e ninguém respondeu.",
+      "choices": [
+        { "text": "E o rei?", "next": "tobias-rei" },
+        { "text": "E a vila, depois?", "next": "tobias-vila" },
+        { "text": "Voltar.", "next": "tobias-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "tobias-rei",
+      "text": "Ninguém sabe. Uns dizem que morreu no trono, outros que fugiu. A coroa sumiu com ele. Quem diz que sabe mais está querendo vender alguma coisa.",
+      "choices": [
+        { "text": "Voltar.", "next": "tobias-noite" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "tobias-vila",
+      "text": "As granjas queimaram, e ninguém voltou a elas. A vila foi esvaziando: quem tinha para onde ir, foi para o sul. Fui dos últimos a sair. Voltei com a primeira leva da Regência, para morrer onde nasci.",
+      "choices": [
+        { "text": "Voltar.", "next": "tobias-noite" },
+        { "text": "Até logo.", "action": "fechar" }
       ]
     }
   ]

@@ -66,6 +66,7 @@ public class SkillTextsTests
         Assert.Equal("Não foi possível usar a skill.", SkillTexts.Rejected(SkillRejectReason.Unknown));
         Assert.Equal("Chegue mais perto para conversar.", SkillTexts.DialogRejected(DialogRejectReason.OutOfRange));
         Assert.Equal("Não foi possível conversar.", SkillTexts.DialogRejected(DialogRejectReason.InvalidTarget));
+        Assert.Equal("Você está em combate. Volte quando a luta acabar.", SkillTexts.DialogRejected(DialogRejectReason.InCombat));
         Assert.Equal("Selecione um alvo.", SkillTexts.NoTarget);
         Assert.Equal("Clique no chão para lançar. Esc cancela.", SkillTexts.AimHint);
     }

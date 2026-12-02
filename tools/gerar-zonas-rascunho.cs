@@ -155,10 +155,16 @@ static class Draft
             // Quadro de avisos no terreiro de terra (posição PROVISÓRIA), a 4 tiles da
             // entrada e do renascimento e a 8 da Capitã; a disposição final é da 8.1.
             NpcPoint(9, "quadro", 76, 76, "quadro-de-avisos-tharn"),
+
+            // Irmão Doran a 2 tiles do renascimento, Olna na borda leste do terreiro e o
+            // Velho Tobias no canto nordeste (posições PROVISÓRIAS; a disposição final é da 8.1e).
+            NpcPoint(10, "doran", 74, 72, "irmao-doran"),
+            NpcPoint(11, "olna", 88, 80, "olna-ferreira"),
+            NpcPoint(12, "tobias", 86, 72, "velho-tobias"),
         };
 
         // Zona segura, sem combate (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 10, safe: true);
+        return map.ToJson(exits, points, nextObjectId: 13, safe: true);
     }
 
     public static Obj PastosDoMoinho()

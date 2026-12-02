@@ -68,8 +68,10 @@ public static class Protocol
     /// <c>ChatMessageReceived</c> (144), entregue no canal local, no de grupo
     /// e nas mensagens de sistema do grupo, e <c>ChatRejected</c> (145), só a
     /// quem mandou.
+    /// Versão 18: <c>DialogRejectReason</c> ganha <c>InCombat</c> (5), usado
+    /// pela ação de diálogo <c>curar</c>.
     /// </summary>
-    public const int Version = 17;
+    public const int Version = 18;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

@@ -6,6 +6,9 @@
     { "id": "mestra-kaela", "name": "Kaela, mestra do arco", "dialog": "kaela-inicio" },
     { "id": "mestre-velmor", "name": "Velmor, mestre de magia", "dialog": "velmor-inicio" },
     { "id": "irma-ilsa", "name": "Irmã Ilsa, mestra curandeira", "dialog": "ilsa-inicio" },
-    { "id": "quadro-de-avisos-tharn", "name": "Quadro de avisos", "kind": "quadro", "dialog": "quadro-tharn-avisos" }
+    { "id": "quadro-de-avisos-tharn", "name": "Quadro de avisos", "kind": "quadro", "dialog": "quadro-tharn-avisos" },
+    { "id": "irmao-doran", "name": "Irmão Doran", "dialog": "doran-inicio" },
+    { "id": "olna-ferreira", "name": "Olna, a ferreira", "dialog": "olna-inicio" },
+    { "id": "velho-tobias", "name": "Velho Tobias", "dialog": "tobias-inicio" }
   ]
 }

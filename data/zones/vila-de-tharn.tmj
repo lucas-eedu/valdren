@@ -748,6 +748,78 @@
           "width": 0,
           "x": 2448,
           "y": 2448
+        },
+        {
+          "height": 0,
+          "id": 10,
+          "name": "doran",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "irmao-doran"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2384,
+          "y": 2320
+        },
+        {
+          "height": 0,
+          "id": 11,
+          "name": "olna",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "olna-ferreira"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2832,
+          "y": 2576
+        },
+        {
+          "height": 0,
+          "id": 12,
+          "name": "tobias",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "velho-tobias"
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "npc"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2768,
+          "y": 2320
         }
       ],
       "opacity": 1,
@@ -758,7 +830,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 10,
+  "nextobjectid": 13,
   "orientation": "orthogonal",
   "properties": [
     {

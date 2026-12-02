@@ -32,8 +32,14 @@ public static class DialogActionIds
     /// </summary>
     public const string DeliverQuest = "entregar_missao";
 
+    /// <summary>
+    /// <c>curar</c>: o curandeiro do templo deixa vida e mana cheias, só fora
+    /// de combate (ver <c>docs/tecnico/npcs-e-dialogos.md</c>).
+    /// </summary>
+    public const string Heal = "curar";
+
     /// <summary>Todas as ações conhecidas.</summary>
-    public static IReadOnlyList<string> All { get; } = [Close, TeachSkill, AcceptQuest, DeliverQuest];
+    public static IReadOnlyList<string> All { get; } = [Close, TeachSkill, AcceptQuest, DeliverQuest, Heal];
 
     /// <summary>Diz se a ação usa o campo <c>questId</c> da escolha.</summary>
     public static bool UsesQuest(string? actionId) =>
