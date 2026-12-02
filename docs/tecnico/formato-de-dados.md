@@ -121,7 +121,7 @@ O `GameData` guarda a curva em `Levels` (ordem do arquivo) e responde `Experienc
 
 ## `data/skills.json`
 
-As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje a lista está **vazia** (`"skills": []`): as 12 skills reais entram na tarefa 4.2. As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
+As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje: as 12 skills da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes), valores em `docs/design/2026-12-02-valores-provisorios-skills.md`. As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
@@ -207,7 +207,7 @@ Os mesmos arquivos entram no assembly do cliente como recursos embutidos (nome l
 
 ### Nos testes
 
-`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo: mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem um `levels.json` e um `skills.json` válidos, para a lista de erros esperada não mudar). `tests/Valdren.Tests/SkillDataLoaderTests.cs` cobre a carga das skills de teste (`tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, carregadas com os arquivos reais pelo `TestSkills`) e cada recusa de `skills.json`. `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
+`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo, inclusive as 12 skills reais de `data/skills.json` (ids, níveis por classe, papel de cada classe e textos preenchidos): mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem um `levels.json` e um `skills.json` válidos, para a lista de erros esperada não mudar). `tests/Valdren.Tests/SkillDataLoaderTests.cs` cobre a carga das skills de teste (`tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, carregadas com os arquivos reais pelo `TestSkills`) e cada recusa de `skills.json`. `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
 
 ## Como acrescentar um arquivo novo
 

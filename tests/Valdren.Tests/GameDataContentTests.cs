@@ -31,16 +31,130 @@ public class GameDataContentTests
         }
     }
 
-    /// <summary>As skills reais entram na tarefa 4.2: por ora a lista é vazia.</summary>
+    /// <summary>
+    /// As 12 skills do primeiro entregável (tarefa 4.2), com os valores provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-skills.md</c>.
+    /// </summary>
     [Fact]
-    public void Skills_AreStillEmpty()
+    public void Skills_AreTheTwelveOfTheFirstDeliverable()
     {
-        var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, "skills.json"));
-        using var document = System.Text.Json.JsonDocument.Parse(text);
-
-        Assert.Equal(0, document.RootElement.GetProperty("skills").GetArrayLength());
-        Assert.Empty(TestGameData.Real.Skills);
+        Assert.Equal(
+            new[]
+            {
+                "talho-firme", "postura-de-muralha", "pancada-de-escudo",
+                "flecha-certeira", "disparo-rasteiro", "flecha-rompe-guarda",
+                "seta-de-brasa", "circulo-de-brasas", "geada-rasteira",
+                "toque-de-alivio", "lampejo-do-cetro", "guarda-partilhada",
+            },
+            TestGameData.Real.Skills.Select(s => s.Id));
     }
+
+    [Theory]
+    [InlineData("dk")]
+    [InlineData("arqueiro")]
+    [InlineData("mago")]
+    [InlineData("healer")]
+    public void Skills_EachClassHasOneSkillAtLevels1_5_10(string classId)
+    {
+        var levels = TestGameData.Real.Skills
+            .Where(s => s.ClassId == classId)
+            .Select(s => s.RequiredLevel)
+            .Order()
+            .ToArray();
+
+        Assert.Equal(new[] { 1, 5, 10 }, levels);
+    }
+
+    [Theory]
+    [InlineData("dk")]
+    [InlineData("arqueiro")]
+    [InlineData("mago")]
+    [InlineData("healer")]
+    public void KnownSkills_AtLevel10_AreTheThreeOfTheClass(string classId)
+    {
+        var ofClass = TestGameData.Real.Skills.Where(s => s.ClassId == classId).ToArray();
+
+        Assert.Equal(ofClass, TestGameData.Real.KnownSkills(classId, 10));
+        var atLevel4 = Assert.Single(TestGameData.Real.KnownSkills(classId, 4));
+        Assert.Equal(1, atLevel4.RequiredLevel);
+        Assert.Equal(classId, atLevel4.ClassId);
+    }
+
+    [Fact]
+    public void Skills_Mago_HasGroundAreaDamage()
+    {
+        var areas = SkillsOf("mago")
+            .Where(s => s.TargetType == SkillTargetType.GroundArea
+                && s.Effects.Any(e => e.Type == SkillEffectType.Damage && e.AttackType == AttackType.Magic))
+            .ToArray();
+
+        Assert.Equal(2, areas.Length);
+        Assert.All(areas, s => Assert.True(s.AreaRadiusTiles > 0, s.Id));
+    }
+
+    [Fact]
+    public void Skills_Healer_HasHealBuffAndDamage()
+    {
+        var skills = SkillsOf("healer");
+
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Ally
+            && s.Effects.Any(e => e.Type == SkillEffectType.Heal));
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Ally
+            && s.Effects.Any(e => e.Type == SkillEffectType.Buff));
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Enemy
+            && s.Effects.Any(e => e.Type == SkillEffectType.Damage));
+    }
+
+    [Fact]
+    public void Skills_Dk_HasMeleeDamageAndDefense()
+    {
+        var skills = SkillsOf("dk");
+
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Enemy && s.RangeTiles == 1
+            && s.Effects.Any(e => e.Type == SkillEffectType.Damage && e.AttackType == AttackType.Physical));
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Self
+            && s.Effects.Any(e => e.Type == SkillEffectType.Buff && e.Stat == ModifiedStat.PhysicalDefense));
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Enemy
+            && s.Effects.Any(IsSlow));
+    }
+
+    [Fact]
+    public void Skills_Arqueiro_HasRangedDamageAndControl()
+    {
+        var skills = SkillsOf("arqueiro");
+
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Enemy && s.RangeTiles > 1
+            && s.Effects.Any(e => e.Type == SkillEffectType.Damage && e.AttackType == AttackType.Physical));
+        Assert.All(
+            skills.Where(s => s.Effects.Any(e => e.Type == SkillEffectType.Damage)),
+            s => Assert.True(s.RangeTiles > 1, s.Id));
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Enemy
+            && s.Effects.Any(e => IsSlow(e) || IsWeaken(e)));
+    }
+
+    [Fact]
+    public void Skills_NamesAndDescriptionsAreFilledAndUnique()
+    {
+        var skills = TestGameData.Real.Skills;
+
+        Assert.All(skills, s =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(s.Name), s.Id);
+            Assert.False(string.IsNullOrWhiteSpace(s.Description), s.Id);
+        });
+        Assert.Equal(skills.Count, skills.Select(s => s.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    private static SkillData[] SkillsOf(string classId) =>
+        TestGameData.Real.Skills.Where(s => s.ClassId == classId).ToArray();
+
+    private static bool IsSlow(SkillEffectData effect) =>
+        effect.Type == SkillEffectType.Debuff && effect.Stat == ModifiedStat.StepDurationMs && effect.Value > 0;
+
+    private static bool IsWeaken(SkillEffectData effect) =>
+        effect.Type == SkillEffectType.Debuff && effect.Value < 0
+        && effect.Stat is ModifiedStat.PhysicalAttack or ModifiedStat.MagicAttack
+            or ModifiedStat.PhysicalDefense or ModifiedStat.MagicDefense;
 
     /// <summary>
     /// As quatro classes com os atributos provisórios de
