@@ -1,3 +1,4 @@
+using System.Text;
 using MemoryPack;
 
 namespace Valdren.Shared.Messages;
@@ -10,12 +11,15 @@ namespace Valdren.Shared.Messages;
 [MemoryPackable]
 [MemoryPackUnion(0, typeof(ClientHello))]
 [MemoryPackUnion(1, typeof(MoveIntent))]
+[MemoryPackUnion(2, typeof(CreateAccountRequest))]
+[MemoryPackUnion(3, typeof(LoginRequest))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
 [MemoryPackUnion(103, typeof(EntityMoved))]
 [MemoryPackUnion(104, typeof(EntityDespawned))]
 [MemoryPackUnion(105, typeof(ZoneChange))]
+[MemoryPackUnion(106, typeof(AccountResult))]
 public partial interface IMessage
 {
 }
@@ -31,12 +35,45 @@ public interface IServerMessage : IMessage
 }
 
 /// <summary>
-/// Primeira mensagem do cliente: versão do protocolo e nome do personagem.
+/// Primeira mensagem do cliente: só a versão do protocolo. Depois dela vem
+/// <see cref="CreateAccountRequest"/> ou <see cref="LoginRequest"/>.
 /// </summary>
 /// <param name="ProtocolVersion">Versão do protocolo do cliente.</param>
-/// <param name="CharacterName">Nome do personagem pedido.</param>
 [MemoryPackable]
-public sealed partial record ClientHello(int ProtocolVersion, string CharacterName) : IClientMessage;
+public sealed partial record ClientHello(int ProtocolVersion) : IClientMessage;
+
+/// <summary>
+/// Pedido de criação de conta. Criar a conta não entra no jogo: o cliente
+/// manda o <see cref="LoginRequest"/> em seguida. A senha nunca aparece no
+/// <see cref="object.ToString"/> (impressa como <c>***</c>).
+/// </summary>
+/// <param name="Username">Usuário pedido, como o jogador digitou.</param>
+/// <param name="Password">Senha, em texto puro (a conexão ainda não é cifrada).</param>
+[MemoryPackable]
+public sealed partial record CreateAccountRequest(string Username, string Password) : IClientMessage
+{
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Username = ").Append(Username).Append(", Password = ***");
+        return true;
+    }
+}
+
+/// <summary>
+/// Pedido de entrada com usuário e senha. A senha nunca aparece no
+/// <see cref="object.ToString"/> (impressa como <c>***</c>).
+/// </summary>
+/// <param name="Username">Usuário, como o jogador digitou.</param>
+/// <param name="Password">Senha, em texto puro (a conexão ainda não é cifrada).</param>
+[MemoryPackable]
+public sealed partial record LoginRequest(string Username, string Password) : IClientMessage
+{
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Username = ").Append(Username).Append(", Password = ***");
+        return true;
+    }
+}
 
 /// <summary>
 /// Intenção de movimento do jogador: uma das 8 direções ou parar.
@@ -75,7 +112,44 @@ public enum RejectReason : byte
 
     /// <summary>Nome de personagem já em uso por outro jogador conectado.</summary>
     NameInUse = 3,
+
+    /// <summary>Criação de conta com um usuário que já existe (sem diferença de caixa).</summary>
+    UsernameTaken = 4,
+
+    /// <summary>
+    /// Usuário ou senha inválidos: formato fora das regras, usuário inexistente
+    /// ou senha errada, tudo com o mesmo código.
+    /// </summary>
+    InvalidCredentials = 5,
+
+    /// <summary>A conta já está dentro do jogo em outra conexão.</summary>
+    AccountInUse = 6,
+
+    /// <summary>Senhas erradas demais na mesma conexão.</summary>
+    TooManyAttempts = 7,
 }
+
+/// <summary>Operação de conta a que um <see cref="AccountResult"/> responde.</summary>
+public enum AccountOperation : byte
+{
+    /// <summary>Criação de conta (<see cref="CreateAccountRequest"/>).</summary>
+    CreateAccount = 0,
+
+    /// <summary>Entrada com usuário e senha (<see cref="LoginRequest"/>).</summary>
+    Login = 1,
+}
+
+/// <summary>
+/// Resposta do servidor a um pedido de conta.
+/// </summary>
+/// <param name="Operation">Operação respondida.</param>
+/// <param name="Success">Se deu certo.</param>
+/// <param name="Reason">
+/// Motivo da falha; <see cref="RejectReason.Unknown"/> no sucesso ou em erro
+/// interno do servidor.
+/// </param>
+[MemoryPackable]
+public sealed partial record AccountResult(AccountOperation Operation, bool Success, RejectReason Reason) : IServerMessage;
 
 /// <summary>
 /// Resposta do servidor recusando o cliente.

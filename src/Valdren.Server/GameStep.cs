@@ -6,7 +6,8 @@ namespace Valdren.Server;
 
 /// <summary>
 /// O passo do ciclo fixo, testável sem rede: drena a fila de comandos, passa
-/// cada item pelo handshake, põe as sessões na zona inicial e as tira da zona
+/// cada item pelo handshake, põe na zona inicial as sessões cujo login foi
+/// aceito (item <see cref="IncomingCommandKind.AccountCompleted"/>), as tira da zona
 /// em que estão, entrega as intenções de movimento e, no fim, avança o mundo
 /// (todas as zonas e as trocas de zona).
 /// </summary>
@@ -49,8 +50,13 @@ public sealed class GameStep
                     break;
 
                 case IncomingCommandKind.Message when handled:
-                    // Handshake recém-aceito: a sessão está dentro do jogo e
-                    // ainda não está em nenhuma zona.
+                    // Tratada pelo handshake (versão, pedido de conta ou recusa).
+                    break;
+
+                case IncomingCommandKind.AccountCompleted:
+                    // Login recém-aceito: a sessão está dentro do jogo e ainda
+                    // não está em nenhuma zona. O hash e o banco já rodaram
+                    // fora do ciclo; aqui só chega o resultado.
                     if (!_world.HasSession(command.SessionId)
                         && _gate.TryGetCharacterName(command.SessionId, out var name)
                         && name is not null)

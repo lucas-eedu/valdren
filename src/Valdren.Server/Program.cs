@@ -1,5 +1,6 @@
 using System.Net.Sockets;
 using Valdren.Server;
+using Valdren.Server.Accounts;
 using Valdren.Server.Network;
 using Valdren.Server.Persistence;
 using Valdren.Server.World;
@@ -41,7 +42,7 @@ try
 {
     // Banco: aplica as migrações pendentes antes de aceitar conexões. O banco
     // nunca é chamado no GameStep nem no FixedTickLoop (thread do ciclo); cada
-    // operação futura abre um DbContext curto pela fábrica de DatabaseSetup.
+    // operação abre um DbContext curto pela fábrica de DatabaseSetup.
     bool migrated;
     try
     {
@@ -62,8 +63,15 @@ try
     var commands = new CommandQueue();
     await using var server = new TcpServer(options!, commands);
 
+    // Contas: o hash (Argon2id) e o banco rodam fora do ciclo; o autenticador
+    // devolve o resultado ao ciclo pela fila de comandos.
+    var dbFactory = DatabaseSetup.CreateFactory(options!.DatabaseConnectionString);
+    var accountService = new AccountService(
+        new EfAccountRepository(dbFactory), new PasswordHasher(), Console.Error);
+    var authenticator = new QueuedAccountAuthenticator(accountService, commands, Console.Error);
+
     var clock = new SystemClock();
-    var gate = new HandshakeGate(clock, server);
+    var gate = new HandshakeGate(clock, server, authenticator);
     if (!WorldLoader.TryLoadDirectory(
             zonesDir, StartZoneId, clock, server, new ZoneOptions(), Console.Out, out var world, out var worldError))
     {

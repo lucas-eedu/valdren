@@ -19,6 +19,18 @@ public static class PlayerMessages
     /// <summary>Recusa por nome já em uso.</summary>
     public const string RejectNameInUse = "Esse nome já está em uso. Escolha outro.";
 
+    /// <summary>Usuário ou senha inválidos (inclusive usuário inexistente).</summary>
+    public const string RejectInvalidCredentials = "Usuário ou senha inválidos.";
+
+    /// <summary>Criação de conta com usuário que já existe.</summary>
+    public const string RejectUsernameTaken = "Esse usuário já existe. Escolha outro.";
+
+    /// <summary>A conta já está dentro do jogo em outra conexão.</summary>
+    public const string RejectAccountInUse = "Essa conta já está conectada.";
+
+    /// <summary>Senhas erradas demais na mesma conexão.</summary>
+    public const string RejectTooManyAttempts = "Muitas tentativas. Tente de novo mais tarde.";
+
     /// <summary>Recusa sem motivo conhecido.</summary>
     public const string RejectUnknown = "O servidor recusou a entrada.";
 
@@ -35,9 +47,13 @@ public static class PlayerMessages
     /// <summary>Endereço do servidor vazio.</summary>
     public const string EmptyServer = "Informe o endereço do servidor.";
 
-    /// <summary>Nome que não passa nas regras, detectado antes de conectar.</summary>
-    public static readonly string InvalidName =
-        $"Nome inválido. Use de {CharacterNameRules.MinLength} a {CharacterNameRules.MaxLength} letras ou números, sem espaços nem acentos.";
+    /// <summary>Usuário que não passa nas regras, detectado antes de conectar.</summary>
+    public static readonly string InvalidUsername =
+        $"Usuário inválido. Use de {AccountRules.UsernameMinLength} a {AccountRules.UsernameMaxLength} letras, números ou _.";
+
+    /// <summary>Senha que não passa nas regras, detectada antes de conectar.</summary>
+    public static readonly string InvalidPassword =
+        $"Senha inválida. Use de {AccountRules.PasswordMinLength} a {AccountRules.PasswordMaxLength} caracteres.";
 
     /// <summary>A zona indicada pelo servidor não pôde ser carregada.</summary>
     public const string ZoneLoadFailed = "Não foi possível carregar a zona.";
@@ -54,6 +70,10 @@ public static class PlayerMessages
         RejectReason.VersionMismatch => RejectVersionMismatch,
         RejectReason.InvalidName => RejectInvalidName,
         RejectReason.NameInUse => RejectNameInUse,
+        RejectReason.UsernameTaken => RejectUsernameTaken,
+        RejectReason.InvalidCredentials => RejectInvalidCredentials,
+        RejectReason.AccountInUse => RejectAccountInUse,
+        RejectReason.TooManyAttempts => RejectTooManyAttempts,
         _ => RejectUnknown,
     };
 }

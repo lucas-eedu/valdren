@@ -22,8 +22,14 @@ public sealed class ServerConnection : IDisposable
 
     private readonly string _host;
     private readonly int _port;
-    private readonly string _characterName;
+    private readonly string _username;
+    private readonly AccountOperation _operation;
     private readonly TimeSpan _connectTimeout;
+    private readonly object _passwordLock = new();
+
+    // Guardada só até o LoginRequest sair para a fila (na criação de conta,
+    // depois da confirmação); então é descartada.
+    private string? _password;
     private readonly BlockingCollection<byte[]> _sendQueue = new();
     private readonly CancellationTokenSource _cancellation = new();
     private readonly TcpClient _client = new() { NoDelay = true };
@@ -32,11 +38,25 @@ public sealed class ServerConnection : IDisposable
     private int _disposed;
 
     /// <summary>Prepara a conexão; nada acontece na rede até <see cref="Start"/>.</summary>
-    public ServerConnection(string host, int port, string characterName, TimeSpan? connectTimeout = null)
+    /// <param name="host">Endereço do servidor.</param>
+    /// <param name="port">Porta do servidor.</param>
+    /// <param name="username">Usuário da conta.</param>
+    /// <param name="password">Senha da conta; nunca registrada.</param>
+    /// <param name="operation">Entrar ou criar a conta (e depois entrar).</param>
+    /// <param name="connectTimeout">Prazo para conectar; padrão <see cref="DefaultConnectTimeout"/>.</param>
+    public ServerConnection(
+        string host,
+        int port,
+        string username,
+        string password,
+        AccountOperation operation,
+        TimeSpan? connectTimeout = null)
     {
         _host = host;
         _port = port;
-        _characterName = characterName;
+        _username = username;
+        _password = password;
+        _operation = operation;
         _connectTimeout = connectTimeout ?? DefaultConnectTimeout;
     }
 
@@ -49,7 +69,8 @@ public sealed class ServerConnection : IDisposable
 
     /// <summary>
     /// Começa a conectar numa thread de fundo. Ao conectar, envia
-    /// <see cref="ClientHello"/> com <see cref="Protocol.Version"/> e o nome.
+    /// <see cref="ClientHello"/> com <see cref="Protocol.Version"/> seguido de
+    /// <see cref="LoginRequest"/> ou <see cref="CreateAccountRequest"/>.
     /// </summary>
     public void Start()
     {
@@ -59,7 +80,21 @@ public sealed class ServerConnection : IDisposable
         }
 
         // O ClientHello entra primeiro na fila, para sair antes de qualquer outra mensagem.
-        _sendQueue.Add(MessageCodec.Encode(new ClientHello(Protocol.Version, _characterName)));
+        _sendQueue.Add(MessageCodec.Encode(new ClientHello(Protocol.Version)));
+        if (_operation == AccountOperation.CreateAccount)
+        {
+            string password;
+            lock (_passwordLock)
+            {
+                password = _password ?? string.Empty;
+            }
+
+            _sendQueue.Add(MessageCodec.Encode(new CreateAccountRequest(_username, password)));
+        }
+        else
+        {
+            SendLogin();
+        }
 
         var reader = new Thread(ConnectAndRead)
         {
@@ -86,12 +121,38 @@ public sealed class ServerConnection : IDisposable
         }
     }
 
+    /// <summary>
+    /// Envia o <see cref="LoginRequest"/> com o usuário e a senha desta conexão
+    /// e descarta a senha. Chamado no <see cref="Start"/> ao entrar e, ao criar
+    /// conta, depois do <see cref="AccountResult"/> de criação com sucesso.
+    /// Sem efeito se a senha já foi usada.
+    /// </summary>
+    public void SendLogin()
+    {
+        string? password;
+        lock (_passwordLock)
+        {
+            password = _password;
+            _password = null;
+        }
+
+        if (password is not null)
+        {
+            Send(new LoginRequest(_username, password));
+        }
+    }
+
     /// <summary>Fecha o socket e encerra as threads de leitura e escrita.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 1)
         {
             return;
+        }
+
+        lock (_passwordLock)
+        {
+            _password = null;
         }
 
         // Marca como encerrada sem gerar evento: quem descarta não espera aviso.

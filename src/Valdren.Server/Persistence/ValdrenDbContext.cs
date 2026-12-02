@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Valdren.Shared;
 
 namespace Valdren.Server.Persistence;
 
 /// <summary>
 /// Contexto do EF Core do banco do Valdren (PostgreSQL, provedor Npgsql).
-/// Ainda sem tabelas: elas entram com as contas e os personagens.
+/// Tabelas: contas (<see cref="Accounts"/>). Os personagens entram depois.
 /// </summary>
 /// <remarks>
 /// Regras de uso (decisão 7 do plano do primeiro entregável):
@@ -23,5 +24,23 @@ public sealed class ValdrenDbContext : DbContext
     public ValdrenDbContext(DbContextOptions<ValdrenDbContext> options)
         : base(options)
     {
+    }
+
+    /// <summary>Contas de jogador.</summary>
+    public DbSet<Account> Accounts => Set<Account>();
+
+    /// <inheritdoc />
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        var account = modelBuilder.Entity<Account>();
+        account.HasKey(a => a.Id);
+        account.Property(a => a.Id).UseIdentityByDefaultColumn();
+        account.Property(a => a.Username).HasMaxLength(AccountRules.UsernameMaxLength).IsRequired();
+        account.Property(a => a.NormalizedUsername).HasMaxLength(AccountRules.UsernameMaxLength).IsRequired();
+        account.Property(a => a.PasswordHash).IsRequired();
+        account.Property(a => a.CreatedAt).IsRequired();
+
+        // Unicidade sem diferença de caixa pelo usuário normalizado, sem citext.
+        account.HasIndex(a => a.NormalizedUsername).IsUnique();
     }
 }

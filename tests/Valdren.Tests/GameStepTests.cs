@@ -1,4 +1,5 @@
 using Valdren.Server;
+using Valdren.Server.Accounts;
 using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
@@ -21,7 +22,9 @@ public class GameStepTests
 
     public GameStepTests()
     {
-        _gate = new HandshakeGate(_clock, _sessions);
+        // O autenticador falso responde na hora, escrevendo o resultado na fila,
+        // como o real faz ao terminar fora do ciclo.
+        _gate = new HandshakeGate(_clock, _sessions, new FakeAccountAuthenticator(_commands));
         _zone = new Zone("zona-de-teste", TestZone.Grid, TestZone.EntryX, TestZone.EntryY, _clock, _sessions);
         _step = new GameStep(_commands, _gate, new GameWorld([_zone], "zona-de-teste", TextWriter.Null));
     }
@@ -32,8 +35,12 @@ public class GameStepTests
 
     private void Send(long id, IMessage message) => Enqueue(IncomingCommand.Received(id, message));
 
-    private void Hello(long id, string name, int version = Protocol.Version) =>
-        Send(id, new ClientHello(version, name));
+    /// <summary>Versão e login com a conta <paramref name="name"/>.</summary>
+    private void Hello(long id, string name, int version = Protocol.Version)
+    {
+        Send(id, new ClientHello(version));
+        Send(id, new LoginRequest(name, FakeAccountAuthenticator.GoodPassword));
+    }
 
     private void Drop(long id) => Enqueue(IncomingCommand.Disconnected(id, "teste"));
 
@@ -51,10 +58,10 @@ public class GameStepTests
     }
 
     [Fact]
-    public void AcceptedHandshake_JoinsZoneAtEntryAndSendsWelcomeThenSpawn()
+    public void AcceptedLogin_JoinsZoneAtEntryWithUsernameAndSendsResultWelcomeThenSpawn()
     {
         Connect(1);
-        Hello(1, "Ana");
+        Hello(1, "Ana_1");
 
         Run();
 
@@ -62,9 +69,82 @@ public class GameStepTests
         Assert.True(_zone.TryGetEntity(1, out var entity));
         Assert.Equal((3, 3), (entity.X, entity.Y));
         Assert.Equal(
-            new IServerMessage[] { new ServerWelcome(1, "zona-de-teste"), new EntitySpawned(1, "Ana", 3, 3) },
+            new IServerMessage[]
+            {
+                new AccountResult(AccountOperation.Login, true, RejectReason.Unknown),
+                new ServerWelcome(1, "zona-de-teste"),
+                new EntitySpawned(1, "Ana_1", 3, 3),
+            },
             _sessions.SentTo(1));
         Assert.Equal(0, _step.MessagesReceived);
+    }
+
+    [Fact]
+    public void AuthenticatorThatNeverFinishes_RunReturnsAndSessionEntersOnlyWhenResultArrives()
+    {
+        var commands = new CommandQueue();
+        var authenticator = new FakeAccountAuthenticator();
+        var gate = new HandshakeGate(_clock, _sessions, authenticator);
+        var step = new GameStep(commands, gate, new GameWorld([_zone], "zona-de-teste", TextWriter.Null));
+        Assert.True(commands.TryWrite(IncomingCommand.Connected(1)));
+        Assert.True(commands.TryWrite(IncomingCommand.Received(1, new ClientHello(Protocol.Version))));
+        Assert.True(commands.TryWrite(IncomingCommand.Received(1, new LoginRequest("Ana", "senha-boa-1"))));
+
+        // O pedido foi entregue e nunca termina: o passo retorna sem esperar.
+        for (var i = 0; i < 3; i++)
+        {
+            _clock.Advance(TimeSpan.FromMilliseconds(50));
+            step.Run();
+        }
+
+        Assert.Single(authenticator.Requests);
+        Assert.True(gate.TryGetState(1, out var state));
+        Assert.Equal(HandshakeState.Verifying, state);
+        Assert.False(_zone.HasSession(1));
+        Assert.Empty(_sessions.SentTo(1));
+
+        // O resultado chega à fila: no passo seguinte, a sessão entra na zona.
+        Assert.True(commands.TryWrite(IncomingCommand.AccountCompleted(1, AccountOutcome.LoggedIn(5, "Ana"))));
+        _clock.Advance(TimeSpan.FromMilliseconds(50));
+        step.Run();
+
+        Assert.True(_zone.HasSession(1));
+        Assert.Contains(new EntitySpawned(1, "Ana", 3, 3), _sessions.SentTo(1));
+    }
+
+    [Fact]
+    public void CreatedAccount_DoesNotJoinZoneUntilLogin()
+    {
+        Connect(1);
+        Send(1, new ClientHello(Protocol.Version));
+        Send(1, new CreateAccountRequest("Ana", FakeAccountAuthenticator.GoodPassword));
+
+        Run();
+
+        Assert.False(_zone.HasSession(1));
+        Assert.Equal(
+            new IServerMessage[] { new AccountResult(AccountOperation.CreateAccount, true, RejectReason.Unknown) },
+            _sessions.SentTo(1));
+
+        Send(1, new LoginRequest("Ana", FakeAccountAuthenticator.GoodPassword));
+        Run();
+
+        Assert.True(_zone.HasSession(1));
+    }
+
+    [Fact]
+    public void WrongPassword_DoesNotJoinZone()
+    {
+        Connect(1);
+        Send(1, new ClientHello(Protocol.Version));
+        Send(1, new LoginRequest("Ana", FakeAccountAuthenticator.WrongPassword));
+
+        Run();
+
+        Assert.False(_zone.HasSession(1));
+        Assert.Equal(
+            new IServerMessage[] { new AccountResult(AccountOperation.Login, false, RejectReason.InvalidCredentials) },
+            _sessions.SentTo(1));
     }
 
     [Fact]

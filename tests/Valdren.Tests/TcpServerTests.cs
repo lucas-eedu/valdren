@@ -133,18 +133,22 @@ public class TcpServerTests
 
         var connected = await ReadCommandAsync(c => c.Kind == IncomingCommandKind.Connected);
 
-        await SendAsync(client, new ClientHello(Protocol.Version, "Aldric"));
+        await SendAsync(client, new ClientHello(Protocol.Version));
+        await SendAsync(client, new LoginRequest("Aldric", "senha-boa-1"));
         await SendAsync(client, new MoveIntent(Direction.NorthEast));
 
         var first = await ReadMessageAsync();
         var hello = Assert.IsType<ClientHello>(first.Message);
         Assert.Equal(connected.SessionId, first.SessionId);
         Assert.Equal(Protocol.Version, hello.ProtocolVersion);
-        Assert.Equal("Aldric", hello.CharacterName);
 
         var second = await ReadMessageAsync();
-        Assert.Equal(new MoveIntent(Direction.NorthEast), second.Message);
-        Assert.Equal(connected.SessionId, second.SessionId);
+        var login = Assert.IsType<LoginRequest>(second.Message);
+        Assert.Equal(("Aldric", "senha-boa-1"), (login.Username, login.Password));
+
+        var third = await ReadMessageAsync();
+        Assert.Equal(new MoveIntent(Direction.NorthEast), third.Message);
+        Assert.Equal(connected.SessionId, third.SessionId);
     }
 
     [Fact]
@@ -152,14 +156,14 @@ public class TcpServerTests
     {
         await using var server = CreateServer();
         using var client = await ConnectAsync(server);
-        var frame = MessageCodec.Encode(new ClientHello(Protocol.Version, "Brann"));
+        var frame = MessageCodec.Encode(new CreateAccountRequest("Brann", "senha-boa-1"));
 
         await SendRawAsync(client, frame[..2]);
         await WaitUntilAsync(() => server.SessionCount == 1, "sessão aceita");
         await SendRawAsync(client, frame[2..]);
 
         var command = await ReadMessageAsync();
-        Assert.Equal(new ClientHello(Protocol.Version, "Brann"), command.Message);
+        Assert.Equal(new CreateAccountRequest("Brann", "senha-boa-1"), command.Message);
     }
 
     [Fact]
