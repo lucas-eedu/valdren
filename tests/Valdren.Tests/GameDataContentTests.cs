@@ -23,7 +23,7 @@ public class GameDataContentTests
     [Fact]
     public void RealDataFiles_AreMarkedProvisional()
     {
-        foreach (var file in new[] { "classes.json", "monsters.json" })
+        foreach (var file in new[] { "classes.json", "monsters.json", "levels.json" })
         {
             var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, file));
             using var document = System.Text.Json.JsonDocument.Parse(text);
@@ -140,6 +140,51 @@ public class GameDataContentTests
             (maxHp, 1, physicalAttack, physicalDefense, magicDefense, 0, 0),
             (stats.MaxHp, stats.MaxMp, stats.PhysicalAttack, stats.PhysicalDefense, stats.MagicDefense, stats.HpRegenTenths, stats.MpRegenTenths));
         Assert.Equal(experience, monster.ExperienceAt(level));
+    }
+
+    /// <summary>
+    /// A curva provisória de <c>docs/design/2026-12-02-valores-provisorios-progressao.md</c>:
+    /// <c>50 × N² + 100 × N</c> do 1 ao 29, 0 no 30 e 10 % de perda em todos.
+    /// </summary>
+    [Fact]
+    public void Levels_AreTheProvisionalCurve()
+    {
+        var levels = TestGameData.Real.Levels;
+
+        Assert.Equal(30, levels.Count);
+        for (var n = 1; n <= 30; n++)
+        {
+            var expected = n == 30 ? 0 : (50 * n * n) + (100 * n);
+            Assert.Equal(new LevelData($"nivel-{n}", n, expected, 10), levels[n - 1]);
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 150)]
+    [InlineData(5, 1750)]
+    [InlineData(10, 6000)]
+    [InlineData(20, 22000)]
+    [InlineData(29, 44950)]
+    [InlineData(30, 0)]
+    public void Levels_ExperienceToNextMatchesTheTable(int level, int expected)
+    {
+        Assert.Equal(expected, TestGameData.Real.ExperienceToNext(level));
+    }
+
+    [Fact]
+    public void Levels_GrowFrom1To29AndStopAt30()
+    {
+        var toNext = TestGameData.Real.Levels.Select(l => l.ExperienceToNext).ToArray();
+
+        for (var i = 1; i < 29; i++)
+        {
+            Assert.True(toNext[i] > toNext[i - 1], $"O nível {i + 1} não cresce em relação ao {i}.");
+        }
+
+        Assert.Equal(0, toNext[29]);
+
+        // Do nível 1 ao 10 (soma dos níveis 1 a 9).
+        Assert.Equal(18750, toNext.Take(9).Sum());
     }
 
     [Theory]

@@ -103,8 +103,29 @@ public static class GameDataLoader
             new DataFieldSpec("experiencePerLevel", DataFieldKind.Integer, MinValue: 0),
         ]);
 
+    /// <summary>
+    /// Especificação de <c>data/levels.json</c>: a curva de experiência, um
+    /// elemento por nível. Mínimos: <c>level</c> ≥ 1, <c>experienceToNext</c>
+    /// e <c>deathLossPercent</c> ≥ 0. Validações extras da curva inteira (ver
+    /// <c>docs/tecnico/formato-de-dados.md</c>): níveis exatamente de 1 a
+    /// <see cref="StatCalculator.MaxLevel"/>, em ordem, sem faltar nem
+    /// repetir; <c>id</c> igual a <c>nivel-&lt;level&gt;</c>;
+    /// <c>experienceToNext</c> ≥ 1 antes do último nível e 0 nele;
+    /// <c>deathLossPercent</c> ≤ 100.
+    /// </summary>
+    public static DataFileSpec LevelsSpec { get; } = new(
+        "levels",
+        [
+            new DataFieldSpec("level", DataFieldKind.Integer, MinValue: 1),
+            new DataFieldSpec("experienceToNext", DataFieldKind.Integer, MinValue: 0),
+            new DataFieldSpec("deathLossPercent", DataFieldKind.Integer, MinValue: 0),
+        ]);
+
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
-    public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } = [ClassesSpec, MonstersSpec];
+    public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } = [ClassesSpec, MonstersSpec, LevelsSpec];
+
+    /// <summary>Maior porcentagem de perda na morte aceita em <c>data/levels.json</c>.</summary>
+    private const int MaxDeathLossPercent = 100;
 
     private const string IdField = "id";
     private const string ProvisionalField = "provisorio";
@@ -125,9 +146,9 @@ public static class GameDataLoader
 
     /// <summary>
     /// Carga a partir do conteúdo, com as especificações dadas. As coleções
-    /// <c>classes</c> e <c>monsters</c>, quando presentes, viram o
-    /// <see cref="GameData"/> e precisam dos campos de <see cref="ClassesSpec"/>
-    /// e <see cref="MonstersSpec"/>; as demais só são validadas.
+    /// <c>classes</c>, <c>monsters</c> e <c>levels</c>, quando presentes, viram o
+    /// <see cref="GameData"/> e precisam dos campos de <see cref="ClassesSpec"/>,
+    /// <see cref="MonstersSpec"/> e <see cref="LevelsSpec"/>; as demais só são validadas.
     /// </summary>
     /// <param name="files">Nome do arquivo → texto JSON. Arquivos fora das especificações são ignorados.</param>
     /// <param name="specs">Arquivos esperados.</param>
@@ -237,6 +258,13 @@ public static class GameDataLoader
             }
         }
 
+        // A curva só é conferida inteira quando os elementos passaram pela especificação.
+        if (collections.TryGetValue(LevelsSpec.Collection, out var levelItems)
+            && !errors.Exists(e => e.File == LevelsSpec.FileName))
+        {
+            ValidateLevelCurve(levelItems, errors);
+        }
+
         if (errors.Count > 0)
         {
             return new GameDataLoadResult(null, errors);
@@ -256,7 +284,78 @@ public static class GameDataLoader
             ? monsterItems.Select(ReadMonster)
             : [];
 
-        return new GameDataLoadResult(new GameData(classes, monsters), []);
+        var levels = collections.TryGetValue(LevelsSpec.Collection, out var levelList)
+            ? levelList.Select(i => new LevelData(
+                i.Id, i.Integer("level"), i.Integer("experienceToNext"), i.Integer("deathLossPercent")))
+            : [];
+
+        return new GameDataLoadResult(new GameData(classes, monsters, levels), []);
+    }
+
+    /// <summary>
+    /// Validações da curva inteira, depois que cada elemento passou pela
+    /// <see cref="LevelsSpec"/>: id, teto, mínimo antes do teto, porcentagem
+    /// máxima e a sequência de níveis.
+    /// </summary>
+    private static void ValidateLevelCurve(List<ParsedItem> items, List<DataError> errors)
+    {
+        var file = LevelsSpec.FileName;
+        const int max = StatCalculator.MaxLevel;
+        var levels = new List<int>(items.Count);
+        foreach (var item in items)
+        {
+            var level = item.Integer("level");
+            var toNext = item.Integer("experienceToNext");
+            var loss = item.Integer("deathLossPercent");
+            levels.Add(level);
+
+            var expectedId = $"nivel-{level}";
+            if (!string.Equals(item.Id, expectedId, StringComparison.Ordinal))
+            {
+                errors.Add(new DataError(file, item.Id, IdField, $"id '{item.Id}' diferente de '{expectedId}'"));
+            }
+
+            if (level > max)
+            {
+                errors.Add(new DataError(file, item.Id, "level", $"{level} é maior que o máximo {max}"));
+            }
+            else if (level == max && toNext != 0)
+            {
+                errors.Add(new DataError(
+                    file, item.Id, "experienceToNext", $"o nível {max} é o teto e precisa ter 0, veio {toNext}"));
+            }
+            else if (level < max && toNext < 1)
+            {
+                errors.Add(new DataError(
+                    file, item.Id, "experienceToNext", $"{toNext} é menor que o mínimo 1 antes do nível {max}"));
+            }
+
+            if (loss > MaxDeathLossPercent)
+            {
+                errors.Add(new DataError(
+                    file, item.Id, "deathLossPercent", $"{loss} é maior que o máximo {MaxDeathLossPercent}"));
+            }
+        }
+
+        var collection = LevelsSpec.Collection;
+        var repeated = levels.GroupBy(l => l).Where(g => g.Count() > 1).Select(g => g.Key).Order().ToArray();
+        foreach (var level in repeated)
+        {
+            errors.Add(new DataError(file, null, collection, $"nível {level} repetido"));
+        }
+
+        for (var level = 1; level <= max; level++)
+        {
+            if (!levels.Contains(level))
+            {
+                errors.Add(new DataError(file, null, collection, $"falta o nível {level}"));
+            }
+        }
+
+        if (repeated.Length == 0 && !levels.SequenceEqual(levels.Order()))
+        {
+            errors.Add(new DataError(file, null, collection, "os níveis precisam estar em ordem crescente"));
+        }
     }
 
     private const string PerLevelSuffix = "PerLevel";

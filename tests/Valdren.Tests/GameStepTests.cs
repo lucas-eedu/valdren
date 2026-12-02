@@ -156,16 +156,15 @@ public class GameStepTests
     }
 
     [Fact]
-    public void EnterWorld_ZeroHp_StaysAtZeroUntilRegen()
+    public void EnterWorld_ZeroHp_EntersAtRespawnPointWithFullHpAndMp()
     {
-        EnterGame(1, "Ana", hp: 0, mp: 30);
+        // A zona de teste não tem ponto de renascimento: vale o ponto de entrada.
+        EnterGame(1, "Ana", x: 5, y: 4, hp: 0, mp: 10);
 
-        Assert.Equal(0, Assert.Single(StatusSentTo(1)).CurrentHp);
-        _sessions.Sends.Clear();
-
-        Run(1000);
-
-        Assert.Equal(2, Assert.Single(StatusSentTo(1)).CurrentHp);
+        Assert.Equal(FullDkLevel1, Assert.Single(StatusSentTo(1)));
+        Assert.True(_zone.TryGetEntity(1, out var entity));
+        Assert.Equal((TestZone.EntryX, TestZone.EntryY), (entity.X, entity.Y));
+        Assert.DoesNotContain(_sessions.SentTo(1), m => m is EntityDied or ExperienceLost);
     }
 
     [Fact]

@@ -18,6 +18,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(6, typeof(EnterWorldRequest))]
 [MemoryPackUnion(7, typeof(SelectTarget))]
 [MemoryPackUnion(8, typeof(ClearTarget))]
+[MemoryPackUnion(9, typeof(RespawnRequest))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -29,6 +30,10 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(108, typeof(CharacterResult))]
 [MemoryPackUnion(109, typeof(PlayerStatus))]
 [MemoryPackUnion(110, typeof(EntityDamaged))]
+[MemoryPackUnion(111, typeof(ExperienceGained))]
+[MemoryPackUnion(112, typeof(EntityLevelUp))]
+[MemoryPackUnion(113, typeof(EntityDied))]
+[MemoryPackUnion(114, typeof(ExperienceLost))]
 public partial interface IMessage
 {
 }
@@ -346,13 +351,62 @@ public sealed partial record EntityDespawned(int EntityId) : IServerMessage;
 public sealed partial record ZoneChange(string ZoneId, int X, int Y) : IServerMessage;
 
 /// <summary>
+/// Pedido do jogador morto para renascer no ponto de renascimento da cidade
+/// da região, com vida e mana cheias. A resposta é a troca de zona
+/// (<see cref="ZoneChange"/> e os <see cref="EntitySpawned"/>) seguida do
+/// <see cref="PlayerStatus"/>. Jogador vivo: o servidor ignora sem responder.
+/// </summary>
+[MemoryPackable]
+public sealed partial record RespawnRequest : IClientMessage;
+
+/// <summary>
+/// O próprio jogador ganhou experiência por um abate. Só ele recebe; o
+/// <see cref="PlayerStatus"/> com a experiência nova sai no fim do mesmo passo.
+/// </summary>
+/// <param name="Amount">Experiência ganha, já com a redução por diferença de nível.</param>
+/// <param name="SourceEntityId">Id da entidade do monstro abatido.</param>
+[MemoryPackable]
+public sealed partial record ExperienceGained(long Amount, int SourceEntityId) : IServerMessage;
+
+/// <summary>
+/// Uma entidade subiu de nível. Enviado a todas as sessões que veem o tile
+/// dela, inclusive a própria.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="Level">Nível novo.</param>
+[MemoryPackable]
+public sealed partial record EntityLevelUp(int EntityId, int Level) : IServerMessage;
+
+/// <summary>
+/// Uma entidade de jogador morreu (vida 0): para de agir até renascer.
+/// Enviado a todas as sessões que veem o tile dela, inclusive a própria; quem
+/// passa a ver um jogador morto depois recebe o <see cref="EntitySpawned"/>
+/// dele seguido desta mensagem.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+[MemoryPackable]
+public sealed partial record EntityDied(int EntityId) : IServerMessage;
+
+/// <summary>
+/// O próprio jogador perdeu experiência ao morrer. Só ele recebe, mesmo com
+/// perda 0; o <see cref="PlayerStatus"/> sai no fim do mesmo passo.
+/// </summary>
+/// <param name="Amount">Experiência perdida (0 ou mais).</param>
+[MemoryPackable]
+public sealed partial record ExperienceLost(long Amount) : IServerMessage;
+
+/// <summary>
 /// Estado do próprio personagem: nível, experiência, vida e mana e os demais
 /// atributos. Enviado logo depois do <see cref="ServerWelcome"/>, na entrada,
-/// e no fim de cada passo em que algo mudou (hoje, só a regeneração). A troca
-/// de zona não reenvia.
+/// e no fim de cada passo em que algo mudou: regeneração, dano de monstro,
+/// ganho de experiência, subida de nível, morte e renascimento. A troca de
+/// zona por saída não reenvia.
 /// </summary>
 /// <param name="Level">Nível.</param>
-/// <param name="Experience">Experiência.</param>
+/// <param name="Experience">
+/// Experiência dentro do nível atual, de 0 até a experiência para o próximo
+/// nível menos 1; 0 no nível 30 (teto).
+/// </param>
 /// <param name="CurrentHp">Vida atual.</param>
 /// <param name="MaxHp">Vida máxima.</param>
 /// <param name="CurrentMp">Mana atual.</param>

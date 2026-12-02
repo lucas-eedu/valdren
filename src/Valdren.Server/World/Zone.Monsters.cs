@@ -44,12 +44,26 @@ public sealed partial class Zone
 {
     private readonly List<MonsterSpawnPoint> _spawnPoints = [];
     private readonly List<long> _damagedSessions = [];
+    private readonly List<MonsterKill> _kills = [];
+    private readonly List<long> _deaths = [];
 
     /// <summary>
     /// Sessões cujo jogador levou dano de monstro no último <see cref="Step"/>,
     /// sem repetição, na ordem do primeiro golpe; a lista é refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> DamagedSessions => _damagedSessions;
+
+    /// <summary>
+    /// Abates de monstros de ponto no último <see cref="Step"/> que têm quem
+    /// receba a experiência, na ordem das mortes; a lista é refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<MonsterKill> Kills => _kills;
+
+    /// <summary>
+    /// Sessões cujo jogador morreu por dano de monstro no último
+    /// <see cref="Step"/>, na ordem das mortes; a lista é refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> Deaths => _deaths;
 
     /// <summary>Pontos de monstro da zona, na ordem do mapa.</summary>
     public IReadOnlyList<MonsterSpawnPoint> SpawnPoints => _spawnPoints;
@@ -445,13 +459,17 @@ public sealed partial class Zone
         MoveMonster(monster, path[0].X - monster.X, path[0].Y - monster.Y, now);
     }
 
-    /// <summary>Chegou ao ponto: vida cheia, sem alvo, fora de combate, volta a vagar.</summary>
+    /// <summary>
+    /// Chegou ao ponto (ou foi teleportado a ele): vida cheia, sem alvo, fora
+    /// de combate, tabela de dano zerada, volta a vagar.
+    /// </summary>
     private void ArriveHome(Entity monster, MonsterBrain brain, TimeSpan now)
     {
         monster.Vitals?.RestoreFull();
         monster.TargetId = null;
         monster.LastCombatAt = null;
         brain.LastAttackerId = null;
+        brain.ClearDamage();
         brain.State = MonsterState.Wander;
         brain.NextWanderAt = now + MonsterAi.WanderPause(_aiOptions, _behaviorRandom);
     }
@@ -536,6 +554,7 @@ public sealed partial class Zone
     /// está perseguindo e vivo, o alvo é um jogador vivo com perfil, o
     /// intervalo passou, o alvo está no alcance (Chebyshev) e há linha de
     /// visão. Dano pela mesma fórmula do jogador; o jogador entra em combate.
+    /// Se a vida do jogador chega a 0, ele morre neste passo (ver <see cref="KillPlayer"/>).
     /// </summary>
     private void TryMonsterAttack(Entity monster, TimeSpan now)
     {
@@ -563,19 +582,84 @@ public sealed partial class Zone
         {
             _damagedSessions.Add(target.SessionId);
         }
+
+        if (targetVitals.IsDead)
+        {
+            KillPlayer(target);
+        }
+    }
+
+    /// <summary>
+    /// Morte do jogador por dano de monstro: a intenção de movimento vira
+    /// <see cref="Direction.None"/>, o alvo dele é limpo, todo monstro de ponto
+    /// que o perseguia ou fugia dele passa a voltar ao ponto sem alvo (sem se
+    /// mover neste passo), quem vê o tile recebe o <see cref="EntityDied"/>
+    /// (inclusive ele) e a sessão entra em <see cref="Deaths"/>.
+    /// </summary>
+    private void KillPlayer(Entity player)
+    {
+        player.Intent = Direction.None;
+        player.TargetId = null;
+
+        foreach (var other in _entities)
+        {
+            if (other.Brain is { State: MonsterState.Chase or MonsterState.Flee } brain && other.TargetId == player.Id)
+            {
+                brain.State = MonsterState.Return;
+                brain.LastAttackerId = null;
+                other.TargetId = null;
+            }
+        }
+
+        SendToViewers(player, new EntityDied(player.Id));
+        _deaths.Add(player.SessionId);
+    }
+
+    /// <summary>
+    /// Quem recebe a experiência do monstro: o jogador vivo, ainda na zona,
+    /// com mais dano efetivo na tabela; empate, quem golpeou primeiro.
+    /// </summary>
+    private Entity? FindKillRecipient(MonsterBrain brain)
+    {
+        Entity? best = null;
+        var bestDamage = 0L;
+        foreach (var (playerId, damage) in brain.Damage)
+        {
+            if (damage > bestDamage && TryGetLivingPlayer(playerId, out var player))
+            {
+                best = player;
+                bestDamage = damage;
+            }
+        }
+
+        return best;
     }
 
     /// <summary>
     /// Fase 6 do passo: monstro de ponto com vida 0 sai da zona e dos
     /// setores, quem o via recebe o <see cref="EntityDespawned"/>, quem o
     /// tinha como alvo fica sem alvo, e o reaparecimento fica marcado para
-    /// agora + <c>respawnMs</c>.
+    /// agora + <c>respawnMs</c>. Antes de sair, o abate entra em
+    /// <see cref="Kills"/> com quem recebe a experiência (ver
+    /// <see cref="FindKillRecipient"/>); sem ninguém que sirva, não entra.
     /// </summary>
     private void RemoveDeadMonsters(TimeSpan now)
     {
         var dead = _entities.Where(e => e.Brain is not null && e.Vitals is { IsDead: true }).ToArray();
         foreach (var monster in dead)
         {
+            var data = monster.Brain!.Point.Monster;
+            if (FindKillRecipient(monster.Brain) is { } recipient)
+            {
+                _kills.Add(new MonsterKill(
+                    recipient.SessionId,
+                    recipient.Id,
+                    monster.Id,
+                    data.Id,
+                    monster.Level,
+                    data.ExperienceAt(monster.Level)));
+            }
+
             _entities.Remove(monster);
             _byId.Remove(monster.Id);
             _sectors.Remove(monster.Id);
@@ -613,5 +697,35 @@ public sealed partial class Zone
 
         /// <summary>Quem o golpeou ou foi percebido por último.</summary>
         public int? LastAttackerId { get; set; }
+
+        private readonly List<(int PlayerId, long Damage)> _damage = [];
+
+        /// <summary>
+        /// Dano efetivo somado por jogador (id da entidade), na ordem do
+        /// primeiro golpe de cada um. Zera quando o monstro volta ao ponto.
+        /// </summary>
+        public IReadOnlyList<(int PlayerId, long Damage)> Damage => _damage;
+
+        /// <summary>Soma o dano efetivo do jogador; quantia ≤ 0 não conta.</summary>
+        public void AddDamage(int playerId, int amount)
+        {
+            if (amount <= 0)
+            {
+                return;
+            }
+
+            var index = _damage.FindIndex(d => d.PlayerId == playerId);
+            if (index < 0)
+            {
+                _damage.Add((playerId, amount));
+            }
+            else
+            {
+                _damage[index] = (playerId, _damage[index].Damage + amount);
+            }
+        }
+
+        /// <summary>Zera a tabela de dano.</summary>
+        public void ClearDamage() => _damage.Clear();
     }
 }

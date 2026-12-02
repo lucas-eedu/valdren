@@ -6,8 +6,8 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
-- `ClassData`, `MonsterData` e `MonsterBehavior`: um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`).
-- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`.
+- `ClassData`, `MonsterData`, `MonsterBehavior` e `LevelData`: um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`).
+- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
 - `DataError`: um erro, com arquivo, id (ou posição) e campo.
@@ -25,8 +25,8 @@ Todo arquivo é um objeto com exatamente duas chaves:
 }
 ```
 
-- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os dois arquivos estão com `true`.
-- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`).
+- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os três arquivos estão com `true`.
+- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`).
 
 Qualquer outra chave no envelope é recusada.
 
@@ -87,11 +87,35 @@ Os monstros. Faixas e comportamentos da tabela de monstros **decidida** de `docs
 | `perceptionRadiusTiles` | inteiro | Raio em que o agressivo percebe um jogador, em tiles, Chebyshev (pelo menos 0; os outros comportamentos não leem). |
 | `chaseRadiusTiles` | inteiro | Distância máxima do ponto de surgimento até onde o monstro persegue ou foge, em tiles (pelo menos 1 e pelo menos `perceptionRadiusTiles`). |
 | `respawnMs` | inteiro | Tempo entre a morte e o reaparecimento, em milissegundos (pelo menos 1000). |
-| `experience` / `experiencePerLevel` | inteiro | Experiência dada no nível 1 / a mais por nível (pelo menos 0); só é usada a partir da tarefa 3.5. |
+| `experience` / `experiencePerLevel` | inteiro | Experiência dada no nível 1 / a mais por nível (pelo menos 0); é a base do abate, antes da redução por diferença de nível (ver `docs/tecnico/progressao.md`). |
 
 Todos os campos são obrigatórios. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
 
 Hoje: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`) e `saqueador` (2–7, `agressivo`). "Foge" e "anda em grupo" são comportamento do código (`docs/tecnico/monstros.md`), não campos deste arquivo; o grupo vem da `quantidade` do ponto no mapa.
+
+## `data/levels.json`
+
+A curva de experiência (tarefa 3.5), um elemento por nível, do 1 ao 30. Os valores são provisórios: ver `docs/design/2026-12-02-valores-provisorios-progressao.md`. As regras de uso estão em `docs/tecnico/progressao.md`.
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `id` | texto | Convenção de id e, além disso, exatamente `nivel-<level>` (`nivel-1`, …, `nivel-30`). |
+| `level` | inteiro | Pelo menos 1 e no máximo 30 (`StatCalculator.MaxLevel`). |
+| `experienceToNext` | inteiro | Experiência para ir deste nível ao seguinte: pelo menos 1 do 1 ao 29 e **0** no 30 (teto). |
+| `deathLossPercent` | inteiro | Porcentagem de `experienceToNext` perdida ao morrer neste nível, de 0 a 100. |
+
+Todos os campos são obrigatórios. Depois que cada elemento passa pela especificação (`GameDataLoader.LevelsSpec`), o carregador confere a curva inteira; essas validações extras só rodam quando o arquivo não teve nenhum outro erro:
+
+- `id` diferente de `nivel-<level>`: `levels.json: nivel-quatro: id: id 'nivel-quatro' diferente de 'nivel-4'`;
+- nível acima de 30: `levels.json: nivel-31: level: 31 é maior que o máximo 30`;
+- `experienceToNext` diferente de 0 no nível 30: `levels.json: nivel-30: experienceToNext: o nível 30 é o teto e precisa ter 0, veio 500`;
+- `experienceToNext` 0 antes do 30: `levels.json: nivel-12: experienceToNext: 0 é menor que o mínimo 1 antes do nível 30`;
+- `deathLossPercent` acima de 100: `levels.json: nivel-3: deathLossPercent: 101 é maior que o máximo 100`;
+- nível repetido: `levels.json: levels: nível 5 repetido`;
+- nível faltando: `levels.json: levels: falta o nível 7`;
+- níveis fora de ordem (sem repetição): `levels.json: levels: os níveis precisam estar em ordem crescente`.
+
+O `GameData` guarda a curva em `Levels` (ordem do arquivo) e responde `ExperienceToNext(nível)` e `DeathLossPercent(nível)` (0 para nível fora da curva). Quem monta o `GameData` à mão (testes) pode deixar a curva vazia (parâmetro opcional): com ela a experiência nunca muda, sem ganho nem perda. É só para testes; o carregador sempre exige `levels.json`.
 
 ## Como a validação funciona
 
@@ -114,7 +138,8 @@ Recusa, cada caso com uma mensagem:
 - referência a id que não existe na coleção alvo (campo do tipo referência; nenhum arquivo atual usa, mas o mecanismo existe e é testado);
 - `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`;
 - atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`;
-- número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`.
+- número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`;
+- curva de níveis fora das regras de `data/levels.json` (seção acima).
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 
@@ -135,7 +160,7 @@ Os mesmos arquivos entram no assembly do cliente como recursos embutidos (nome l
 
 ### Nos testes
 
-`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo: mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`). `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
+`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo: mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem um `levels.json` válido, para a lista de erros esperada não mudar). `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
 
 ## Como acrescentar um arquivo novo
 

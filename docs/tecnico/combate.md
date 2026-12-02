@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: regras técnicas da tarefa 3.3 (issue #53). Aplica o que está **decidido**: combate por alvo selecionado, com o servidor validando alcance e linha de visão (`docs/design/2026-11-30-base-do-jogo.md`); Vila de Tharn como zona segura (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); sem PvP na base; servidor decide tudo e as regras ficam testáveis sem rede (plano técnico). Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-combate.md`.
 
-Os monstros de ponto (surgimento, IA, ataque contra jogadores, morte e reaparecimento) entraram com a tarefa 3.4: as regras deles estão em `docs/tecnico/monstros.md`, e aqui ficam só os pontos em que mudam o combate. A recompensa e a morte do jogador são da 3.5. A forma de pôr na zona uma criatura parada, sem IA (`Zone.AddCreature`), continua igual, para os testes e, depois, para os NPCs.
+Os monstros de ponto (surgimento, IA, ataque contra jogadores, morte e reaparecimento) entraram com a tarefa 3.4: as regras deles estão em `docs/tecnico/monstros.md`, e aqui ficam só os pontos em que mudam o combate. A experiência do abate e a morte do jogador entraram com a 3.5 (`docs/tecnico/progressao.md`). A forma de pôr na zona uma criatura parada, sem IA (`Zone.AddCreature`), continua igual, para os testes e, depois, para os NPCs.
 
 ## Onde está o código
 
@@ -53,14 +53,14 @@ Fora do alcance ou sem visão nada acontece, e o jogador **não anda sozinho** a
 Ao atacar: calcula o dano, tira da vida do alvo, marca o próximo ataque em `agora + AttackIntervalMs`, marca o último combate do atacante e do alvo e envia `EntityDamaged`.
 
 - **Ritmo**: o primeiro ataque sai assim que as condições valem (no mesmo passo em que o alvo é escolhido, se já estiver no alcance). Depois, a cada `AttackIntervalMs` da classe (DK: ataques em 0, 1500 e 3000 ms). Trocar ou limpar o alvo **não** zera o ritmo: escolher de novo não acelera.
-- **Alvo morto**: o monstro de ponto com vida 0 sai da zona no fim do mesmo passo, depois do `EntityDamaged`: quem o via recebe `EntityDespawned` e quem o tinha como alvo fica **sem alvo** (como quando uma entidade sai da zona); ele reaparece depois de `respawnMs` (ver `docs/tecnico/monstros.md`). A criatura de `AddCreature` com vida 0 fica morta na zona e deixa de ser atacada; o alvo continua escolhido. A recompensa é da tarefa 3.5.
+- **Alvo morto**: o monstro de ponto com vida 0 sai da zona no fim do mesmo passo, depois do `EntityDamaged`: quem o via recebe `EntityDespawned` e quem o tinha como alvo fica **sem alvo** (como quando uma entidade sai da zona); ele reaparece depois de `respawnMs` (ver `docs/tecnico/monstros.md`). A criatura de `AddCreature` com vida 0 fica morta na zona e deixa de ser atacada; o alvo continua escolhido. A experiência do abate vai a quem causou mais dano ao monstro de ponto (ver `docs/tecnico/progressao.md`).
 - **Reação**: o monstro de ponto golpeado reage conforme o comportamento (o passivo foge, o defensivo e o agressivo perseguem quem bateu) e o grupo do mesmo ponto entra junto (ver `docs/tecnico/monstros.md`).
 
 ## Ataque dos monstros
 
 Na fase dos ataques do passo, **depois** dos ataques dos jogadores, cada monstro de ponto ataca o jogador que persegue se **tudo** vale: zona não segura; o monstro está vivo e perseguindo; o alvo é um jogador vivo com perfil de combate; o intervalo do monstro passou; o alvo está no alcance do monstro (Chebyshev) e há linha de visão. O dano usa o mesmo `DamageCalculator`, com o `basicAttack` do monstro e a defesa do mesmo tipo do jogador, e sai do `Vitals` do jogador, que é a mesma instância do personagem em jogo. O monstro e o jogador entram em combate (regeneração a um quarto e saídas bloqueadas, regras atuais). O `EntityDamaged` vai a toda sessão que vê o tile do jogador e sempre ao próprio jogador.
 
-A zona expõe em `Zone.DamagedSessions` as sessões cujo jogador levou dano no passo (lista refeita a cada passo); o `GameWorld` as junta em `GameWorld.DamagedSessions` e o `GameStep` marca o personagem como mudado, então o `PlayerStatus` com a vida nova sai **no mesmo passo**. Jogador com vida 0 não morre ainda (é da 3.5): deixa de ser percebido e atacado, e os monstros que o perseguiam voltam ao ponto; a regeneração continua como hoje.
+A zona expõe em `Zone.DamagedSessions` as sessões cujo jogador levou dano no passo (lista refeita a cada passo); o `GameWorld` as junta em `GameWorld.DamagedSessions` e o `GameStep` marca o personagem como mudado, então o `PlayerStatus` com a vida nova sai **no mesmo passo**. Jogador que chega a vida 0 **morre** no mesmo passo: para de agir, os monstros o esquecem, quem o vê recebe `EntityDied` e ele não regenera até renascer (regras em `docs/tecnico/progressao.md`).
 
 ## Dano
 
@@ -112,6 +112,6 @@ A propriedade de mapa `segura` (`bool` no Tiled; ver `docs/tecnico/formato-de-zo
 ## O que fica fora
 
 - Dano de jogador em jogador (sem PvP na base). Nada do combate é gravado no banco: a vida do jogador já é salva desde a 3.2.
-- Recompensa do monstro e morte do jogador (3.5).
+- Saque do monstro (itens). A experiência e a morte do jogador estão em `docs/tecnico/progressao.md`.
 - Mostrar alvo, barra de vida e números de dano no cliente.
 - Habilidades e crítico.

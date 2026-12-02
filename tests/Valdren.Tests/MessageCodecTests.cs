@@ -83,12 +83,59 @@ public class MessageCodecTests
             (new SelectTarget(1), 7),
             (new ClearTarget(), 8),
             (new EntityDamaged(1, 2, 3, 500), 110),
+            (new RespawnRequest(), 9),
+            (new ExperienceGained(10, 2), 111),
+            (new EntityLevelUp(1, 2), 112),
+            (new EntityDied(1), 113),
+            (new ExperienceLost(15), 114),
         ];
 
         foreach (var (message, tag) in expected)
         {
             Assert.Equal(tag, MessageCodec.Encode(message)[MessageCodec.HeaderLength]);
         }
+    }
+
+    [Fact]
+    public void RoundTrip_RespawnRequest()
+    {
+        Assert.IsType<RespawnRequest>(RoundTrip(new RespawnRequest()));
+    }
+
+    [Theory]
+    [InlineData(1L, 7)]
+    [InlineData(5_000_000_000L, 123)]
+    public void RoundTrip_ExperienceGained(long amount, int sourceId)
+    {
+        var original = new ExperienceGained(amount, sourceId);
+
+        Assert.Equal(original, Assert.IsType<ExperienceGained>(RoundTrip(original)));
+    }
+
+    [Fact]
+    public void RoundTrip_EntityLevelUp()
+    {
+        var original = new EntityLevelUp(9, 30);
+
+        Assert.Equal(original, Assert.IsType<EntityLevelUp>(RoundTrip(original)));
+    }
+
+    [Fact]
+    public void RoundTrip_EntityDied()
+    {
+        var original = new EntityDied(42);
+
+        Assert.Equal(original, Assert.IsType<EntityDied>(RoundTrip(original)));
+    }
+
+    [Theory]
+    [InlineData(0L)]
+    [InlineData(175L)]
+    public void RoundTrip_ExperienceLost(long amount)
+    {
+        var original = new ExperienceLost(amount);
+
+        Assert.Equal(original, Assert.IsType<ExperienceLost>(RoundTrip(original)));
     }
 
     [Fact]

@@ -84,12 +84,21 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// (<see cref="LineOfSight"/>). Monstro de ponto voltando ao ponto não pode
 /// ser atacado.
 /// </para>
+/// <para>
+/// Progressão (ver <c>docs/tecnico/progressao.md</c>): a zona registra por
+/// passo os abates de monstros de ponto (<see cref="Kills"/>, com quem
+/// recebe a experiência) e as mortes de jogadores (<see cref="Deaths"/>); a
+/// conta da experiência é do <see cref="Valdren.Server.GameStep"/>. Jogador
+/// com vida 0 não anda, não pede saída, não escolhe alvo e não ataca; quem o
+/// vê recebe <see cref="EntityDied"/>.
+/// </para>
 /// </remarks>
 public sealed partial class Zone
 {
     private readonly string _zoneId;
     private readonly ZoneGrid _grid;
     private readonly (int X, int Y)? _entry;
+    private readonly (int X, int Y)? _respawn;
     private readonly IClock _clock;
     private readonly ISessionControl _sessions;
     private readonly EntityIdAllocator _ids;
@@ -149,7 +158,7 @@ public sealed partial class Zone
         bool isSafe = false,
         ICombatRandom? random = null,
         ICombatRandom? behaviorRandom = null)
-        : this(zoneId, grid, (entryX, entryY), clock, sessions, options, ids, exits, isSafe, random, behaviorRandom, null)
+        : this(zoneId, grid, (entryX, entryY), null, clock, sessions, options, ids, exits, isSafe, random, behaviorRandom, null)
     {
     }
 
@@ -157,6 +166,7 @@ public sealed partial class Zone
         string zoneId,
         ZoneGrid grid,
         (int X, int Y)? entry,
+        (int X, int Y)? respawn,
         IClock clock,
         ISessionControl sessions,
         ZoneOptions? options,
@@ -186,6 +196,13 @@ public sealed partial class Zone
                 nameof(entry));
         }
 
+        if (respawn is { } r && grid.IsBlocked(r.X, r.Y))
+        {
+            throw new ArgumentException(
+                $"O ponto de renascimento ({r.X}, {r.Y}) precisa ser um tile livre dentro da zona.",
+                nameof(respawn));
+        }
+
         var effective = options ?? new ZoneOptions();
         effective.Validate();
         var ai = aiOptions ?? new MonsterAiOptions();
@@ -194,6 +211,7 @@ public sealed partial class Zone
         _zoneId = zoneId;
         _grid = grid;
         _entry = entry;
+        _respawn = respawn;
         _clock = clock;
         _sessions = sessions;
         _ids = ids ?? new EntityIdAllocator();
@@ -215,7 +233,8 @@ public sealed partial class Zone
     /// <summary>
     /// Cria a zona a partir de um mapa lido do Tiled: a grade do mapa é a
     /// colisão, o primeiro ponto <c>entrada</c> (se houver) é o ponto de
-    /// entrada, as saídas do mapa ficam guardadas, inativas, e a propriedade
+    /// entrada, o primeiro ponto <c>renascimento</c> (se houver) é o ponto de
+    /// renascimento, as saídas do mapa ficam guardadas, inativas, e a propriedade
     /// <c>segura</c> do mapa marca a zona como segura. Cada ponto
     /// <c>monstro</c> é resolvido contra os dados do jogo e faz surgir
     /// <c>quantidade</c> monstros, cada um num tile livre sorteado a no máximo
@@ -234,8 +253,8 @@ public sealed partial class Zone
     /// </param>
     /// <param name="aiOptions">Valores de sistema da IA; padrão <see cref="MonsterAiOptions"/> (provisórios).</param>
     /// <exception cref="ArgumentException">
-    /// Id fora do formato; ponto de entrada num tile bloqueado; ponto
-    /// <c>monstro</c> sem dados do jogo, com id inexistente em
+    /// Id fora do formato; ponto de entrada ou de renascimento num tile
+    /// bloqueado; ponto <c>monstro</c> sem dados do jogo, com id inexistente em
     /// <c>data/monsters.json</c>, com nível fora da faixa do monstro, num tile
     /// bloqueado, sem tile livre fora de saída no raio, ou numa zona segura.
     /// </exception>
@@ -255,10 +274,12 @@ public sealed partial class Zone
 
         var entry = map.Points.FirstOrDefault(p => p.Type == ZonePointType.Entry);
         (int X, int Y)? entryTile = entry is null ? null : (entry.X, entry.Y);
+        var respawn = map.Points.FirstOrDefault(p => p.Type == ZonePointType.Respawn);
+        (int X, int Y)? respawnTile = respawn is null ? null : (respawn.X, respawn.Y);
         var spawnPoints = ResolveMonsterPoints(zoneId, map, gameData);
 
         var zone = new Zone(
-            zoneId, map.Grid, entryTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random, behaviorRandom, aiOptions);
+            zoneId, map.Grid, entryTile, respawnTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random, behaviorRandom, aiOptions);
         foreach (var point in spawnPoints)
         {
             zone.AddSpawnPoint(point);
@@ -286,6 +307,23 @@ public sealed partial class Zone
         if (_entry is { } entry)
         {
             (x, y) = entry;
+            return true;
+        }
+
+        (x, y) = (0, 0);
+        return false;
+    }
+
+    /// <summary>
+    /// Lê as coordenadas do primeiro ponto <c>renascimento</c> do mapa (só
+    /// zonas criadas por <see cref="FromMap"/> podem ter).
+    /// </summary>
+    /// <returns><c>false</c> se a zona não tem ponto de renascimento.</returns>
+    public bool TryGetRespawn(out int x, out int y)
+    {
+        if (_respawn is { } respawn)
+        {
+            (x, y) = respawn;
             return true;
         }
 
@@ -606,12 +644,14 @@ public sealed partial class Zone
 
     /// <summary>
     /// Guarda a direção desejada da entidade da sessão; <see cref="Direction.None"/>
-    /// para ao fim do passo em curso. Direção desconhecida ou sessão fora da
-    /// zona: ignorada, sem mudar nada.
+    /// para ao fim do passo em curso. Direção desconhecida, sessão fora da
+    /// zona ou jogador morto: ignorada, sem mudar nada.
     /// </summary>
     public void SetIntent(long sessionId, Direction direction)
     {
-        if (!direction.IsDefined() || !_bySession.TryGetValue(sessionId, out var entity))
+        if (!direction.IsDefined()
+            || !_bySession.TryGetValue(sessionId, out var entity)
+            || IsDeadPlayer(entity))
         {
             return;
         }
@@ -624,11 +664,12 @@ public sealed partial class Zone
     /// visível à sessão (área de interesse) e diferente da própria; o resto é
     /// ignorado, sem exceção e sem mudar o alvo atual. Jogador e NPC podem ser
     /// escolhidos, mas não são atacados. Trocar de alvo não muda o ritmo do
-    /// ataque.
+    /// ataque. Jogador morto não escolhe alvo.
     /// </summary>
     public void SetTarget(long sessionId, int entityId)
     {
         if (!_bySession.TryGetValue(sessionId, out var entity)
+            || IsDeadPlayer(entity)
             || entity.Id == entityId
             || !_byId.TryGetValue(entityId, out var target)
             || !Sees(entity, target.X, target.Y))
@@ -646,6 +687,31 @@ public sealed partial class Zone
         {
             entity.TargetId = null;
         }
+    }
+
+    /// <summary>
+    /// Troca o nível e os atributos da entidade do jogador (subida de nível) e
+    /// envia o <see cref="EntityLevelUp"/> às sessões que veem o tile dela,
+    /// inclusive a própria. A vida e a mana não mudam aqui: são a instância
+    /// compartilhada com o personagem em jogo, que quem chama já ajustou.
+    /// </summary>
+    /// <param name="sessionId">Sessão do jogador.</param>
+    /// <param name="level">Nível novo.</param>
+    /// <param name="stats">Atributos do nível novo.</param>
+    /// <returns><c>false</c> se a sessão não está na zona.</returns>
+    public bool SetPlayerProgress(long sessionId, int level, CharacterStats stats)
+    {
+        ArgumentNullException.ThrowIfNull(stats);
+
+        if (!_bySession.TryGetValue(sessionId, out var entity))
+        {
+            return false;
+        }
+
+        entity.Level = level;
+        entity.Stats = stats;
+        SendToViewers(entity, new EntityLevelUp(entity.Id, level));
+        return true;
     }
 
     /// <summary>
@@ -673,20 +739,25 @@ public sealed partial class Zone
     /// de destino, quem deixou de vê-la recebe o <see cref="EntityDespawned"/>,
     /// e ela recebe o <see cref="EntitySpawned"/> de cada entidade que entrou
     /// no alcance e o <see cref="EntityDespawned"/> de cada uma que saiu.
-    /// Depois do movimento dos jogadores, nesta ordem: reaparecimentos
-    /// vencidos, IA e movimento dos monstros ativos, ataques dos jogadores,
-    /// ataques dos monstros e mortes dos monstros (ver
-    /// <c>docs/tecnico/monstros.md</c>).
+    /// Jogador morto não anda nem pede troca de zona. Depois do movimento dos
+    /// jogadores, nesta ordem: reaparecimentos vencidos, IA e movimento dos
+    /// monstros ativos, ataques dos jogadores (com a tabela de dano de cada
+    /// monstro), ataques dos monstros (com as mortes de jogadores, em
+    /// <see cref="Deaths"/>) e mortes dos monstros (com os abates, em
+    /// <see cref="Kills"/>); ver <c>docs/tecnico/monstros.md</c> e
+    /// <c>docs/tecnico/progressao.md</c>.
     /// </summary>
     public void Step()
     {
         var now = _clock.Elapsed;
         _exitRequests.Clear();
         _damagedSessions.Clear();
+        _kills.Clear();
+        _deaths.Clear();
 
         foreach (var entity in _entities)
         {
-            if (!entity.HasSession || now < entity.MoveEndsAt)
+            if (!entity.HasSession || now < entity.MoveEndsAt || IsDeadPlayer(entity))
             {
                 continue;
             }
@@ -762,7 +833,9 @@ public sealed partial class Zone
     /// vivo, o alvo é um monstro vivo (e, se for de ponto, não está voltando
     /// ao ponto), o intervalo passou, o alvo está no alcance (Chebyshev) e há
     /// linha de visão. Fora disso nada acontece (o jogador não anda sozinho).
-    /// O monstro de ponto golpeado reage (ver <see cref="Provoke"/>).
+    /// O monstro de ponto golpeado reage (ver <see cref="Provoke"/>) e soma o
+    /// dano efetivo (limitado à vida que tinha antes do golpe) na tabela de
+    /// dano por jogador, que decide quem recebe a experiência do abate.
     /// </summary>
     private void TryAttack(Entity attacker, TimeSpan now)
     {
@@ -784,7 +857,9 @@ public sealed partial class Zone
         }
 
         var damage = DamageCalculator.Compute(attackType, attackerStats, targetStats, _random);
+        var hpBefore = targetVitals.CurrentHp;
         targetVitals.TakeDamage(damage);
+        target.Brain?.AddDamage(attacker.Id, Math.Min(damage, hpBefore));
         attacker.NextAttackAt = now + TimeSpan.FromMilliseconds(attackerStats.AttackIntervalMs);
         attacker.LastCombatAt = now;
         target.LastCombatAt = now;
@@ -873,8 +948,8 @@ public sealed partial class Zone
             }
             else if (seesAfter)
             {
-                Send(other, SpawnedOf(entity));
-                Send(entity, SpawnedOf(other));
+                SendSpawned(other, entity);
+                SendSpawned(entity, other);
             }
             else if (sawBefore)
             {
@@ -895,6 +970,42 @@ public sealed partial class Zone
 
     private static EntitySpawned SpawnedOf(Entity entity) =>
         new(entity.Id, entity.Name, entity.X, entity.Y, entity.Kind, entity.Level);
+
+    /// <summary>
+    /// Envia ao receptor o <see cref="EntitySpawned"/> da entidade e, se ela é
+    /// um jogador morto, o <see cref="EntityDied"/> logo depois.
+    /// </summary>
+    private void SendSpawned(Entity receiver, Entity subject)
+    {
+        if (!receiver.HasSession)
+        {
+            return;
+        }
+
+        Send(receiver, SpawnedOf(subject));
+        if (IsDeadPlayer(subject))
+        {
+            Send(receiver, new EntityDied(subject.Id));
+        }
+    }
+
+    /// <summary>
+    /// Envia a mensagem às sessões que veem o tile da entidade, na ordem das
+    /// entidades; a própria entidade, se tem sessão, sempre recebe.
+    /// </summary>
+    private void SendToViewers(Entity entity, IServerMessage message)
+    {
+        foreach (var other in _entities)
+        {
+            if (other.HasSession && (ReferenceEquals(other, entity) || Sees(other, entity.X, entity.Y)))
+            {
+                Send(other, message);
+            }
+        }
+    }
+
+    /// <summary>Jogador (com sessão) com vida 0.</summary>
+    private static bool IsDeadPlayer(Entity entity) => entity.HasSession && entity.Vitals is { IsDead: true };
 
     private ZoneEntityInfo InfoOf(Entity entity) => new(
         entity.Id,
@@ -957,7 +1068,8 @@ public sealed partial class Zone
     /// <summary>
     /// Envia ao recém-chegado (se tem sessão) um <see cref="EntitySpawned"/> por
     /// entidade no alcance (incluindo a dele) e às sessões no alcance o
-    /// <see cref="EntitySpawned"/> dele.
+    /// <see cref="EntitySpawned"/> dele. Jogador morto vem seguido do
+    /// <see cref="EntityDied"/> dele.
     /// </summary>
     private void AnnounceArrival(Entity entity)
     {
@@ -967,17 +1079,16 @@ public sealed partial class Zone
             {
                 if (ReferenceEquals(other, entity) || Sees(entity, other.X, other.Y))
                 {
-                    Send(entity, SpawnedOf(other));
+                    SendSpawned(entity, other);
                 }
             }
         }
 
-        var spawned = SpawnedOf(entity);
         foreach (var other in _entities)
         {
             if (!ReferenceEquals(other, entity) && Sees(other, entity.X, entity.Y))
             {
-                Send(other, spawned);
+                SendSpawned(other, entity);
             }
         }
     }
@@ -997,7 +1108,8 @@ public sealed partial class Zone
 
         public EntityKind Kind { get; } = kind;
 
-        public int Level { get; } = level;
+        /// <summary>Nível; muda na subida de nível do jogador.</summary>
+        public int Level { get; set; } = level;
 
         public int X { get; set; } = x;
 
@@ -1010,8 +1122,8 @@ public sealed partial class Zone
         /// <summary>Há um passo começado cujo fim ainda não foi tratado.</summary>
         public bool StepPending { get; set; }
 
-        /// <summary>Atributos de combate; <c>null</c> sem perfil.</summary>
-        public CharacterStats? Stats { get; init; }
+        /// <summary>Atributos de combate; <c>null</c> sem perfil. Mudam na subida de nível do jogador.</summary>
+        public CharacterStats? Stats { get; set; }
 
         /// <summary>Vida e mana; <c>null</c> sem perfil.</summary>
         public Vitals? Vitals { get; init; }

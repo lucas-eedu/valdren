@@ -3,18 +3,27 @@ using System.Diagnostics.CodeAnalysis;
 namespace Valdren.Shared.Data;
 
 /// <summary>
-/// Dados do jogo já validados (classes e monstros), na ordem dos arquivos e
-/// indexados por id com comparação exata (ordinal). Imutável: pode ser lido de
-/// qualquer thread. Montado por <see cref="GameDataLoader"/>.
+/// Dados do jogo já validados (classes, monstros e a curva de níveis), na
+/// ordem dos arquivos e indexados por id com comparação exata (ordinal).
+/// Imutável: pode ser lido de qualquer thread. Montado por <see cref="GameDataLoader"/>.
 /// </summary>
 public sealed class GameData
 {
     private readonly Dictionary<string, ClassData> _classes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MonsterData> _monsters = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, LevelData> _levels = new();
 
     /// <summary>Monta o conjunto. Ids repetidos numa coleção são recusados.</summary>
-    /// <exception cref="ArgumentException">Id repetido.</exception>
-    public GameData(IEnumerable<ClassData> classes, IEnumerable<MonsterData> monsters)
+    /// <param name="classes">Classes.</param>
+    /// <param name="monsters">Monstros.</param>
+    /// <param name="levels">
+    /// Curva de níveis; padrão vazia. Curva vazia é só para testes que montam
+    /// o <see cref="GameData"/> à mão: com ela, a experiência nunca muda (sem
+    /// ganho nem perda). O <see cref="GameDataLoader"/> sempre exige
+    /// <c>data/levels.json</c>.
+    /// </param>
+    /// <exception cref="ArgumentException">Id ou nível repetido.</exception>
+    public GameData(IEnumerable<ClassData> classes, IEnumerable<MonsterData> monsters, IEnumerable<LevelData>? levels = null)
     {
         ArgumentNullException.ThrowIfNull(classes);
         ArgumentNullException.ThrowIfNull(monsters);
@@ -31,8 +40,15 @@ public sealed class GameData
             _monsters.Add(item.Id, item);
         }
 
+        var levelList = levels?.ToArray() ?? [];
+        foreach (var item in levelList)
+        {
+            _levels.Add(item.Level, item);
+        }
+
         Classes = classList;
         Monsters = monsterList;
+        Levels = levelList;
     }
 
     /// <summary>Classes, na ordem de <c>data/classes.json</c>.</summary>
@@ -40,6 +56,26 @@ public sealed class GameData
 
     /// <summary>Monstros, na ordem de <c>data/monsters.json</c>.</summary>
     public IReadOnlyList<MonsterData> Monsters { get; }
+
+    /// <summary>
+    /// Curva de níveis, na ordem de <c>data/levels.json</c> (do 1 ao 30);
+    /// vazia só em dados montados à mão nos testes.
+    /// </summary>
+    public IReadOnlyList<LevelData> Levels { get; }
+
+    /// <summary>
+    /// Experiência para ir do nível ao seguinte; 0 no teto (nível 30), para
+    /// nível fora da curva e com a curva vazia.
+    /// </summary>
+    public int ExperienceToNext(int level) =>
+        _levels.TryGetValue(level, out var item) ? item.ExperienceToNext : 0;
+
+    /// <summary>
+    /// Porcentagem da experiência do nível perdida ao morrer; 0 para nível
+    /// fora da curva e com a curva vazia.
+    /// </summary>
+    public int DeathLossPercent(int level) =>
+        _levels.TryGetValue(level, out var item) ? item.DeathLossPercent : 0;
 
     /// <summary>Classe pelo id, com comparação exata; <c>false</c> para id desconhecido ou nulo.</summary>
     public bool TryGetClass(string? id, [NotNullWhen(true)] out ClassData? found)
