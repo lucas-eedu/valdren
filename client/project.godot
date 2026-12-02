@@ -11,11 +11,12 @@ config/features=PackedStringArray("4.7", "C#")
 
 [display]
 
-; A resolução base de pixel art ainda não foi decidida: depende do tamanho
-; do tile, que continua em aberto (questão 5 de docs/proximos-passos.md).
-; Por isso fica o tamanho de viewport padrão do Godot.
+; O tile tem 32 px (decidido). A resolução base continua a padrão do Godot;
+; escolher outra não faz parte da tarefa 1.5. A escala é inteira para a pixel
+; art não borrar (junto com o filtro nearest e o snap de [rendering]).
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
+window/stretch/scale_mode="integer"
 
 [dotnet]
 
