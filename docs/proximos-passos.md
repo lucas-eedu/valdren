@@ -27,7 +27,7 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |
 | Stack | Godot 4 com C# no cliente, servidor .NET (C#), biblioteca C# compartilhada, PostgreSQL. Lucas já trabalha com .NET/C# |
 | Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
-| Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch); `main` só pelo Lucas; modo automático `/missoes auto [N]` (decidido em 2026-12-01) |
+| Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch); `main` só pelo Lucas; modo automático `/missoes auto [N]` e `/missoes auto tudo` (decidido em 2026-12-01; plano G segue sozinho e bloqueio pula a issue) |
 | Nome | Valdren |
 | Mundo e história | Premissa "A Coroa Partida": o reino de Valdren caiu na Noite das Cinzas e o jogador é um Desbravador que reconquista o norte; o continente se chama Valdren; tom sério. Regiões e cidades: Campos de Tharn (Vila de Tharn), Bosque de Ysmer (Posto Ardun), Ruínas de Caldris (Forte Kessra). Decidido em 2026-12-01: `docs/design/2026-12-01-mundo-e-historia.md` |
 | Mapa | Zonas interligadas (mecânica inspirada no Albion Online): cada região é um conjunto de zonas de 160×160 tiles de 32 px, até 60 jogadores por zona, com saídas nas bordas e mais de um caminho entre zonas. Decidido em 2026-12-01 |
@@ -36,6 +36,8 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Monetização | Compra única do jogo, com loja de cosméticos; nada que dê vantagem em combate ou progressão (sem *pay-to-win*). Decidido em 2026-12-01 |
 | Distribuição | Launcher próprio nos testes fechados; Steam no lançamento. Decidido em 2026-12-01 |
 | Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
+| Valores e textos provisórios | A esteira define números de balanceamento (experiência, atributos, dano, skills, itens, monstros) e textos de jogo (diálogos, missões, nomes de skills e itens) como **provisórios**, seguindo os documentos de design, marcados em `data/` e resumidos em `docs/design/*-valores-provisorios-*.md` para o Lucas revisar. Mecânica nova e o que contradiz o decidido continuam com o Lucas. Decidido em 2026-12-01 |
+| Testes de banco | PostgreSQL real com Testcontainers nos testes; Docker Desktop na máquina de desenvolvimento; banco local por Docker Compose. Decidido em 2026-12-01 |
 | GitHub | Plano Free, sem proteção de branch por enquanto (decidido em 2026-12-01); o guarda da esteira é a única barreira e tem limites documentados. Rever antes do lançamento: a proteção em repositório privado exige GitHub Pro (US$ 4/mês) |
 
 ## Portões antes de escrever código

@@ -38,7 +38,7 @@ Cada um pode entrar depois, como issue própria.
 | --- | --- |
 | Caminho | Versão enxuta, reaproveitando os padrões do ClickFin (caminho 2 de 3) |
 | Branches | `main` (estável) e `develop` (integração); tarefas em branches próprios saindo de `develop`; a esteira mescla em `develop`. Promover `develop` → `main` é só do Lucas. **Decidido em 2026-12-01:** a promoção automática provisória pelo vigia, aprovada no mesmo dia, foi desligada; a `main` fica parada até o Lucas decidir promover |
-| Onde testa | Local: testes automatizados agora; servidor local com bots e prints do cliente quando existirem |
+| Onde testa | Local: testes automatizados agora; servidor local com bots e prints do cliente quando existirem. Testes de banco com PostgreSQL real via Testcontainers (exige o Docker Desktop rodando na máquina; o CI do GitHub já tem Docker) |
 | CI | GitHub Actions com build e testes em todo PR; review por IA no CI fica para depois |
 | Configuração | `.claude/` versionado neste repositório, sem segredos |
 | Board | GitHub Projects "Valdren" (ver `docs/processo/2026-11-30-kanban.md`) |
@@ -116,11 +116,11 @@ A fazer ──▶ Em andamento ────────────────�
 ```
 
 1. **Listar.** `/missoes` lista as issues em **A fazer** e as com label `bloqueado`, deixando de fora `tipo:spike`, `área:design` e `área:arte` (e recusando-as na forma direta). Issues em A fazer com dependência aberta (relação nativa "bloqueada por" do GitHub, vista pelo filtro `is:blocked` do Project) aparecem como "aguardando dependência" e não podem ser escolhidas, nem pela forma direta; assim, um marco inteiro pode ir para A fazer de uma vez. O Lucas escolhe uma (AskUserQuestion). `/missoes <número>` vai direto.
-   - **Modo automático, `/missoes auto [N]`** (decidido em 2026-12-01): o vigia escolhe sozinho a próxima issue pronta (menor milestone, depois menor número), executa e repete, até N missões (padrão 5, máximo 10) ou até a fila acabar. Não faz perguntas: plano G e decisões de design viram bloqueio daquela issue, com a pergunta no comentário, e a rodada segue para a próxima; qualquer outro bloqueio para a rodada. Issues com label `bloqueado` não entram: voltam só por `/missoes <n>`. No fim, resumo da rodada.
+   - **Modo automático, `/missoes auto [N]`** (decidido em 2026-12-01): o vigia escolhe sozinho a próxima issue pronta (menor milestone, depois menor número), executa e repete, até N missões (padrão 5, máximo 100) ou, com `/missoes auto tudo`, até a fila acabar. Não faz perguntas. **Ampliado em 2026-12-01 para rodar a noite inteira:** plano G segue sozinho; decisões de design viram bloqueio daquela issue, com a pergunta no comentário; qualquer outro bloqueio (testes, CI, guarda) também deixa a issue bloqueada com o motivo e a rodada **segue** para a próxima, e as issues que dependem da bloqueada esperam sozinhas. A rodada para com três bloqueios seguidos (sinal de problema geral), falha no encerramento de uma missão ou MCP fora do ar. Antes de cada missão, o vigia atualiza a raiz (`develop` limpa, `git pull --ff-only`). Issues com label `bloqueado` não entram: voltam só por `/missoes <n>`. No fim, resumo da rodada.
 2. **Ativar.** `missao-state ativar <issue>`; teste de fumaça do guarda (um comando que deve ser bloqueado); label `agente` na issue; card → **Em andamento**.
 3. **Planejar.** Especialista grava o plano em `.claude/state/planos/issue-<n>.md` e o vigia publica uma cópia como comentário `Missão: plano`. Preenche o campo Tamanho no board.
    - Plano com **decisão de design em aberto** → o vigia pergunta ao Lucas antes de seguir.
-   - Tamanho **G** → o vigia pede aprovação do plano ao Lucas antes de seguir. P e M seguem sozinhos. **Decidido em 2026-12-01.** No modo automático, o plano G vira bloqueio com o plano comentado, e o Lucas aprova retomando com `/missoes <n>`.
+   - Tamanho **G** → o vigia pede aprovação do plano ao Lucas antes de seguir. P e M seguem sozinhos. **Decidido em 2026-12-01.** No modo automático, o plano G segue sozinho (decidido em 2026-12-01), e o comentário do plano registra isso.
 4. **Segurança `entrada`.** Sempre (é leve). `bloqueado` → bloqueio.
 5. **Implementar.** Executor cria `.worktrees/<branch>` a partir de `origin/develop`, branch `feature/<n>-<slug>` ou `fix/<n>-<slug>`, implementa, roda build e testes, commit local.
 6. **Portões locais.** Segurança `diff` e revisor no mesmo SHA. Reprovou → executor `corrigir` → os dois de novo. Até **2 voltas**; na terceira, bloqueio.
