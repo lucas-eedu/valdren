@@ -1046,6 +1046,35 @@
           "width": 0,
           "x": 1296,
           "y": 2000
+        },
+        {
+          "height": 0,
+          "id": 15,
+          "name": "insignia_rampa_sul",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "insignia-do-vigia"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1296,
+          "y": 3216
         }
       ],
       "opacity": 1,
@@ -1056,7 +1085,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 15,
+  "nextobjectid": 16,
   "orientation": "orthogonal",
   "properties": [
     {

@@ -61,6 +61,10 @@ public class ItemDataLoaderTests
         // As classes reais citam os itens reais no startingEquipment; com os
         // itens de teste no lugar, o campo sai para não gerar referência quebrada.
         files["classes.json"] = TestGameData.ClassesWithoutStartingEquipment(files["classes.json"]);
+
+        // Pelo mesmo motivo, as missões reais de coleta (que citam os itens
+        // reais de missão) saem, com as escolhas de diálogo delas.
+        TestGameData.RemoveQuestsWithObjectives(files, "coletar");
         return GameDataLoader.Load(files);
     }
 

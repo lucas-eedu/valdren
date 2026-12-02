@@ -242,8 +242,7 @@ public class ColinasDoVigiaZoneTests
     [Fact]
     public void HasTheElevenMonsterPoints()
     {
-        var points = Load(Colinas).Points;
-        Assert.All(points, p => Assert.Equal(ZonePointType.Monster, p.Type));
+        var points = Load(Colinas).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
 
         Assert.Equal(
             new[]
@@ -261,6 +260,26 @@ public class ColinasDoVigiaZoneTests
                 new ZonePoint(40, 62, ZonePointType.Monster, "acolito-do-culto", 1, 1, 7),
             },
             points);
+    }
+
+    /// <summary>
+    /// Ponto das missões da região (tarefa 8.5, valores de
+    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md</c>):
+    /// a insígnia do vigia na trilha, ao pé da rampa sul, em tile livre, fora de
+    /// saída, fora do interior da torre e alcançável da chegada do Vau. Nenhum
+    /// ponto <c>local</c> nas Colinas.
+    /// </summary>
+    [Fact]
+    public void HasTheVigilInsigniaBelowTheSouthRamp()
+    {
+        var map = Load(Colinas);
+        var point = Assert.Single(map.Points, p => p.Type is ZonePointType.Local or ZonePointType.Gather);
+
+        Assert.Equal(new ZonePoint(40, 100, ZonePointType.Gather, "insignia-do-vigia", RespawnSeconds: 30), point);
+        Assert.False(map.Grid.IsBlocked(point.X, point.Y));
+        Assert.False(point.X is >= 34 and <= 46 && point.Y is >= 68 and <= 80, "A insígnia está na torre.");
+        Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(point.X, point.Y, e) >= 1, "A insígnia está dentro de saída."));
+        Assert.True(Reachable(map.Grid, 120, 155, (_, _) => false)[point.Y, point.X], "A insígnia fica fora de alcance.");
     }
 
     [Fact]

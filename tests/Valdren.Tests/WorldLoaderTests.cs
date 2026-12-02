@@ -20,6 +20,38 @@ public sealed class WorldLoaderTests : IDisposable
 
     private static readonly string DataZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
+    /// <summary>
+    /// Os dados reais sem as missões com <c>ir_ate</c> (e as escolhas delas):
+    /// as cargas de pasta temporária com só parte das zonas não têm os pontos
+    /// <c>local</c> dessas missões, que ficam nos Pastos, no Vau e nas Granjas.
+    /// </summary>
+    private static readonly Lazy<GameData> RealWithoutGoTo = new(() =>
+    {
+        var files = TestGameData.RealFiles();
+        TestGameData.RemoveQuestsWithObjectives(files, "ir_ate");
+        return LoadFiles(files);
+    });
+
+    /// <summary>
+    /// Os dados de <see cref="TestQuests"/> sem as missões reais com <c>ir_ate</c>:
+    /// a única missão com <c>ir_ate</c> que fica é a <c>teste-ir-ate</c>.
+    /// </summary>
+    private static readonly Lazy<GameData> TestQuestsWithoutRealGoTo = new(() =>
+    {
+        var files = TestQuests.Files();
+        TestGameData.RemoveQuests(
+            files,
+            q => !((string)q["id"]!).StartsWith("teste-", StringComparison.Ordinal) && TestGameData.HasObjective(q, "ir_ate"));
+        return LoadFiles(files);
+    });
+
+    private static GameData LoadFiles(Dictionary<string, string> files)
+    {
+        var result = GameDataLoader.Load(files);
+        return result.Data
+            ?? throw new InvalidOperationException("Dados de teste inválidos: " + string.Join(Environment.NewLine, result.Errors));
+    }
+
     private readonly FakeClock _clock = new();
     private readonly RecordingSessionControl _sessions = new();
     private readonly StringWriter _log = new();
@@ -38,8 +70,21 @@ public sealed class WorldLoaderTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// Carrega a pasta. Sem dados dados, usa os reais na pasta real e, nas
+    /// pastas temporárias (só parte das zonas), os reais sem as missões com <c>ir_ate</c>.
+    /// </summary>
     private bool Load(string dir, out GameWorld? world, out string? error, GameData? gameData = null) =>
-        WorldLoader.TryLoadDirectory(dir, Vila, _clock, _sessions, gameData ?? TestGameData.Real, null, _log, out world, out error);
+        WorldLoader.TryLoadDirectory(
+            dir,
+            Vila,
+            _clock,
+            _sessions,
+            gameData ?? (dir == DataZonesDir ? TestGameData.Real : RealWithoutGoTo.Value),
+            null,
+            _log,
+            out world,
+            out error);
 
     private void CopyZone(string from, string toName) =>
         File.Copy(Path.Combine(DataZonesDir, from + ".tmj"), Path.Combine(_tempDir, toName));
@@ -391,7 +436,10 @@ public sealed class WorldLoaderTests : IDisposable
     {
         CopyZone(Vila, Vila + ".tmj");
 
-        Assert.False(Load(_tempDir, out var world, out var error, TestQuests.Data));
+        // Sem as missões reais com ir_ate: os locais delas ficam em zonas que
+        // não estão na pasta temporária.
+        var data = TestQuestsWithoutRealGoTo.Value;
+        Assert.False(Load(_tempDir, out var world, out var error, data));
         Assert.Null(world);
         Assert.Contains("teste-ir-ate", error);
         Assert.Contains("marco-de-teste", error);
@@ -400,7 +448,7 @@ public sealed class WorldLoaderTests : IDisposable
         var entry = VilaEntry();
         WriteVila(root => AddPoint(root, "local", "marco-de-teste", entry.X, entry.Y));
 
-        Assert.True(Load(_tempDir, out world, out error, TestQuests.Data), error);
+        Assert.True(Load(_tempDir, out world, out error, data), error);
         Assert.Equal("marco-de-teste", Assert.Single(world!.Zones[Vila].Locals).Id);
     }
 

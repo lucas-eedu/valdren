@@ -1216,6 +1216,180 @@
           "width": 0,
           "x": 4464,
           "y": 3312
+        },
+        {
+          "height": 0,
+          "id": 20,
+          "name": "local_granja_norte",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "casa-da-granja-norte"
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "local"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1872,
+          "y": 1456
+        },
+        {
+          "height": 0,
+          "id": 21,
+          "name": "caixa_granja_norte",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "caixa-de-cartas"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1744,
+          "y": 1296
+        },
+        {
+          "height": 0,
+          "id": 22,
+          "name": "espiga_campo_sul_1",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "espiga-das-granjas"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2128,
+          "y": 2896
+        },
+        {
+          "height": 0,
+          "id": 23,
+          "name": "espiga_campo_sul_2",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "espiga-das-granjas"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2512,
+          "y": 2960
+        },
+        {
+          "height": 0,
+          "id": 24,
+          "name": "espiga_campo_sul_3",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "espiga-das-granjas"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2128,
+          "y": 3856
+        },
+        {
+          "height": 0,
+          "id": 25,
+          "name": "espiga_campo_sul_4",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "espiga-das-granjas"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 2512,
+          "y": 3920
         }
       ],
       "opacity": 1,
@@ -1226,7 +1400,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 20,
+  "nextobjectid": 26,
   "orientation": "orthogonal",
   "properties": [
     {

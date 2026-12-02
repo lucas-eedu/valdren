@@ -77,10 +77,10 @@ public class QuestDataLoaderTests
         var data = TestQuests.Data;
 
         Assert.Equal(
+            TestGameData.Real.Quests.Select(q => q.Id).Concat(
             [
-                "coelhos-dos-pastos", "javalis-nas-cercas", "teste-falar", "teste-derrotar", "teste-coletar", "teste-ir-ate",
-                "teste-chefe", "teste-carta", "teste-aviso",
-            ],
+                "teste-falar", "teste-derrotar", "teste-coletar", "teste-ir-ate", "teste-chefe", "teste-carta", "teste-aviso",
+            ]),
             data.Quests.Select(q => q.Id));
         Assert.Equal(
             Enum.GetValues<QuestObjectiveType>(),

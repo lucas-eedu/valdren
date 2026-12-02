@@ -608,6 +608,43 @@ public class TharnDraftZonesTests
         });
     }
 
+    /// <summary>
+    /// Pontos das missões da região nos Pastos (tarefa 8.5, valores de
+    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md</c>):
+    /// quatro ervas-de-cicatriz em volta do cercado do moinho, por fora, e o
+    /// local do moinho dentro do cercado, em tiles livres, fora de saída e
+    /// alcançáveis da chegada da Vila.
+    /// </summary>
+    [Fact]
+    public void Pastos_HasTheHerbsAroundTheMillAndTheMillLocal()
+    {
+        var map = Load(Pastos);
+        var points = map.Points.Where(p => p.Type is ZonePointType.Local or ZonePointType.Gather).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(90, 50, ZonePointType.Gather, "erva-de-cicatriz", RespawnSeconds: 45),
+                new ZonePoint(115, 50, ZonePointType.Gather, "erva-de-cicatriz", RespawnSeconds: 45),
+                new ZonePoint(90, 75, ZonePointType.Gather, "erva-de-cicatriz", RespawnSeconds: 45),
+                new ZonePoint(115, 75, ZonePointType.Gather, "erva-de-cicatriz", RespawnSeconds: 45),
+                new ZonePoint(102, 68, ZonePointType.Local, "moinho-abandonado", Radius: 3),
+            },
+            points);
+
+        static bool InsidePen(int x, int y) => x is > 94 and < 111 && y is > 54 and < 71;
+        Assert.All(points.Take(4), p => Assert.False(InsidePen(p.X, p.Y), $"Erva em ({p.X}, {p.Y}) dentro do cercado."));
+        Assert.True(InsidePen(points[4].X, points[4].Y), "O local do moinho fora do cercado.");
+
+        var reachable = Reachable(map.Grid, 79, 155);
+        Assert.All(points, p =>
+        {
+            Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto em ({p.X}, {p.Y}) bloqueado.");
+            Assert.True(reachable[p.Y, p.X], $"Ponto em ({p.X}, {p.Y}) fora de alcance.");
+            Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(p.X, p.Y, e) >= 1, $"Ponto em ({p.X}, {p.Y}) dentro de saída."));
+        });
+    }
+
     [Fact]
     public void Pastos_MillHasABrokenPenWithFourOpenings()
     {

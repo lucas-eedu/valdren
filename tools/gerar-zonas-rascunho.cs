@@ -280,9 +280,18 @@ static class Draft
             MonsterPoint(12, "saqueadores_cerca", 60, 20, "saqueador", quantity: 3, radius: 2, level: 2),
             MonsterPoint(13, "saqueadores_vau", 110, 25, "saqueador", quantity: 2, radius: 2, level: 3),
             MonsterPoint(14, "saqueadores_moinho", 130, 40, "saqueador", quantity: 3, radius: 2, level: 3),
+
+            // Pontos das missões da região (PROVISÓRIO, tarefa 8.5): erva-de-cicatriz em
+            // volta do cercado do moinho, por fora, e o local do moinho dentro do cercado,
+            // ao sul do moinho.
+            GatherPoint(15, "erva_moinho_1", 90, 50, "erva-de-cicatriz", respawnSeconds: 45),
+            GatherPoint(16, "erva_moinho_2", 115, 50, "erva-de-cicatriz", respawnSeconds: 45),
+            GatherPoint(17, "erva_moinho_3", 90, 75, "erva-de-cicatriz", respawnSeconds: 45),
+            GatherPoint(18, "erva_moinho_4", 115, 75, "erva-de-cicatriz", respawnSeconds: 45),
+            LocalPoint(19, "local_moinho", 102, 68, "moinho-abandonado", radius: 3),
         };
 
-        return map.ToJson(exits, points, nextObjectId: 15);
+        return map.ToJson(exits, points, nextObjectId: 20);
     }
 
     public static Obj VauDoTharn()
@@ -360,10 +369,18 @@ static class Draft
             MonsterPoint(15, "arqueiros_dentro_leste", 90, 34, "saqueador-arqueiro", quantity: 2, radius: 2, level: 5),
             MonsterPoint(16, "saqueadores_dentro", 80, 50, "saqueador", quantity: 3, radius: 2, level: 5),
             MonsterPoint(17, "brask", 80, 42, "brask-o-meio-nome", quantity: 1, radius: 0, level: 5),
+
+            // Pontos das missões da região (PROVISÓRIO, tarefa 8.5): o local da ponte no
+            // tabuleiro sul da ponte quebrada e os juncos no vau raso.
+            LocalPoint(18, "local_ponte", 80, 86, "ponte-do-tharn", radius: 2),
+            GatherPoint(19, "junco_vau_1", 34, 72, "junco-do-vau", respawnSeconds: 30),
+            GatherPoint(20, "junco_vau_2", 45, 76, "junco-do-vau", respawnSeconds: 30),
+            GatherPoint(21, "junco_vau_3", 34, 84, "junco-do-vau", respawnSeconds: 30),
+            GatherPoint(22, "junco_vau_4", 45, 88, "junco-do-vau", respawnSeconds: 30),
         };
 
         // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 18);
+        return map.ToJson(exits, points, nextObjectId: 23);
     }
 
     public static Obj ColinasDoVigia()
@@ -439,10 +456,14 @@ static class Draft
             MonsterPoint(12, "acolitos_torre_leste", 52, 74, "acolito-do-culto", quantity: 2, radius: 2, level: 7),
             MonsterPoint(13, "acolitos_torre_sul", 40, 88, "acolito-do-culto", quantity: 2, radius: 2, level: 7),
             MonsterPoint(14, "acolito_torre_norte", 40, 62, "acolito-do-culto", quantity: 1, radius: 1, level: 7),
+
+            // Ponto das missões da região (PROVISÓRIO, tarefa 8.5): a insígnia do vigia na
+            // trilha, ao pé da rampa sul da elevação, fora da torre.
+            GatherPoint(15, "insignia_rampa_sul", 40, 100, "insignia-do-vigia", respawnSeconds: 30),
         };
 
         // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 15);
+        return map.ToJson(exits, points, nextObjectId: 16);
     }
 
     public static Obj GranjasQueimadas()
@@ -547,10 +568,19 @@ static class Draft
             MonsterPoint(17, "arqueiro_casa_leste", 138, 55, "saqueador-arqueiro", quantity: 1, radius: 0, level: 7),
             MonsterPoint(18, "arqueiro_casa_sul", 90, 105, "saqueador-arqueiro", quantity: 1, radius: 0, level: 6),
             MonsterPoint(19, "arqueiros_celeiro_leste", 139, 103, "saqueador-arqueiro", quantity: 2, radius: 1, level: 7),
+
+            // Pontos das missões da região (PROVISÓRIO, tarefa 8.5): o local e a caixa de
+            // cartas no interior da casa 1 (Granja do Norte) e as espigas no campo sul.
+            LocalPoint(20, "local_granja_norte", 58, 45, "casa-da-granja-norte", radius: 3),
+            GatherPoint(21, "caixa_granja_norte", 54, 40, "caixa-de-cartas", respawnSeconds: 30),
+            GatherPoint(22, "espiga_campo_sul_1", 66, 90, "espiga-das-granjas", respawnSeconds: 30),
+            GatherPoint(23, "espiga_campo_sul_2", 78, 92, "espiga-das-granjas", respawnSeconds: 30),
+            GatherPoint(24, "espiga_campo_sul_3", 66, 120, "espiga-das-granjas", respawnSeconds: 30),
+            GatherPoint(25, "espiga_campo_sul_4", 78, 122, "espiga-das-granjas", respawnSeconds: 30),
         };
 
         // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 20);
+        return map.ToJson(exits, points, nextObjectId: 26);
     }
 
     public static Obj OrlaDaMata()
@@ -745,6 +775,58 @@ static class Draft
         {
             Property("id", "string", npcId),
             Property("tipo", "string", "npc"),
+        };
+
+        var result = new Obj();
+        foreach (var pair in point)
+        {
+            result[pair.Key] = pair.Key == "properties" ? properties : pair.Value;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Ponto <c>local</c> com o id do local (dos objetivos <c>ir_ate</c> de
+    /// <c>data/quests.json</c>) e o raio de chegada (omitido quando é 0); as
+    /// propriedades em ordem alfabética, como o Tiled grava.
+    /// </summary>
+    private static Obj LocalPoint(int id, string name, int tileX, int tileY, string localId, int radius)
+    {
+        var point = Point(id, name, tileX, tileY, "local");
+        var properties = new List<object>
+        {
+            Property("id", "string", localId),
+        };
+        if (radius != 0)
+        {
+            properties.Add(Property("raio", "int", radius));
+        }
+
+        properties.Add(Property("tipo", "string", "local"));
+
+        var result = new Obj();
+        foreach (var pair in point)
+        {
+            result[pair.Key] = pair.Key == "properties" ? properties : pair.Value;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Ponto <c>coleta</c> com o id do item (do tipo <c>missao</c>, de
+    /// <c>data/items.json</c>) e o reaparecimento em segundos; as propriedades
+    /// em ordem alfabética, como o Tiled grava.
+    /// </summary>
+    private static Obj GatherPoint(int id, string name, int tileX, int tileY, string itemId, int respawnSeconds)
+    {
+        var point = Point(id, name, tileX, tileY, "coleta");
+        var properties = new List<object>
+        {
+            Property("id", "string", itemId),
+            Property("reaparecimento", "int", respawnSeconds),
+            Property("tipo", "string", "coleta"),
         };
 
         var result = new Obj();

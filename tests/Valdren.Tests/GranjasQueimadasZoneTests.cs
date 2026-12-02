@@ -351,8 +351,7 @@ public class GranjasQueimadasZoneTests
     [Fact]
     public void HasTheSixteenMonsterPoints()
     {
-        var points = Load(Granjas).Points;
-        Assert.All(points, p => Assert.Equal(ZonePointType.Monster, p.Type));
+        var points = Load(Granjas).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
 
         Assert.Equal(
             new[]
@@ -375,6 +374,46 @@ public class GranjasQueimadasZoneTests
                 new ZonePoint(139, 103, ZonePointType.Monster, "saqueador-arqueiro", 2, 1, 7),
             },
             points);
+    }
+
+    /// <summary>
+    /// Pontos das missões da região (tarefa 8.5, valores de
+    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md</c>):
+    /// o local e a caixa de cartas no interior da casa 1 (Granja do Norte) e as
+    /// espigas no campo sul, em tiles livres, fora de saída e alcançáveis da
+    /// chegada do Vau.
+    /// </summary>
+    [Fact]
+    public void HasTheQuestPointsOfTheNorthFarmAndTheSouthField()
+    {
+        var map = Load(Granjas);
+        var points = map.Points.Where(p => p.Type is ZonePointType.Local or ZonePointType.Gather).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(58, 45, ZonePointType.Local, "casa-da-granja-norte", Radius: 3),
+                new ZonePoint(54, 40, ZonePointType.Gather, "caixa-de-cartas", RespawnSeconds: 30),
+                new ZonePoint(66, 90, ZonePointType.Gather, "espiga-das-granjas", RespawnSeconds: 30),
+                new ZonePoint(78, 92, ZonePointType.Gather, "espiga-das-granjas", RespawnSeconds: 30),
+                new ZonePoint(66, 120, ZonePointType.Gather, "espiga-das-granjas", RespawnSeconds: 30),
+                new ZonePoint(78, 122, ZonePointType.Gather, "espiga-das-granjas", RespawnSeconds: 30),
+            },
+            points);
+
+        var northHouseInside = new Box(53, 39, 63, 47);
+        var southField = new Box(63, 85, 81, 125);
+        Assert.True(northHouseInside.Contains(points[0].X, points[0].Y), "O local fora da casa 1.");
+        Assert.True(northHouseInside.Contains(points[1].X, points[1].Y), "A caixa fora da casa 1.");
+        Assert.All(points.Skip(2), p => Assert.True(southField.Contains(p.X, p.Y), $"Espiga em ({p.X}, {p.Y}) fora do campo sul."));
+
+        var reachable = Reachable(map.Grid, 40, 155, (_, _) => false);
+        Assert.All(points, p =>
+        {
+            Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto em ({p.X}, {p.Y}) bloqueado.");
+            Assert.True(reachable[p.Y, p.X], $"Ponto em ({p.X}, {p.Y}) fora de alcance.");
+            Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(p.X, p.Y, e) >= 1, $"Ponto em ({p.X}, {p.Y}) dentro de saída."));
+        });
     }
 
     [Fact]

@@ -61,7 +61,7 @@ Níveis da zona 3 a 5, dentro da faixa de cada monstro; raio de vagar = `raio` +
 | 16 | `saqueadores_dentro` | (80, 50) | `saqueador` | 3 | 2 | 5 | Dentro do acampamento, entre o portão sul e o Brask |
 | 17 | `brask` | (80, 42) | `brask-o-meio-nome` | 1 | 0 | 5 | Centro do acampamento (chefe decidido, nível 5) |
 
-São 14 pontos e 29 monstros (8 javalis, 13 saqueadores, 7 arqueiros e o Brask), na mesma ordem de grandeza dos Pastos (29) para uma zona de até 60 jogadores. Os níveis sobem do sul (3) para o acampamento (5), acompanhando o caminho do jogador. Todo raio de vagar é livre, fora das saídas e fora da área de interesse das chegadas (80, 155), (40, 4) e (120, 4): nenhum ponto fica nas colunas 16 a 63 ou 96 a 143 com fileiras 0 a 31, nem nas colunas 64 a 111 com fileiras 128 a 159. A zona não tem ponto de entrada, renascimento, NPC, local nem coleta.
+São 14 pontos e 29 monstros (8 javalis, 13 saqueadores, 7 arqueiros e o Brask), na mesma ordem de grandeza dos Pastos (29) para uma zona de até 60 jogadores. Os níveis sobem do sul (3) para o acampamento (5), acompanhando o caminho do jogador. Todo raio de vagar é livre, fora das saídas e fora da área de interesse das chegadas (80, 155), (40, 4) e (120, 4): nenhum ponto fica nas colunas 16 a 63 ou 96 a 143 com fileiras 0 a 31, nem nas colunas 64 a 111 com fileiras 128 a 159. A zona não tem ponto de entrada, renascimento, NPC, local nem coleta. (Atualização da tarefa 8.5: o Vau ganhou o ponto `local` da ponte e pontos `coleta` dos juncos; ver `docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md`.)
 
 ## Onde é conferido
 
