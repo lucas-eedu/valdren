@@ -19,6 +19,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(7, typeof(SelectTarget))]
 [MemoryPackUnion(8, typeof(ClearTarget))]
 [MemoryPackUnion(9, typeof(RespawnRequest))]
+[MemoryPackUnion(10, typeof(UseSkill))]
+[MemoryPackUnion(11, typeof(UseSkillAtPoint))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -34,6 +36,11 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(112, typeof(EntityLevelUp))]
 [MemoryPackUnion(113, typeof(EntityDied))]
 [MemoryPackUnion(114, typeof(ExperienceLost))]
+[MemoryPackUnion(115, typeof(SkillRejected))]
+[MemoryPackUnion(116, typeof(SkillUsed))]
+[MemoryPackUnion(117, typeof(EntityHealed))]
+[MemoryPackUnion(118, typeof(EffectApplied))]
+[MemoryPackUnion(119, typeof(EffectRemoved))]
 public partial interface IMessage
 {
 }
@@ -396,11 +403,122 @@ public sealed partial record EntityDied(int EntityId) : IServerMessage;
 public sealed partial record ExperienceLost(long Amount) : IServerMessage;
 
 /// <summary>
+/// Pedido de uso de skill com alvo (tipos <c>proprio</c>, <c>aliado</c> e
+/// <c>inimigo</c>). O servidor valida tudo (ver <c>docs/tecnico/skills.md</c>);
+/// recusa volta como <see cref="SkillRejected"/>, uso aceito como
+/// <see cref="SkillUsed"/>. Pedido de jogador morto é ignorado sem resposta.
+/// </summary>
+/// <param name="SkillId">Id da skill em <c>data/skills.json</c>.</param>
+/// <param name="TargetEntityId">Id da entidade alvo; ignorado em skill <c>proprio</c>.</param>
+[MemoryPackable]
+public sealed partial record UseSkill(string SkillId, int TargetEntityId) : IClientMessage;
+
+/// <summary>
+/// Pedido de uso de skill de área (tipo <c>area_no_chao</c>) num tile do chão.
+/// Mesma validação e respostas de <see cref="UseSkill"/>.
+/// </summary>
+/// <param name="SkillId">Id da skill em <c>data/skills.json</c>.</param>
+/// <param name="X">Coluna do tile central.</param>
+/// <param name="Y">Fileira do tile central.</param>
+[MemoryPackable]
+public sealed partial record UseSkillAtPoint(string SkillId, int X, int Y) : IClientMessage;
+
+/// <summary>
+/// Motivo da recusa de uma skill (<see cref="SkillRejected"/>). Separado do
+/// <see cref="RejectReason"/>, que é do handshake.
+/// </summary>
+public enum SkillRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Skill inexistente, de outra classe ou acima do nível do personagem.</summary>
+    UnknownSkill = 1,
+
+    /// <summary>Alvo, tile ou forma do pedido que não servem para a skill.</summary>
+    InvalidTarget = 2,
+
+    /// <summary>Skill ofensiva numa zona segura.</summary>
+    SafeZone = 3,
+
+    /// <summary>A recarga da skill ainda não venceu.</summary>
+    OnCooldown = 4,
+
+    /// <summary>Mana atual menor que o custo.</summary>
+    NotEnoughMana = 5,
+
+    /// <summary>Alvo ou ponto além do alcance (Chebyshev).</summary>
+    OutOfRange = 6,
+
+    /// <summary>Sem linha de visão até o alvo ou o ponto.</summary>
+    NoLineOfSight = 7,
+}
+
+/// <summary>
+/// O pedido de skill foi recusado. Só quem pediu recebe; nada foi gasto (nem
+/// mana, nem recarga).
+/// </summary>
+/// <param name="SkillId">Id da skill pedida, como veio no pedido.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record SkillRejected(string SkillId, SkillRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Uma entidade usou uma skill (uso aceito: mana gasta e recarga iniciada).
+/// Enviado a quem vê quem usou e sempre a ele, antes das mensagens dos efeitos.
+/// </summary>
+/// <param name="CasterId">Id de quem usou.</param>
+/// <param name="SkillId">Id da skill.</param>
+/// <param name="TargetId">Id do alvo; 0 em skill de área.</param>
+/// <param name="X">Coluna do alvo ou do tile central.</param>
+/// <param name="Y">Fileira do alvo ou do tile central.</param>
+[MemoryPackable]
+public sealed partial record SkillUsed(int CasterId, string SkillId, int TargetId, int X, int Y) : IServerMessage;
+
+/// <summary>
+/// Uma entidade foi curada. Enviado a quem vê o alvo e sempre a quem curou e ao alvo.
+/// </summary>
+/// <param name="HealerId">Id de quem curou.</param>
+/// <param name="TargetId">Id de quem foi curado.</param>
+/// <param name="Amount">Vida recuperada de fato (até a máxima).</param>
+/// <param name="TargetHpPermille">
+/// Vida do alvo depois da cura, em milésimos da máxima (mesma regra do
+/// <see cref="EntityDamaged.TargetHpPermille"/>).
+/// </param>
+[MemoryPackable]
+public sealed partial record EntityHealed(int HealerId, int TargetId, int Amount, int TargetHpPermille) : IServerMessage;
+
+/// <summary>
+/// Um efeito com duração (<c>buff</c> ou <c>debuff</c>) passou a valer na
+/// entidade, ou foi renovado. Enviado a quem vê a entidade e sempre a ela;
+/// quem passa a ver a entidade depois recebe um por efeito ativo, logo depois
+/// do <see cref="EntitySpawned"/>.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="SkillId">Id da skill que aplicou o efeito.</param>
+/// <param name="EffectIndex">Posição do efeito na lista <c>effects</c> da skill.</param>
+/// <param name="IsDebuff">Se é <c>debuff</c> (senão, <c>buff</c>).</param>
+/// <param name="RemainingMs">Tempo restante, em milissegundos.</param>
+[MemoryPackable]
+public sealed partial record EffectApplied(int EntityId, string SkillId, int EffectIndex, bool IsDebuff, int RemainingMs) : IServerMessage;
+
+/// <summary>
+/// Um efeito com duração saiu da entidade (venceu ou ela morreu). Enviado a
+/// quem vê a entidade e sempre a ela.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="SkillId">Id da skill que aplicou o efeito.</param>
+/// <param name="EffectIndex">Posição do efeito na lista <c>effects</c> da skill.</param>
+[MemoryPackable]
+public sealed partial record EffectRemoved(int EntityId, string SkillId, int EffectIndex) : IServerMessage;
+
+/// <summary>
 /// Estado do próprio personagem: nível, experiência, vida e mana e os demais
-/// atributos. Enviado logo depois do <see cref="ServerWelcome"/>, na entrada,
-/// e no fim de cada passo em que algo mudou: regeneração, dano de monstro,
-/// ganho de experiência, subida de nível, morte e renascimento. A troca de
-/// zona por saída não reenvia.
+/// atributos (efetivos, com os efeitos de skill). Enviado logo depois do
+/// <see cref="ServerWelcome"/>, na entrada, e no fim de cada passo em que algo
+/// mudou: regeneração, dano de monstro, ganho de experiência, subida de nível,
+/// morte, renascimento, mana gasta, cura e efeitos de skill. A troca de zona
+/// por saída não reenvia.
 /// </summary>
 /// <param name="Level">Nível.</param>
 /// <param name="Experience">

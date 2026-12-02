@@ -38,7 +38,7 @@ Atributos fixos por classe e nível, sem distribuição de pontos (decisão da b
 - **`PlayerStatus` (tag 109)**: nível, experiência, vida e mana atuais e máximas, ataque físico e mágico, defesa física e mágica, intervalo e alcance do ataque e as duas regenerações. Enviado logo depois do `ServerWelcome` (e dos `EntitySpawned` da entrada) e, no fim de cada passo, só para o personagem cujo estado mudou naquele passo: regeneração, dano de monstro, ganho de experiência, subida de nível, morte e renascimento. Um passo sem mudança não envia nada, e a troca de zona por saída não reenvia. O cliente ainda ignora a mensagem (as barras são da tarefa 3.6).
 - **Experiência** (tarefa 3.5): é sempre a experiência **dentro do nível atual**, de 0 até `experienceToNext(nível) − 1` de `data/levels.json`; no nível 30 fica 0. Vale para o `OnlineCharacter`, o `PlayerStatus`, a cópia de salvamento e a coluna `Characters.Experience` (sem migração nova: personagens existentes estão no nível 1 com experiência 0). Ganho, subida de nível, morte e renascimento estão em `docs/tecnico/progressao.md`.
 - **Entrar com vida 0** (desconectou morto, tarefa 3.5): o personagem entra direto no ponto de renascimento do mundo (o primeiro ponto `renascimento` da zona inicial; sem ele, a `entrada`), com vida e mana cheias e sem nova perda de experiência (a perda já foi aplicada e salva na morte).
-- `Protocol.Version` subiu para **6** na 3.2 e hoje está em **8** (3.5). As tags 0–6 e 100–108 não mudaram.
+- `Protocol.Version` subiu para **6** na 3.2 e hoje está em **9** (4.1, skills). As tags 0–6 e 100–108 não mudaram.
 
 ## Salvamento
 

@@ -88,12 +88,59 @@ public class MessageCodecTests
             (new EntityLevelUp(1, 2), 112),
             (new EntityDied(1), 113),
             (new ExperienceLost(15), 114),
+            (new UseSkill("golpe-teste", 7), 10),
+            (new UseSkillAtPoint("area-teste", 3, 4), 11),
+            (new SkillRejected("golpe-teste", SkillRejectReason.OnCooldown), 115),
+            (new SkillUsed(1, "golpe-teste", 2, 3, 4), 116),
+            (new EntityHealed(1, 2, 30, 900), 117),
+            (new EffectApplied(1, "forca-teste", 0, false, 5000), 118),
+            (new EffectRemoved(1, "forca-teste", 0), 119),
         ];
 
         foreach (var (message, tag) in expected)
         {
             Assert.Equal(tag, MessageCodec.Encode(message)[MessageCodec.HeaderLength]);
         }
+    }
+
+    [Fact]
+    public void RoundTrip_SkillMessages()
+    {
+        IMessage[] originals =
+        [
+            new UseSkill("golpe-teste", 42),
+            new UseSkill("cura-teste", 0),
+            new UseSkillAtPoint("area-teste", -1, 300),
+            new SkillRejected("x", SkillRejectReason.NoLineOfSight),
+            new SkillRejected(string.Empty, SkillRejectReason.Unknown),
+            new SkillUsed(5, "area-teste", 0, 10, 12),
+            new EntityHealed(5, 6, 0, 1000),
+            new EffectApplied(9, "lentidao-teste", 2, true, 1),
+            new EffectRemoved(9, "lentidao-teste", 2),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void SkillRejectReason_ValuesAreFixed()
+    {
+        Assert.Equal(
+            [0, 1, 2, 3, 4, 5, 6, 7],
+            new[]
+            {
+                SkillRejectReason.Unknown,
+                SkillRejectReason.UnknownSkill,
+                SkillRejectReason.InvalidTarget,
+                SkillRejectReason.SafeZone,
+                SkillRejectReason.OnCooldown,
+                SkillRejectReason.NotEnoughMana,
+                SkillRejectReason.OutOfRange,
+                SkillRejectReason.NoLineOfSight,
+            }.Select(r => (int)r));
     }
 
     [Fact]

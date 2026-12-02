@@ -56,7 +56,10 @@ public sealed class OnlineCharacter
     /// </summary>
     public long Experience { get; private set; }
 
-    /// <summary>Atributos calculados (mudam na subida de nível, só na thread do ciclo).</summary>
+    /// <summary>
+    /// Atributos efetivos: classe e nível mais os efeitos de skill ativos
+    /// (mudam na subida de nível e com os efeitos, só na thread do ciclo).
+    /// </summary>
     public CharacterStats Stats { get; private set; }
 
     /// <summary>
@@ -72,6 +75,17 @@ public sealed class OnlineCharacter
 
         Level = level;
         Experience = experience;
+        Stats = stats;
+    }
+
+    /// <summary>
+    /// Troca só os atributos (efetivos, com os efeitos de skill ativos),
+    /// sem mudar nível nem experiência.
+    /// </summary>
+    /// <param name="stats">Atributos efetivos.</param>
+    public void SetStats(CharacterStats stats)
+    {
+        ArgumentNullException.ThrowIfNull(stats);
         Stats = stats;
     }
 

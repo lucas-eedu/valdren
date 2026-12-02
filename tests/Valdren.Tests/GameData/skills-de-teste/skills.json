@@ -1,0 +1,112 @@
+{
+  "provisorio": true,
+  "skills": [
+    {
+      "id": "golpe-teste",
+      "name": "Golpe de teste",
+      "description": "Skill de teste: dano físico num inimigo.",
+      "classId": "dk",
+      "requiredLevel": 1,
+      "manaCost": 10,
+      "cooldownMs": 3000,
+      "rangeTiles": 1,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "fisico", "power": 5, "attackPercent": 100 }
+      ]
+    },
+    {
+      "id": "forca-teste",
+      "name": "Força de teste",
+      "description": "Skill de teste: buff no próprio, em valor e em porcentagem.",
+      "classId": "dk",
+      "requiredLevel": 1,
+      "manaCost": 5,
+      "cooldownMs": 0,
+      "rangeTiles": 0,
+      "targetType": "proprio",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "buff", "stat": "physicalAttack", "mode": "valor", "value": 8, "durationMs": 5000 },
+        { "type": "buff", "stat": "maxHp", "mode": "porcentagem", "value": 50, "durationMs": 5000 }
+      ]
+    },
+    {
+      "id": "area-teste",
+      "name": "Área de teste",
+      "description": "Skill de teste: dano mágico em área no chão.",
+      "classId": "mago",
+      "requiredLevel": 1,
+      "manaCost": 20,
+      "cooldownMs": 2000,
+      "rangeTiles": 6,
+      "targetType": "area_no_chao",
+      "areaRadiusTiles": 1,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 0, "attackPercent": 100 }
+      ]
+    },
+    {
+      "id": "lentidao-teste",
+      "name": "Lentidão de teste",
+      "description": "Skill de teste: debuff que aumenta a duração do passo.",
+      "classId": "mago",
+      "requiredLevel": 1,
+      "manaCost": 10,
+      "cooldownMs": 0,
+      "rangeTiles": 5,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "debuff", "stat": "stepDurationMs", "mode": "porcentagem", "value": 100, "durationMs": 4000 }
+      ]
+    },
+    {
+      "id": "fraqueza-teste",
+      "name": "Fraqueza de teste",
+      "description": "Skill de teste: dano e depois debuff no ataque do inimigo.",
+      "classId": "mago",
+      "requiredLevel": 1,
+      "manaCost": 10,
+      "cooldownMs": 0,
+      "rangeTiles": 5,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 3, "attackPercent": 0 },
+        { "type": "debuff", "stat": "physicalAttack", "mode": "porcentagem", "value": -50, "durationMs": 3000 }
+      ]
+    },
+    {
+      "id": "cura-teste",
+      "name": "Cura de teste",
+      "description": "Skill de teste: cura num aliado.",
+      "classId": "healer",
+      "requiredLevel": 1,
+      "manaCost": 15,
+      "cooldownMs": 1000,
+      "rangeTiles": 5,
+      "targetType": "aliado",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "cura", "power": 10, "attackPercent": 100 }
+      ]
+    },
+    {
+      "id": "protecao-teste",
+      "name": "Proteção de teste",
+      "description": "Skill de teste: buff de defesa num aliado, a partir do nível 5.",
+      "classId": "healer",
+      "requiredLevel": 5,
+      "manaCost": 10,
+      "cooldownMs": 0,
+      "rangeTiles": 5,
+      "targetType": "aliado",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "buff", "stat": "physicalDefense", "mode": "valor", "value": 10, "durationMs": 2000 }
+      ]
+    }
+  ]
+}

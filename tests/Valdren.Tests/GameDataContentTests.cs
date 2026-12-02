@@ -23,12 +23,23 @@ public class GameDataContentTests
     [Fact]
     public void RealDataFiles_AreMarkedProvisional()
     {
-        foreach (var file in new[] { "classes.json", "monsters.json", "levels.json" })
+        foreach (var file in new[] { "classes.json", "monsters.json", "levels.json", "skills.json" })
         {
             var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, file));
             using var document = System.Text.Json.JsonDocument.Parse(text);
             Assert.True(document.RootElement.GetProperty("provisorio").GetBoolean(), file);
         }
+    }
+
+    /// <summary>As skills reais entram na tarefa 4.2: por ora a lista é vazia.</summary>
+    [Fact]
+    public void Skills_AreStillEmpty()
+    {
+        var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, "skills.json"));
+        using var document = System.Text.Json.JsonDocument.Parse(text);
+
+        Assert.Equal(0, document.RootElement.GetProperty("skills").GetArrayLength());
+        Assert.Empty(TestGameData.Real.Skills);
     }
 
     /// <summary>

@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Valdren.Shared.Data;
 
 /// <summary>
-/// Dados do jogo já validados (classes, monstros e a curva de níveis), na
+/// Dados do jogo já validados (classes, monstros, a curva de níveis e as skills), na
 /// ordem dos arquivos e indexados por id com comparação exata (ordinal).
 /// Imutável: pode ser lido de qualquer thread. Montado por <see cref="GameDataLoader"/>.
 /// </summary>
@@ -12,6 +12,7 @@ public sealed class GameData
     private readonly Dictionary<string, ClassData> _classes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MonsterData> _monsters = new(StringComparer.Ordinal);
     private readonly Dictionary<int, LevelData> _levels = new();
+    private readonly Dictionary<string, SkillData> _skills = new(StringComparer.Ordinal);
 
     /// <summary>Monta o conjunto. Ids repetidos numa coleção são recusados.</summary>
     /// <param name="classes">Classes.</param>
@@ -22,8 +23,13 @@ public sealed class GameData
     /// ganho nem perda). O <see cref="GameDataLoader"/> sempre exige
     /// <c>data/levels.json</c>.
     /// </param>
+    /// <param name="skills">Skills; padrão nenhuma (para quem monta à mão).</param>
     /// <exception cref="ArgumentException">Id ou nível repetido.</exception>
-    public GameData(IEnumerable<ClassData> classes, IEnumerable<MonsterData> monsters, IEnumerable<LevelData>? levels = null)
+    public GameData(
+        IEnumerable<ClassData> classes,
+        IEnumerable<MonsterData> monsters,
+        IEnumerable<LevelData>? levels = null,
+        IEnumerable<SkillData>? skills = null)
     {
         ArgumentNullException.ThrowIfNull(classes);
         ArgumentNullException.ThrowIfNull(monsters);
@@ -46,9 +52,47 @@ public sealed class GameData
             _levels.Add(item.Level, item);
         }
 
+        var skillList = skills?.ToArray() ?? [];
+        foreach (var item in skillList)
+        {
+            _skills.Add(item.Id, item);
+        }
+
         Classes = classList;
         Monsters = monsterList;
         Levels = levelList;
+        Skills = skillList;
+    }
+
+    /// <summary>Skills, na ordem de <c>data/skills.json</c>.</summary>
+    public IReadOnlyList<SkillData> Skills { get; }
+
+    /// <summary>Skill pelo id, com comparação exata; <c>false</c> para id desconhecido ou nulo.</summary>
+    public bool TryGetSkill(string? id, [NotNullWhen(true)] out SkillData? found)
+    {
+        if (id is not null && _skills.TryGetValue(id, out var item))
+        {
+            found = item;
+            return true;
+        }
+
+        found = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Skills que um personagem da classe conhece no nível: as da classe com
+    /// <see cref="SkillData.RequiredLevel"/> até o nível, na ordem do arquivo.
+    /// PROVISÓRIO até a tarefa 4.3 (mestre de skills): conhecer é só ter o nível.
+    /// </summary>
+    public IReadOnlyList<SkillData> KnownSkills(string? classId, int level) =>
+        Skills.Where(s => string.Equals(s.ClassId, classId, StringComparison.Ordinal) && s.RequiredLevel <= level).ToArray();
+
+    /// <summary>Diz se um personagem da classe, no nível, conhece a skill (ver <see cref="KnownSkills"/>).</summary>
+    public static bool Knows(SkillData skill, string? classId, int level)
+    {
+        ArgumentNullException.ThrowIfNull(skill);
+        return string.Equals(skill.ClassId, classId, StringComparison.Ordinal) && skill.RequiredLevel <= level;
     }
 
     /// <summary>Classes, na ordem de <c>data/classes.json</c>.</summary>

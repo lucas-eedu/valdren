@@ -35,7 +35,22 @@ public static class StatCalculator
         ArgumentOutOfRangeException.ThrowIfLessThan(level, MinLevel);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(level, MaxLevel);
 
-        var total = cls.Level1 + cls.PerLevel.Times(level - 1);
+        return WithModifiers(cls.Level1 + cls.PerLevel.Times(level - 1), modifiers);
+    }
+
+    /// <summary>
+    /// Soma os modificadores aos atributos base e aplica os pisos: vida e
+    /// mana máximas, intervalo e alcance do ataque ≥ 1, os demais ≥ 0. É o
+    /// mesmo passo final de <see cref="Compute"/>, usado também pela zona para
+    /// os efeitos de skill (monstros não têm <see cref="ClassData"/>).
+    /// </summary>
+    /// <param name="baseStats">Atributos base (classe e nível, ou monstro no nível).</param>
+    /// <param name="modifiers">Bônus somados; nulo ou vazio é nenhum.</param>
+    public static CharacterStats WithModifiers(CharacterStats baseStats, IReadOnlyList<CharacterStats>? modifiers)
+    {
+        ArgumentNullException.ThrowIfNull(baseStats);
+
+        var total = baseStats;
         if (modifiers is not null)
         {
             foreach (var modifier in modifiers)

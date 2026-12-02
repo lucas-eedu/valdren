@@ -13,9 +13,11 @@ namespace Valdren.Server;
 /// cada item pelo handshake, põe no mundo as sessões cuja entrada com
 /// personagem foi aceita (item <see cref="IncomingCommandKind.CharacterCompleted"/>),
 /// as tira da zona em que estão, entrega as intenções de movimento e as
-/// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>) e os
-/// pedidos de renascimento (<see cref="RespawnRequest"/>) e, no fim, avança o
-/// mundo (todas as zonas e as trocas de zona).
+/// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>), os
+/// pedidos de renascimento (<see cref="RespawnRequest"/>) e os pedidos de skill
+/// (<see cref="UseSkill"/> e <see cref="UseSkillAtPoint"/>, com o id resolvido
+/// em <see cref="GameData"/>) e, no fim, avança o mundo (todas as zonas e as
+/// trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
@@ -26,7 +28,8 @@ namespace Valdren.Server;
 /// <see cref="CharacterSaveInterval"/>.
 /// <para>
 /// Ordem depois de avançar o mundo (ver <c>docs/tecnico/progressao.md</c>):
-/// dano de monstro, abates (experiência e subida), mortes (perda e
+/// dano de monstro, mudanças por skill (atributos efetivos copiados da
+/// zona), abates (experiência e subida), mortes (perda e
 /// salvamento), trocas de zona, regeneração, salvamento periódico e o
 /// <see cref="PlayerStatus"/> de quem mudou.
 /// </para>
@@ -163,6 +166,22 @@ public sealed class GameStep
                         case RespawnRequest:
                             Respawn(command.SessionId);
                             break;
+
+                        case UseSkill use:
+                        {
+                            var skillId = use.SkillId ?? string.Empty;
+                            _gameData.TryGetSkill(skillId, out var skill);
+                            _world.UseSkill(command.SessionId, skill, skillId, use.TargetEntityId);
+                            break;
+                        }
+
+                        case UseSkillAtPoint use:
+                        {
+                            var skillId = use.SkillId ?? string.Empty;
+                            _gameData.TryGetSkill(skillId, out var skill);
+                            _world.UseSkillAtPoint(command.SessionId, skill, skillId, use.X, use.Y);
+                            break;
+                        }
                     }
 
                     break;
@@ -179,6 +198,21 @@ public sealed class GameStep
             if (_online.TryGet(sessionId, out var damaged))
             {
                 damaged.StatusChanged = true;
+            }
+        }
+
+        // Skills: mana gasta, cura ou atributos mudados por efeito. Os
+        // atributos efetivos da zona passam ao personagem em jogo.
+        foreach (var sessionId in _world.StatusChangedSessions)
+        {
+            if (_online.TryGet(sessionId, out var changed))
+            {
+                if (_world.TryGetPlayerStats(sessionId, out var effective))
+                {
+                    changed.SetStats(effective);
+                }
+
+                changed.StatusChanged = true;
             }
         }
 
@@ -253,7 +287,7 @@ public sealed class GameStep
             character.Id, character.Name, character.ClassId, character.Level, character.Experience, stats, vitals);
 
         // A zona recebe a mesma instância de vida e mana do personagem em jogo.
-        var combat = new PlayerCombatant(character.Level, stats, vitals, cls.BasicAttack);
+        var combat = new PlayerCombatant(character.Level, stats, vitals, cls.BasicAttack, cls.Id);
         if (vitals.IsDead)
         {
             vitals.RestoreFull();
@@ -307,11 +341,12 @@ public sealed class GameStep
             return;
         }
 
-        var stats = StatCalculator.Compute(cls, gain.Level);
+        // A zona recebe a base e devolve os efetivos (com os efeitos ativos).
+        var baseStats = StatCalculator.Compute(cls, gain.Level);
+        _world.SetPlayerProgress(kill.SessionId, gain.Level, baseStats, out var stats);
         character.SetProgress(gain.Level, gain.Experience, stats);
         character.Vitals.SetMax(stats.MaxHp, stats.MaxMp);
         character.Vitals.RestoreFull();
-        _world.SetPlayerProgress(kill.SessionId, gain.Level, stats);
         SaveSession(kill.SessionId);
     }
 

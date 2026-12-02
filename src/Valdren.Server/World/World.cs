@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
@@ -25,6 +26,7 @@ public sealed class GameWorld
     private readonly Dictionary<long, Zone> _sessionZone = new();
     private readonly List<long> _transfers = [];
     private readonly List<long> _damaged = [];
+    private readonly List<long> _statusChanged = [];
     private readonly List<MonsterKill> _kills = [];
     private readonly List<long> _deaths = [];
     private readonly Zone _startZone;
@@ -86,6 +88,14 @@ public sealed class GameWorld
     /// a lista é refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> DamagedSessions => _damaged;
+
+    /// <summary>
+    /// Sessões cujo jogador gastou mana, foi curado ou teve os atributos
+    /// mudados por efeito no último <see cref="Step"/>, juntadas das zonas
+    /// (<see cref="Zone.StatusChangedSessions"/>) na ordem delas; a lista é
+    /// refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> StatusChangedSessions => _statusChanged;
 
     /// <summary>
     /// Abates com quem recebe a experiência no último <see cref="Step"/>,
@@ -224,12 +234,66 @@ public sealed class GameWorld
     }
 
     /// <summary>
-    /// Entrega o nível e os atributos novos do jogador à zona em que ele
-    /// está (ver <see cref="Zone.SetPlayerProgress"/>).
+    /// Entrega o nível e os atributos base novos do jogador à zona em que ele
+    /// está (ver <see cref="Zone.SetPlayerProgress(long, int, CharacterStats)"/>).
     /// </summary>
     /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
     public bool SetPlayerProgress(long sessionId, int level, CharacterStats stats) =>
-        _sessionZone.TryGetValue(sessionId, out var zone) && zone.SetPlayerProgress(sessionId, level, stats);
+        SetPlayerProgress(sessionId, level, stats, out _);
+
+    /// <summary>
+    /// Entrega o nível e os atributos base novos do jogador à zona em que ele
+    /// está e devolve os atributos efetivos (base mais os efeitos ativos).
+    /// </summary>
+    /// <param name="sessionId">Sessão.</param>
+    /// <param name="level">Nível novo.</param>
+    /// <param name="stats">Atributos base do nível novo.</param>
+    /// <param name="effective">Atributos efetivos; a própria base se a sessão não está em nenhuma zona.</param>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
+    public bool SetPlayerProgress(long sessionId, int level, CharacterStats stats, out CharacterStats effective)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            return zone.SetPlayerProgress(sessionId, level, stats, out effective);
+        }
+
+        effective = stats;
+        return false;
+    }
+
+    /// <summary>Entrega o pedido de skill com alvo à zona da sessão (ver <see cref="Zone.UseSkill"/>).</summary>
+    public void UseSkill(long sessionId, SkillData? skill, string skillId, int targetEntityId)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.UseSkill(sessionId, skill, skillId, targetEntityId);
+        }
+    }
+
+    /// <summary>Entrega o pedido de skill de área à zona da sessão (ver <see cref="Zone.UseSkillAtPoint"/>).</summary>
+    public void UseSkillAtPoint(long sessionId, SkillData? skill, string skillId, int x, int y)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.UseSkillAtPoint(sessionId, skill, skillId, x, y);
+        }
+    }
+
+    /// <summary>Lê os atributos efetivos (base mais efeitos) do jogador da sessão.</summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona ou não tem perfil de combate.</returns>
+    public bool TryGetPlayerStats(long sessionId, [NotNullWhen(true)] out CharacterStats? stats)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone)
+            && zone.TryGetEntity(sessionId, out var info)
+            && zone.TryGetStats(info.EntityId, out var found))
+        {
+            stats = found;
+            return true;
+        }
+
+        stats = null;
+        return false;
+    }
 
     /// <summary>
     /// Renascimento do jogador morto, pela mesma mecânica da troca de zona:
@@ -246,7 +310,7 @@ public sealed class GameWorld
     {
         if (!_sessionZone.TryGetValue(sessionId, out var from)
             || !from.TryGetEntity(sessionId, out var info)
-            || !from.TryGetTransferState(sessionId, out var combat, out _)
+            || !from.TryGetTransferState(sessionId, out var combat, out _, out var skills)
             || combat is not { Vitals.IsDead: true })
         {
             return false;
@@ -255,7 +319,7 @@ public sealed class GameWorld
         var (to, x, y) = RespawnPoint;
         combat.Vitals.RestoreFull();
         from.Leave(sessionId);
-        to.Arrive(sessionId, info.EntityId, info.Name, x, y, inCombat: false, combat, lastCombatAt: null);
+        to.Arrive(sessionId, info.EntityId, info.Name, x, y, inCombat: false, combat, lastCombatAt: null, skills);
         _sessionZone[sessionId] = to;
         return true;
     }
@@ -272,10 +336,12 @@ public sealed class GameWorld
         _damaged.Clear();
         _kills.Clear();
         _deaths.Clear();
+        _statusChanged.Clear();
         foreach (var zone in _order)
         {
             zone.Step();
             _damaged.AddRange(zone.DamagedSessions);
+            _statusChanged.AddRange(zone.StatusChangedSessions);
             _kills.AddRange(zone.Kills);
             _deaths.AddRange(zone.Deaths);
         }
@@ -300,7 +366,7 @@ public sealed class GameWorld
         if (!_sessionZone.TryGetValue(request.SessionId, out var current)
             || !ReferenceEquals(current, from)
             || !from.TryGetEntity(request.SessionId, out var info)
-            || !from.TryGetTransferState(request.SessionId, out var combat, out var lastCombatAt)
+            || !from.TryGetTransferState(request.SessionId, out var combat, out var lastCombatAt, out var skills)
             || !_zones.TryGetValue(request.Exit.DestinationZone, out var to))
         {
             return;
@@ -315,7 +381,8 @@ public sealed class GameWorld
             request.Exit.DestinationY,
             info.InCombat,
             combat,
-            lastCombatAt);
+            lastCombatAt,
+            skills);
         _sessionZone[request.SessionId] = to;
         _transfers.Add(request.SessionId);
     }
