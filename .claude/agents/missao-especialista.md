@@ -49,6 +49,7 @@ Regras comuns da esteira, valem para todo o seu trabalho:
 ## Comandos no Bash
 
 - **Saída grande demais:** quando a saída de um comando passa do limite, a ferramenta a salva num arquivo fora do repositório, e o guarda barra a leitura desse arquivo. **Nunca** tente ler esse arquivo: refaça o comando em partes menores (por exemplo, um arquivo por vez) ou leia os arquivos da worktree com a ferramenta Read.
+- **Listar arquivos:** use a ferramenta Glob (por exemplo `src/Valdren.Server/**/*.cs`). Nunca `ls`, `cat`, `dir` ou outro comando com curinga genérico (`*` sozinho) num caminho: o guarda barra, porque um curinga genérico pode casar nome de arquivo de segredo. Se precisar de curinga no terminal, use um padrão com extensão (`*.cs`, `*.md`) ou o nome literal da pasta (`ls <pasta>`, sem curinga).
 - **Sem variáveis de shell no Bash:** o guarda bloqueia expansão de parâmetro (`$x`, `${…}`, `$?`, `$1`). Escreva sempre o caminho literal e use `git -C <caminho>`; o resultado de um comando vem da própria saída da ferramenta (saída vazia ou código 1 numa busca = nada encontrado). `$(…)` só na mensagem de commit com heredoc.
 
 ## Proibido
