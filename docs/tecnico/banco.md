@@ -1,0 +1,57 @@
+# Banco de dados (PostgreSQL com EF Core)
+
+O servidor guarda os dados num **PostgreSQL** acessado pelo **EF Core** com o provedor Npgsql, com o esquema mantido por migrações do próprio EF Core (decisão 7 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`, **decidida**). Os testes de banco usam PostgreSQL real com Testcontainers (**decidido** em 2026-12-01). Versões e licenças em `docs/tecnico/dependencias.md`.
+
+Por enquanto não há tabelas de jogo: só o contexto (`ValdrenDbContext`) e a migração inicial vazia `InitialCreate`. As tabelas de contas e personagens entram nas tarefas 2.2 e 2.3.
+
+## Subir o banco local
+
+O `docker-compose.yml` da raiz sobe o serviço `postgres` (imagem `postgres:17-alpine`), com banco `valdren`, usuário `valdren` e os dados no volume nomeado `valdren-pgdata`. A porta 5432 fica publicada só em `127.0.0.1`.
+
+```
+docker compose up -d      # sobe o banco em segundo plano
+docker compose down       # para o banco (os dados ficam no volume)
+docker compose down -v    # para e apaga o volume, zerando o banco
+```
+
+A senha vem da variável `VALDREN_DB_PASSWORD`; sem ela, vale `valdren_dev`, que é **senha só de desenvolvimento** (banco local, exposto apenas em 127.0.0.1). Nunca use essa senha num banco acessível pela rede, nem coloque senha real no repositório.
+
+## Conexão do servidor
+
+A string de conexão do servidor vem, nesta ordem de precedência:
+
+1. Argumento `--db <conexão>` ou `--db=<conexão>` (o valor é tudo depois do primeiro `=`).
+2. Variável de ambiente `VALDREN_DB` (vazia ou só com espaços conta como ausente).
+3. Padrão `Host=127.0.0.1;Port=5432;Database=valdren;Username=valdren;Password=valdren_dev`, que casa com o Compose sem `VALDREN_DB_PASSWORD`.
+
+Se você trocar a senha com `VALDREN_DB_PASSWORD`, informe a mesma senha ao servidor por `VALDREN_DB` ou `--db`. As mensagens do servidor nunca mostram a string de conexão inteira, só host, porta e banco.
+
+Exemplo: `dotnet run --project src/Valdren.Server -- --db "Host=127.0.0.1;Port=5432;Database=valdren;Username=valdren;Password=valdren_dev"`.
+
+## Migrações
+
+O servidor aplica as migrações pendentes **ao subir**, antes de aceitar conexões. Se o banco não responder, ele sai com **código 4** e uma mensagem em português com o host, a porta, o banco e a instrução `docker compose up -d`.
+
+Para criar uma migração, a partir da raiz do repositório (a ferramenta local `dotnet-ef` 10.0.15 fica em `.config/dotnet-tools.json` e só é achada com o terminal dentro do repositório):
+
+```
+dotnet tool restore
+dotnet tool run dotnet-ef migrations add <Nome> --project src/Valdren.Server --output-dir Persistence/Migrations
+dotnet tool run dotnet-ef migrations list --project src/Valdren.Server --no-connect
+```
+
+As migrações ficam em `src/Valdren.Server/Persistence/Migrations/`, sempre geradas pelo EF Core em C#, sem SQL escrito à mão. O `dotnet ef` usa a fábrica `ValdrenDbContextFactory`, que lê `VALDREN_DB` ou a conexão padrão e não precisa do banco no ar para gerar migração. Não é preciso aplicar à mão: basta subir o servidor. O EF Core recusa aplicar migrações se o modelo mudou sem migração nova; nesse caso, gere a migração que falta.
+
+## Regras de uso no código (decisão 7)
+
+- O banco **nunca** é chamado na thread do ciclo (`FixedTickLoop`/`GameStep`). O salvamento roda fora dele, com uma cópia do estado.
+- Cada operação abre um `DbContext` **curto**, pedido à fábrica (`DatabaseSetup.CreateFactory`), e o descarta ao terminar. O contexto não é guardado nem compartilhado entre threads.
+- O esquema só muda por migração do EF Core.
+
+## Testes de banco
+
+Os testes em `tests/Valdren.Tests/Persistence/` usam **Testcontainers** com a imagem `postgres:17-alpine`, então **exigem Docker** em execução. Há **um container por coleção do xUnit** (`[Collection("Postgres")]`, com a fixture `PostgresFixture`), não um por teste; cada teste que precisa de banco vazio cria um banco com nome único dentro desse container. O container usa a mesma senha de desenvolvimento e é descartado ao fim da execução.
+
+```
+dotnet test Valdren.sln --filter "FullyQualifiedName~Persistence"
+```
