@@ -11,10 +11,15 @@ namespace Valdren.Shared.World;
 /// <param name="Ground">GIDs da camada <c>chao</c>.</param>
 /// <param name="Decoration">GIDs da camada <c>decoracao</c>.</param>
 /// <param name="Tilesets">Tilesets externos da lista <c>tilesets</c>, na ordem do arquivo; vazia quando o mapa não tem.</param>
+/// <param name="IsSafe">
+/// Propriedade <c>segura</c> do mapa (tipo <c>bool</c> no Tiled): zona segura,
+/// sem combate. Ausente é <c>false</c>.
+/// </param>
 public sealed record ZoneMap(
     ZoneGrid Grid,
     IReadOnlyList<ZoneExit> Exits,
     IReadOnlyList<ZonePoint> Points,
     ZoneTileLayer Ground,
     ZoneTileLayer Decoration,
-    IReadOnlyList<ZoneTilesetRef> Tilesets);
+    IReadOnlyList<ZoneTilesetRef> Tilesets,
+    bool IsSafe = false);

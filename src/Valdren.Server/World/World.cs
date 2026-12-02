@@ -88,8 +88,11 @@ public sealed class GameWorld
     /// Põe a sessão na zona inicial, no ponto de entrada (ver <see cref="Zone.Join"/>).
     /// Se a sessão já está em alguma zona, nada muda.
     /// </summary>
+    /// <param name="sessionId">Sessão.</param>
+    /// <param name="name">Nome do personagem.</param>
+    /// <param name="combat">Perfil de combate; sem ele, nível 1 e sem ataque.</param>
     /// <returns>Id da entidade.</returns>
-    public int Join(long sessionId, string name)
+    public int Join(long sessionId, string name, PlayerCombatant? combat = null)
     {
         if (_sessionZone.TryGetValue(sessionId, out var current))
         {
@@ -97,7 +100,7 @@ public sealed class GameWorld
             return info.EntityId;
         }
 
-        var id = _startZone.Join(sessionId, name);
+        var id = _startZone.Join(sessionId, name, combat);
         _sessionZone.Add(sessionId, _startZone);
         return id;
     }
@@ -108,8 +111,14 @@ public sealed class GameWorld
     /// fora da grade ou bloqueado, entra na zona inicial, no ponto de entrada.
     /// Se a sessão já está em alguma zona, nada muda.
     /// </summary>
+    /// <param name="sessionId">Sessão.</param>
+    /// <param name="name">Nome do personagem.</param>
+    /// <param name="zoneId">Zona salva.</param>
+    /// <param name="x">Coluna salva.</param>
+    /// <param name="y">Fileira salva.</param>
+    /// <param name="combat">Perfil de combate; sem ele, nível 1 e sem ataque.</param>
     /// <returns>Zona em que a sessão ficou.</returns>
-    public Zone JoinAt(long sessionId, string name, string? zoneId, int x, int y)
+    public Zone JoinAt(long sessionId, string name, string? zoneId, int x, int y, PlayerCombatant? combat = null)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -122,12 +131,12 @@ public sealed class GameWorld
         if (zoneId is not null && _zones.TryGetValue(zoneId, out var saved) && saved.IsFreeTile(x, y))
         {
             zone = saved;
-            zone.JoinAt(sessionId, name, x, y);
+            zone.JoinAt(sessionId, name, x, y, combat);
         }
         else
         {
             zone = _startZone;
-            zone.Join(sessionId, name);
+            zone.Join(sessionId, name, combat);
         }
 
         _sessionZone.Add(sessionId, zone);
@@ -152,10 +161,28 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>Entrega a escolha de alvo à zona em que a sessão está (ver <see cref="Zone.SetTarget"/>).</summary>
+    public void SetTarget(long sessionId, int entityId)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.SetTarget(sessionId, entityId);
+        }
+    }
+
+    /// <summary>Tira o alvo da sessão na zona em que ela está.</summary>
+    public void ClearTarget(long sessionId)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.ClearTarget(sessionId);
+        }
+    }
+
     /// <summary>
     /// Avança todas as zonas e, depois que todas avançaram, executa os pedidos
     /// de troca de zona: sai da zona de origem e chega à de destino no tile da
-    /// saída, parada, com o mesmo id, nome e estado de combate.
+    /// saída, parada, com o mesmo id, nome, perfil e estado de combate.
     /// </summary>
     public void Step()
     {
@@ -185,6 +212,7 @@ public sealed class GameWorld
         if (!_sessionZone.TryGetValue(request.SessionId, out var current)
             || !ReferenceEquals(current, from)
             || !from.TryGetEntity(request.SessionId, out var info)
+            || !from.TryGetTransferState(request.SessionId, out var combat, out var lastCombatAt)
             || !_zones.TryGetValue(request.Exit.DestinationZone, out var to))
         {
             return;
@@ -197,7 +225,9 @@ public sealed class GameWorld
             info.Name,
             request.Exit.DestinationX,
             request.Exit.DestinationY,
-            info.InCombat);
+            info.InCombat,
+            combat,
+            lastCombatAt);
         _sessionZone[request.SessionId] = to;
         _transfers.Add(request.SessionId);
     }

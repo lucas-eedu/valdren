@@ -30,6 +30,12 @@ public static class TmjZoneReader
     /// <summary>Nome da camada de objetos com os pontos da zona.</summary>
     public const string PointsLayer = "pontos";
 
+    /// <summary>
+    /// Propriedade do mapa que marca a zona como segura, sem combate (tipo
+    /// <c>bool</c> no Tiled; ausente é <c>false</c>).
+    /// </summary>
+    public const string SafeProperty = "segura";
+
     private const string TileLayerType = "tilelayer";
     private const string ObjectGroupType = "objectgroup";
     private const string CsvHint = "compressão/codificação não aceita; salve a camada como CSV no Tiled";
@@ -141,8 +147,34 @@ public static class TmjZoneReader
             var exits = ReadExits(layers[ExitsLayer]);
             var points = ReadPoints(layers[PointsLayer]);
             var tilesets = ReadTilesets(root);
+            var isSafe = OptionalBoolProperty(PropertiesOf(root, "o mapa"), SafeProperty, "o mapa") ?? false;
 
-            return new ZoneMap(grid, exits, points, ground, decoration, tilesets);
+            return new ZoneMap(grid, exits, points, ground, decoration, tilesets, isSafe);
+        }
+
+        private bool? OptionalBoolProperty(Dictionary<string, JsonElement> properties, string name, string label)
+        {
+            if (!properties.TryGetValue(name, out var property))
+            {
+                return null;
+            }
+
+            if (!property.TryGetProperty("type", out var type)
+                || type.ValueKind != JsonValueKind.String
+                || type.GetString() != "bool")
+            {
+                var actual = property.TryGetProperty("type", out var t) ? Describe(t) : "(sem tipo)";
+                throw Error($"{label} tem a propriedade '{name}' do tipo {actual}, mas o esperado é 'bool'.");
+            }
+
+            if (!property.TryGetProperty("value", out var value)
+                || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                var actual = property.TryGetProperty("value", out var v) ? Describe(v) : "(sem valor)";
+                throw Error($"{label} tem a propriedade '{name}' igual a {actual}, mas o esperado é true ou false.");
+            }
+
+            return value.ValueKind == JsonValueKind.True;
         }
 
         private List<ZoneTilesetRef> ReadTilesets(JsonElement root)

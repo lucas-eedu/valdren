@@ -80,12 +80,63 @@ public class MessageCodecTests
             (new CharacterList([]), 107),
             (new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown), 108),
             (new PlayerStatus(1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 1000, 1, 0, 0), 109),
+            (new SelectTarget(1), 7),
+            (new ClearTarget(), 8),
+            (new EntityDamaged(1, 2, 3, 500), 110),
         ];
 
         foreach (var (message, tag) in expected)
         {
             Assert.Equal(tag, MessageCodec.Encode(message)[MessageCodec.HeaderLength]);
         }
+    }
+
+    [Fact]
+    public void RoundTrip_SelectTarget()
+    {
+        var original = new SelectTarget(42);
+
+        var decoded = Assert.IsType<SelectTarget>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_ClearTarget()
+    {
+        Assert.IsType<ClearTarget>(RoundTrip(new ClearTarget()));
+    }
+
+    [Theory]
+    [InlineData(1, 2, 7, 1000)]
+    [InlineData(3, 9, 1, 1)]
+    [InlineData(3, 9, 25, 0)]
+    public void RoundTrip_EntityDamaged(int attackerId, int targetId, int damage, int permille)
+    {
+        var original = new EntityDamaged(attackerId, targetId, damage, permille);
+
+        var decoded = Assert.IsType<EntityDamaged>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Theory]
+    [InlineData(EntityKind.Player, 1)]
+    [InlineData(EntityKind.Monster, 7)]
+    [InlineData(EntityKind.Npc, 30)]
+    public void RoundTrip_EntitySpawnedWithKindAndLevel(EntityKind kind, int level)
+    {
+        var original = new EntitySpawned(5, "Saqueador", 10, 20, kind, level);
+
+        var decoded = Assert.IsType<EntitySpawned>(RoundTrip(original));
+        Assert.Equal(original, decoded);
+    }
+
+    [Fact]
+    public void EntitySpawned_DefaultsToPlayerLevelOne()
+    {
+        Assert.Equal(new EntitySpawned(1, "Ana", 2, 3, EntityKind.Player, 1), new EntitySpawned(1, "Ana", 2, 3));
+        Assert.Equal(0, (byte)EntityKind.Player);
+        Assert.Equal(1, (byte)EntityKind.Monster);
+        Assert.Equal(2, (byte)EntityKind.Npc);
     }
 
     [Fact]

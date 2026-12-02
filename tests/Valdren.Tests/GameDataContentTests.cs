@@ -1,3 +1,4 @@
+using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Stats;
 
@@ -39,20 +40,35 @@ public class GameDataContentTests
         new ClassData(
             "dk", "DK", "Tanque e dano corpo a corpo", "Espada e escudo",
             new CharacterStats(120, 30, 12, 2, 10, 6, 1500, 1, 20, 5),
-            new CharacterStats(14, 3, 3, 1, 3, 2, 0, 0, 3, 1)),
+            new CharacterStats(14, 3, 3, 1, 3, 2, 0, 0, 3, 1),
+            AttackType.Physical),
         new ClassData(
             "arqueiro", "Arqueiro", "Dano físico à distância", "Arco (duas mãos)",
             new CharacterStats(90, 40, 14, 2, 6, 5, 1200, 6, 15, 6),
-            new CharacterStats(10, 4, 4, 1, 2, 2, 0, 0, 2, 1)),
+            new CharacterStats(10, 4, 4, 1, 2, 2, 0, 0, 2, 1),
+            AttackType.Physical),
         new ClassData(
             "mago", "Mago", "Dano mágico em área", "Cajado (duas mãos)",
             new CharacterStats(70, 80, 4, 16, 4, 8, 1600, 5, 10, 15),
-            new CharacterStats(8, 10, 1, 4, 1, 3, 0, 0, 2, 3)),
+            new CharacterStats(8, 10, 1, 4, 1, 3, 0, 0, 2, 3),
+            AttackType.Magic),
         new ClassData(
             "healer", "Healer", "Cura e buffs", "Cetro e escudo",
             new CharacterStats(85, 70, 6, 10, 6, 10, 1400, 4, 12, 14),
-            new CharacterStats(9, 9, 2, 3, 2, 4, 0, 0, 2, 3)),
+            new CharacterStats(9, 9, 2, 3, 2, 4, 0, 0, 2, 3),
+            AttackType.Magic),
     ];
+
+    [Theory]
+    [InlineData("dk", AttackType.Physical)]
+    [InlineData("arqueiro", AttackType.Physical)]
+    [InlineData("mago", AttackType.Magic)]
+    [InlineData("healer", AttackType.Magic)]
+    public void Classes_HaveTheProvisionalBasicAttackType(string classId, AttackType expected)
+    {
+        Assert.True(TestGameData.Real.TryGetClass(classId, out var cls));
+        Assert.Equal(expected, cls.BasicAttack);
+    }
 
     [Fact]
     public void Classes_AreTheFourOfTheBaseInDesignOrderWithTheirStats()

@@ -11,7 +11,8 @@ namespace Valdren.Server;
 /// O passo do ciclo fixo, testável sem rede: drena a fila de comandos, passa
 /// cada item pelo handshake, põe no mundo as sessões cuja entrada com
 /// personagem foi aceita (item <see cref="IncomingCommandKind.CharacterCompleted"/>),
-/// as tira da zona em que estão, entrega as intenções de movimento e, no fim,
+/// as tira da zona em que estão, entrega as intenções de movimento e as
+/// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>) e, no fim,
 /// avança o mundo (todas as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
@@ -136,9 +137,19 @@ public sealed class GameStep
 
                 case IncomingCommandKind.Message:
                     MessagesReceived++;
-                    if (command.Message is MoveIntent intent)
+                    switch (command.Message)
                     {
-                        _world.SetIntent(command.SessionId, intent.Direction);
+                        case MoveIntent intent:
+                            _world.SetIntent(command.SessionId, intent.Direction);
+                            break;
+
+                        case SelectTarget select:
+                            _world.SetTarget(command.SessionId, select.EntityId);
+                            break;
+
+                        case ClearTarget:
+                            _world.ClearTarget(command.SessionId);
+                            break;
                     }
 
                     break;
@@ -207,7 +218,9 @@ public sealed class GameStep
         var online = new OnlineCharacter(
             character.Id, character.Name, character.ClassId, character.Level, character.Experience, stats, vitals);
 
-        _world.JoinAt(sessionId, character.Name, character.ZoneId, character.X, character.Y);
+        // A zona recebe a mesma instância de vida e mana do personagem em jogo.
+        var combat = new PlayerCombatant(character.Level, stats, vitals, cls.BasicAttack);
+        _world.JoinAt(sessionId, character.Name, character.ZoneId, character.X, character.Y, combat);
         _online.Add(sessionId, online);
         _sessions.TrySend(sessionId, online.ToStatus());
     }

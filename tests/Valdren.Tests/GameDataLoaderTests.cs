@@ -1,3 +1,4 @@
+using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Stats;
 
@@ -9,8 +10,9 @@ namespace Valdren.Tests;
 /// </summary>
 public class GameDataLoaderTests
 {
-    /// <summary>Os 20 campos de atributos, válidos, para completar as classes dos testes.</summary>
+    /// <summary>O tipo do ataque básico e os 20 campos de atributos, válidos, para completar as classes dos testes.</summary>
     private const string S =
+        "\"basicAttack\": \"fisico\", " +
         "\"maxHp\": 100, \"maxHpPerLevel\": 10, \"maxMp\": 50, \"maxMpPerLevel\": 5, " +
         "\"physicalAttack\": 10, \"physicalAttackPerLevel\": 2, \"magicAttack\": 5, \"magicAttackPerLevel\": 1, " +
         "\"physicalDefense\": 8, \"physicalDefensePerLevel\": 2, \"magicDefense\": 6, \"magicDefensePerLevel\": 1, " +
@@ -322,6 +324,7 @@ public class GameDataLoaderTests
     {
         var values = new[] { 100, 10, 50, 5, 10, 2, 5, 1, 8, 2, 6, 1, 1500, 0, 1, 0, 20, 2, 10, 1 }
             .Select((v, i) => (Field: StatFields[i], Value: v.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+            .Prepend((Field: "basicAttack", Value: "\"fisico\""))
             .Where(f => f.Field != omit)
             .Select(f => overrides.FirstOrDefault(x => x.Field == f.Field) is { Field: not null } hit ? hit : f)
             .Select(f => $"\"{f.Field}\": {f.Value}");
@@ -329,6 +332,47 @@ public class GameDataLoaderTests
             { "provisorio": true, "classes": [
               { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", {{string.Join(", ", values)}} } ] }
             """;
+    }
+
+    [Theory]
+    [InlineData("\"fisico\"", AttackType.Physical)]
+    [InlineData("\"magico\"", AttackType.Magic)]
+    public void Load_BasicAttack_IsReadIntoClassData(string value, AttackType expected)
+    {
+        var result = Load(classes: DkWithStats(null, ("basicAttack", value)));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.Equal(expected, Assert.Single(result.Data.Classes).BasicAttack);
+    }
+
+    [Fact]
+    public void ClassesSpec_HasBasicAttackAsRequiredChoice()
+    {
+        var field = Assert.Single(GameDataLoader.ClassesSpec.Fields, f => f.Name == "basicAttack");
+
+        Assert.Equal(DataFieldKind.Choice, field.Kind);
+        Assert.True(field.Required);
+        Assert.Equal(["fisico", "magico"], field.AllowedValues!);
+    }
+
+    [Fact]
+    public void Load_MissingBasicAttack_IsRefused()
+    {
+        var result = Load(classes: DkWithStats(omit: "basicAttack"));
+
+        Assert.Equal("classes.json: dk: basicAttack: campo obrigatório ausente", SingleError(result));
+    }
+
+    [Theory]
+    [InlineData("\"físico\"", "valor 'físico' não é fisico nem magico")]
+    [InlineData("\"Magico\"", "valor 'Magico' não é fisico nem magico")]
+    [InlineData("\"misto\"", "valor 'misto' não é fisico nem magico")]
+    [InlineData("1", "esperado texto, veio número")]
+    public void Load_BasicAttackOutsideAllowedValues_IsRefused(string value, string message)
+    {
+        var result = Load(classes: DkWithStats(null, ("basicAttack", value)));
+
+        Assert.Equal($"classes.json: dk: basicAttack: {message}", SingleError(result));
     }
 
     [Fact]

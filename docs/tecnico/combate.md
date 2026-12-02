@@ -1,0 +1,107 @@
+# Combate: alvo e ataque básico
+
+Data: 2026-12-02
+
+Status: regras técnicas da tarefa 3.3 (issue #53). Aplica o que está **decidido**: combate por alvo selecionado, com o servidor validando alcance e linha de visão (`docs/design/2026-11-30-base-do-jogo.md`); Vila de Tharn como zona segura (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); sem PvP na base; servidor decide tudo e as regras ficam testáveis sem rede (plano técnico). Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-combate.md`.
+
+Monstros de verdade (surgimento, IA, morte e recompensa) são das tarefas 3.4 e 3.5. Aqui só entra a forma de pôr na zona uma entidade sem sessão (`Zone.AddCreature`), usada pelos testes e, depois, pela 3.4.
+
+## Onde está o código
+
+| Parte | Arquivo |
+| --- | --- |
+| Tipo do ataque (`AttackType`) | `src/Valdren.Shared/Combat/AttackType.cs` |
+| Sorteio injetável (`ICombatRandom`, `SystemCombatRandom`) | `src/Valdren.Shared/Combat/ICombatRandom.cs` |
+| Fórmula do dano (`DamageCalculator`) | `src/Valdren.Shared/Combat/DamageCalculator.cs` |
+| Linha de visão (`LineOfSight`) | `src/Valdren.Shared/World/LineOfSight.cs` |
+| Distância de Chebyshev (`TileDistance`) | `src/Valdren.Shared/World/TileDistance.cs` |
+| Vida e dano (`Vitals.TakeDamage`, `Vitals.IsDead`) | `src/Valdren.Shared/Stats/Vitals.cs` |
+| Alvo, ataque e estado em combate | `src/Valdren.Server/World/Zone.cs` |
+| Perfil de combate do jogador (`PlayerCombatant`) | `src/Valdren.Server/World/PlayerCombatant.cs` |
+
+As classes da biblioteca compartilhada são puras (sem rede nem relógio), para o cliente poder usar as mesmas regras.
+
+## Entidades
+
+Toda entidade da zona tem tipo (`EntityKind`: `Player`, `Monster`, `Npc`) e nível, que vão no `EntitySpawned`.
+
+- **Jogador**: ligado a uma sessão. Entra com um `PlayerCombatant` (nível, atributos calculados, vida e mana e o tipo do ataque básico da classe). O `Vitals` é a **mesma instância** do personagem em jogo, para a zona e o personagem verem a mesma vida. Sem perfil (uso dos testes antigos), entra com nível 1, pode ser escolhido como alvo e não ataca.
+- **Monstro e NPC**: postos por `Zone.AddCreature(tipo, nome, nível, x, y, atributos, vida?)` num tile livre, parados. Não têm sessão: nunca recebem mensagem, não andam e não pisam em saída.
+
+## Escolha de alvo
+
+- O cliente envia `SelectTarget(entityId)` (tag 7) e `ClearTarget` (tag 8); o `GameStep` repassa ao mundo e o mundo à zona da sessão.
+- Escolher só vale para entidade **da mesma zona**, **visível** à sessão (setor do jogador e os 8 vizinhos, a mesma área de interesse das mensagens) e **diferente da própria**. O resto (id inexistente, de outra zona, fora da área de interesse, o próprio jogador) é ignorado sem exceção e sem mudar o alvo atual.
+- Jogador e NPC podem ser escolhidos, mas **nunca recebem dano**. Só monstro é atacado.
+- Quando a entidade escolhida sai da zona (desconexão ou troca de zona), o alvo de quem a tinha é limpo. O alvo do próprio jogador também se perde ao trocar de zona.
+
+## Ataque básico
+
+A cada passo do ciclo, **depois do movimento**, na ordem estável das entidades da zona, cada jogador com alvo e perfil de combate ataca se **tudo** vale:
+
+1. a zona não é segura;
+2. o atacante está vivo;
+3. o alvo é um monstro vivo;
+4. o intervalo passou (`agora ≥ próximo ataque`);
+5. o alvo está no alcance: distância de Chebyshev (`max(|dx|, |dy|)`) ≤ `AttackRangeTiles` da classe;
+6. há linha de visão entre os tiles do atacante e do alvo.
+
+Fora do alcance ou sem visão nada acontece, e o jogador **não anda sozinho** até o alvo. Atacar andando é permitido.
+
+Ao atacar: calcula o dano, tira da vida do alvo, marca o próximo ataque em `agora + AttackIntervalMs`, marca o último combate do atacante e do alvo e envia `EntityDamaged`.
+
+- **Ritmo**: o primeiro ataque sai assim que as condições valem (no mesmo passo em que o alvo é escolhido, se já estiver no alcance). Depois, a cada `AttackIntervalMs` da classe (DK: ataques em 0, 1500 e 3000 ms). Trocar ou limpar o alvo **não** zera o ritmo: escolher de novo não acelera.
+- **Alvo morto**: com vida 0 o monstro fica morto e deixa de ser atacado; o alvo continua escolhido. Morte, sumiço e recompensa são das tarefas 3.4 e 3.5.
+
+## Dano
+
+`DamageCalculator.Compute(tipo, atacante, alvo, sorteio)`, só com inteiros:
+
+- base = ataque do tipo do atacante − defesa do mesmo tipo do alvo (físico contra defesa física, mágico contra defesa mágica);
+- sorteia `r` inteiro em [0, 20] (`Next(0, 21)`);
+- dano = `(base × (90 + r) + 50) / 100`: ±10 %, arredondado para o mais próximo;
+- mínimo 1, aplicado depois da variação (base ≤ 0 dá 1).
+
+`MinDamage` e `MaxDamage` devolvem os extremos (r = 0 e r = 20). O sorteio vem de `ICombatRandom`: a zona usa um `SystemCombatRandom` próprio (só na thread do ciclo) e os testes passam um gerador fixo.
+
+## Linha de visão
+
+`LineOfSight.HasLineOfSight(grade, x1, y1, x2, y2)`:
+
+- linha de Bresenham entre os centros dos tiles;
+- os tiles de **origem e destino não são conferidos**;
+- **mesmo tile** sempre tem linha de visão;
+- cada **tile intermediário bloqueado** (inclusive fora da grade) corta a visão;
+- **canto raspado**: num passo diagonal da linha (x e y mudam juntos), a visão é cortada só se os **dois** vizinhos ortogonais daquele passo estiverem bloqueados. Uma parede de um lado só não corta; duas paredes encostadas pela quina cortam;
+- **simetria**: a linha é sempre traçada do ponto de menor (y, x) para o de maior, então A vê B se e só se B vê A.
+
+## Zona segura
+
+A propriedade de mapa `segura` (`bool` no Tiled; ver `docs/tecnico/formato-de-zona.md`) vira `ZoneMap.IsSafe` e `Zone.IsSafe`. Em zona segura escolher alvo continua permitido, mas **nenhum ataque acontece**. Hoje só a Vila de Tharn é segura.
+
+## Estado "em combate"
+
+- Em combate = houve ataque dado ou recebido há menos de `ZoneOptions.CombatTimeoutMs` (5000 ms, **provisório**). O atacante e o alvo entram em combate a cada ataque.
+- Em combate, terminar um passo numa saída **não** troca de zona, e a regeneração de vida e mana cai para um quarto (`GameStep.RegenPulse`, tarefa 3.2).
+- A troca de zona leva adiante o perfil de combate e o instante do último combate.
+- `Zone.SetInCombat(sessão, true)` (só dos testes) marca o último combate agora; `false` limpa.
+
+## Mensagens (protocolo versão 7)
+
+| Mensagem | Tag | Sentido | Conteúdo |
+| --- | --- | --- | --- |
+| `SelectTarget` | 7 | cliente → servidor | id da entidade escolhida |
+| `ClearTarget` | 8 | cliente → servidor | nada |
+| `EntityDamaged` | 110 | servidor → cliente | id do atacante, id do alvo, dano e vida do alvo em milésimos |
+| `EntitySpawned` | 102 | servidor → cliente | ganhou `Kind` (tipo) e `Level` (nível) no fim, com padrão jogador e nível 1 |
+
+- `EntityDamaged` vai a toda sessão que vê o tile do alvo e **sempre** ao atacante. Sessões fora da área de interesse não recebem; criaturas nunca recebem.
+- `TargetHpPermille` é a vida do alvo depois do dano em milésimos da vida máxima (0 a 1000), arredondada **para cima** enquanto houver vida: só a vida 0 dá 0, para o cliente nunca mostrar alvo vivo com barra vazia.
+- As tags 0 a 6 e 100 a 109 não mudaram.
+
+## O que fica fora
+
+- Dano em jogadores (sem PvP na base; monstros atacando é da 3.4). Nada do combate é gravado no banco.
+- Morte, sumiço e recompensa do monstro (3.4 e 3.5).
+- Mostrar alvo, barra de vida e números de dano no cliente.
+- Habilidades e crítico.

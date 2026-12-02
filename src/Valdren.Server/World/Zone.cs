@@ -1,5 +1,7 @@
 using Valdren.Server.Network;
+using Valdren.Shared.Combat;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
 namespace Valdren.Server.World;
@@ -13,7 +15,15 @@ namespace Valdren.Server.World;
 /// <param name="Y">Fileira do tile ocupado.</param>
 /// <param name="Intent">Direção desejada; <see cref="Direction.None"/> é parar.</param>
 /// <param name="IsMoving">Se está no meio de um passo.</param>
-/// <param name="InCombat">Se está em combate (sempre falso até o marco 3).</param>
+/// <param name="InCombat">
+/// Se está em combate: atacou ou foi atacada há menos de
+/// <see cref="ZoneOptions.CombatTimeoutMs"/>.
+/// </param>
+/// <param name="Kind">Tipo da entidade.</param>
+/// <param name="Level">Nível da entidade.</param>
+/// <param name="TargetId">Id do alvo escolhido; <c>null</c> sem alvo.</param>
+/// <param name="CurrentHp">Vida atual; <c>null</c> se a entidade não tem perfil de combate.</param>
+/// <param name="MaxHp">Vida máxima; <c>null</c> se a entidade não tem perfil de combate.</param>
 public readonly record struct ZoneEntityInfo(
     int EntityId,
     string Name,
@@ -21,7 +31,12 @@ public readonly record struct ZoneEntityInfo(
     int Y,
     Direction Intent,
     bool IsMoving,
-    bool InCombat = false);
+    bool InCombat = false,
+    EntityKind Kind = EntityKind.Player,
+    int Level = 1,
+    int? TargetId = null,
+    int? CurrentHp = null,
+    int? MaxHp = null);
 
 /// <summary>
 /// Pedido de troca de zona: a entidade da sessão terminou um passo dentro do
@@ -32,25 +47,37 @@ public readonly record struct ZoneEntityInfo(
 public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 
 /// <summary>
-/// Zona do servidor: guarda as entidades dos jogadores sobre a grade e aplica
-/// o movimento por tile em 8 direções a cada passo do ciclo fixo, avisando as
-/// sessões pelo <see cref="ISessionControl"/>.
+/// Zona do servidor: guarda as entidades sobre a grade, aplica o movimento por
+/// tile em 8 direções e o ataque básico a cada passo do ciclo fixo, avisando
+/// as sessões pelo <see cref="ISessionControl"/>.
 /// </summary>
 /// <remarks>
 /// Uso exclusivo da thread do ciclo, sem trava (como o <see cref="HandshakeGate"/>).
-/// Jogadores não bloqueiam uns aos outros: só a grade bloqueia. Nada que venha
+/// Entidades não bloqueiam umas às outras: só a grade bloqueia. Nada que venha
 /// do cliente lança exceção aqui. A zona não troca ninguém de zona: só expõe os
 /// pedidos de troca em <see cref="ExitRequests"/>, que o <see cref="GameWorld"/>
 /// executa. As saídas começam inativas; quem as ativa é o mundo, depois de
 /// conferir o destino.
 /// <para>
+/// Entidades de jogador são ligadas a uma sessão. Monstros e NPCs
+/// (<see cref="AddCreature"/>) não têm sessão: nunca recebem mensagem, não
+/// andam e não pisam em saída.
+/// </para>
+/// <para>
 /// Área de interesse: a zona é dividida em setores de
 /// <see cref="ZoneOptions.SectorSize"/> tiles (<see cref="SectorGrid"/>) e
-/// cada sessão só recebe <see cref="EntitySpawned"/>, <see cref="EntityMoved"/>
-/// e <see cref="EntityDespawned"/> das entidades no próprio setor e nos 8
-/// vizinhos. Ao mudar de setor, quem passou a ver a entidade recebe o
-/// <see cref="EntitySpawned"/> dela e quem deixou de ver recebe o
-/// <see cref="EntityDespawned"/>; a entidade recebe o mesmo das outras.
+/// cada sessão só recebe <see cref="EntitySpawned"/>, <see cref="EntityMoved"/>,
+/// <see cref="EntityDespawned"/> e <see cref="EntityDamaged"/> das entidades no
+/// próprio setor e nos 8 vizinhos. Ao mudar de setor, quem passou a ver a
+/// entidade recebe o <see cref="EntitySpawned"/> dela e quem deixou de ver
+/// recebe o <see cref="EntityDespawned"/>; a entidade recebe o mesmo das outras.
+/// </para>
+/// <para>
+/// Combate (ver <c>docs/tecnico/combate.md</c>): a cada passo, depois do
+/// movimento, cada jogador com alvo ataca se a zona não é segura, ele está
+/// vivo, o alvo é um monstro vivo, o intervalo do ataque passou, o alvo está a
+/// no máximo o alcance (distância de Chebyshev) e há linha de visão
+/// (<see cref="LineOfSight"/>).
 /// </para>
 /// </remarks>
 public sealed class Zone
@@ -65,13 +92,17 @@ public sealed class Zone
     private readonly TimeSpan _diagonalDuration;
     private readonly int _straightDurationMs;
     private readonly int _diagonalDurationMs;
+    private readonly TimeSpan _combatTimeout;
     private readonly ZoneExit[] _exits;
     private readonly bool[] _exitActive;
     private readonly SectorGrid _sectors;
+    private readonly bool _isSafe;
+    private readonly ICombatRandom _random;
 
-    // Lista para ordem estável de envio e de passo; dicionário para achar pela sessão.
+    // Lista para ordem estável de envio e de passo; dicionários para achar pela sessão e pelo id.
     private readonly List<Entity> _entities = [];
     private readonly Dictionary<long, Entity> _bySession = new();
+    private readonly Dictionary<int, Entity> _byId = new();
     private readonly List<ZoneExitRequest> _exitRequests = [];
 
     /// <summary>Cria a zona com ponto de entrada.</summary>
@@ -84,9 +115,11 @@ public sealed class Zone
     /// <param name="entryY">Fileira do ponto de entrada (tile livre).</param>
     /// <param name="clock">Relógio do ciclo.</param>
     /// <param name="sessions">Controle das sessões na rede.</param>
-    /// <param name="options">Valores do movimento; padrão <see cref="ZoneOptions"/> (provisórios).</param>
+    /// <param name="options">Valores do movimento e do combate; padrão <see cref="ZoneOptions"/> (provisórios).</param>
     /// <param name="ids">Alocador de ids compartilhado; sem ele, a zona usa um próprio.</param>
     /// <param name="exits">Saídas da zona (começam inativas); padrão nenhuma.</param>
+    /// <param name="isSafe">Zona segura: nenhum ataque acontece nela. Padrão <c>false</c>.</param>
+    /// <param name="random">Sorteio do dano; padrão <see cref="SystemCombatRandom"/>.</param>
     /// <exception cref="ArgumentException">
     /// Id de zona fora do formato, ou ponto de entrada bloqueado ou fora da grade.
     /// </exception>
@@ -100,8 +133,10 @@ public sealed class Zone
         ISessionControl sessions,
         ZoneOptions? options = null,
         EntityIdAllocator? ids = null,
-        IReadOnlyList<ZoneExit>? exits = null)
-        : this(zoneId, grid, (entryX, entryY), clock, sessions, options, ids, exits)
+        IReadOnlyList<ZoneExit>? exits = null,
+        bool isSafe = false,
+        ICombatRandom? random = null)
+        : this(zoneId, grid, (entryX, entryY), clock, sessions, options, ids, exits, isSafe, random)
     {
     }
 
@@ -113,7 +148,9 @@ public sealed class Zone
         ISessionControl sessions,
         ZoneOptions? options,
         EntityIdAllocator? ids,
-        IReadOnlyList<ZoneExit>? exits)
+        IReadOnlyList<ZoneExit>? exits,
+        bool isSafe,
+        ICombatRandom? random)
     {
         ArgumentNullException.ThrowIfNull(zoneId);
         ArgumentNullException.ThrowIfNull(grid);
@@ -149,20 +186,25 @@ public sealed class Zone
         _diagonalDurationMs = effective.DiagonalStepDurationMs;
         _straightDuration = TimeSpan.FromMilliseconds(_straightDurationMs);
         _diagonalDuration = TimeSpan.FromMilliseconds(_diagonalDurationMs);
+        _combatTimeout = TimeSpan.FromMilliseconds(effective.CombatTimeoutMs);
         _sectors = new SectorGrid(grid.Width, grid.Height, effective.SectorSize);
+        _isSafe = isSafe;
+        _random = random ?? new SystemCombatRandom();
     }
 
     /// <summary>
     /// Cria a zona a partir de um mapa lido do Tiled: a grade do mapa é a
     /// colisão, o primeiro ponto <c>entrada</c> (se houver) é o ponto de
-    /// entrada e as saídas do mapa ficam guardadas, inativas.
+    /// entrada, as saídas do mapa ficam guardadas, inativas, e a propriedade
+    /// <c>segura</c> do mapa marca a zona como segura.
     /// </summary>
     /// <param name="zoneId">Id textual da zona (nome do arquivo sem extensão).</param>
     /// <param name="map">Mapa lido pelo <see cref="TmjZoneReader"/>.</param>
     /// <param name="clock">Relógio do ciclo.</param>
     /// <param name="sessions">Controle das sessões na rede.</param>
-    /// <param name="options">Valores do movimento; padrão <see cref="ZoneOptions"/> (provisórios).</param>
+    /// <param name="options">Valores do movimento e do combate; padrão <see cref="ZoneOptions"/> (provisórios).</param>
     /// <param name="ids">Alocador de ids compartilhado; sem ele, a zona usa um próprio.</param>
+    /// <param name="random">Sorteio do dano; padrão <see cref="SystemCombatRandom"/>.</param>
     /// <exception cref="ArgumentException">
     /// Id fora do formato, ou ponto de entrada num tile bloqueado.
     /// </exception>
@@ -172,14 +214,15 @@ public sealed class Zone
         IClock clock,
         ISessionControl sessions,
         ZoneOptions? options = null,
-        EntityIdAllocator? ids = null)
+        EntityIdAllocator? ids = null,
+        ICombatRandom? random = null)
     {
         ArgumentNullException.ThrowIfNull(map);
 
         var entry = map.Points.FirstOrDefault(p => p.Type == ZonePointType.Entry);
         (int X, int Y)? entryTile = entry is null ? null : (entry.X, entry.Y);
 
-        return new Zone(zoneId, map.Grid, entryTile, clock, sessions, options, ids, map.Exits);
+        return new Zone(zoneId, map.Grid, entryTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random);
     }
 
     /// <summary>Id textual da zona (nome do arquivo sem extensão).</summary>
@@ -187,6 +230,9 @@ public sealed class Zone
 
     /// <summary>Grade de bloqueio da zona.</summary>
     public ZoneGrid Grid => _grid;
+
+    /// <summary>Zona segura: escolher alvo vale, mas nenhum ataque acontece.</summary>
+    public bool IsSafe => _isSafe;
 
     /// <summary>Diz se a zona tem ponto de entrada (só assim aceita <see cref="Join"/>).</summary>
     public bool HasEntry => _entry is not null;
@@ -220,7 +266,7 @@ public sealed class Zone
     /// </summary>
     public IReadOnlyList<ZoneExitRequest> ExitRequests => _exitRequests;
 
-    /// <summary>Quantidade de entidades na zona.</summary>
+    /// <summary>Quantidade de entidades na zona (jogadores e criaturas).</summary>
     public int Count => _entities.Count;
 
     /// <summary>Diz se a sessão tem uma entidade na zona.</summary>
@@ -274,14 +320,21 @@ public sealed class Zone
     {
         if (_bySession.TryGetValue(sessionId, out var entity))
         {
-            info = new ZoneEntityInfo(
-                entity.Id,
-                entity.Name,
-                entity.X,
-                entity.Y,
-                entity.Intent,
-                _clock.Elapsed < entity.MoveEndsAt,
-                entity.InCombat);
+            info = InfoOf(entity);
+            return true;
+        }
+
+        info = default;
+        return false;
+    }
+
+    /// <summary>Lê o estado de qualquer entidade da zona (jogador ou criatura) pelo id.</summary>
+    /// <returns><c>false</c> se não há entidade com esse id na zona.</returns>
+    public bool TryGetEntityById(int entityId, out ZoneEntityInfo info)
+    {
+        if (_byId.TryGetValue(entityId, out var entity))
+        {
+            info = InfoOf(entity);
             return true;
         }
 
@@ -297,12 +350,13 @@ public sealed class Zone
     /// </summary>
     /// <param name="sessionId">Sessão que entra.</param>
     /// <param name="name">Nome do personagem, já aceito pelo handshake.</param>
+    /// <param name="combat">Perfil de combate; sem ele, nível 1 e sem ataque.</param>
     /// <returns>
     /// Id da entidade (do alocador, nunca reaproveitado). Se a sessão já está
     /// na zona, nada muda e o id existente é devolvido.
     /// </returns>
     /// <exception cref="InvalidOperationException">A zona não tem ponto de entrada.</exception>
-    public int Join(long sessionId, string name)
+    public int Join(long sessionId, string name, PlayerCombatant? combat = null)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -317,7 +371,7 @@ public sealed class Zone
                 $"A zona '{_zoneId}' não tem ponto de entrada; só se chega nela por uma saída.");
         }
 
-        return JoinAt(sessionId, name, entry.X, entry.Y);
+        return JoinAt(sessionId, name, entry.X, entry.Y, combat);
     }
 
     /// <summary>
@@ -327,12 +381,17 @@ public sealed class Zone
     /// cada entidade no alcance, incluindo a dela; às sessões no alcance, o
     /// <see cref="EntitySpawned"/> do novo jogador.
     /// </summary>
+    /// <param name="sessionId">Sessão que entra.</param>
+    /// <param name="name">Nome do personagem.</param>
+    /// <param name="x">Coluna do tile.</param>
+    /// <param name="y">Fileira do tile.</param>
+    /// <param name="combat">Perfil de combate; sem ele, nível 1 e sem ataque.</param>
     /// <returns>
     /// Id da entidade (do alocador). Se a sessão já está na zona, nada muda e
     /// o id existente é devolvido.
     /// </returns>
     /// <exception cref="ArgumentException">Tile bloqueado ou fora da grade.</exception>
-    public int JoinAt(long sessionId, string name, int x, int y)
+    public int JoinAt(long sessionId, string name, int x, int y, PlayerCombatant? combat = null)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -348,7 +407,7 @@ public sealed class Zone
                 nameof(x));
         }
 
-        var entity = Add(sessionId, _ids.Next(), name, x, y, inCombat: false);
+        var entity = AddPlayer(sessionId, _ids.Next(), name, x, y, combat, lastCombatAt: null);
 
         // A ordem importa: o welcome primeiro, depois o estado da zona.
         _sessions.TrySend(sessionId, new ServerWelcome(entity.Id, _zoneId));
@@ -359,14 +418,34 @@ public sealed class Zone
 
     /// <summary>
     /// Põe na zona, parada no tile indicado, a entidade que veio de outra zona
-    /// por uma saída, mantendo id, nome e estado de combate. Envia à própria
-    /// sessão o <see cref="ZoneChange"/> e depois um <see cref="EntitySpawned"/>
-    /// para cada entidade no alcance, incluindo a dela; envia às sessões no
-    /// alcance o <see cref="EntitySpawned"/> do recém-chegado.
+    /// por uma saída, mantendo id, nome, perfil de combate e estado de combate.
+    /// Envia à própria sessão o <see cref="ZoneChange"/> e depois um
+    /// <see cref="EntitySpawned"/> para cada entidade no alcance, incluindo a
+    /// dela; envia às sessões no alcance o <see cref="EntitySpawned"/> do
+    /// recém-chegado.
     /// </summary>
+    /// <param name="sessionId">Sessão.</param>
+    /// <param name="entityId">Id da entidade, o mesmo da zona de origem.</param>
+    /// <param name="name">Nome.</param>
+    /// <param name="x">Coluna do tile de chegada.</param>
+    /// <param name="y">Fileira do tile de chegada.</param>
+    /// <param name="inCombat">
+    /// Se chega em combate; vale só sem <paramref name="lastCombatAt"/> (marca o
+    /// último combate agora).
+    /// </param>
+    /// <param name="combat">Perfil de combate vindo da zona de origem.</param>
+    /// <param name="lastCombatAt">Instante do último combate na zona de origem (mesmo relógio).</param>
     /// <exception cref="InvalidOperationException">A sessão já está na zona.</exception>
     /// <exception cref="ArgumentException">Tile bloqueado ou fora da grade.</exception>
-    public void Arrive(long sessionId, int entityId, string name, int x, int y, bool inCombat)
+    public void Arrive(
+        long sessionId,
+        int entityId,
+        string name,
+        int x,
+        int y,
+        bool inCombat,
+        PlayerCombatant? combat = null,
+        TimeSpan? lastCombatAt = null)
     {
         ArgumentNullException.ThrowIfNull(name);
 
@@ -382,15 +461,80 @@ public sealed class Zone
                 nameof(x));
         }
 
-        var entity = Add(sessionId, entityId, name, x, y, inCombat);
+        var last = lastCombatAt ?? (inCombat ? _clock.Elapsed : null);
+        var entity = AddPlayer(sessionId, entityId, name, x, y, combat, last);
 
         _sessions.TrySend(sessionId, new ZoneChange(_zoneId, x, y));
         AnnounceArrival(entity);
     }
 
     /// <summary>
+    /// Lê o que a troca de zona precisa levar adiante: o perfil de combate e o
+    /// instante do último combate.
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está na zona.</returns>
+    public bool TryGetTransferState(long sessionId, out PlayerCombatant? combat, out TimeSpan? lastCombatAt)
+    {
+        if (!_bySession.TryGetValue(sessionId, out var entity))
+        {
+            combat = null;
+            lastCombatAt = null;
+            return false;
+        }
+
+        combat = entity.Stats is { } stats && entity.Vitals is { } vitals && entity.Attack is { } attack
+            ? new PlayerCombatant(entity.Level, stats, vitals, attack)
+            : null;
+        lastCombatAt = entity.LastCombatAt;
+        return true;
+    }
+
+    /// <summary>
+    /// Põe na zona, parado num tile livre, um monstro ou NPC sem sessão. Envia o
+    /// <see cref="EntitySpawned"/> dele (com tipo e nível) às sessões que veem o
+    /// tile. A criatura nunca recebe mensagem, não anda e não pisa em saída.
+    /// </summary>
+    /// <param name="kind">Tipo: <see cref="EntityKind.Monster"/> ou <see cref="EntityKind.Npc"/>.</param>
+    /// <param name="name">Nome exibido.</param>
+    /// <param name="level">Nível.</param>
+    /// <param name="x">Coluna do tile.</param>
+    /// <param name="y">Fileira do tile.</param>
+    /// <param name="stats">Atributos (defesas e vida máxima entram no combate).</param>
+    /// <param name="vitals">Vida e mana; padrão cheias, pelos atributos.</param>
+    /// <returns>Id da entidade, do alocador.</returns>
+    /// <exception cref="ArgumentException">Tipo jogador, tipo desconhecido, ou tile bloqueado ou fora da grade.</exception>
+    public int AddCreature(
+        EntityKind kind, string name, int level, int x, int y, CharacterStats stats, Vitals? vitals = null)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(stats);
+
+        if (kind is not (EntityKind.Monster or EntityKind.Npc))
+        {
+            throw new ArgumentException(
+                $"Só monstro ou NPC entram sem sessão; o tipo {kind} não serve.", nameof(kind));
+        }
+
+        if (!IsFreeTile(x, y))
+        {
+            throw new ArgumentException(
+                $"O tile ({x}, {y}) precisa ser livre dentro da zona '{_zoneId}'.", nameof(x));
+        }
+
+        var entity = new Entity(_ids.Next(), sessionId: 0, hasSession: false, name, kind, level, x, y)
+        {
+            Stats = stats,
+            Vitals = vitals ?? Vitals.FromStats(stats),
+        };
+        Register(entity);
+        AnnounceArrival(entity);
+        return entity.Id;
+    }
+
+    /// <summary>
     /// Tira a sessão da zona e dos setores e envia <see cref="EntityDespawned"/>
-    /// às sessões que viam a entidade. Sessão que não está na zona: nada acontece.
+    /// às sessões que viam a entidade. Quem tinha a entidade como alvo fica sem
+    /// alvo. Sessão que não está na zona: nada acontece.
     /// </summary>
     public void Leave(long sessionId)
     {
@@ -400,14 +544,20 @@ public sealed class Zone
         }
 
         _entities.Remove(entity);
+        _byId.Remove(entity.Id);
         _sectors.Remove(entity.Id);
 
         var despawned = new EntityDespawned(entity.Id);
         foreach (var other in _entities)
         {
+            if (other.TargetId == entity.Id)
+            {
+                other.TargetId = null;
+            }
+
             if (Sees(other, entity.X, entity.Y))
             {
-                _sessions.TrySend(other.SessionId, despawned);
+                Send(other, despawned);
             }
         }
     }
@@ -428,29 +578,60 @@ public sealed class Zone
     }
 
     /// <summary>
-    /// Força o estado "em combate" da entidade da sessão. Por enquanto só os
-    /// testes usam: o combate entra no marco 3. Sessão fora da zona: nada muda.
+    /// Escolhe o alvo da entidade da sessão. Só vale entidade desta zona,
+    /// visível à sessão (área de interesse) e diferente da própria; o resto é
+    /// ignorado, sem exceção e sem mudar o alvo atual. Jogador e NPC podem ser
+    /// escolhidos, mas não são atacados. Trocar de alvo não muda o ritmo do
+    /// ataque.
+    /// </summary>
+    public void SetTarget(long sessionId, int entityId)
+    {
+        if (!_bySession.TryGetValue(sessionId, out var entity)
+            || entity.Id == entityId
+            || !_byId.TryGetValue(entityId, out var target)
+            || !Sees(entity, target.X, target.Y))
+        {
+            return;
+        }
+
+        entity.TargetId = entityId;
+    }
+
+    /// <summary>Tira o alvo da entidade da sessão; sessão fora da zona: nada acontece.</summary>
+    public void ClearTarget(long sessionId)
+    {
+        if (_bySession.TryGetValue(sessionId, out var entity))
+        {
+            entity.TargetId = null;
+        }
+    }
+
+    /// <summary>
+    /// Força o estado "em combate" da entidade da sessão: <c>true</c> marca o
+    /// último combate agora (dura <see cref="ZoneOptions.CombatTimeoutMs"/>),
+    /// <c>false</c> limpa. Usado pelos testes. Sessão fora da zona: nada muda.
     /// </summary>
     public void SetInCombat(long sessionId, bool value)
     {
         if (_bySession.TryGetValue(sessionId, out var entity))
         {
-            entity.InCombat = value;
+            entity.LastCombatAt = value ? _clock.Elapsed : null;
         }
     }
 
     /// <summary>
-    /// Um passo da zona. Para cada entidade cujo passo em curso acabou, confere
-    /// antes se ela parou dentro de uma saída ativa: fora de combate, registra
-    /// um pedido de troca em <see cref="ExitRequests"/> e não a move neste
-    /// passo. Senão, a entidade com direção desejada e sem passo em curso tenta
-    /// andar um tile; movimento aceito ocupa o destino já neste passo e gera
-    /// <see cref="EntityMoved"/> para a própria sessão e para as que veem a
-    /// entidade antes e depois do passo. Se o passo muda o setor, quem passou a
-    /// vê-la recebe o <see cref="EntitySpawned"/> dela no tile de destino, quem
-    /// deixou de vê-la recebe o <see cref="EntityDespawned"/>, e ela recebe o
-    /// <see cref="EntitySpawned"/> de cada entidade que entrou no alcance e o
-    /// <see cref="EntityDespawned"/> de cada uma que saiu.
+    /// Um passo da zona. Para cada entidade de jogador cujo passo em curso
+    /// acabou, confere antes se ela parou dentro de uma saída ativa: fora de
+    /// combate, registra um pedido de troca em <see cref="ExitRequests"/> e não
+    /// a move neste passo. Senão, a entidade com direção desejada e sem passo
+    /// em curso tenta andar um tile; movimento aceito ocupa o destino já neste
+    /// passo e gera <see cref="EntityMoved"/> para a própria sessão e para as
+    /// que veem a entidade antes e depois do passo. Se o passo muda o setor,
+    /// quem passou a vê-la recebe o <see cref="EntitySpawned"/> dela no tile
+    /// de destino, quem deixou de vê-la recebe o <see cref="EntityDespawned"/>,
+    /// e ela recebe o <see cref="EntitySpawned"/> de cada entidade que entrou
+    /// no alcance e o <see cref="EntityDespawned"/> de cada uma que saiu.
+    /// Depois do movimento, aplica os ataques básicos (ver <see cref="Zone"/>).
     /// </summary>
     public void Step()
     {
@@ -459,7 +640,7 @@ public sealed class Zone
 
         foreach (var entity in _entities)
         {
-            if (now < entity.MoveEndsAt)
+            if (!entity.HasSession || now < entity.MoveEndsAt)
             {
                 continue;
             }
@@ -468,7 +649,7 @@ public sealed class Zone
             {
                 // O passo terminou agora: a saída só vale no fim do passo.
                 entity.StepPending = false;
-                if (!entity.InCombat && FindActiveExit(entity.X, entity.Y) is { } exit)
+                if (!IsInCombat(entity, now) && FindActiveExit(entity.X, entity.Y) is { } exit)
                 {
                     _exitRequests.Add(new ZoneExitRequest(entity.SessionId, exit));
                     continue;
@@ -510,6 +691,83 @@ public sealed class Zone
                 diagonal ? _diagonalDurationMs : _straightDurationMs);
             SendStep(entity, fromX, fromY, moved, sectorChanged);
         }
+
+        if (!_isSafe)
+        {
+            foreach (var entity in _entities)
+            {
+                TryAttack(entity, now);
+            }
+        }
+    }
+
+    /// <summary>
+    /// O ataque básico de um jogador, se tudo vale: tem perfil e alvo, está
+    /// vivo, o alvo é um monstro vivo, o intervalo passou, o alvo está no
+    /// alcance (Chebyshev) e há linha de visão. Fora disso nada acontece (o
+    /// jogador não anda sozinho).
+    /// </summary>
+    private void TryAttack(Entity attacker, TimeSpan now)
+    {
+        if (!attacker.HasSession
+            || attacker.TargetId is not { } targetId
+            || attacker.Attack is not { } attackType
+            || attacker.Stats is not { } attackerStats
+            || attacker.Vitals is not { IsDead: false }
+            || now < attacker.NextAttackAt
+            || !_byId.TryGetValue(targetId, out var target)
+            || target.Kind != EntityKind.Monster
+            || target.Stats is not { } targetStats
+            || target.Vitals is not { IsDead: false } targetVitals
+            || TileDistance.Chebyshev(attacker.X, attacker.Y, target.X, target.Y) > attackerStats.AttackRangeTiles
+            || !LineOfSight.HasLineOfSight(_grid, attacker.X, attacker.Y, target.X, target.Y))
+        {
+            return;
+        }
+
+        var damage = DamageCalculator.Compute(attackType, attackerStats, targetStats, _random);
+        targetVitals.TakeDamage(damage);
+        attacker.NextAttackAt = now + TimeSpan.FromMilliseconds(attackerStats.AttackIntervalMs);
+        attacker.LastCombatAt = now;
+        target.LastCombatAt = now;
+
+        var damaged = new EntityDamaged(attacker.Id, target.Id, damage, HpPermille(targetVitals));
+        var attackerNotified = false;
+        foreach (var other in _entities)
+        {
+            if (!other.HasSession)
+            {
+                continue;
+            }
+
+            if (ReferenceEquals(other, attacker) || Sees(other, target.X, target.Y))
+            {
+                attackerNotified |= ReferenceEquals(other, attacker);
+                Send(other, damaged);
+            }
+        }
+
+        if (!attackerNotified)
+        {
+            Send(attacker, damaged);
+        }
+    }
+
+    /// <summary>
+    /// Vida em milésimos da máxima (0 a 1000), arredondada para cima enquanto
+    /// houver vida: só a vida 0 dá 0.
+    /// </summary>
+    public static int HpPermille(Vitals vitals)
+    {
+        ArgumentNullException.ThrowIfNull(vitals);
+
+        if (vitals.CurrentHp <= 0)
+        {
+            return 0;
+        }
+
+        var value = (((long)vitals.CurrentHp * 1000) + vitals.MaxHp - 1) / vitals.MaxHp;
+        return (int)Math.Clamp(value, 1, 1000);
     }
 
     /// <summary>
@@ -521,7 +779,7 @@ public sealed class Zone
         {
             if (ReferenceEquals(other, entity))
             {
-                _sessions.TrySend(entity.SessionId, moved);
+                Send(entity, moved);
                 continue;
             }
 
@@ -530,20 +788,49 @@ public sealed class Zone
 
             if (sawBefore && seesAfter)
             {
-                _sessions.TrySend(other.SessionId, moved);
+                Send(other, moved);
             }
             else if (seesAfter)
             {
-                _sessions.TrySend(other.SessionId, new EntitySpawned(entity.Id, entity.Name, entity.X, entity.Y));
-                _sessions.TrySend(entity.SessionId, new EntitySpawned(other.Id, other.Name, other.X, other.Y));
+                Send(other, SpawnedOf(entity));
+                Send(entity, SpawnedOf(other));
             }
             else if (sawBefore)
             {
-                _sessions.TrySend(other.SessionId, new EntityDespawned(entity.Id));
-                _sessions.TrySend(entity.SessionId, new EntityDespawned(other.Id));
+                Send(other, new EntityDespawned(entity.Id));
+                Send(entity, new EntityDespawned(other.Id));
             }
         }
     }
+
+    /// <summary>Envia à sessão da entidade; entidade sem sessão (criatura) não recebe nada.</summary>
+    private void Send(Entity entity, IServerMessage message)
+    {
+        if (entity.HasSession)
+        {
+            _sessions.TrySend(entity.SessionId, message);
+        }
+    }
+
+    private static EntitySpawned SpawnedOf(Entity entity) =>
+        new(entity.Id, entity.Name, entity.X, entity.Y, entity.Kind, entity.Level);
+
+    private ZoneEntityInfo InfoOf(Entity entity) => new(
+        entity.Id,
+        entity.Name,
+        entity.X,
+        entity.Y,
+        entity.Intent,
+        _clock.Elapsed < entity.MoveEndsAt,
+        IsInCombat(entity, _clock.Elapsed),
+        entity.Kind,
+        entity.Level,
+        entity.TargetId,
+        entity.Vitals?.CurrentHp,
+        entity.Vitals?.MaxHp);
+
+    private bool IsInCombat(Entity entity, TimeSpan now) =>
+        entity.LastCombatAt is { } last && now < last + _combatTimeout;
 
     /// <summary>Diz se o observador vê o tile (setores a no máximo 1 de distância).</summary>
     private bool Sees(Entity observer, int x, int y) => _sectors.IsInRange(observer.X, observer.Y, x, y);
@@ -564,47 +851,72 @@ public sealed class Zone
         return null;
     }
 
-    private Entity Add(long sessionId, int entityId, string name, int x, int y, bool inCombat)
+    private Entity AddPlayer(
+        long sessionId, int entityId, string name, int x, int y, PlayerCombatant? combat, TimeSpan? lastCombatAt)
     {
-        var entity = new Entity(entityId, sessionId, name, x, y) { InCombat = inCombat };
-        _sectors.Add(entityId, x, y);
-        _entities.Add(entity);
+        var entity = new Entity(entityId, sessionId, hasSession: true, name, EntityKind.Player, combat?.Level ?? 1, x, y)
+        {
+            Stats = combat?.Stats,
+            Vitals = combat?.Vitals,
+            Attack = combat?.BasicAttack,
+            LastCombatAt = lastCombatAt,
+        };
+        Register(entity);
         _bySession.Add(sessionId, entity);
         return entity;
     }
 
+    private void Register(Entity entity)
+    {
+        _sectors.Add(entity.Id, entity.X, entity.Y);
+        _entities.Add(entity);
+        _byId.Add(entity.Id, entity);
+    }
+
     /// <summary>
-    /// Envia ao recém-chegado um <see cref="EntitySpawned"/> por entidade no
-    /// alcance (incluindo a dele) e às sessões no alcance o
+    /// Envia ao recém-chegado (se tem sessão) um <see cref="EntitySpawned"/> por
+    /// entidade no alcance (incluindo a dele) e às sessões no alcance o
     /// <see cref="EntitySpawned"/> dele.
     /// </summary>
     private void AnnounceArrival(Entity entity)
     {
-        foreach (var other in _entities)
+        if (entity.HasSession)
         {
-            if (ReferenceEquals(other, entity) || Sees(entity, other.X, other.Y))
+            foreach (var other in _entities)
             {
-                _sessions.TrySend(entity.SessionId, new EntitySpawned(other.Id, other.Name, other.X, other.Y));
+                if (ReferenceEquals(other, entity) || Sees(entity, other.X, other.Y))
+                {
+                    Send(entity, SpawnedOf(other));
+                }
             }
         }
 
-        var spawned = new EntitySpawned(entity.Id, entity.Name, entity.X, entity.Y);
+        var spawned = SpawnedOf(entity);
         foreach (var other in _entities)
         {
             if (!ReferenceEquals(other, entity) && Sees(other, entity.X, entity.Y))
             {
-                _sessions.TrySend(other.SessionId, spawned);
+                Send(other, spawned);
             }
         }
     }
 
-    private sealed class Entity(int id, long sessionId, string name, int x, int y)
+    private sealed class Entity(
+        int id, long sessionId, bool hasSession, string name, EntityKind kind, int level, int x, int y)
     {
         public int Id { get; } = id;
 
+        /// <summary>Sessão do jogador; sem sentido quando <see cref="HasSession"/> é falso.</summary>
         public long SessionId { get; } = sessionId;
 
+        /// <summary>Jogador ligado a uma sessão; criaturas não têm.</summary>
+        public bool HasSession { get; } = hasSession;
+
         public string Name { get; } = name;
+
+        public EntityKind Kind { get; } = kind;
+
+        public int Level { get; } = level;
 
         public int X { get; set; } = x;
 
@@ -617,7 +929,22 @@ public sealed class Zone
         /// <summary>Há um passo começado cujo fim ainda não foi tratado.</summary>
         public bool StepPending { get; set; }
 
-        /// <summary>Em combate: sempre falso até o marco 3; bloqueia as saídas.</summary>
-        public bool InCombat { get; set; }
+        /// <summary>Atributos de combate; <c>null</c> sem perfil.</summary>
+        public CharacterStats? Stats { get; init; }
+
+        /// <summary>Vida e mana; <c>null</c> sem perfil.</summary>
+        public Vitals? Vitals { get; init; }
+
+        /// <summary>Tipo do ataque básico; <c>null</c> quando a entidade não ataca.</summary>
+        public AttackType? Attack { get; init; }
+
+        /// <summary>Id do alvo escolhido.</summary>
+        public int? TargetId { get; set; }
+
+        /// <summary>Instante a partir do qual o próximo ataque pode sair.</summary>
+        public TimeSpan NextAttackAt { get; set; } = TimeSpan.Zero;
+
+        /// <summary>Instante do último ataque dado ou recebido; bloqueia as saídas enquanto em combate.</summary>
+        public TimeSpan? LastCombatAt { get; set; }
     }
 }

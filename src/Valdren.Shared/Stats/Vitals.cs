@@ -90,6 +90,23 @@ public sealed class Vitals
         return before != (MaxHp, MaxMp, CurrentHp, CurrentMp);
     }
 
+    /// <summary>Se a vida atual é 0.</summary>
+    public bool IsDead => CurrentHp == 0;
+
+    /// <summary>Tira vida, nunca abaixo de 0. Quantia ≤ 0 não muda nada.</summary>
+    /// <param name="amount">Dano recebido.</param>
+    /// <returns>Se a vida mudou.</returns>
+    public bool TakeDamage(int amount)
+    {
+        if (amount <= 0 || CurrentHp == 0)
+        {
+            return false;
+        }
+
+        CurrentHp = Math.Max(0, CurrentHp - amount);
+        return true;
+    }
+
     /// <summary>Um pulso de regeneração de vida e mana.</summary>
     /// <param name="stats">Atributos atuais (só a regeneração é lida).</param>
     /// <param name="inCombat">Se o personagem está em combate (um quarto da regeneração).</param>

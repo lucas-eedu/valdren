@@ -16,6 +16,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(4, typeof(ListCharactersRequest))]
 [MemoryPackUnion(5, typeof(CreateCharacterRequest))]
 [MemoryPackUnion(6, typeof(EnterWorldRequest))]
+[MemoryPackUnion(7, typeof(SelectTarget))]
+[MemoryPackUnion(8, typeof(ClearTarget))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -26,6 +28,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(107, typeof(CharacterList))]
 [MemoryPackUnion(108, typeof(CharacterResult))]
 [MemoryPackUnion(109, typeof(PlayerStatus))]
+[MemoryPackUnion(110, typeof(EntityDamaged))]
 public partial interface IMessage
 {
 }
@@ -252,6 +255,19 @@ public sealed partial record CharacterResult(CharacterOperation Operation, bool 
 [MemoryPackable]
 public sealed partial record ServerReject(RejectReason Reason, string? Detail = null) : IServerMessage;
 
+/// <summary>Tipo de uma entidade da zona.</summary>
+public enum EntityKind : byte
+{
+    /// <summary>Personagem de um jogador.</summary>
+    Player = 0,
+
+    /// <summary>Monstro: pode ser atacado.</summary>
+    Monster = 1,
+
+    /// <summary>Personagem não jogador: pode ser escolhido como alvo, não atacado.</summary>
+    Npc = 2,
+}
+
 /// <summary>
 /// Uma entidade apareceu na área do jogador.
 /// </summary>
@@ -259,8 +275,44 @@ public sealed partial record ServerReject(RejectReason Reason, string? Detail = 
 /// <param name="Name">Nome exibido da entidade.</param>
 /// <param name="X">Coluna do tile.</param>
 /// <param name="Y">Linha do tile.</param>
+/// <param name="Kind">Tipo da entidade; padrão jogador.</param>
+/// <param name="Level">Nível da entidade; padrão 1.</param>
 [MemoryPackable]
-public sealed partial record EntitySpawned(int EntityId, string Name, int X, int Y) : IServerMessage;
+public sealed partial record EntitySpawned(
+    int EntityId,
+    string Name,
+    int X,
+    int Y,
+    EntityKind Kind = EntityKind.Player,
+    int Level = 1) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para escolher uma entidade como alvo. Se o alvo for um
+/// monstro vivo, o ataque básico acontece sozinho enquanto estiver no alcance
+/// e à vista. O servidor ignora alvo inválido (inexistente, fora da área de
+/// interesse, de outra zona ou o próprio jogador) sem responder.
+/// </summary>
+/// <param name="EntityId">Id da entidade escolhida.</param>
+[MemoryPackable]
+public sealed partial record SelectTarget(int EntityId) : IClientMessage;
+
+/// <summary>Pedido do jogador para não ter mais alvo (o ataque básico para).</summary>
+[MemoryPackable]
+public sealed partial record ClearTarget : IClientMessage;
+
+/// <summary>
+/// Uma entidade recebeu dano. Enviado a todas as sessões que veem o tile do
+/// alvo, inclusive a do atacante.
+/// </summary>
+/// <param name="AttackerId">Id da entidade que atacou.</param>
+/// <param name="TargetId">Id da entidade atingida.</param>
+/// <param name="Damage">Dano aplicado (pelo menos 1).</param>
+/// <param name="TargetHpPermille">
+/// Vida do alvo depois do dano, em milésimos da vida máxima (0 a 1000),
+/// arredondada para cima enquanto houver vida: só a vida 0 dá 0.
+/// </param>
+[MemoryPackable]
+public sealed partial record EntityDamaged(int AttackerId, int TargetId, int Damage, int TargetHpPermille) : IServerMessage;
 
 /// <summary>
 /// Uma entidade começou um passo para o tile indicado.

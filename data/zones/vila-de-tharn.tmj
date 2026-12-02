@@ -621,6 +621,11 @@
       "name": "provisorio",
       "type": "bool",
       "value": true
+    },
+    {
+      "name": "segura",
+      "type": "bool",
+      "value": true
     }
   ],
   "renderorder": "right-down",

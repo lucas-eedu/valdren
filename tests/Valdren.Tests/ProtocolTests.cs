@@ -5,8 +5,8 @@ namespace Valdren.Tests;
 public class ProtocolTests
 {
     [Fact]
-    public void Version_IsSix()
+    public void Version_IsSeven()
     {
-        Assert.Equal(6, Protocol.Version);
+        Assert.Equal(7, Protocol.Version);
     }
 }
