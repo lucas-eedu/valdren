@@ -1,0 +1,6 @@
+{
+  "provisorio": true,
+  "npcs": [
+    { "id": "mareth-ivenn", "name": "Capitã Mareth Ivenn", "dialog": "mareth-boas-vindas" }
+  ]
+}

@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Valdren.Shared.Data;
 
 /// <summary>
-/// Dados do jogo já validados (classes, monstros, a curva de níveis, as skills e os itens), na
+/// Dados do jogo já validados (classes, monstros, a curva de níveis, as skills, os itens, os nós de diálogo e os NPCs), na
 /// ordem dos arquivos e indexados por id com comparação exata (ordinal).
 /// Imutável: pode ser lido de qualquer thread. Montado por <see cref="GameDataLoader"/>.
 /// </summary>
@@ -14,6 +14,8 @@ public sealed class GameData
     private readonly Dictionary<int, LevelData> _levels = new();
     private readonly Dictionary<string, SkillData> _skills = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ItemData> _items = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DialogNodeData> _dialogs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, NpcData> _npcs = new(StringComparer.Ordinal);
 
     /// <summary>Monta o conjunto. Ids repetidos numa coleção são recusados.</summary>
     /// <param name="classes">Classes.</param>
@@ -26,13 +28,17 @@ public sealed class GameData
     /// </param>
     /// <param name="skills">Skills; padrão nenhuma (para quem monta à mão).</param>
     /// <param name="items">Itens; padrão nenhum (para quem monta à mão).</param>
+    /// <param name="dialogs">Nós de diálogo; padrão nenhum (para quem monta à mão).</param>
+    /// <param name="npcs">NPCs; padrão nenhum (para quem monta à mão).</param>
     /// <exception cref="ArgumentException">Id ou nível repetido.</exception>
     public GameData(
         IEnumerable<ClassData> classes,
         IEnumerable<MonsterData> monsters,
         IEnumerable<LevelData>? levels = null,
         IEnumerable<SkillData>? skills = null,
-        IEnumerable<ItemData>? items = null)
+        IEnumerable<ItemData>? items = null,
+        IEnumerable<DialogNodeData>? dialogs = null,
+        IEnumerable<NpcData>? npcs = null)
     {
         ArgumentNullException.ThrowIfNull(classes);
         ArgumentNullException.ThrowIfNull(monsters);
@@ -67,11 +73,57 @@ public sealed class GameData
             _items.Add(item.Id, item);
         }
 
+        var dialogList = dialogs?.ToArray() ?? [];
+        foreach (var item in dialogList)
+        {
+            _dialogs.Add(item.Id, item);
+        }
+
+        var npcList = npcs?.ToArray() ?? [];
+        foreach (var item in npcList)
+        {
+            _npcs.Add(item.Id, item);
+        }
+
         Classes = classList;
         Monsters = monsterList;
         Levels = levelList;
         Skills = skillList;
         Items = itemList;
+        Dialogs = dialogList;
+        Npcs = npcList;
+    }
+
+    /// <summary>Nós de diálogo, na ordem de <c>data/dialogs.json</c>.</summary>
+    public IReadOnlyList<DialogNodeData> Dialogs { get; }
+
+    /// <summary>Nó de diálogo pelo id, com comparação exata; <c>false</c> para id desconhecido ou nulo.</summary>
+    public bool TryGetDialog(string? id, [NotNullWhen(true)] out DialogNodeData? found)
+    {
+        if (id is not null && _dialogs.TryGetValue(id, out var item))
+        {
+            found = item;
+            return true;
+        }
+
+        found = null;
+        return false;
+    }
+
+    /// <summary>NPCs, na ordem de <c>data/npcs.json</c>.</summary>
+    public IReadOnlyList<NpcData> Npcs { get; }
+
+    /// <summary>NPC pelo id, com comparação exata; <c>false</c> para id desconhecido ou nulo.</summary>
+    public bool TryGetNpc(string? id, [NotNullWhen(true)] out NpcData? found)
+    {
+        if (id is not null && _npcs.TryGetValue(id, out var item))
+        {
+            found = item;
+            return true;
+        }
+
+        found = null;
+        return false;
     }
 
     /// <summary>Itens, na ordem de <c>data/items.json</c>.</summary>

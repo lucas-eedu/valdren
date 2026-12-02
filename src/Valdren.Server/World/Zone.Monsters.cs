@@ -595,7 +595,8 @@ public sealed partial class Zone
 
     /// <summary>
     /// Morte do jogador por dano de monstro: a intenção de movimento vira
-    /// <see cref="Direction.None"/>, o alvo dele é limpo, todo monstro de ponto
+    /// <see cref="Direction.None"/>, o alvo dele é limpo, o diálogo aberto
+    /// fecha (com <see cref="DialogClosed"/>), todo monstro de ponto
     /// que o perseguia ou fugia dele passa a voltar ao ponto sem alvo (sem se
     /// mover neste passo), quem vê o tile recebe o <see cref="EntityDied"/>
     /// (inclusive ele) e a sessão entra em <see cref="Deaths"/>.
@@ -605,6 +606,7 @@ public sealed partial class Zone
         player.Intent = Direction.None;
         player.TargetId = null;
         ClearEffects(player, notify: true);
+        CloseDialog(player);
 
         foreach (var other in _entities)
         {

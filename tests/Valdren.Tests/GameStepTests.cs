@@ -481,6 +481,26 @@ public class GameStepTests
     }
 
     [Fact]
+    public void DialogRequests_ReachTheZoneOfTheSession()
+    {
+        EnterGame(1, "Ana");
+        _sessions.Sends.Clear();
+
+        Send(1, new InteractWithEntity(9999));
+        Send(1, new ChooseDialogOption(0));
+        Run();
+
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new DialogRejected(DialogRejectReason.InvalidTarget),
+                new DialogRejected(DialogRejectReason.NoDialogOpen),
+            },
+            _sessions.SentTo(1).OfType<DialogRejected>().ToArray());
+        Assert.Equal(2, _step.MessagesReceived);
+    }
+
+    [Fact]
     public void SelectTarget_InvalidEntity_IsIgnored()
     {
         EnterGame(1, "Ana");

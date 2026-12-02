@@ -110,6 +110,12 @@ public class GameDataLoaderTests
     /// <summary>Um <c>items.json</c> válido, sem itens.</summary>
     internal const string EmptyItems = """{ "provisorio": true, "items": [] }""";
 
+    /// <summary>Um <c>dialogs.json</c> válido, sem nós.</summary>
+    internal const string EmptyDialogs = """{ "provisorio": true, "dialogs": [] }""";
+
+    /// <summary>Um <c>npcs.json</c> válido, sem NPCs.</summary>
+    internal const string EmptyNpcs = """{ "provisorio": true, "npcs": [] }""";
+
     private static GameDataLoadResult Load(
         string classes = ValidClasses, string monsters = ValidMonsters, string? levels = null) =>
         GameDataLoader.Load(new Dictionary<string, string>
@@ -119,6 +125,8 @@ public class GameDataLoaderTests
             ["levels.json"] = levels ?? ValidLevels,
             ["skills.json"] = EmptySkills,
             ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
         });
 
     private static string[] Messages(GameDataLoadResult result) =>
@@ -184,6 +192,8 @@ public class GameDataLoaderTests
             ["levels.json"] = ValidLevels,
             ["skills.json"] = EmptySkills,
             ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
         });
 
         Assert.Equal("monsters.json: arquivo ausente", SingleError(result));
@@ -198,6 +208,8 @@ public class GameDataLoaderTests
             ["monsters.json"] = ValidMonsters,
             ["skills.json"] = EmptySkills,
             ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
         });
 
         Assert.Equal("levels.json: arquivo ausente", SingleError(result));
@@ -212,6 +224,8 @@ public class GameDataLoaderTests
             ["monsters.json"] = ValidMonsters,
             ["levels.json"] = ValidLevels,
             ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
         });
 
         Assert.Equal("skills.json: arquivo ausente", SingleError(result));
@@ -226,9 +240,43 @@ public class GameDataLoaderTests
             ["monsters.json"] = ValidMonsters,
             ["levels.json"] = ValidLevels,
             ["skills.json"] = EmptySkills,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
         });
 
         Assert.Equal("items.json: arquivo ausente", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_MissingDialogsFile_IsRefused()
+    {
+        var result = GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = ValidClasses,
+            ["monsters.json"] = ValidMonsters,
+            ["levels.json"] = ValidLevels,
+            ["skills.json"] = EmptySkills,
+            ["items.json"] = EmptyItems,
+            ["npcs.json"] = EmptyNpcs,
+        });
+
+        Assert.Equal("dialogs.json: arquivo ausente", SingleError(result));
+    }
+
+    [Fact]
+    public void Load_MissingNpcsFile_IsRefused()
+    {
+        var result = GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = ValidClasses,
+            ["monsters.json"] = ValidMonsters,
+            ["levels.json"] = ValidLevels,
+            ["skills.json"] = EmptySkills,
+            ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+        });
+
+        Assert.Equal("npcs.json: arquivo ausente", SingleError(result));
     }
 
     [Fact]
@@ -250,7 +298,8 @@ public class GameDataLoaderTests
     public void DefaultSpecs_IncludeLevelsAfterMonsters()
     {
         Assert.Equal(
-            ["classes", "monsters", "levels", "skills", "items"], GameDataLoader.DefaultSpecs.Select(s => s.Collection));
+            ["classes", "monsters", "levels", "skills", "items", "dialogs", "npcs"],
+            GameDataLoader.DefaultSpecs.Select(s => s.Collection));
     }
 
     private static string LevelsWith(Func<(string Id, int Level, int ToNext, int Loss)[], IEnumerable<(string Id, int Level, int ToNext, int Loss)>> change) =>
@@ -616,6 +665,8 @@ public class GameDataLoaderTests
             ["levels.json"] = ValidLevels,
             ["skills.json"] = EmptySkills,
             ["items.json"] = StartingItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
         });
 
     [Fact]
@@ -923,6 +974,8 @@ public class GameDataLoaderTests
                 "levels.json: arquivo ausente",
                 "skills.json: arquivo ausente",
                 "items.json: arquivo ausente",
+                "dialogs.json: arquivo ausente",
+                "npcs.json: arquivo ausente",
             ],
             Messages(result));
     }
@@ -945,6 +998,8 @@ public class GameDataLoaderTests
                 ["levels.json"] = ValidLevels,
                 ["skills.json"] = EmptySkills,
                 ["items.json"] = EmptyItems,
+                ["dialogs.json"] = EmptyDialogs,
+                ["npcs.json"] = EmptyNpcs,
                 ["trainers.json"] = trainers,
             },
             [.. GameDataLoader.DefaultSpecs, TrainersSpec]);

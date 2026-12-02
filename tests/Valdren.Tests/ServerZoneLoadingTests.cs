@@ -19,7 +19,7 @@ public class ServerZoneLoadingTests
     private static ZoneMap LoadVila() =>
         TmjZoneReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "data", "zones", Vila + ".tmj"));
 
-    private Zone CreateVila() => Zone.FromMap(Vila, LoadVila(), _clock, _sessions);
+    private Zone CreateVila() => Zone.FromMap(Vila, LoadVila(), _clock, _sessions, gameData: TestGameData.Real);
 
     /// <summary>Anda na direção até parar (bloqueio), com um passo por vez.</summary>
     private (int X, int Y) WalkUntilStopped(Zone zone, long sessionId, Direction direction)
@@ -52,12 +52,12 @@ public class ServerZoneLoadingTests
         var entry = map.Points.First(p => p.Type == ZonePointType.Entry);
         var zone = CreateVila();
 
-        zone.Join(10, "Ana");
+        var id = zone.Join(10, "Ana");
 
         Assert.Equal(Vila, zone.ZoneId);
         Assert.True(zone.TryGetEntity(10, out var info));
         Assert.Equal((entry.X, entry.Y), (info.X, info.Y));
-        Assert.Equal(new ServerWelcome(1, Vila), _sessions.SentTo(10)[0]);
+        Assert.Equal(new ServerWelcome(id, Vila), _sessions.SentTo(10)[0]);
     }
 
     [Fact]
@@ -93,12 +93,13 @@ public class ServerZoneLoadingTests
         var map = LoadVila();
         var withoutEntry = map with { Points = map.Points.Where(p => p.Type != ZonePointType.Entry).ToList() };
 
-        var zone = Zone.FromMap(Vila, withoutEntry, _clock, _sessions);
+        var zone = Zone.FromMap(Vila, withoutEntry, _clock, _sessions, gameData: TestGameData.Real);
 
         Assert.False(zone.HasEntry);
         var ex = Assert.Throws<InvalidOperationException>(() => zone.Join(10, "Ana"));
         Assert.Contains("entrada", ex.Message);
-        Assert.Equal(0, zone.Count);
+        Assert.Equal(1, zone.Count);
+        Assert.Single(zone.NpcEntityIds);
         Assert.Empty(_sessions.Sends);
     }
 

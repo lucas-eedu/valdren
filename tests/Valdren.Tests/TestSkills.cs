@@ -30,7 +30,8 @@ public static class TestSkills
 
     /// <summary>
     /// Os arquivos reais de <c>classes.json</c>, <c>monsters.json</c>,
-    /// <c>levels.json</c> e <c>items.json</c>, com o <c>skills.json</c> dado.
+    /// <c>levels.json</c>, <c>items.json</c>, <c>dialogs.json</c> e
+    /// <c>npcs.json</c>, com o <c>skills.json</c> dado.
     /// </summary>
     public static Dictionary<string, string> Files(string skillsJson) => new(StringComparer.Ordinal)
     {
@@ -39,5 +40,7 @@ public static class TestSkills
         ["levels.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "levels.json")),
         ["skills.json"] = skillsJson,
         ["items.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "items.json")),
+        ["dialogs.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "dialogs.json")),
+        ["npcs.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "npcs.json")),
     };
 }

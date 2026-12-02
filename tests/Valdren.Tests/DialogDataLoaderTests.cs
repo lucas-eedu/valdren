@@ -1,0 +1,225 @@
+using Valdren.Shared.Data;
+
+namespace Valdren.Tests;
+
+/// <summary>
+/// Carga de <c>data/dialogs.json</c> e <c>data/npcs.json</c> pelo
+/// <see cref="GameDataLoader"/>: os demais arquivos são os reais, e cada teste
+/// troca os nós e os NPCs. Cada recusa sai no padrão
+/// <c>arquivo: id: campo: mensagem</c>.
+/// </summary>
+public class DialogDataLoaderTests
+{
+    private const string Exit = """{ "text": "Sair", "action": "fechar" }""";
+
+    private static string DialogsJson(params string[] nodes) =>
+        $$"""{ "provisorio": true, "dialogs": [ {{string.Join(", ", nodes)}} ] }""";
+
+    private static string NpcsJson(params string[] npcs) =>
+        $$"""{ "provisorio": true, "npcs": [ {{string.Join(", ", npcs)}} ] }""";
+
+    private static string Node(string id, params string[] choices) =>
+        $$"""{ "id": "{{id}}", "text": "Fala de {{id}}.", "choices": [ {{string.Join(", ", choices)}} ] }""";
+
+    private static GameDataLoadResult Load(string dialogs, string? npcs = null)
+    {
+        var files = TestSkills.Files(File.ReadAllText(Path.Combine(TestGameData.DataDir, "skills.json")));
+        files["dialogs.json"] = dialogs;
+        files["npcs.json"] = npcs ?? NpcsJson();
+        return GameDataLoader.Load(files);
+    }
+
+    /// <summary>Carga com um nó <c>a</c> só, com a escolha dada e uma saída livre depois.</summary>
+    private static GameDataLoadResult LoadChoice(string choice) => Load(DialogsJson(Node("a", choice, Exit)));
+
+    private static string SingleError(GameDataLoadResult result)
+    {
+        Assert.False(result.Success);
+        Assert.Null(result.Data);
+        return Assert.Single(result.Errors.Select(e => e.ToString()));
+    }
+
+    [Fact]
+    public void Specs_AreLoadedLastInOrder()
+    {
+        Assert.Equal(
+            ["classes", "monsters", "levels", "skills", "items", "dialogs", "npcs"],
+            GameDataLoader.DefaultSpecs.Select(s => s.Collection));
+        Assert.Equal("dialogs.json", GameDataLoader.DialogsSpec.FileName);
+        Assert.Equal("npcs.json", GameDataLoader.NpcsSpec.FileName);
+    }
+
+    [Fact]
+    public void Valid_BuildsNodesAndNpcsInFileOrder()
+    {
+        var result = Load(
+            DialogsJson(
+                Node(
+                    "inicio",
+                    """{ "text": "Mais", "next": "fim" }""",
+                    """{ "text": "Nível", "next": "inicio", "minLevel": 5 }""",
+                    """{ "text": "Mago", "action": "fechar", "classId": "mago" }""",
+                    Exit),
+                Node("fim", """{ "text": "Voltar", "next": "inicio" }""", Exit)),
+            NpcsJson("""{ "id": "ferreira", "name": "Ferreira", "dialog": "inicio" }"""));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.Equal(["inicio", "fim"], result.Data.Dialogs.Select(d => d.Id));
+        Assert.True(result.Data.TryGetDialog("inicio", out var start));
+        Assert.Equal("Fala de inicio.", start.Text);
+        Assert.Equal(
+            new[]
+            {
+                new DialogChoiceData("Mais", NextNodeId: "fim"),
+                new DialogChoiceData("Nível", NextNodeId: "inicio", MinLevel: 5),
+                new DialogChoiceData("Mago", ActionId: "fechar", ClassId: "mago"),
+                new DialogChoiceData("Sair", ActionId: "fechar"),
+            },
+            start.Choices);
+        Assert.Equal(new NpcData("ferreira", "Ferreira", "inicio"), Assert.Single(result.Data.Npcs));
+        Assert.True(result.Data.TryGetNpc("ferreira", out _));
+        Assert.False(result.Data.TryGetNpc("Ferreira", out _));
+        Assert.False(result.Data.TryGetDialog(null, out _));
+    }
+
+    [Fact]
+    public void Npc_DialogThatDoesNotExist_IsRefused()
+    {
+        var result = Load(
+            DialogsJson(Node("a", Exit)),
+            NpcsJson("""{ "id": "ferreira", "name": "Ferreira", "dialog": "sumido" }"""));
+
+        Assert.Equal("npcs.json: ferreira: dialog: id 'sumido' não existe em dialogs.json", SingleError(result));
+    }
+
+    [Fact]
+    public void Npc_MissingName_IsRefused()
+    {
+        var result = Load(DialogsJson(Node("a", Exit)), NpcsJson("""{ "id": "ferreira", "dialog": "a" }"""));
+
+        Assert.Equal("npcs.json: ferreira: name: campo obrigatório ausente", SingleError(result));
+    }
+
+    [Fact]
+    public void Choice_NextThatDoesNotExist_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].next: id 'sumido' não existe em dialogs.json",
+            SingleError(LoadChoice("""{ "text": "Ir", "next": "sumido" }""")));
+    }
+
+    [Fact]
+    public void Choice_UnknownAction_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].action: valor 'curar' não é fechar",
+            SingleError(LoadChoice("""{ "text": "Curar", "action": "curar" }""")));
+    }
+
+    [Fact]
+    public void Choice_WithNextAndAction_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0]: a escolha precisa de next ou action, não dos dois",
+            SingleError(LoadChoice("""{ "text": "Ir", "next": "a", "action": "fechar" }""")));
+    }
+
+    [Fact]
+    public void Choice_WithoutNextOrAction_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0]: a escolha precisa de next ou action",
+            SingleError(LoadChoice("""{ "text": "Nada" }""")));
+    }
+
+    [Theory]
+    [InlineData("0", "0 é menor que o mínimo 1")]
+    [InlineData("31", "31 é maior que o máximo 30")]
+    [InlineData("\"5\"", "esperado número inteiro, veio texto")]
+    public void Choice_MinLevelOutOfRange_IsRefused(string value, string message)
+    {
+        Assert.Equal(
+            $"dialogs.json: a: choices[0].minLevel: {message}",
+            SingleError(LoadChoice($$"""{ "text": "Nível", "next": "a", "minLevel": {{value}} }""")));
+    }
+
+    [Fact]
+    public void Choice_ClassIdThatDoesNotExist_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].classId: id 'paladino' não existe em classes.json",
+            SingleError(LoadChoice("""{ "text": "Classe", "next": "a", "classId": "paladino" }""")));
+    }
+
+    [Theory]
+    [InlineData("\"\"", "texto vazio")]
+    [InlineData("\"   \"", "texto vazio")]
+    [InlineData("3", "esperado texto, veio número")]
+    public void Choice_InvalidText_IsRefused(string value, string message)
+    {
+        Assert.Equal(
+            $"dialogs.json: a: choices[0].text: {message}",
+            SingleError(LoadChoice($$"""{ "text": {{value}}, "next": "a" }""")));
+    }
+
+    [Fact]
+    public void Choice_MissingText_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].text: campo obrigatório ausente",
+            SingleError(LoadChoice("""{ "next": "a" }""")));
+    }
+
+    [Fact]
+    public void Choice_UnknownField_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices[0].cor: campo desconhecido",
+            SingleError(LoadChoice("""{ "text": "Ir", "next": "a", "cor": "azul" }""")));
+    }
+
+    [Fact]
+    public void Node_WithoutUnconditionalChoice_IsRefused()
+    {
+        var result = Load(DialogsJson(Node(
+            "a",
+            """{ "text": "Nível", "action": "fechar", "minLevel": 2 }""",
+            """{ "text": "Mago", "action": "fechar", "classId": "mago" }""")));
+
+        Assert.Equal(
+            "dialogs.json: a: choices: o nó precisa de pelo menos uma escolha sem condição",
+            SingleError(result));
+    }
+
+    [Fact]
+    public void Node_EmptyChoices_IsRefused()
+    {
+        Assert.Equal("dialogs.json: a: choices: lista vazia", SingleError(Load(DialogsJson(Node("a")))));
+    }
+
+    [Fact]
+    public void Node_ChoicesNotObjects_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: choices: esperado lista de objetos, veio texto em [0]",
+            SingleError(Load(DialogsJson(Node("a", "\"sair\"")))));
+    }
+
+    [Fact]
+    public void Node_MissingText_IsRefused()
+    {
+        Assert.Equal(
+            "dialogs.json: a: text: campo obrigatório ausente",
+            SingleError(Load(DialogsJson($$"""{ "id": "a", "choices": [ {{Exit}} ] }"""))));
+    }
+
+    [Fact]
+    public void Cycles_BetweenNodes_AreAllowed()
+    {
+        var result = Load(DialogsJson(
+            Node("a", """{ "text": "Ir", "next": "b" }""", Exit),
+            Node("b", """{ "text": "Voltar", "next": "a" }""", Exit)));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+    }
+}

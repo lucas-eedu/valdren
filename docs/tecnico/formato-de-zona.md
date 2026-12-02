@@ -126,6 +126,16 @@ O leitor não conhece `data/`; a validação contra os dados é do servidor, ao 
 
 Cada ponto faz surgir `quantidade` monstros, cada um num tile livre sorteado a no máximo `raio` do ponto, fora de qualquer saída (o próprio ponto conta). Monstros podem dividir o tile. O comportamento deles está em `docs/tecnico/monstros.md`.
 
+### Pontos `npc`
+
+O ponto `npc` só lê `id` e `tipo` (tarefa 6.1). Ao montar a zona (`Zone.FromMap`), o servidor resolve cada um contra `data/npcs.json`, e a carga falha (mensagem em português citando a zona, o tile do ponto e o id; código de saída 3) se:
+
+- o `id` do ponto não existe em `data/npcs.json`;
+- o tile do ponto está bloqueado;
+- o tile do ponto está dentro de uma saída.
+
+Cada ponto vira uma entidade `Npc` parada no tile do ponto, sem IA e sem combate, criada depois dos monstros. Zona segura aceita NPC. O diálogo está em `docs/tecnico/npcs-e-dialogos.md`.
+
 ## Zonas do jogo
 
 - As zonas do jogo ficam em `data/zones/<nome>.tmj`. O valor de `destino_zona` é o nome do arquivo sem extensão (por exemplo, `pastos-do-moinho` aponta para `data/zones/pastos-do-moinho.tmj`).
@@ -133,12 +143,13 @@ Cada ponto faz surgir `quantidade` monstros, cada um num tile livre sorteado a n
 - O tileset provisório, de cor sólida, fica em `data/tilesets/` (`provisorio.png` e `provisorio.tsj`). Mapas e tileset levam a propriedade `provisorio` (`bool`, `true`).
 - A Vila de Tharn leva a propriedade de mapa `segura` (`bool`, `true`); os Pastos do Moinho não a têm (zona de combate).
 - Os Pastos do Moinho têm seis pontos `monstro` **provisórios**, só para o marco ser jogável (a distribuição final é da tarefa 8.1e; ver `docs/design/2026-12-02-valores-provisorios-monstros.md`): coelhos-de-chifre perto da vila, em (110, 140) (3, raio 3, nível 1) e (30, 138) (2, raio 3, nível 2); javalis do campo no meio, em (40, 85) (2, raio 3, nível 2) e (125, 70) (2, raio 3, nível 3); saqueadores ao norte, em (60, 20) (3, raio 2, nível 2) e (110, 25) (2, raio 2, nível 3). Todos ficam fora dos setores vizinhos do tile de chegada da Vila (79, 155), mesmo somando o raio de vagar. A Vila de Tharn não tem nenhum.
+- A Vila de Tharn tem um ponto `npc`: a Capitã Mareth Ivenn (`mareth-ivenn`), no tile (84, 76), no terreiro central (posição **provisória**, `docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md`). Os Pastos do Moinho não têm NPC.
 - Os rascunhos da Vila de Tharn e dos Pastos do Moinho, e o tileset provisório, são gerados por `tools/gerar-zonas-rascunho.cs` (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Os arquivos gerados ficam versionados e continuam editáveis no Tiled; rodar o script de novo sobrescreve as edições. Os testes em `tests/Valdren.Tests/TharnDraftZonesTests.cs` conferem as duas zonas.
 
 ## Como o servidor e o cliente usam a zona
 
 - **Id da zona**: o nome do arquivo sem extensão (`vila-de-tharn`), a mesma convenção de `destino_zona`. Só é aceito `^[a-z0-9-]+$` (`ZoneAssets.IsValidZoneId`); o recurso da zona é `data/zones/<id>.tmj`.
-- **Servidor, carga**: ao subir, carrega **todos** os `.tmj` de `data/zones/` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` para a saída), cada um numa zona própria, com id igual ao nome do arquivo sem extensão (`WorldLoader`). Todas as zonas avançam no mesmo ciclo fixo. Cada zona usa a camada `colisao` como grade e o primeiro ponto `entrada`, se houver, como entrada; os pontos `monstro` são resolvidos contra `data/monsters.json` (o `WorldLoader` recebe os dados do jogo, já carregados antes). Id de arquivo fora de `^[a-z0-9-]+$`, mapa inválido, ponto `monstro` que não confere com os dados ou erro de leitura encerra o servidor com mensagem em português e código de saída 3.
+- **Servidor, carga**: ao subir, carrega **todos** os `.tmj` de `data/zones/` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` para a saída), cada um numa zona própria, com id igual ao nome do arquivo sem extensão (`WorldLoader`). Todas as zonas avançam no mesmo ciclo fixo. Cada zona usa a camada `colisao` como grade e o primeiro ponto `entrada`, se houver, como entrada; os pontos `monstro` são resolvidos contra `data/monsters.json` e os pontos `npc` contra `data/npcs.json` (o `WorldLoader` recebe os dados do jogo, já carregados antes). Id de arquivo fora de `^[a-z0-9-]+$`, mapa inválido, ponto `monstro` ou `npc` que não confere com os dados ou erro de leitura encerra o servidor com mensagem em português e código de saída 3.
 - **Zona inicial**: `vila-de-tharn`, **provisória** e fixa em `src/Valdren.Server/Program.cs` até a persistência do personagem (marco 2). O jogador novo entra no ponto `entrada` dela. O ponto `entrada` só é exigido na zona inicial: zona inicial ausente, sem `entrada` ou com a entrada bloqueada encerra o servidor com código 3. Uma zona sem `entrada` (como os Pastos do Moinho) é aceita; só se chega nela por uma saída.
 - **Validação das saídas**: ao subir, o servidor confere cada saída de cada zona: zona de destino carregada e tile de destino dentro da grade e livre. Saída inválida fica **inativa** (pisar nela não faz nada) e gera uma linha no console, citando a zona de origem, o retângulo e o destino. É o caso da saída reservada dos Pastos do Moinho para `vau-do-tharn`.
 - **Troca de zona**: quando o jogador **termina** um passo dentro do retângulo de uma saída ativa, sai da zona atual (os outros dela recebem `EntityDespawned`) e entra na zona de destino no tile (`destino_x`, `destino_y`), parado, com o mesmo id de entidade e o mesmo nome. A própria sessão recebe `ZoneChange(zona, x, y)` e depois um `EntitySpawned` para cada entidade da nova zona, incluindo a dela; os jogadores da zona de destino recebem o `EntitySpawned` do recém-chegado. O `ServerWelcome` não é reenviado. Os ids de entidade são únicos no servidor inteiro. A entidade tem o estado "em combate", que bloqueia a saída: em combate, terminar o passo na saída não troca de zona. O estado liga a cada ataque dado ou recebido e desliga 5 s (**provisório**, `ZoneOptions.CombatTimeoutMs`) depois do último; a troca de zona leva adiante o instante do último combate (ver `docs/tecnico/combate.md`).
@@ -162,7 +173,6 @@ Cada ponto faz surgir `quantidade` monstros, cada um num tile livre sorteado a n
 - Camadas em base64 ou com compressão.
 - Orientações diferentes de ortogonal (isométrica, hexagonal, escalonada) e tiles diferentes de 32×32.
 - Outra duração para o bloqueio de troca de zona depois do combate: hoje ele dura o mesmo que o estado "em combate" (5 s, **provisório**, `ZoneOptions.CombatTimeoutMs`); um tempo próprio para as saídas, se o Lucas quiser, é ajuste futuro.
-- Validação dos `id` de NPCs contra `data/`: fica para a tarefa 6.1 (os `id` de monstro já são validados ao montar a zona, ver acima).
 
 ## Exemplo mínimo
 

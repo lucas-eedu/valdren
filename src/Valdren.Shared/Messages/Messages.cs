@@ -26,6 +26,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(12, typeof(MoveInventoryItem))]
 [MemoryPackUnion(13, typeof(EquipItem))]
 [MemoryPackUnion(14, typeof(UnequipItem))]
+[MemoryPackUnion(15, typeof(InteractWithEntity))]
+[MemoryPackUnion(16, typeof(ChooseDialogOption))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -50,6 +52,9 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(121, typeof(InventorySlotChanged))]
 [MemoryPackUnion(122, typeof(EntityAppearance))]
 [MemoryPackUnion(123, typeof(EquipmentRejected))]
+[MemoryPackUnion(124, typeof(DialogShown))]
+[MemoryPackUnion(125, typeof(DialogClosed))]
+[MemoryPackUnion(126, typeof(DialogRejected))]
 public partial interface IMessage
 {
 }
@@ -655,6 +660,102 @@ public sealed partial record EntityAppearance(int EntityId, string[] Slots) : IS
 /// <param name="Reason">Motivo.</param>
 [MemoryPackable]
 public sealed partial record EquipmentRejected(EquipmentRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para falar com uma entidade (hoje só NPC; ver
+/// <c>docs/tecnico/npcs-e-dialogos.md</c>). Aceito: <see cref="DialogShown"/>
+/// com o nó inicial do NPC. Recusa: <see cref="DialogRejected"/>.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+[MemoryPackable]
+public sealed partial record InteractWithEntity(int EntityId) : IClientMessage;
+
+/// <summary>
+/// Escolha do jogador no diálogo aberto. Com <c>next</c>, o servidor responde
+/// <see cref="DialogShown"/> com o nó seguinte; com a ação <c>fechar</c>,
+/// <see cref="DialogClosed"/>. Recusa: <see cref="DialogRejected"/>.
+/// </summary>
+/// <param name="ChoiceIndex">Índice na lista <see cref="DialogShown.Choices"/> do último <see cref="DialogShown"/>.</param>
+[MemoryPackable]
+public sealed partial record ChooseDialogOption(int ChoiceIndex) : IClientMessage;
+
+/// <summary>
+/// Um nó de diálogo aberto para o jogador: a fala do NPC e as escolhas
+/// visíveis para ele (nível e classe). Só o próprio jogador recebe.
+/// </summary>
+/// <param name="NpcEntityId">Id da entidade do NPC.</param>
+/// <param name="NpcName">Nome de exibição do NPC.</param>
+/// <param name="Text">Fala do NPC.</param>
+/// <param name="Choices">Textos das escolhas visíveis, na ordem; o índice é o de <see cref="ChooseDialogOption"/>.</param>
+[MemoryPackable]
+public sealed partial record DialogShown(int NpcEntityId, string NpcName, string Text, string[] Choices) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o das escolhas (em ordem).</summary>
+    public bool Equals(DialogShown? other) =>
+        other is not null
+        && NpcEntityId == other.NpcEntityId
+        && string.Equals(NpcName, other.NpcName, StringComparison.Ordinal)
+        && string.Equals(Text, other.Text, StringComparison.Ordinal)
+        && (Choices ?? []).SequenceEqual(other.Choices ?? [], StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(NpcEntityId);
+        hash.Add(NpcName, StringComparer.Ordinal);
+        hash.Add(Text, StringComparer.Ordinal);
+        foreach (var choice in Choices ?? [])
+        {
+            hash.Add(choice, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("NpcEntityId = ").Append(NpcEntityId)
+            .Append(", NpcName = ").Append(NpcName)
+            .Append(", Text = ").Append(Text)
+            .Append(", Choices = [").AppendJoin(", ", Choices ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// O diálogo com o NPC fechou: ação <c>fechar</c>, o jogador se afastou
+/// demais ou morreu. Só o próprio jogador recebe.
+/// </summary>
+/// <param name="NpcEntityId">Id da entidade do NPC.</param>
+[MemoryPackable]
+public sealed partial record DialogClosed(int NpcEntityId) : IServerMessage;
+
+/// <summary>Motivo da recusa de <see cref="InteractWithEntity"/> ou <see cref="ChooseDialogOption"/>.</summary>
+public enum DialogRejectReason : byte
+{
+    /// <summary>Motivo desconhecido (valor padrão, nunca enviado de propósito).</summary>
+    Unknown = 0,
+
+    /// <summary>Entidade inexistente, fora da área de interesse, o próprio jogador ou que não é NPC.</summary>
+    InvalidTarget = 1,
+
+    /// <summary>NPC longe demais para conversar.</summary>
+    OutOfRange = 2,
+
+    /// <summary>Escolha sem diálogo aberto.</summary>
+    NoDialogOpen = 3,
+
+    /// <summary>Índice fora da lista de escolhas visíveis; o diálogo continua aberto.</summary>
+    InvalidChoice = 4,
+}
+
+/// <summary>
+/// O pedido de diálogo foi recusado. Só quem pediu recebe; nada mudou.
+/// </summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record DialogRejected(DialogRejectReason Reason) : IServerMessage;
 
 /// <summary>
 /// Estado do próprio personagem: nível, experiência, vida e mana e os demais

@@ -352,6 +352,33 @@ public class TharnDraftZonesTests
     }
 
     [Fact]
+    public void Vila_HasCaptainMarethOnAFreeTileOutsideExits_ResolvedAgainstRealData()
+    {
+        var map = Load(Vila);
+
+        var npc = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc);
+        Assert.Equal(new ZonePoint(84, 76, ZonePointType.Npc, "mareth-ivenn"), npc);
+        Assert.False(map.Grid.IsBlocked(npc.X, npc.Y));
+        Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(npc.X, npc.Y, e) == 0);
+        Assert.True(TestGameData.Real.TryGetNpc(npc.Id, out var data), $"Id '{npc.Id}' fora de data/npcs.json.");
+        Assert.Equal("Capitã Mareth Ivenn", data.Name);
+
+        var zone = Valdren.Server.World.Zone.FromMap(
+            Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
+        var entity = Assert.Single(zone.NpcEntityIds);
+        Assert.True(zone.TryGetEntityById(entity, out var info));
+        Assert.Equal(
+            ("Capitã Mareth Ivenn", 84, 76, Valdren.Shared.Messages.EntityKind.Npc),
+            (info.Name, info.X, info.Y, info.Kind));
+    }
+
+    [Fact]
+    public void Pastos_HasNoNpcPoint()
+    {
+        Assert.DoesNotContain(Load(Pastos).Points, p => p.Type == ZonePointType.Npc);
+    }
+
+    [Fact]
     public void Pastos_HasTheSixProvisionalMonsterPoints()
     {
         var points = Load(Pastos).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();

@@ -38,9 +38,12 @@ public static class Protocol
     /// Versão 11: equipamento; entram <c>EquipItem</c> (tag 13),
     /// <c>UnequipItem</c> (tag 14), <c>EntityAppearance</c> (tag 122), enviado
     /// logo depois do <c>EntitySpawned</c> de cada jogador e a cada troca de
-    /// equipamento, e <c>EquipmentRejected</c> (tag 123).
+    /// equipamento, e <c>EquipmentRejected</c> (tag 123). Versão 12: NPCs e
+    /// diálogo; entram <c>InteractWithEntity</c> (tag 15),
+    /// <c>ChooseDialogOption</c> (tag 16), <c>DialogShown</c> (tag 124),
+    /// <c>DialogClosed</c> (tag 125) e <c>DialogRejected</c> (tag 126).
     /// </summary>
-    public const int Version = 11;
+    public const int Version = 12;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

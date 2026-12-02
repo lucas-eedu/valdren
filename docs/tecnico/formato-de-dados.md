@@ -6,8 +6,8 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
-- `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`) e `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`): um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`).
-- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `KnownSkills(classe, nível)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
+- `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`), `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`), `DialogNodeData` (com `DialogChoiceData`) e `NpcData`: um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`). `DialogActionIds` lista as ações de diálogo conhecidas e `DialogRules.VisibleChoices` é a regra das escolhas visíveis.
+- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `KnownSkills(classe, nível)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
 - `DataError`: um erro, com arquivo, id (ou posição) e campo.
@@ -25,10 +25,10 @@ Todo arquivo é um objeto com exatamente duas chaves:
 }
 ```
 
-- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os cinco arquivos estão com `true`.
-- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`, `skills.json` → `skills`, `items.json` → `items`).
+- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os sete arquivos estão com `true`.
+- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`, `skills.json` → `skills`, `items.json` → `items`, `dialogs.json` → `dialogs`, `npcs.json` → `npcs`).
 
-Os arquivos são carregados nesta ordem (`GameDataLoader.DefaultSpecs`): `classes`, `monsters`, `levels`, `skills`, `items` (por último, depois de `classes`, que ele referencia).
+Os arquivos são carregados nesta ordem (`GameDataLoader.DefaultSpecs`): `classes`, `monsters`, `levels`, `skills`, `items`, `dialogs`, `npcs` (cada um depois das coleções que ele referencia: `items` e `dialogs` depois de `classes`, `npcs` depois de `dialogs`).
 
 Qualquer outra chave no envelope é recusada.
 
@@ -207,6 +207,53 @@ Os campos `slot` a `visual` são opcionais na especificação (`GameDataLoader.I
 
 O `GameData` guarda os itens em `Items` (ordem do arquivo) e responde `TryGetItem(id)`. Os bônus dos itens equipados são somados aos atributos pelo `Equipment.TotalBonuses` (tarefa 5.2, ver `docs/tecnico/equipamento.md`). Quem monta o `GameData` à mão (testes) pode deixar os itens vazios (parâmetro opcional).
 
+## `data/dialogs.json`
+
+Os nós de diálogo dos NPCs (tarefa 6.1). Um elemento por **nó**: a fala do NPC e as escolhas do jogador. O comportamento (quando abre, quando fecha, o que cada ação faz) fica no código, ligado pelo id (decisão 9 do plano técnico); ver `docs/tecnico/npcs-e-dialogos.md`. Hoje o arquivo tem os três nós provisórios da Capitã Mareth Ivenn (`docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md`).
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `id` | texto | Id do nó, na convenção. |
+| `text` | texto | Fala do NPC, não vazia. |
+| `choices` | lista de objetos | Não vazia; cada objeto é uma escolha (abaixo), na ordem em que aparece. |
+
+Cada escolha:
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `text` | texto | Obrigatório, não vazio. |
+| `next` | texto | Id de outro nó de `dialogs.json` (ciclos são permitidos, como o "Voltar."). |
+| `action` | texto | Id de ação conhecida: hoje só `fechar` (`DialogActionIds.All`). |
+| `minLevel` | inteiro | Opcional, de 1 a 30: a escolha só aparece a partir desse nível. |
+| `classId` | texto | Opcional, id de `classes.json`: a escolha só aparece para essa classe. |
+
+Exatamente um de `next` ou `action`. A escolha com `minLevel` ou `classId` é **com condição**; todo nó precisa de pelo menos uma escolha **sem condição**, para o jogador sempre ter como sair. A validação extra (`ValidateDialogs`) roda depois da especificação; mensagens, uma por caso:
+
+- `next` inexistente: `dialogs.json: a: choices[0].next: id 'sumido' não existe em dialogs.json`;
+- `action` desconhecida: `dialogs.json: a: choices[0].action: valor 'curar' não é fechar`;
+- `next` e `action` juntos: `dialogs.json: a: choices[0]: a escolha precisa de next ou action, não dos dois`;
+- nenhum dos dois: `dialogs.json: a: choices[0]: a escolha precisa de next ou action`;
+- `minLevel` fora de 1 a 30: `dialogs.json: a: choices[0].minLevel: 0 é menor que o mínimo 1` e `31 é maior que o máximo 30`;
+- `classId` inexistente: `dialogs.json: a: choices[0].classId: id 'paladino' não existe em classes.json`;
+- `text` vazio ou ausente: `dialogs.json: a: choices[0].text: texto vazio` e `campo obrigatório ausente`;
+- campo desconhecido ou repetido na escolha: `dialogs.json: a: choices[0].cor: campo desconhecido` (`campo repetido`);
+- nó sem escolha sem condição: `dialogs.json: a: choices: o nó precisa de pelo menos uma escolha sem condição`;
+- `choices` vazia: `dialogs.json: a: choices: lista vazia`.
+
+O `GameData` guarda os nós em `Dialogs` (ordem do arquivo) e responde `TryGetDialog(id)`. As escolhas visíveis para um personagem saem de `DialogRules.VisibleChoices(nó, nível, classe)`: `minLevel` até o nível e `classId` igual à classe (comparação exata), na ordem do arquivo, com o índice original de cada uma.
+
+## `data/npcs.json`
+
+Os NPCs (tarefa 6.1). A posição vem dos pontos `npc` das zonas (`docs/tecnico/formato-de-zona.md`); aqui ficam só o nome e o diálogo.
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `id` | texto | Id do NPC, na convenção; é o `id` do ponto `npc`. |
+| `name` | texto | Nome de exibição, não vazio (vai no `EntitySpawned` e no `DialogShown`). |
+| `dialog` | referência | Id do nó inicial em `dialogs.json`, por exemplo `npcs.json: ferreira: dialog: id 'sumido' não existe em dialogs.json`. |
+
+Hoje o arquivo tem só a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`). O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
+
 ## Como a validação funciona
 
 O carregador lê cada arquivo com `JsonDocument` e confere elemento por elemento contra a especificação do arquivo. Não para no primeiro problema: junta todos os erros de todos os arquivos numa única carga e só monta o `GameData` quando não há nenhum.
@@ -225,18 +272,19 @@ Recusa, cada caso com uma mensagem:
 - valor fora dos permitidos (`behavior`, `basicAttack`, `targetType`, `type` e `slot` dos itens);
 - booleano (`stackable`, `twoHanded`) que não é `true` nem `false` (tipo de campo `DataFieldKind.Boolean`);
 - objeto (`bonuses`, `visual`) que não é objeto (tipo de campo `DataFieldKind.Object`; a forma do objeto fica numa validação extra do arquivo);
-- lista de objetos (`effects`) vazia, que não é lista ou com elemento que não é objeto;
+- lista de objetos (`effects`, `choices`) vazia, que não é lista ou com elemento que não é objeto;
 - lista de referências (`allowedClasses` e `startingEquipment`, tipo de campo `DataFieldKind.ReferenceList`) que não é lista, vazia, com elemento que não é texto, vazio ou repetido; cada elemento vira uma referência, com erro no campo `<nome>[n]`;
 - campo desconhecido, no envelope ou no elemento, e campo repetido no mesmo objeto;
 - `id` ausente, fora da convenção ou repetido na coleção;
-- referência a id que não existe na coleção alvo (campo do tipo referência ou lista de referências: o `classId` de `skills.json`, o `allowedClasses` de `items.json` e o `startingEquipment` de `classes.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
+- referência a id que não existe na coleção alvo (campo do tipo referência ou lista de referências: o `classId` de `skills.json`, o `allowedClasses` de `items.json`, o `startingEquipment` de `classes.json` e o `dialog` de `npcs.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
 - `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`;
 - atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`;
 - número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`;
 - curva de níveis fora das regras de `data/levels.json` (seção acima);
 - skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo;
 - item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
-- equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos.
+- equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos;
+- nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, campo desconhecido, ou nó sem escolha sem condição.
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:
 
@@ -257,7 +305,7 @@ Os mesmos arquivos entram no assembly do cliente como recursos embutidos (nome l
 
 ### Nos testes
 
-`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo, inclusive as 12 skills reais de `data/skills.json` (ids, níveis por classe, papel de cada classe e textos preenchidos): mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem um `levels.json`, um `skills.json` e um `items.json` válidos, para a lista de erros esperada não mudar). `tests/Valdren.Tests/SkillDataLoaderTests.cs` cobre a carga das skills de teste (`tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, carregadas com os arquivos reais pelo `TestSkills`) e cada recusa de `skills.json`. `tests/Valdren.Tests/ItemDataLoaderTests.cs` cobre a carga de itens e cada recusa de `items.json`, com a mensagem exata; o conteúdo real de `data/items.json` é conferido em `GameDataContentTests`. `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
+`tests/Valdren.Tests/GameDataContentTests.cs` carrega os arquivos reais de `data/` (copiados para a saída dos testes) e confere o conteúdo, inclusive as 12 skills reais de `data/skills.json` (ids, níveis por classe, papel de cada classe e textos preenchidos): mudar um campo em `data/` para um valor inválido quebra esse teste. `tests/Valdren.Tests/GameDataLoaderTests.cs` cobre cada recusa, com arquivos de casos inválidos em `tests/Valdren.Tests/GameData/` (`varios-erros/`, `malformado/`, `sem-monstros/`; cada pasta tem `levels.json`, `skills.json`, `items.json`, `dialogs.json` e `npcs.json` válidos, para a lista de erros esperada não mudar). `tests/Valdren.Tests/DialogDataLoaderTests.cs` cobre a carga de `dialogs.json` e `npcs.json` e cada recusa, com a mensagem exata; `tests/Valdren.Tests/DialogRulesTests.cs` cobre as escolhas visíveis; o conteúdo real (a Capitã e os três nós) é conferido em `GameDataContentTests`. `tests/Valdren.Tests/SkillDataLoaderTests.cs` cobre a carga das skills de teste (`tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, carregadas com os arquivos reais pelo `TestSkills`) e cada recusa de `skills.json`. `tests/Valdren.Tests/ItemDataLoaderTests.cs` cobre a carga de itens e cada recusa de `items.json`, com a mensagem exata; o conteúdo real de `data/items.json` é conferido em `GameDataContentTests`. `tests/Valdren.Tests/ServerGameDataLoadingTests.cs` cobre a carga do servidor.
 
 ## Como acrescentar um arquivo novo
 

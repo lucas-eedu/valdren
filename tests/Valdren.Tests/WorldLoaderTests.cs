@@ -188,6 +188,75 @@ public sealed class WorldLoaderTests : IDisposable
     }
 
     [Fact]
+    public void DataZones_VilaHasCaptainMareth()
+    {
+        Assert.True(Load(DataZonesDir, out var world, out var error), error);
+
+        var vila = world!.Zones[Vila];
+        Assert.True(vila.TryGetNpcId(Assert.Single(vila.NpcEntityIds), out var npcId));
+        Assert.Equal("mareth-ivenn", npcId);
+        Assert.Empty(world.Zones[Pastos].NpcEntityIds);
+    }
+
+    [Fact]
+    public void NpcIdMissingFromData_FailsCitingZoneTileAndId()
+    {
+        CopyZone(Vila, Vila + ".tmj");
+        var withoutNpcs = new GameData(TestGameData.Real.Classes, TestGameData.Real.Monsters);
+
+        Assert.False(Load(_tempDir, out var world, out var error, withoutNpcs));
+
+        Assert.Null(world);
+        Assert.Contains($"'{Vila}'", error);
+        Assert.Contains("(84, 76)", error);
+        Assert.Contains("mareth-ivenn", error);
+        Assert.Contains("não existe em data/npcs.json", error);
+    }
+
+    [Fact]
+    public void NpcOnBlockedTile_FailsCitingZoneTileAndId()
+    {
+        var root = VilaJson();
+        var width = root["width"]!.GetValue<int>();
+        Layer(root, TmjZoneReader.CollisionLayer)["data"]!.AsArray()[(76 * width) + 84] = 5;
+        File.WriteAllText(Path.Combine(_tempDir, Vila + ".tmj"), root.ToJsonString());
+
+        Assert.False(Load(_tempDir, out var world, out var error));
+
+        Assert.Null(world);
+        Assert.Contains($"'{Vila}'", error);
+        Assert.Contains("(84, 76)", error);
+        Assert.Contains("mareth-ivenn", error);
+        Assert.Contains("tile bloqueado", error);
+    }
+
+    [Fact]
+    public void NpcInsideExit_FailsCitingZoneTileAndId()
+    {
+        var root = VilaJson();
+        var npc = NpcObject(root);
+        npc["x"] = (79 * 32) + 16;
+        npc["y"] = 16;
+        File.WriteAllText(Path.Combine(_tempDir, Vila + ".tmj"), root.ToJsonString());
+
+        Assert.False(Load(_tempDir, out var world, out var error));
+
+        Assert.Null(world);
+        Assert.Contains("(79, 0)", error);
+        Assert.Contains("mareth-ivenn", error);
+        Assert.Contains("dentro de uma saída", error);
+    }
+
+    private static JsonNode VilaJson() => JsonNode.Parse(File.ReadAllText(Path.Combine(DataZonesDir, Vila + ".tmj")))!;
+
+    private static JsonNode Layer(JsonNode root, string name) =>
+        root["layers"]!.AsArray().First(l => l!["name"]!.GetValue<string>() == name)!;
+
+    private static JsonNode NpcObject(JsonNode root) =>
+        Layer(root, TmjZoneReader.PointsLayer)["objects"]!.AsArray().First(o => o!["properties"]!.AsArray()
+            .Any(p => p!["name"]!.GetValue<string>() == "tipo" && p["value"]!.GetValue<string>() == "npc"))!;
+
+    [Fact]
     public void OtherFiles_AreIgnored()
     {
         CopyZone(Vila, Vila + ".tmj");

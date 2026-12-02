@@ -20,7 +20,9 @@ namespace Valdren.Server;
 /// em <see cref="GameData"/>), os de mover item no inventário
 /// (<see cref="MoveInventoryItem"/>) e os de equipar e desequipar
 /// (<see cref="EquipItem"/> e <see cref="UnequipItem"/>, respondidos com
-/// <see cref="EquipmentRejected"/> na recusa) e, no fim, avança o mundo (todas
+/// <see cref="EquipmentRejected"/> na recusa), os pedidos de diálogo com NPC
+/// (<see cref="InteractWithEntity"/> e <see cref="ChooseDialogOption"/>,
+/// entregues à zona da sessão) e, no fim, avança o mundo (todas
 /// as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
@@ -165,6 +167,14 @@ public sealed class GameStep
 
                         case ClearTarget:
                             _world.ClearTarget(command.SessionId);
+                            break;
+
+                        case InteractWithEntity interact:
+                            _world.Interact(command.SessionId, interact.EntityId);
+                            break;
+
+                        case ChooseDialogOption choose:
+                            _world.ChooseDialogOption(command.SessionId, choose.ChoiceIndex);
                             break;
 
                         case RespawnRequest:

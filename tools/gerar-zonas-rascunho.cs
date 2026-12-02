@@ -141,10 +141,13 @@ static class Draft
         {
             Point(2, "entrada", 80, 80, "entrada"),
             Point(3, "renascimento", 72, 72, "renascimento"),
+
+            // Capitã Mareth Ivenn no terreiro central (posição PROVISÓRIA), perto de quem chega.
+            NpcPoint(4, "mareth", 84, 76, "mareth-ivenn"),
         };
 
         // Zona segura, sem combate (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 4, safe: true);
+        return map.ToJson(exits, points, nextObjectId: 5, safe: true);
     }
 
     public static Obj PastosDoMoinho()
@@ -262,6 +265,28 @@ static class Draft
         }
 
         properties.Add(Property("tipo", "string", "monstro"));
+
+        var result = new Obj();
+        foreach (var pair in point)
+        {
+            result[pair.Key] = pair.Key == "properties" ? properties : pair.Value;
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Ponto <c>npc</c> com o id do NPC (de <c>data/npcs.json</c>); as
+    /// propriedades em ordem alfabética, como o Tiled grava.
+    /// </summary>
+    private static Obj NpcPoint(int id, string name, int tileX, int tileY, string npcId)
+    {
+        var point = Point(id, name, tileX, tileY, "npc");
+        var properties = new List<object>
+        {
+            Property("id", "string", npcId),
+            Property("tipo", "string", "npc"),
+        };
 
         var result = new Obj();
         foreach (var pair in point)

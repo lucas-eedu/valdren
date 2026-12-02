@@ -225,9 +225,37 @@ public static class GameDataLoader
             new DataFieldSpec(VisualField, DataFieldKind.Object, Required: false),
         ]);
 
+    /// <summary>
+    /// Especificação de <c>data/dialogs.json</c>: um elemento por nó, com o
+    /// texto do NPC e a lista de escolhas. Validações extras de cada escolha
+    /// (ver <c>docs/tecnico/formato-de-dados.md</c>): <c>text</c> obrigatório;
+    /// exatamente um de <c>next</c> (id de outro nó) ou <c>action</c> (id de
+    /// <see cref="DialogActionIds.All"/>); opcionais <c>minLevel</c> (1 a
+    /// <see cref="StatCalculator.MaxLevel"/>) e <c>classId</c> (id de
+    /// <c>classes.json</c>); nenhum outro campo. Cada nó precisa de pelo menos
+    /// uma escolha sem condição.
+    /// </summary>
+    public static DataFileSpec DialogsSpec { get; } = new(
+        "dialogs",
+        [
+            new DataFieldSpec("text", DataFieldKind.Text),
+            new DataFieldSpec(ChoicesField, DataFieldKind.ObjectList),
+        ]);
+
+    /// <summary>
+    /// Especificação de <c>data/npcs.json</c>: nome de exibição e o nó
+    /// inicial do diálogo (<c>dialog</c>, id de <c>dialogs.json</c>).
+    /// </summary>
+    public static DataFileSpec NpcsSpec { get; } = new(
+        "npcs",
+        [
+            new DataFieldSpec("name", DataFieldKind.Text),
+            new DataFieldSpec("dialog", DataFieldKind.Reference, ReferencedCollection: "dialogs"),
+        ]);
+
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
     public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } =
-        [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec, ItemsSpec];
+        [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec, ItemsSpec, DialogsSpec, NpcsSpec];
 
     /// <summary>Menor porcentagem aceita num modificador em <c>porcentagem</c> (PROVISÓRIO).</summary>
     public const int MinModifierPercent = -100;
@@ -257,10 +285,11 @@ public static class GameDataLoader
 
     /// <summary>
     /// Carga a partir do conteúdo, com as especificações dadas. As coleções
-    /// <c>classes</c>, <c>monsters</c>, <c>levels</c>, <c>skills</c> e <c>items</c>, quando presentes, viram o
-    /// <see cref="GameData"/> e precisam dos campos de <see cref="ClassesSpec"/>,
-    /// <see cref="MonstersSpec"/>, <see cref="LevelsSpec"/>, <see cref="SkillsSpec"/> e
-    /// <see cref="ItemsSpec"/>; as demais só são validadas.
+    /// <c>classes</c>, <c>monsters</c>, <c>levels</c>, <c>skills</c>, <c>items</c>, <c>dialogs</c> e
+    /// <c>npcs</c>, quando presentes, viram o <see cref="GameData"/> e precisam dos campos de
+    /// <see cref="ClassesSpec"/>, <see cref="MonstersSpec"/>, <see cref="LevelsSpec"/>,
+    /// <see cref="SkillsSpec"/>, <see cref="ItemsSpec"/>, <see cref="DialogsSpec"/> e
+    /// <see cref="NpcsSpec"/>; as demais só são validadas.
     /// </summary>
     /// <param name="files">Nome do arquivo → texto JSON. Arquivos fora das especificações são ignorados.</param>
     /// <param name="specs">Arquivos esperados.</param>
@@ -392,6 +421,14 @@ public static class GameDataLoader
             }
         }
 
+        if (collections.TryGetValue(DialogsSpec.Collection, out var dialogItems))
+        {
+            ValidateDialogs(
+                dialogItems,
+                collections.TryGetValue(ClassesSpec.Collection, out var dialogClasses) ? dialogClasses : null,
+                errors);
+        }
+
         if (errors.Count > 0)
         {
             return new GameDataLoadResult(null, errors);
@@ -427,7 +464,164 @@ public static class GameDataLoader
             ? itemList.Select(ReadItem)
             : [];
 
-        return new GameDataLoadResult(new GameData(classes, monsters, levels, skills, gameItems), []);
+        var dialogs = collections.TryGetValue(DialogsSpec.Collection, out var dialogList)
+            ? dialogList.Select(ReadDialog)
+            : [];
+
+        var npcs = collections.TryGetValue(NpcsSpec.Collection, out var npcList)
+            ? npcList.Select(i => new NpcData(i.Id, i.Text("name"), i.Text("dialog")))
+            : [];
+
+        return new GameDataLoadResult(new GameData(classes, monsters, levels, skills, gameItems, dialogs, npcs), []);
+    }
+
+    private const string ChoicesField = "choices";
+
+    private static readonly DataFieldSpec ChoiceText = new("text", DataFieldKind.Text);
+    private static readonly DataFieldSpec ChoiceNext = new("next", DataFieldKind.Text, Required: false);
+    private static readonly DataFieldSpec ChoiceAction = new(
+        "action", DataFieldKind.Choice, Required: false, AllowedValues: DialogActionIds.All);
+    private static readonly DataFieldSpec ChoiceMinLevel = new(
+        "minLevel", DataFieldKind.Integer, Required: false, MinValue: StatCalculator.MinLevel);
+    private static readonly DataFieldSpec ChoiceClassId = new("classId", DataFieldKind.Text, Required: false);
+
+    /// <summary>Campos de cada escolha de diálogo, na ordem em que são conferidos.</summary>
+    private static DataFieldSpec[] ChoiceFields => [ChoiceText, ChoiceNext, ChoiceAction, ChoiceMinLevel, ChoiceClassId];
+
+    /// <summary>
+    /// Validações dos nós de diálogo depois da especificação: cada escolha
+    /// conferida campo a campo (<c>next</c> contra os nós, <c>classId</c>
+    /// contra as classes quando <c>classes.json</c> carregou), exatamente um
+    /// de <c>next</c> ou <c>action</c>, e pelo menos uma escolha sem condição
+    /// por nó.
+    /// </summary>
+    private static void ValidateDialogs(List<ParsedItem> nodes, List<ParsedItem>? classes, List<DataError> errors)
+    {
+        var file = DialogsSpec.FileName;
+        var nodeIds = new HashSet<string>(nodes.Select(n => n.Id), StringComparer.Ordinal);
+        var classIds = classes is null ? null : new HashSet<string>(classes.Select(c => c.Id), StringComparer.Ordinal);
+        foreach (var node in nodes)
+        {
+            if (!node.Values.TryGetValue(ChoicesField, out var choices)
+                || ValidateValue(DialogsSpec.Fields[1], choices, out _) is not null)
+            {
+                continue;
+            }
+
+            var hasUnconditional = false;
+            var index = 0;
+            foreach (var choice in choices.EnumerateArray())
+            {
+                var path = $"{ChoicesField}[{index}]";
+                index++;
+                if (ValidateChoice(file, node.Id, path, choice, nodeIds, classIds, errors))
+                {
+                    hasUnconditional = true;
+                }
+            }
+
+            if (!hasUnconditional)
+            {
+                errors.Add(new DataError(
+                    file, node.Id, ChoicesField, "o nó precisa de pelo menos uma escolha sem condição"));
+            }
+        }
+    }
+
+    /// <summary>Confere uma escolha; devolve se ela não tem condição (<c>minLevel</c> nem <c>classId</c>).</summary>
+    private static bool ValidateChoice(
+        string file,
+        string node,
+        string path,
+        JsonElement choice,
+        HashSet<string> nodeIds,
+        HashSet<string>? classIds,
+        List<DataError> errors)
+    {
+        var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (var property in choice.EnumerateObject())
+        {
+            if (!values.TryAdd(property.Name, property.Value))
+            {
+                errors.Add(new DataError(file, node, $"{path}.{property.Name}", "campo repetido"));
+            }
+        }
+
+        var fields = ChoiceFields;
+        foreach (var name in values.Keys)
+        {
+            if (!fields.Any(f => f.Name == name))
+            {
+                errors.Add(new DataError(file, node, $"{path}.{name}", "campo desconhecido"));
+            }
+        }
+
+        foreach (var field in fields)
+        {
+            var fieldPath = $"{path}.{field.Name}";
+            if (!values.TryGetValue(field.Name, out var value))
+            {
+                if (field.Required)
+                {
+                    errors.Add(new DataError(file, node, fieldPath, "campo obrigatório ausente"));
+                }
+
+                continue;
+            }
+
+            if (ValidateValue(field, value, out var number) is { } problem)
+            {
+                errors.Add(new DataError(file, node, fieldPath, problem));
+                continue;
+            }
+
+            if (field == ChoiceNext && !nodeIds.Contains(value.GetString()!))
+            {
+                errors.Add(new DataError(
+                    file, node, fieldPath, $"id '{value.GetString()}' não existe em {DialogsSpec.FileName}"));
+            }
+            else if (field == ChoiceClassId && classIds is not null && !classIds.Contains(value.GetString()!))
+            {
+                errors.Add(new DataError(
+                    file, node, fieldPath, $"id '{value.GetString()}' não existe em {ClassesSpec.FileName}"));
+            }
+            else if (field == ChoiceMinLevel && number > StatCalculator.MaxLevel)
+            {
+                errors.Add(new DataError(
+                    file, node, fieldPath, $"{number} é maior que o máximo {StatCalculator.MaxLevel}"));
+            }
+        }
+
+        var hasNext = values.ContainsKey(ChoiceNext.Name);
+        var hasAction = values.ContainsKey(ChoiceAction.Name);
+        if (hasNext && hasAction)
+        {
+            errors.Add(new DataError(file, node, path, "a escolha precisa de next ou action, não dos dois"));
+        }
+        else if (!hasNext && !hasAction)
+        {
+            errors.Add(new DataError(file, node, path, "a escolha precisa de next ou action"));
+        }
+
+        return !values.ContainsKey(ChoiceMinLevel.Name) && !values.ContainsKey(ChoiceClassId.Name);
+    }
+
+    private static DialogNodeData ReadDialog(ParsedItem item) => new(
+        item.Id,
+        item.Text("text"),
+        item.Values[ChoicesField].EnumerateArray().Select(ReadChoice).ToArray());
+
+    private static DialogChoiceData ReadChoice(JsonElement choice)
+    {
+        string? OptionalText(DataFieldSpec field) =>
+            choice.TryGetProperty(field.Name, out var value) ? value.GetString() : null;
+
+        return new DialogChoiceData(
+            choice.GetProperty(ChoiceText.Name).GetString()!,
+            OptionalText(ChoiceNext),
+            OptionalText(ChoiceAction),
+            choice.TryGetProperty(ChoiceMinLevel.Name, out var minLevel) ? minLevel.GetInt32() : null,
+            OptionalText(ChoiceClassId));
     }
 
     private const string BonusesField = "bonuses";
