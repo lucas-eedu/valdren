@@ -1,8 +1,10 @@
 // Gera os rascunhos PROVISÓRIOS das duas primeiras zonas dos Campos de Tharn
 // (Vila de Tharn e Pastos do Moinho) e o tileset provisório de cor sólida.
 //
-// Tudo o que este script grava é provisório: a arte é de cor sólida e o traçado
-// dos mapas é um rascunho, trocados pela arte e pelos mapas finais mais adiante.
+// O traçado dos mapas é o da tarefa 8.1e (construções e NPCs da Vila, cercado do
+// moinho e distribuição dos monstros dos Pastos), com posições ainda provisórias;
+// a arte continua provisória, de cor sólida, trocada pela arte final mais adiante.
+// Resumo da disposição: docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md.
 // Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
 //
 // Como rodar (SDK do .NET 10, app de arquivo único), da pasta que quiser:
@@ -125,13 +127,44 @@ static class Draft
         map.Fill(map.Ground, 0, 0, 11, Size - 1, Agua);
         map.Fill(map.Collision, 0, 0, 11, Size - 1, Agua);
 
-        // Estrada do portão até a saída norte, e o centro da vila.
-        map.Fill(map.Ground, 78, 0, 81, 89, Terra);
+        // Estrada do portão até o pátio dos mestres, e o terreiro no centro da vila.
+        map.Fill(map.Ground, 78, 0, 81, 94, Terra);
         map.Fill(map.Ground, 70, 70, 89, 89, Terra);
 
         // Paliçada de (40, 40) a (119, 119), com portão nas colunas 78 a 81 da fileira 40.
         map.Outline(40, 40, 119, 119, Madeira);
         map.Clear(78, 40, 81, 40);
+
+        // Construções da vila (traçado PROVISÓRIO da tarefa 8.1e; cada NPC fica no tile
+        // logo na frente da sua, e o tile "atrás" dele é da construção).
+
+        // Posto da Capitã, ao norte do terreiro e a leste da estrada, com chão de terra na frente.
+        map.Block(84, 56, 93, 64, Madeira);
+        map.Fill(map.Ground, 86, 65, 90, 69, Terra);
+
+        // Templo do Irmão Doran (a capela antiga, de pedra), a oeste da estrada, com o adro.
+        map.Block(63, 56, 72, 64, Parede);
+        map.Fill(map.Ground, 64, 65, 71, 69, Terra);
+
+        // Forja da Olna, a leste do terreiro, com um caminho de terra até ela.
+        map.Block(96, 74, 103, 81, Madeira);
+        map.Fill(map.Ground, 90, 76, 95, 78, Terra);
+
+        // Casa do Velho Tobias, no canto sudeste, longe da estrada.
+        map.Block(98, 96, 104, 102, Madeira);
+
+        // Quadro de avisos na borda norte do terreiro.
+        map.Block(83, 70, 85, 70, Madeira);
+
+        // Pátio dos mestres ao sul do terreiro: cerca aberta só na linha da estrada,
+        // chão de terra e um poste de treino na frente de cada mestre.
+        map.Fill(map.Ground, 67, 95, 92, 107, Terra);
+        map.Outline(66, 94, 93, 108, Madeira);
+        map.Clear(78, 94, 81, 94);
+        map.Block(70, 103, 70, 103, Madeira);
+        map.Block(75, 103, 75, 103, Madeira);
+        map.Block(84, 103, 84, 103, Madeira);
+        map.Block(89, 103, 89, 103, Madeira);
 
         var exits = new List<object>
         {
@@ -140,27 +173,27 @@ static class Draft
         var points = new List<object>
         {
             Point(2, "entrada", 80, 80, "entrada"),
-            Point(3, "renascimento", 72, 72, "renascimento"),
 
-            // Capitã Mareth Ivenn no terreiro central (posição PROVISÓRIA), perto de quem chega.
-            NpcPoint(4, "mareth", 84, 76, "mareth-ivenn"),
+            // Renascimento no adro do templo, a 2 tiles do Irmão Doran (PROVISÓRIO).
+            Point(3, "renascimento", 69, 67, "renascimento"),
 
-            // Mestres de classe na fileira 86 do terreiro, abaixo da entrada, 3 tiles
-            // entre eles (posições PROVISÓRIAS; a disposição final é da tarefa 8.1e).
-            NpcPoint(5, "bram", 74, 86, "mestre-bram"),
-            NpcPoint(6, "kaela", 77, 86, "mestra-kaela"),
-            NpcPoint(7, "velmor", 83, 86, "mestre-velmor"),
-            NpcPoint(8, "ilsa", 86, 86, "irma-ilsa"),
+            // Capitã Mareth Ivenn na frente do posto (PROVISÓRIO).
+            NpcPoint(4, "mareth", 88, 65, "mareth-ivenn"),
 
-            // Quadro de avisos no terreiro de terra (posição PROVISÓRIA), a 4 tiles da
-            // entrada e do renascimento e a 8 da Capitã; a disposição final é da 8.1.
-            NpcPoint(9, "quadro", 76, 76, "quadro-de-avisos-tharn"),
+            // Mestres de classe no pátio, cada um na frente do seu poste (PROVISÓRIO).
+            NpcPoint(5, "bram", 70, 102, "mestre-bram"),
+            NpcPoint(6, "kaela", 75, 102, "mestra-kaela"),
+            NpcPoint(7, "velmor", 84, 102, "mestre-velmor"),
+            NpcPoint(8, "ilsa", 89, 102, "irma-ilsa"),
 
-            // Irmão Doran a 2 tiles do renascimento, Olna na borda leste do terreiro e o
-            // Velho Tobias no canto nordeste (posições PROVISÓRIAS; a disposição final é da 8.1e).
-            NpcPoint(10, "doran", 74, 72, "irmao-doran"),
-            NpcPoint(11, "olna", 88, 80, "olna-ferreira"),
-            NpcPoint(12, "tobias", 86, 72, "velho-tobias"),
+            // Quadro de avisos na borda norte do terreiro (PROVISÓRIO).
+            NpcPoint(9, "quadro", 84, 71, "quadro-de-avisos-tharn"),
+
+            // Irmão Doran na frente do templo, Olna na frente da forja e o Velho Tobias
+            // na frente da casa (PROVISÓRIO).
+            NpcPoint(10, "doran", 67, 65, "irmao-doran"),
+            NpcPoint(11, "olna", 95, 77, "olna-ferreira"),
+            NpcPoint(12, "tobias", 97, 99, "velho-tobias"),
         };
 
         // Zona segura, sem combate (decidido no documento da região).
@@ -186,26 +219,42 @@ static class Draft
         map.Block(30, 120, 70, 120, Madeira);
         map.Clear(48, 120, 51, 120);
 
+        // Cercado caído em volta do moinho (PROVISÓRIO), com uma abertura em cada lado.
+        map.Outline(94, 54, 111, 71, Madeira);
+        map.Clear(100, 54, 103, 54);
+        map.Clear(100, 71, 103, 71);
+        map.Clear(94, 61, 94, 64);
+        map.Clear(111, 61, 111, 64);
+
+        // A saída norte chega no meio da passagem sul do Vau, 4 tiles para dentro da
+        // borda (tabela de passagens da tarefa 8.1); reservada até o Vau existir.
         var exits = new List<object>
         {
             Exit(1, "saida_sul", 78, Size - 1, 4, 1, "vila-de-tharn", 79, 4, reserved: false),
-            Exit(2, "saida_norte", 78, 0, 4, 1, "vau-do-tharn", 79, 155, reserved: true),
+            Exit(2, "saida_norte", 78, 0, 4, 1, "vau-do-tharn", 80, 155, reserved: true),
         };
 
-        // Pontos de monstro PROVISÓRIOS, só para o marco ser jogável (a distribuição
-        // final é da tarefa 8.1e). Todos ficam fora dos setores vizinhos da chegada
-        // da Vila, no tile (79, 155): colunas 48 a 95 com fileiras 128 a 159.
+        // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1e, níveis 1 a 3):
+        // coelhos ao sul, perto da vila; javalis no meio; saqueadores em grupos de 2 ou 3
+        // ao norte, perto do caminho para o Vau. Todos ficam fora dos setores vizinhos da
+        // chegada da Vila, no tile (79, 155): colunas 48 a 95 com fileiras 128 a 159.
         var points = new List<object>
         {
-            MonsterPoint(3, "coelhos_leste", 110, 140, "coelho-de-chifre", quantity: 3, radius: 3, level: 1),
-            MonsterPoint(4, "coelhos_oeste", 30, 138, "coelho-de-chifre", quantity: 2, radius: 3, level: 2),
-            MonsterPoint(5, "javalis_oeste", 40, 85, "javali-do-campo", quantity: 2, radius: 3, level: 2),
-            MonsterPoint(6, "javalis_moinho", 125, 70, "javali-do-campo", quantity: 2, radius: 3, level: 3),
-            MonsterPoint(7, "saqueadores_cerca", 60, 20, "saqueador", quantity: 3, radius: 2, level: 2),
-            MonsterPoint(8, "saqueadores_vau", 110, 25, "saqueador", quantity: 2, radius: 2, level: 3),
+            MonsterPoint(3, "coelhos_leste", 110, 142, "coelho-de-chifre", quantity: 3, radius: 3, level: 1),
+            MonsterPoint(4, "coelhos_oeste", 30, 140, "coelho-de-chifre", quantity: 3, radius: 3, level: 1),
+            MonsterPoint(5, "coelhos_cerca", 130, 125, "coelho-de-chifre", quantity: 3, radius: 3, level: 2),
+            MonsterPoint(6, "coelhos_noroeste", 20, 110, "coelho-de-chifre", quantity: 2, radius: 3, level: 2),
+            MonsterPoint(7, "javalis_oeste", 40, 85, "javali-do-campo", quantity: 2, radius: 3, level: 2),
+            MonsterPoint(8, "javalis_trilha", 60, 100, "javali-do-campo", quantity: 2, radius: 3, level: 2),
+            MonsterPoint(9, "javalis_moinho", 125, 70, "javali-do-campo", quantity: 2, radius: 3, level: 3),
+            MonsterPoint(10, "javalis_leste", 140, 100, "javali-do-campo", quantity: 2, radius: 3, level: 3),
+            MonsterPoint(11, "saqueadores_oeste", 30, 25, "saqueador", quantity: 2, radius: 2, level: 2),
+            MonsterPoint(12, "saqueadores_cerca", 60, 20, "saqueador", quantity: 3, radius: 2, level: 2),
+            MonsterPoint(13, "saqueadores_vau", 110, 25, "saqueador", quantity: 2, radius: 2, level: 3),
+            MonsterPoint(14, "saqueadores_moinho", 130, 40, "saqueador", quantity: 3, radius: 2, level: 3),
         };
 
-        return map.ToJson(exits, points, nextObjectId: 9);
+        return map.ToJson(exits, points, nextObjectId: 15);
     }
 
     public static Obj Property(string name, string type, object value) => new()

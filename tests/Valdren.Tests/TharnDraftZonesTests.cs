@@ -358,7 +358,7 @@ public class TharnDraftZonesTests
         var map = Load(Vila);
 
         var npc = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == "mareth-ivenn");
-        Assert.Equal(new ZonePoint(84, 76, ZonePointType.Npc, "mareth-ivenn"), npc);
+        Assert.Equal(new ZonePoint(88, 65, ZonePointType.Npc, "mareth-ivenn"), npc);
         Assert.False(map.Grid.IsBlocked(npc.X, npc.Y));
         Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(npc.X, npc.Y, e) == 0);
         Assert.True(TestGameData.Real.TryGetNpc(npc.Id, out var data), $"Id '{npc.Id}' fora de data/npcs.json.");
@@ -369,14 +369,14 @@ public class TharnDraftZonesTests
         var entity = Assert.Single(zone.NpcEntityIds, id => zone.TryGetNpcId(id, out var npcId) && npcId == "mareth-ivenn");
         Assert.True(zone.TryGetEntityById(entity, out var info));
         Assert.Equal(
-            ("Capitã Mareth Ivenn", 84, 76, Valdren.Shared.Messages.EntityKind.Npc),
+            ("Capitã Mareth Ivenn", 88, 65, Valdren.Shared.Messages.EntityKind.Npc),
             (info.Name, info.X, info.Y, info.Kind));
     }
 
     /// <summary>
-    /// Os quatro mestres de classe na fileira 86 do terreiro (posições
+    /// Os quatro mestres de classe na fileira 102 do pátio dos mestres (posições
     /// provisórias de
-    /// <c>docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md</c>).
+    /// <c>docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md</c>).
     /// </summary>
     [Fact]
     public void Vila_HasTheFourClassMastersOnFreeTilesOutsideExits()
@@ -390,10 +390,10 @@ public class TharnDraftZonesTests
         Assert.Equal(
             new[]
             {
-                new ZonePoint(74, 86, ZonePointType.Npc, "mestre-bram"),
-                new ZonePoint(77, 86, ZonePointType.Npc, "mestra-kaela"),
-                new ZonePoint(83, 86, ZonePointType.Npc, "mestre-velmor"),
-                new ZonePoint(86, 86, ZonePointType.Npc, "irma-ilsa"),
+                new ZonePoint(70, 102, ZonePointType.Npc, "mestre-bram"),
+                new ZonePoint(75, 102, ZonePointType.Npc, "mestra-kaela"),
+                new ZonePoint(84, 102, ZonePointType.Npc, "mestre-velmor"),
+                new ZonePoint(89, 102, ZonePointType.Npc, "irma-ilsa"),
             },
             masters);
         Assert.All(masters, p =>
@@ -409,13 +409,14 @@ public class TharnDraftZonesTests
     }
 
     /// <summary>
-    /// Irmão Doran, Olna e o Velho Tobias no terreiro (posições provisórias de
-    /// <c>docs/design/2026-12-02-valores-provisorios-npcs-da-vila.md</c>).
+    /// Irmão Doran, Olna e o Velho Tobias na frente do templo, da forja e da casa
+    /// (posições provisórias de
+    /// <c>docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md</c>).
     /// </summary>
     [Theory]
-    [InlineData("irmao-doran", 74, 72, "Irmão Doran")]
-    [InlineData("olna-ferreira", 88, 80, "Olna, a ferreira")]
-    [InlineData("velho-tobias", 86, 72, "Velho Tobias")]
+    [InlineData("irmao-doran", 67, 65, "Irmão Doran")]
+    [InlineData("olna-ferreira", 95, 77, "Olna, a ferreira")]
+    [InlineData("velho-tobias", 97, 99, "Velho Tobias")]
     public void Vila_HasTheVillageFolkOnFreeTilesOutsideExits_ResolvedAgainstRealData(
         string npcId, int x, int y, string name)
     {
@@ -436,8 +437,8 @@ public class TharnDraftZonesTests
     }
 
     /// <summary>
-    /// O quadro de avisos no terreiro (posição provisória de
-    /// <c>docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md</c>):
+    /// O quadro de avisos na borda norte do terreiro (posição provisória de
+    /// <c>docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md</c>):
     /// na rede é um NPC como os outros.
     /// </summary>
     [Fact]
@@ -446,7 +447,7 @@ public class TharnDraftZonesTests
         var map = Load(Vila);
 
         var board = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == "quadro-de-avisos-tharn");
-        Assert.Equal(new ZonePoint(76, 76, ZonePointType.Npc, "quadro-de-avisos-tharn"), board);
+        Assert.Equal(new ZonePoint(84, 71, ZonePointType.Npc, "quadro-de-avisos-tharn"), board);
         Assert.False(map.Grid.IsBlocked(board.X, board.Y));
         Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(board.X, board.Y, e) == 0);
         Assert.True(TestGameData.Real.TryGetNpc(board.Id, out var data), $"Id '{board.Id}' fora de data/npcs.json.");
@@ -457,7 +458,7 @@ public class TharnDraftZonesTests
         var entity = Assert.Single(zone.NpcEntityIds, id => zone.TryGetNpcId(id, out var npcId) && npcId == board.Id);
         Assert.True(zone.TryGetEntityById(entity, out var info));
         Assert.Equal(
-            ("Quadro de avisos", 76, 76, Valdren.Shared.Messages.EntityKind.Npc),
+            ("Quadro de avisos", 84, 71, Valdren.Shared.Messages.EntityKind.Npc),
             (info.Name, info.X, info.Y, info.Kind));
     }
 
@@ -467,22 +468,156 @@ public class TharnDraftZonesTests
         Assert.DoesNotContain(Load(Pastos).Points, p => p.Type == ZonePointType.Npc);
     }
 
+    /// <summary>
+    /// Os 12 pontos de monstro da distribuição da tarefa 8.1e, na ordem dos ids
+    /// de objeto (valores provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md</c>).
+    /// </summary>
     [Fact]
-    public void Pastos_HasTheSixProvisionalMonsterPoints()
+    public void Pastos_HasTheTwelveMonsterPoints()
     {
         var points = Load(Pastos).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
 
         Assert.Equal(
             new[]
             {
-                new ZonePoint(110, 140, ZonePointType.Monster, "coelho-de-chifre", 3, 3, 1),
-                new ZonePoint(30, 138, ZonePointType.Monster, "coelho-de-chifre", 2, 3, 2),
+                new ZonePoint(110, 142, ZonePointType.Monster, "coelho-de-chifre", 3, 3, 1),
+                new ZonePoint(30, 140, ZonePointType.Monster, "coelho-de-chifre", 3, 3, 1),
+                new ZonePoint(130, 125, ZonePointType.Monster, "coelho-de-chifre", 3, 3, 2),
+                new ZonePoint(20, 110, ZonePointType.Monster, "coelho-de-chifre", 2, 3, 2),
                 new ZonePoint(40, 85, ZonePointType.Monster, "javali-do-campo", 2, 3, 2),
+                new ZonePoint(60, 100, ZonePointType.Monster, "javali-do-campo", 2, 3, 2),
                 new ZonePoint(125, 70, ZonePointType.Monster, "javali-do-campo", 2, 3, 3),
+                new ZonePoint(140, 100, ZonePointType.Monster, "javali-do-campo", 2, 3, 3),
+                new ZonePoint(30, 25, ZonePointType.Monster, "saqueador", 2, 2, 2),
                 new ZonePoint(60, 20, ZonePointType.Monster, "saqueador", 3, 2, 2),
                 new ZonePoint(110, 25, ZonePointType.Monster, "saqueador", 2, 2, 3),
+                new ZonePoint(130, 40, ZonePointType.Monster, "saqueador", 3, 2, 3),
             },
             points);
+    }
+
+    [Fact]
+    public void Pastos_MonsterPoints_FollowTheRegionLayout()
+    {
+        var points = Load(Pastos).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
+
+        Assert.All(points, p =>
+        {
+            Assert.NotNull(p.Level);
+            Assert.InRange(p.Level!.Value, 1, 3);
+            switch (p.Id)
+            {
+                case "coelho-de-chifre":
+                    Assert.True(p.Y >= 105, $"Coelhos em ({p.X}, {p.Y}) fora do sul dos Pastos.");
+                    break;
+                case "javali-do-campo":
+                    Assert.True(p.Y is >= 60 and <= 110, $"Javalis em ({p.X}, {p.Y}) fora do meio dos Pastos.");
+                    break;
+                case "saqueador":
+                    Assert.True(p.Y <= 45, $"Saqueadores em ({p.X}, {p.Y}) fora do norte dos Pastos.");
+                    Assert.InRange(p.Quantity, 2, 3);
+                    break;
+                default:
+                    Assert.Fail($"Monstro '{p.Id}' fora dos monstros dos Pastos.");
+                    break;
+            }
+        });
+    }
+
+    [Fact]
+    public void Pastos_MillHasABrokenPenWithFourOpenings()
+    {
+        var gid = CollisionGids(Pastos);
+
+        static bool IsOpening(int x, int y) =>
+            (x is >= 100 and <= 103 && (y == 54 || y == 71))
+            || (y is >= 61 and <= 64 && (x == 94 || x == 111));
+
+        for (var i = 0; i <= 17; i++)
+        {
+            foreach (var (x, y) in new[] { (94 + i, 54), (94 + i, 71), (94, 54 + i), (111, 54 + i) })
+            {
+                Assert.True(
+                    gid[y, x] == (IsOpening(x, y) ? 0u : 5u),
+                    $"Tile ({x}, {y}) do cercado do moinho com gid {gid[y, x]}.");
+            }
+        }
+
+        // Entre o cercado e o moinho fica um corredor livre.
+        for (var x = 95; x <= 110; x++)
+        {
+            Assert.Equal(0u, gid[55, x]);
+            Assert.Equal(0u, gid[70, x]);
+        }
+    }
+
+    /// <summary>
+    /// Cada NPC fica na frente da sua construção: o tile "atrás" dele, na
+    /// direção da construção, é bloqueado.
+    /// </summary>
+    [Theory]
+    [InlineData("mareth-ivenn", 88, 64)]
+    [InlineData("irmao-doran", 67, 64)]
+    [InlineData("olna-ferreira", 96, 77)]
+    [InlineData("velho-tobias", 98, 99)]
+    [InlineData("quadro-de-avisos-tharn", 84, 70)]
+    [InlineData("mestre-bram", 70, 103)]
+    [InlineData("mestra-kaela", 75, 103)]
+    [InlineData("mestre-velmor", 84, 103)]
+    [InlineData("irma-ilsa", 89, 103)]
+    public void Vila_EachNpcStandsInFrontOfItsBuilding(string npcId, int behindX, int behindY)
+    {
+        var map = Load(Vila);
+
+        var npc = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == npcId);
+        Assert.Equal(1, Math.Abs(npc.X - behindX) + Math.Abs(npc.Y - behindY));
+        Assert.False(map.Grid.IsBlocked(npc.X, npc.Y), $"'{npcId}' em ({npc.X}, {npc.Y}) está num tile bloqueado.");
+        Assert.True(map.Grid.IsBlocked(behindX, behindY), $"Atrás de '{npcId}', o tile ({behindX}, {behindY}) está livre.");
+    }
+
+    [Fact]
+    public void Vila_RespawnIsNextToTheTemple()
+    {
+        var map = Load(Vila);
+
+        var respawn = Assert.Single(map.Points, p => p.Type == ZonePointType.Respawn);
+        Assert.Equal((69, 67), (respawn.X, respawn.Y));
+        Assert.False(map.Grid.IsBlocked(respawn.X, respawn.Y));
+
+        var doran = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == "irmao-doran");
+        Assert.InRange(TileDistance.Chebyshev(respawn.X, respawn.Y, doran.X, doran.Y), 0, 3);
+    }
+
+    [Fact]
+    public void Vila_PositionsEveryNpcOfTheData()
+    {
+        var ids = Load(Vila).Points.Where(p => p.Type == ZonePointType.Npc).Select(p => p.Id!).ToArray();
+
+        Assert.Equal(ids.Length, ids.Distinct().Count());
+        Assert.Equal(
+            TestGameData.Real.Npcs.Select(n => n.Id).Order(StringComparer.Ordinal),
+            ids.Order(StringComparer.Ordinal));
+        Assert.Equal(9, ids.Length);
+    }
+
+    [Fact]
+    public void Vila_MasterYardHasOneOpeningFacingTheRoad()
+    {
+        var gid = CollisionGids(Vila);
+
+        for (var x = 66; x <= 93; x++)
+        {
+            var opening = x is >= 78 and <= 81;
+            Assert.True(gid[94, x] == (opening ? 0u : 5u), $"Tile ({x}, 94) da cerca do pátio com gid {gid[94, x]}.");
+            Assert.Equal(5u, gid[108, x]);
+        }
+
+        for (var y = 94; y <= 108; y++)
+        {
+            Assert.Equal(5u, gid[y, 66]);
+            Assert.Equal(5u, gid[y, 93]);
+        }
     }
 
     [Fact]

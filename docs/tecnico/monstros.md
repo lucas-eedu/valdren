@@ -117,5 +117,5 @@ Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSpawnTests.
 - Saque (itens) e experiência dividida em grupo (tarefa 7.2).
 - Habilidades de monstro, ataque à distância com projétil, monstros que usam saídas.
 - Ameaça ("aggro") por dano: o monstro persegue quem o provocou primeiro, sem trocar pelo que bate mais.
-- Distribuição final dos monstros nos mapas (tarefa 8.1e) e monstros das outras zonas.
+- Monstros das outras zonas.
 - Mostrar no cliente a IA (animações, barra de vida do monstro).
