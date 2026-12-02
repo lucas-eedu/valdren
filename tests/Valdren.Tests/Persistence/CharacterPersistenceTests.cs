@@ -66,7 +66,7 @@ public sealed class CharacterPersistenceTests
             AccountId = accountId,
             Name = name,
             NormalizedName = CharacterNameRules.Normalize(name),
-            ClassId = CharacterClasses.Dk,
+            ClassId = "dk",
             Level = 1,
             ZoneId = "vila-de-tharn",
             CreatedAt = DateTimeOffset.UtcNow,
@@ -89,25 +89,25 @@ public sealed class CharacterPersistenceTests
         var outra = await AddAccountAsync(factory, "conta_outra");
         var repository = new EfCharacterRepository(factory);
         var service = new CharacterService(
-            repository, new CharacterSaver(repository, TextWriter.Null), "vila-de-tharn", 12, 34, new StringWriter());
+            repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 12, 34, new StringWriter());
 
-        Assert.True((await service.CreateAsync(ana, "Ana", CharacterClasses.Healer)).Success);
+        Assert.True((await service.CreateAsync(ana, "Ana", "healer")).Success);
         Assert.Equal(
             CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.NameInUse),
-            await service.CreateAsync(outra, "aNA", CharacterClasses.Dk));
+            await service.CreateAsync(outra, "aNA", "dk"));
 
         foreach (var name in new[] { "Dois", "Tres", "Quatro" })
         {
-            Assert.True((await service.CreateAsync(ana, name, CharacterClasses.Mago)).Success);
+            Assert.True((await service.CreateAsync(ana, name, "mago")).Success);
         }
 
         Assert.Equal(
             CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.CharacterLimitReached),
-            await service.CreateAsync(ana, "Cinco", CharacterClasses.Mago));
+            await service.CreateAsync(ana, "Cinco", "mago"));
 
         var created = await ReadAsync(factory, "Ana");
         Assert.Equal((1, 0L, "vila-de-tharn", 12, 34), (created.Level, created.Experience, created.ZoneId, created.X, created.Y));
-        Assert.Equal(CharacterClasses.Healer, created.ClassId);
+        Assert.Equal("healer", created.ClassId);
         Assert.Equal(TimeSpan.Zero, created.CreatedAt.Offset);
         Assert.Equal(TimeSpan.Zero, created.LastSeenAt.Offset);
     }
@@ -120,7 +120,7 @@ public sealed class CharacterPersistenceTests
 
         harness.Login(1, "Ana");
         await harness.RunUntilAsync(() => harness.State(1) == HandshakeState.SelectingCharacter);
-        harness.Send(1, new CreateCharacterRequest("Aldric", CharacterClasses.Dk));
+        harness.Send(1, new CreateCharacterRequest("Aldric", "dk"));
         await harness.RunUntilAsync(() => harness.Sessions.SentTo(1).OfType<CharacterResult>().Any());
         Assert.Equal(
             new CharacterResult(CharacterOperation.Create, true, RejectReason.Unknown),
@@ -144,7 +144,7 @@ public sealed class CharacterPersistenceTests
         harness.Send(2, new ListCharactersRequest());
         await harness.RunUntilAsync(() => harness.Sessions.SentTo(2).OfType<CharacterList>().Any());
         var listed = Assert.Single(harness.Sessions.SentTo(2).OfType<CharacterList>().Single().Characters);
-        Assert.Equal(new CharacterSummary("Aldric", CharacterClasses.Dk, 1, "zona-de-teste"), listed);
+        Assert.Equal(new CharacterSummary("Aldric", "dk", 1, "zona-de-teste"), listed);
 
         harness.Send(2, new EnterWorldRequest("Aldric"));
         await harness.RunUntilAsync(() => harness.Zone("zona-de-teste").HasSession(2));
@@ -166,7 +166,7 @@ public sealed class CharacterPersistenceTests
 
         harness.Login(1, "Ana");
         await harness.RunUntilAsync(() => harness.State(1) == HandshakeState.SelectingCharacter);
-        harness.Send(1, new CreateCharacterRequest("Aldric", CharacterClasses.Mago));
+        harness.Send(1, new CreateCharacterRequest("Aldric", "mago"));
         await harness.RunUntilAsync(() => harness.Sessions.SentTo(1).OfType<CharacterResult>().Any());
         harness.Send(1, new EnterWorldRequest("Aldric"));
         await harness.RunUntilAsync(() => harness.Zone("a").HasSession(1));
@@ -188,7 +188,7 @@ public sealed class CharacterPersistenceTests
             harness.Accounts[user] = await AddAccountAsync(harness.Factory, user);
             harness.Login(session, user);
             await harness.RunUntilAsync(() => harness.State(session) == HandshakeState.SelectingCharacter);
-            harness.Send(session, new CreateCharacterRequest(name, CharacterClasses.Arqueiro));
+            harness.Send(session, new CreateCharacterRequest(name, "arqueiro"));
             await harness.RunUntilAsync(() => harness.Sessions.SentTo(session).OfType<CharacterResult>().Any());
             harness.Send(session, new EnterWorldRequest(name));
             await harness.RunUntilAsync(() => harness.Zone("zona-de-teste").HasSession(session));
@@ -275,7 +275,7 @@ public sealed class CharacterPersistenceTests
             var repository = new EfCharacterRepository(factory);
             var log = TextWriter.Synchronized(new StringWriter());
             var saver = new CharacterSaver(repository, log);
-            var service = new CharacterService(repository, saver, startZoneId, x, y, log);
+            var service = new CharacterService(repository, saver, TestGameData.Real, startZoneId, x, y, log);
             var gate = new HandshakeGate(
                 owner.Clock,
                 owner.Sessions,

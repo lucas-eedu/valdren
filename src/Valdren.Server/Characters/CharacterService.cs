@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Valdren.Server.Persistence;
 using Valdren.Shared;
+using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Server.Characters;
@@ -28,6 +29,7 @@ public sealed class CharacterService
 
     private readonly ICharacterRepository _repository;
     private readonly CharacterSaver _saver;
+    private readonly GameData _gameData;
     private readonly string _birthZoneId;
     private readonly int _birthX;
     private readonly int _birthY;
@@ -37,6 +39,7 @@ public sealed class CharacterService
     /// <summary>Cria o serviço.</summary>
     /// <param name="repository">Repositório dos personagens.</param>
     /// <param name="saver">Gravador do ciclo: a entrada espera as gravações pendentes do personagem.</param>
+    /// <param name="gameData">Dados do jogo: as classes aceitas vêm de <c>data/classes.json</c>.</param>
     /// <param name="birthZoneId">Zona em que o personagem novo nasce.</param>
     /// <param name="birthX">Coluna do tile de nascimento (o ponto de entrada da zona).</param>
     /// <param name="birthY">Fileira do tile de nascimento.</param>
@@ -45,6 +48,7 @@ public sealed class CharacterService
     public CharacterService(
         ICharacterRepository repository,
         CharacterSaver saver,
+        GameData gameData,
         string birthZoneId,
         int birthX,
         int birthY,
@@ -53,11 +57,13 @@ public sealed class CharacterService
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(saver);
+        ArgumentNullException.ThrowIfNull(gameData);
         ArgumentException.ThrowIfNullOrEmpty(birthZoneId);
         ArgumentNullException.ThrowIfNull(log);
 
         _repository = repository;
         _saver = saver;
+        _gameData = gameData;
         _birthZoneId = birthZoneId;
         _birthX = birthX;
         _birthY = birthY;
@@ -99,7 +105,8 @@ public sealed class CharacterService
             return CharacterOutcome.Failed(kind, RejectReason.InvalidName);
         }
 
-        if (!CharacterClasses.IsValid(classId))
+        // Só ids de data/classes.json, com comparação exata: DK, vazio e nulo são inválidos.
+        if (!_gameData.IsClass(classId))
         {
             return CharacterOutcome.Failed(kind, RejectReason.InvalidClass);
         }

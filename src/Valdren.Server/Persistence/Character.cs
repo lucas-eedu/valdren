@@ -21,7 +21,7 @@ public sealed class Character
     /// </summary>
     public required string NormalizedName { get; set; }
 
-    /// <summary>Id da classe (<c>CharacterClasses</c>).</summary>
+    /// <summary>Id da classe (de <c>data/classes.json</c>).</summary>
     public required string ClassId { get; set; }
 
     /// <summary>Nível.</summary>

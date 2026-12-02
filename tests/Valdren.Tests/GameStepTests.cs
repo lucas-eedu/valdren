@@ -138,7 +138,7 @@ public class GameStepTests
         var empty = Assert.IsType<CharacterList>(Assert.Single(_sessions.SentTo(1)));
         Assert.Empty(empty.Characters);
 
-        Send(1, new CreateCharacterRequest("Ana", CharacterClasses.Mago));
+        Send(1, new CreateCharacterRequest("Ana", "mago"));
         Run();
         Send(1, new ListCharactersRequest());
         Run();

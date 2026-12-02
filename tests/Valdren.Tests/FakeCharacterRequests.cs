@@ -42,7 +42,7 @@ public sealed class FakeCharacterRequests : ICharacterRequests
     public long Seed(long accountId, string name, string zoneId = DefaultZoneId, int x = DefaultX, int y = DefaultY)
     {
         var id = _characters.Count + 1;
-        _characters.Add((accountId, new LoadedCharacter(id, name, CharacterClasses.Dk, 1, 0, zoneId, x, y)));
+        _characters.Add((accountId, new LoadedCharacter(id, name, "dk", 1, 0, zoneId, x, y)));
         return id;
     }
 
@@ -68,7 +68,7 @@ public sealed class FakeCharacterRequests : ICharacterRequests
         {
             outcome = CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidName);
         }
-        else if (!CharacterClasses.IsValid(classId))
+        else if (!TestGameData.Real.IsClass(classId))
         {
             outcome = CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidClass);
         }

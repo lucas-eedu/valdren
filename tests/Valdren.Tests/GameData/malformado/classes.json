@@ -1,0 +1,6 @@
+{
+  "provisorio": true,
+  "classes": [
+    { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada" },
+  ]
+}

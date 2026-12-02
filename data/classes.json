@@ -1,0 +1,29 @@
+{
+  "provisorio": true,
+  "classes": [
+    {
+      "id": "dk",
+      "name": "DK",
+      "role": "Tanque e dano corpo a corpo",
+      "weapon": "Espada e escudo"
+    },
+    {
+      "id": "arqueiro",
+      "name": "Arqueiro",
+      "role": "Dano físico à distância",
+      "weapon": "Arco (duas mãos)"
+    },
+    {
+      "id": "mago",
+      "name": "Mago",
+      "role": "Dano mágico em área",
+      "weapon": "Cajado (duas mãos)"
+    },
+    {
+      "id": "healer",
+      "name": "Healer",
+      "role": "Cura e buffs",
+      "weapon": "Cetro e escudo"
+    }
+  ]
+}

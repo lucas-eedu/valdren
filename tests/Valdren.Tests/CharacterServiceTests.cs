@@ -1,7 +1,7 @@
 using Npgsql;
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
-using Valdren.Shared;
+using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Tests;
@@ -23,19 +23,19 @@ public class CharacterServiceTests
     public CharacterServiceTests()
     {
         _saver = new CharacterSaver(_repository, TextWriter.Synchronized(new StringWriter()));
-        _service = new CharacterService(_repository, _saver, BirthZone, BirthX, BirthY, _log, () => Now);
+        _service = new CharacterService(_repository, _saver, TestGameData.Real, BirthZone, BirthX, BirthY, _log, () => Now);
     }
 
     [Fact]
     public async Task Create_NewCharacterStartsAtLevelOneWithZeroExperienceAtBirthPoint()
     {
-        Assert.Equal(CharacterOutcome.Created(), await _service.CreateAsync(7, "Aldric", CharacterClasses.Arqueiro));
+        Assert.Equal(CharacterOutcome.Created(), await _service.CreateAsync(7, "Aldric", "arqueiro"));
 
         var character = Assert.Single(_repository.Characters);
         Assert.Equal(7, character.AccountId);
         Assert.Equal("Aldric", character.Name);
         Assert.Equal("ALDRIC", character.NormalizedName);
-        Assert.Equal(CharacterClasses.Arqueiro, character.ClassId);
+        Assert.Equal("arqueiro", character.ClassId);
         Assert.Equal(1, character.Level);
         Assert.Equal(0, character.Experience);
         Assert.Equal((BirthZone, BirthX, BirthY), (character.ZoneId, character.X, character.Y));
@@ -55,7 +55,7 @@ public class CharacterServiceTests
     [InlineData("NomeComMaisDe16Le")]
     public async Task Create_InvalidName_IsRefusedWithoutDatabase(string? name)
     {
-        var outcome = await _service.CreateAsync(7, name, CharacterClasses.Dk);
+        var outcome = await _service.CreateAsync(7, name, "dk");
 
         Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidName), outcome);
         Assert.Empty(_repository.Characters);
@@ -65,6 +65,8 @@ public class CharacterServiceTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("DK")]
+    [InlineData("Mago")]
+    [InlineData(" dk")]
     [InlineData("guerreiro")]
     public async Task Create_InvalidClass_IsRefused(string? classId)
     {
@@ -74,30 +76,53 @@ public class CharacterServiceTests
         Assert.Empty(_repository.Characters);
     }
 
+    [Theory]
+    [InlineData("dk")]
+    [InlineData("arqueiro")]
+    [InlineData("mago")]
+    [InlineData("healer")]
+    public async Task Create_EveryClassOfDataFile_IsAccepted(string classId)
+    {
+        Assert.Equal(CharacterOutcome.Created(), await _service.CreateAsync(7, "Aldric", classId));
+        Assert.Equal(classId, Assert.Single(_repository.Characters).ClassId);
+    }
+
+    [Fact]
+    public async Task Create_ClassesComeFromGameData()
+    {
+        var data = new GameData([new ClassData("guerreiro", "Guerreiro", "Papel", "Arma")], []);
+        var service = new CharacterService(_repository, _saver, data, BirthZone, BirthX, BirthY, _log, () => Now);
+
+        Assert.Equal(CharacterOutcome.Created(), await service.CreateAsync(7, "Aldric", "guerreiro"));
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidClass),
+            await service.CreateAsync(7, "Brann", "dk"));
+    }
+
     [Fact]
     public async Task Create_FifthCharacterOfAccount_IsRefusedWithLimitReached()
     {
         string[] names = ["Um1", "Dois", "Tres", "Quatro"];
         foreach (var name in names)
         {
-            Assert.True((await _service.CreateAsync(7, name, CharacterClasses.Mago)).Success);
+            Assert.True((await _service.CreateAsync(7, name, "mago")).Success);
         }
 
-        var fifth = await _service.CreateAsync(7, "Cinco", CharacterClasses.Mago);
+        var fifth = await _service.CreateAsync(7, "Cinco", "mago");
 
         Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.CharacterLimitReached), fifth);
         Assert.Equal(4, _repository.Characters.Count);
 
         // O limite é por conta: outra conta ainda cria.
-        Assert.True((await _service.CreateAsync(8, "Cinco", CharacterClasses.Mago)).Success);
+        Assert.True((await _service.CreateAsync(8, "Cinco", "mago")).Success);
     }
 
     [Fact]
     public async Task Create_SameNameInOtherCaseOnOtherAccount_IsRefusedWithNameInUse()
     {
-        Assert.True((await _service.CreateAsync(7, "Ana", CharacterClasses.Healer)).Success);
+        Assert.True((await _service.CreateAsync(7, "Ana", "healer")).Success);
 
-        var second = await _service.CreateAsync(8, "ANA", CharacterClasses.Dk);
+        var second = await _service.CreateAsync(8, "ANA", "dk");
 
         Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.NameInUse), second);
         Assert.Single(_repository.Characters);
@@ -108,7 +133,7 @@ public class CharacterServiceTests
     {
         _repository.FailWith = new NpgsqlException("banco fora do ar");
 
-        var outcome = await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+        var outcome = await _service.CreateAsync(7, "Aldric", "dk");
 
         Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.Unknown), outcome);
         Assert.Contains("NpgsqlException", _log.ToString());
@@ -117,9 +142,9 @@ public class CharacterServiceTests
     [Fact]
     public async Task List_ReturnsOnlyTheAccountCharactersInCreationOrder()
     {
-        await _service.CreateAsync(7, "Brann", CharacterClasses.Healer);
-        await _service.CreateAsync(8, "Outro", CharacterClasses.Dk);
-        await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+        await _service.CreateAsync(7, "Brann", "healer");
+        await _service.CreateAsync(8, "Outro", "dk");
+        await _service.CreateAsync(7, "Aldric", "dk");
 
         var outcome = await _service.ListAsync(7);
 
@@ -127,8 +152,8 @@ public class CharacterServiceTests
         Assert.Equal(
             new[]
             {
-                new CharacterSummary("Brann", CharacterClasses.Healer, 1, BirthZone),
-                new CharacterSummary("Aldric", CharacterClasses.Dk, 1, BirthZone),
+                new CharacterSummary("Brann", "healer", 1, BirthZone),
+                new CharacterSummary("Aldric", "dk", 1, BirthZone),
             },
             outcome.Characters);
         Assert.Empty((await _service.ListAsync(99)).Characters!);
@@ -137,7 +162,7 @@ public class CharacterServiceTests
     [Fact]
     public async Task Enter_OwnCharacterInAnyCase_LoadsSavedStateAndMarksLastSeen()
     {
-        await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+        await _service.CreateAsync(7, "Aldric", "dk");
 
         var outcome = await _service.EnterAsync(7, "aLDRIC");
 
@@ -155,7 +180,7 @@ public class CharacterServiceTests
     [InlineData(7L, "x")]
     public async Task Enter_OtherAccountOrMissing_IsCharacterNotFound(long accountId, string? name)
     {
-        await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+        await _service.CreateAsync(7, "Aldric", "dk");
 
         var outcome = await _service.EnterAsync(accountId, name);
 
@@ -165,7 +190,7 @@ public class CharacterServiceTests
     [Fact]
     public async Task Enter_WaitsPendingSaveOfThatCharacterBeforeReading()
     {
-        await _service.CreateAsync(7, "Aldric", CharacterClasses.Dk);
+        await _service.CreateAsync(7, "Aldric", "dk");
         var id = Assert.Single(_repository.Characters).Id;
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _repository.BeforeSave = _ => release.Task;
@@ -188,7 +213,7 @@ public class CharacterServiceTests
         var log = new StringWriter();
         var requests = new QueuedCharacterRequests(_service, commands, log);
 
-        requests.BeginCreate(3, 7, "Aldric", CharacterClasses.Dk);
+        requests.BeginCreate(3, 7, "Aldric", "dk");
         var created = await commands.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(IncomingCommand.CharacterCompleted(3, CharacterOutcome.Created()), created);
 

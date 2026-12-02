@@ -2,19 +2,23 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Valdren.Shared;
+using Valdren.Shared.Data;
 
 namespace Valdren.Client.Screens;
 
 /// <summary>
 /// Criação de personagem: nome e classe (um botão por classe de
-/// <see cref="CharacterClasses.All"/>, com nome, papel e arma de
-/// <see cref="CharacterClassInfo"/>; a primeira vem marcada). Valida o nome
-/// com <see cref="CharacterNameRules"/> antes de pedir a criação. Enter no
-/// nome equivale a Criar; Esc ou Voltar volta à lista sem enviar nada.
+/// <c>data/classes.json</c>, na ordem do arquivo, com nome, papel e arma dos
+/// dados; a primeira vem marcada). Sem dados válidos, mostra o aviso e deixa
+/// Criar desabilitado. Valida o nome com <see cref="CharacterNameRules"/>
+/// antes de pedir a criação. Enter no nome equivale a Criar; Esc ou Voltar
+/// volta à lista sem enviar nada.
 /// </summary>
 public partial class CharacterCreateScreen : VBoxContainer
 {
     private readonly List<(CheckBox Button, string ClassId)> _classButtons = new();
+
+    private bool _hasGameData;
 
     private LineEdit _nameEdit = null!;
     private Button _createButton = null!;
@@ -37,23 +41,27 @@ public partial class CharacterCreateScreen : VBoxContainer
 
         var options = GetNode<VBoxContainer>("ClassOptions");
         var group = new ButtonGroup();
-        foreach (var classId in CharacterClasses.All)
+        var gameData = ClientGameData.Data;
+        _hasGameData = gameData is not null;
+        foreach (var info in gameData?.Classes ?? Array.Empty<ClassData>())
         {
-            var text = CharacterClassInfo.TryGet(classId, out var info)
-                ? PlayerMessages.ClassOption(info.DisplayName, info.Role, info.Weapon)
-                : classId;
             var button = new CheckBox
             {
-                Name = "Class_" + classId,
-                Text = text,
+                Name = "Class_" + info.Id,
+                Text = PlayerMessages.ClassOption(info.Name, info.Role, info.Weapon),
                 ToggleMode = true,
                 ButtonGroup = group,
             };
             options.AddChild(button);
-            _classButtons.Add((button, classId));
+            _classButtons.Add((button, info.Id));
         }
 
         SelectFirstClass();
+        SetBusy(false);
+        if (!_hasGameData)
+        {
+            SetNotice(PlayerMessages.GameDataUnavailable);
+        }
 
         _nameEdit.TextSubmitted += _ => SubmitCreate();
         _createButton.Pressed += SubmitCreate;
@@ -79,7 +87,7 @@ public partial class CharacterCreateScreen : VBoxContainer
         Visible = true;
         _nameEdit.Text = string.Empty;
         SelectFirstClass();
-        SetNotice(string.Empty);
+        SetNotice(_hasGameData ? string.Empty : PlayerMessages.GameDataUnavailable);
         SetBusy(false);
         _nameEdit.GrabFocus();
     }
@@ -90,11 +98,14 @@ public partial class CharacterCreateScreen : VBoxContainer
         _noticeLabel.Text = notice;
     }
 
-    /// <summary>Trava ou libera os botões enquanto há pedido em curso.</summary>
+    /// <summary>
+    /// Trava ou libera os botões enquanto há pedido em curso. Criar fica
+    /// sempre desabilitado sem dados do jogo válidos.
+    /// </summary>
     public void SetBusy(bool busy)
     {
         _busy = busy;
-        _createButton.Disabled = busy;
+        _createButton.Disabled = busy || !_hasGameData;
         _backButton.Disabled = busy;
     }
 
@@ -121,7 +132,7 @@ public partial class CharacterCreateScreen : VBoxContainer
 
     private void SubmitCreate()
     {
-        if (_busy || !IsVisibleInTree())
+        if (_busy || !_hasGameData || !IsVisibleInTree())
         {
             return;
         }

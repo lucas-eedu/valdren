@@ -30,7 +30,7 @@ public class CharacterSaverTests
             AccountId = 1,
             Name = name,
             NormalizedName = name.ToUpperInvariant(),
-            ClassId = CharacterClasses.Dk,
+            ClassId = "dk",
             Level = 1,
             ZoneId = "vila-de-tharn",
             CreatedAt = Now,

@@ -1,0 +1,8 @@
+{
+  "provisorio": true,
+  "monsters": [
+    { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "bravo" },
+    { "id": "javali-do-campo", "name": "", "minLevel": 4, "maxLevel": 2, "behavior": "defensivo" },
+    { "id": "coelho-de-chifre", "name": "Coelho", "minLevel": 0, "maxLevel": 1.5, "behavior": "passivo" }
+  ]
+}
