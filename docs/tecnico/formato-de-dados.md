@@ -189,8 +189,11 @@ Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md
 | `requiredLevel` | inteiro | Só em `equipamento` (obrigatório): de 1 a 30 (`StatCalculator.MaxLevel`). |
 | `twoHanded` | booleano | Só em `equipamento` (obrigatório): `true` só com `slot` `mao_principal`. |
 | `bonuses` | objeto | Só em `equipamento` (obrigatório, pode ser `{}`): chaves entre `maxHp`, `maxMp`, `physicalAttack`, `magicAttack`, `physicalDefense` e `magicDefense`, valores inteiros diferentes de 0 (negativo vale); chave ausente vale 0. |
+| `visual` | objeto | Só em `equipamento`, **opcional** (ausente: a peça não aparece no boneco). Chaves: `piece` (texto, obrigatória), id de uma peça do catálogo `LpcPieces` (a pasta da peça relativa a `client/assets/provisorio/lpc/`, por exemplo `torso/armour/leather/male`), do tipo aceito no `slot` do item; `modulate` (texto, opcional), cor `#RRGGBB` multiplicada na peça. Vira `EquipmentData.Visual` (`ItemVisual`). Ver `docs/tecnico/boneco-em-camadas.md`. |
 
-Os campos `slot` a `bonuses` são opcionais na especificação (`GameDataLoader.ItemsSpec`) porque dependem do tipo; a validação extra dos itens (só com os campos que já passaram pela especificação) cobra as regras por tipo. Mensagens:
+Tipo de peça aceito em cada espaço: `mao_principal` arma, `mao_secundaria` escudo, `elmo` elmo, `torso` torso, `perna` perna (calça), `luva` luva, `bota` bota, `capa` capa.
+
+Os campos `slot` a `visual` são opcionais na especificação (`GameDataLoader.ItemsSpec`) porque dependem do tipo; a validação extra dos itens (só com os campos que já passaram pela especificação) cobra as regras por tipo. Mensagens:
 
 - campo de equipamento num item `missao`: `items.json: carta-x: slot: só equipamento tem espaço`, `allowedClasses: só equipamento tem classes permitidas`, `requiredLevel: só equipamento tem nível exigido`, `twoHanded: só equipamento tem duas mãos` e `bonuses: só equipamento tem bônus`;
 - campo de equipamento ausente: `items.json: espada-x: slot: campo obrigatório ausente em equipamento` (vale para os cinco);
@@ -199,7 +202,8 @@ Os campos `slot` a `bonuses` são opcionais na especificação (`GameDataLoader.
 - duas mãos fora da mão principal: `items.json: escudo-x: twoHanded: só a mão principal pode ser de duas mãos, veio mao_secundaria`;
 - nível acima de 30: `items.json: espada-x: requiredLevel: 31 é maior que o máximo 30`;
 - classes: `items.json: espada-x: allowedClasses[1]: id 'guerreiro' não existe em classes.json`, `items.json: espada-x: allowedClasses: lista vazia`, `items.json: espada-x: allowedClasses[2]: id 'dk' repetido`, `allowedClasses: esperado lista de ids, veio texto` e `allowedClasses[1]: esperado texto, veio número`;
-- bônus: `items.json: espada-x: bonuses.sorte: campo desconhecido`, `bonuses.physicalAttack: 0 não muda o atributo`, `bonuses.maxHp: esperado número inteiro, veio texto`, `bonuses.maxHp: campo repetido` e `bonuses: esperado objeto, veio lista`.
+- bônus: `items.json: espada-x: bonuses.sorte: campo desconhecido`, `bonuses.physicalAttack: 0 não muda o atributo`, `bonuses.maxHp: esperado número inteiro, veio texto`, `bonuses.maxHp: campo repetido` e `bonuses: esperado objeto, veio lista`;
+- visual: `items.json: carta-x: visual: só equipamento tem visual`, `items.json: espada-x: visual: esperado objeto, veio lista`, `visual.piece: campo obrigatório ausente`, `visual.piece: peça 'x/y' não existe no catálogo`, `visual.piece: peça 'cape/solid' é de capa, o item é de mao_principal`, `visual.piece: esperado texto, veio número`, `visual.piece: texto vazio`, `visual.modulate: esperado cor #RRGGBB, veio 'azul'` (ou `veio número`), `visual.cor: campo desconhecido` e `visual.piece: campo repetido`.
 
 O `GameData` guarda os itens em `Items` (ordem do arquivo) e responde `TryGetItem(id)`. Os bônus dos itens equipados são somados aos atributos pelo `Equipment.TotalBonuses` (tarefa 5.2, ver `docs/tecnico/equipamento.md`). Quem monta o `GameData` à mão (testes) pode deixar os itens vazios (parâmetro opcional).
 
@@ -220,7 +224,7 @@ Recusa, cada caso com uma mensagem:
 - texto obrigatório vazio (ou só com espaços);
 - valor fora dos permitidos (`behavior`, `basicAttack`, `targetType`, `type` e `slot` dos itens);
 - booleano (`stackable`, `twoHanded`) que não é `true` nem `false` (tipo de campo `DataFieldKind.Boolean`);
-- objeto (`bonuses`) que não é objeto (tipo de campo `DataFieldKind.Object`; a forma do objeto fica numa validação extra do arquivo);
+- objeto (`bonuses`, `visual`) que não é objeto (tipo de campo `DataFieldKind.Object`; a forma do objeto fica numa validação extra do arquivo);
 - lista de objetos (`effects`) vazia, que não é lista ou com elemento que não é objeto;
 - lista de referências (`allowedClasses` e `startingEquipment`, tipo de campo `DataFieldKind.ReferenceList`) que não é lista, vazia, com elemento que não é texto, vazio ou repetido; cada elemento vira uma referência, com erro no campo `<nome>[n]`;
 - campo desconhecido, no envelope ou no elemento, e campo repetido no mesmo objeto;
@@ -231,7 +235,7 @@ Recusa, cada caso com uma mensagem:
 - número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`;
 - curva de níveis fora das regras de `data/levels.json` (seção acima);
 - skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo;
-- item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30 ou bônus inválido;
+- item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
 - equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos.
 
 Cada mensagem traz o arquivo, o id do elemento (ou a posição `[n]` quando o id falta, é inválido ou repetido) e o campo, separados por `": "`:

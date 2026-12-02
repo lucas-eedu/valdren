@@ -66,6 +66,14 @@ public sealed record ItemBonuses(
     int MagicDefense = 0);
 
 /// <summary>
+/// Como um equipamento aparece no boneco (campo <c>visual</c> de
+/// <c>data/items.json</c>; ver <c>docs/tecnico/boneco-em-camadas.md</c>).
+/// </summary>
+/// <param name="Piece">Id da peça no catálogo <see cref="Valdren.Shared.Appearance.LpcPieces"/>.</param>
+/// <param name="Modulate">Cor <c>#RRGGBB</c> multiplicada na peça, ou <c>null</c> (sem cor).</param>
+public sealed record ItemVisual(string Piece, string? Modulate = null);
+
+/// <summary>
 /// Dados de equipamento de um item do tipo <c>equipamento</c>.
 /// </summary>
 /// <remarks>
@@ -77,12 +85,14 @@ public sealed record ItemBonuses(
 /// <param name="RequiredLevel">Nível exigido (1 a 30).</param>
 /// <param name="TwoHanded">Se ocupa as duas mãos (só na mão principal).</param>
 /// <param name="Bonuses">Bônus de atributo.</param>
+/// <param name="Visual">Peça desenhada no boneco (campo <c>visual</c>); <c>null</c> = a peça não aparece.</param>
 public sealed record EquipmentData(
     EquipmentSlot Slot,
     IReadOnlyList<string> AllowedClasses,
     int RequiredLevel,
     bool TwoHanded,
-    ItemBonuses Bonuses)
+    ItemBonuses Bonuses,
+    ItemVisual? Visual = null)
 {
     /// <summary>Igualdade pelo conteúdo, inclusive o da lista de classes.</summary>
     public bool Equals(EquipmentData? other) =>
@@ -91,6 +101,7 @@ public sealed record EquipmentData(
         && RequiredLevel == other.RequiredLevel
         && TwoHanded == other.TwoHanded
         && Bonuses == other.Bonuses
+        && Visual == other.Visual
         && AllowedClasses.SequenceEqual(other.AllowedClasses, StringComparer.Ordinal);
 
     /// <inheritdoc />
@@ -101,6 +112,7 @@ public sealed record EquipmentData(
         hash.Add(RequiredLevel);
         hash.Add(TwoHanded);
         hash.Add(Bonuses);
+        hash.Add(Visual);
         foreach (var classId in AllowedClasses)
         {
             hash.Add(classId, StringComparer.Ordinal);

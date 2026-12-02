@@ -14,7 +14,7 @@ Lógica testável, em `Valdren.Shared` (com testes em `tests/Valdren.Tests`):
 Cliente (Godot, conferido à mão):
 
 - `client/Main.cs`: entrada (clique, Tab, Esc), mensagens novas e o alvo local.
-- `client/PlaceholderAvatar.cs`: cor por tipo, rótulo com nível, marcador de alvo e animações.
+- `client/EntityAvatar.cs` (nome novo do boneco provisório desde a tarefa 5.3): rótulo com nível, marcador de alvo, passo e esmaecer; nos monstros e NPCs, o círculo com cor por tipo, o piscar e o avanço; nos jogadores, o boneco em camadas (`client/LayeredCharacter.cs`, ver `docs/tecnico/boneco-em-camadas.md`).
 - `client/CombatHud.cs`: barras do jogador, quadro do alvo e aviso de subida de nível (camada 4).
 - `client/DeathScreen.cs`: tela de morte (camada 8).
 - `client/FloatingNumber.cs`: número de dano.
@@ -39,9 +39,10 @@ Camadas presas à janela: HUD 4, minimapa 5, tela de morte 8, tela de carregamen
 ## Números de dano e animações
 
 - Cada `EntityDamaged` cria um número sobre quem levou o dano (branco; vermelho no próprio jogador), que sobe e some.
-- Quem leva o dano pisca em branco; o atacante faz um avanço curto na direção do alvo e volta. O avanço só desloca o desenho, sem mexer na posição interpolada do passo.
-- Monstro com vida 0 que sai da vista (`EntityDespawned`) some esmaecendo; é tirado da lista de bonecos na hora. Jogador morto (`EntityDied`) fica esmaecido (40 %) até sair da vista ou renascer.
-- Monstros têm cor sólida por tipo (pelo id achado com `TryGetMonsterByName`) e o rótulo "Nome — Nv. N". NPCs têm cor própria. Tudo desenhado em código, sem imagem.
+- Monstro ou NPC que leva o dano pisca em branco; monstro que ataca faz um avanço curto na direção do alvo e volta. O avanço só desloca o desenho, sem mexer na posição interpolada do passo.
+- Jogador (desde a tarefa 5.3): o atacante vira para o alvo e toca a animação de ataque da arma; quem leva o dano clareia por um instante e recua (começo da queda do LPC); a skill (`SkillUsed`) toca a animação de skill da arma. Ver `docs/tecnico/boneco-em-camadas.md`.
+- Monstro com vida 0 que sai da vista (`EntityDespawned`) some esmaecendo; é tirado da lista de bonecos na hora. Jogador morto (`EntityDied`) cai (animação de morte) e fica esmaecido (40 %) até sair da vista ou renascer.
+- Monstros têm cor sólida por tipo (pelo id achado com `TryGetMonsterByName`) e o rótulo "Nome — Nv. N". NPCs têm cor própria. Monstros e NPCs continuam desenhados em código, sem imagem; o nome e os números de dano dos jogadores ficam acima da cabeça do boneco.
 
 ## Tela de morte
 
@@ -57,5 +58,5 @@ O `EntitySpawned` não traz a vida: uma entidade que entra na vista já ferida a
 ## O que fica fora
 
 - Barra de skills nas teclas 1–5 (tarefa 4.3).
-- Boneco em camadas com equipamento (tarefa 5.3) e sprites de monstros.
+- Sprites de monstros e NPCs (o boneco em camadas dos jogadores entrou na tarefa 5.3).
 - Som e partículas.

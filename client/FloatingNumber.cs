@@ -29,7 +29,12 @@ public partial class FloatingNumber : Label
     /// <param name="damage">Dano mostrado.</param>
     /// <param name="center">Centro de quem levou o dano, na camada dos bonecos.</param>
     /// <param name="onSelf">Se quem levou o dano é o próprio jogador.</param>
-    public void Setup(int damage, Vector2 center, bool onSelf)
+    /// <param name="topHeight">
+    /// Altura do alto do desenho acima do centro, em pixels
+    /// (<see cref="EntityAvatar.TopHeight"/>): o número nasce acima da cabeça
+    /// do boneco em camadas ou acima do círculo.
+    /// </param>
+    public void Setup(int damage, Vector2 center, bool onSelf, float topHeight)
     {
         Name = "FloatingNumber";
         Text = damage.ToString();
@@ -42,7 +47,7 @@ public partial class FloatingNumber : Label
         AddThemeConstantOverride("outline_size", 4);
         Position = new Vector2(
             Mathf.Round(center.X - (LabelWidth / 2f)),
-            Mathf.Round(center.Y - PlaceholderAvatar.Radius - 24f));
+            Mathf.Round(center.Y - topHeight - 24f));
     }
 
     public override void _Ready()

@@ -1,0 +1,30 @@
+namespace Valdren.Tests;
+
+/// <summary>
+/// Caminhos dentro do repositório, para os testes que conferem arquivos que
+/// não são copiados para a saída (por exemplo os PNG de
+/// <c>client/assets/provisorio/lpc/</c>).
+/// </summary>
+public static class RepoPaths
+{
+    private static readonly Lazy<string> RootPath = new(FindRoot);
+
+    /// <summary>Raiz do repositório: a primeira pasta acima da saída dos testes que tem <c>Valdren.sln</c>.</summary>
+    public static string Root => RootPath.Value;
+
+    /// <summary>Pasta dos sprites LPC provisórios.</summary>
+    public static string LpcDir => Path.Combine(Root, "client", "assets", "provisorio", "lpc");
+
+    private static string FindRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "Valdren.sln")))
+            {
+                return dir.FullName;
+            }
+        }
+
+        throw new InvalidOperationException($"Valdren.sln não encontrado acima de '{AppContext.BaseDirectory}'.");
+    }
+}

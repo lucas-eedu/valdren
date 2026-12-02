@@ -26,7 +26,10 @@ namespace Valdren.Client;
 /// (<see cref="SelectTarget"/>) e limpo com Esc (<see cref="ClearTarget"/>);
 /// o <see cref="CombatHud"/> mostra as barras e o quadro do alvo e a
 /// <see cref="DeathScreen"/> envia o <see cref="RespawnRequest"/> (ver
-/// <c>docs/tecnico/interface-de-combate.md</c>). A rede roda fora da thread
+/// <c>docs/tecnico/interface-de-combate.md</c>). Os jogadores são bonecos em
+/// camadas refeitos a cada <see cref="EntityAppearance"/>, com animação de
+/// ataque, skill (<see cref="SkillUsed"/>), dano e morte (ver
+/// <c>docs/tecnico/boneco-em-camadas.md</c>). A rede roda fora da thread
 /// principal; aqui os eventos dela são consumidos em <see cref="_Process"/>.
 /// </summary>
 public partial class Main : Control
@@ -57,7 +60,10 @@ public partial class Main : Control
     /// </summary>
     private const float ClickHalfSize = ZoneView.TileSize / 2f;
 
-    private readonly Dictionary<int, PlaceholderAvatar> _avatars = new();
+    private readonly Dictionary<int, EntityAvatar> _avatars = new();
+
+    // Última aparência recebida de cada jogador; aplicada também ao boneco criado depois dela.
+    private readonly Dictionary<int, string[]> _appearances = new();
     private readonly MovementInput _movement = new();
 
     private Node2D _world = null!;
@@ -583,6 +589,15 @@ public partial class Main : Control
             case EntityDamaged damaged:
                 ShowDamage(damaged);
                 break;
+            case EntityAppearance appearance:
+                ApplyAppearance(appearance);
+                break;
+            case SkillUsed skillUsed:
+                ShowSkill(skillUsed);
+                break;
+            case EquipmentRejected:
+                // Sem tela de equipamento ainda (tarefa 5.4): nada mudou no boneco.
+                break;
             case EntityDied died:
                 HandleDeath(died.EntityId);
                 break;
@@ -630,10 +645,15 @@ public partial class Main : Control
             monsterId = monster.Id;
         }
 
-        var avatar = new PlaceholderAvatar();
+        var avatar = new EntityAvatar();
         avatar.Setup(
             spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y,
             spawned.Kind, spawned.Level, monsterId);
+        if (_appearances.TryGetValue(spawned.EntityId, out var slots))
+        {
+            avatar.SetAppearance(slots);
+        }
+
         _avatars.Add(spawned.EntityId, avatar);
         _avatarLayer.AddChild(avatar);
 
@@ -654,6 +674,8 @@ public partial class Main : Control
             ClearLocalTarget();
         }
 
+        // Quem volta à vista recebe outro EntityAppearance logo depois do EntitySpawned.
+        _appearances.Remove(entityId);
         if (!_avatars.Remove(entityId, out var gone))
         {
             return;
@@ -670,8 +692,42 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Dano: atualiza a vida conhecida do alvo, mostra o número, pisca quem
-    /// levou e faz o atacante avançar na direção dele.
+    /// Aparência de um jogador: guarda a última e refaz o boneco, se ele já
+    /// existe (senão, ela é aplicada quando o boneco for criado).
+    /// </summary>
+    private void ApplyAppearance(EntityAppearance appearance)
+    {
+        var slots = appearance.Slots ?? [];
+        _appearances[appearance.EntityId] = slots;
+        if (_avatars.TryGetValue(appearance.EntityId, out var avatar))
+        {
+            avatar.SetAppearance(slots);
+        }
+    }
+
+    /// <summary>
+    /// Skill usada: quem usou vira para o alvo (ou para o ponto, na skill de
+    /// área) e toca a animação de skill da arma.
+    /// </summary>
+    private void ShowSkill(SkillUsed used)
+    {
+        if (!_avatars.TryGetValue(used.CasterId, out var caster))
+        {
+            return;
+        }
+
+        var point = used.TargetId != 0 && _avatars.TryGetValue(used.TargetId, out var target)
+            ? target.Position
+            : new Vector2(
+                (used.X * ZoneView.TileSize) + (ZoneView.TileSize / 2f),
+                (used.Y * ZoneView.TileSize) + (ZoneView.TileSize / 2f));
+        caster.PlaySkill(used.TargetId == used.CasterId ? Vector2.Zero : point - caster.Position);
+    }
+
+    /// <summary>
+    /// Dano: atualiza a vida conhecida do alvo, mostra o número, faz quem
+    /// levou reagir (piscar; o jogador também recua) e o atacante atacar na
+    /// direção dele (animação da arma no jogador, avanço no círculo).
     /// </summary>
     private void ShowDamage(EntityDamaged damaged)
     {
@@ -681,15 +737,15 @@ public partial class Main : Control
         }
 
         target.HpPermille = damaged.TargetHpPermille;
-        target.Flash();
+        target.PlayHurt();
 
         var number = new FloatingNumber();
-        number.Setup(damaged.Damage, target.Position, target.IsSelf);
+        number.Setup(damaged.Damage, target.Position, target.IsSelf, target.TopHeight);
         _avatarLayer.AddChild(number);
 
         if (damaged.AttackerId != damaged.TargetId && _avatars.TryGetValue(damaged.AttackerId, out var attacker))
         {
-            attacker.Lunge(target.Position - attacker.Position);
+            attacker.PlayBasicAttack(target.Position - attacker.Position);
         }
 
         if (damaged.TargetId == _targetId)
@@ -752,7 +808,7 @@ public partial class Main : Control
     /// Cria a câmera presa ao próprio boneco: segue com suavização e para nas
     /// bordas da zona. Começa já sobre o boneco, sem deslizar da posição antiga.
     /// </summary>
-    private void CreateCamera(PlaceholderAvatar avatar)
+    private void CreateCamera(EntityAvatar avatar)
     {
         _camera = new Camera2D
         {
@@ -891,7 +947,7 @@ public partial class Main : Control
         RebuildMinimap();
     }
 
-    /// <summary>Apaga todos os bonecos e a câmera.</summary>
+    /// <summary>Apaga todos os bonecos, as aparências guardadas e a câmera.</summary>
     private void ClearAvatars()
     {
         foreach (var avatar in _avatars.Values)
@@ -900,6 +956,7 @@ public partial class Main : Control
         }
 
         _avatars.Clear();
+        _appearances.Clear();
         RemoveCamera();
     }
 

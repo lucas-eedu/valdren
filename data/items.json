@@ -11,7 +11,8 @@
       "allowedClasses": ["dk"],
       "requiredLevel": 1,
       "twoHanded": false,
-      "bonuses": { "physicalAttack": 3 }
+      "bonuses": { "physicalAttack": 3 },
+      "visual": { "piece": "weapon/sword/arming" }
     },
     {
       "id": "escudo-de-tabuas",
@@ -23,7 +24,8 @@
       "allowedClasses": ["dk", "healer"],
       "requiredLevel": 1,
       "twoHanded": false,
-      "bonuses": { "physicalDefense": 2 }
+      "bonuses": { "physicalDefense": 2 },
+      "visual": { "piece": "shield/crusader", "modulate": "#a07848" }
     },
     {
       "id": "arco-de-freixo",
@@ -35,7 +37,8 @@
       "allowedClasses": ["arqueiro"],
       "requiredLevel": 1,
       "twoHanded": true,
-      "bonuses": { "physicalAttack": 3 }
+      "bonuses": { "physicalAttack": 3 },
+      "visual": { "piece": "weapon/ranged/bow/normal" }
     },
     {
       "id": "cajado-de-aprendiz",
@@ -47,7 +50,8 @@
       "allowedClasses": ["mago"],
       "requiredLevel": 1,
       "twoHanded": true,
-      "bonuses": { "magicAttack": 3 }
+      "bonuses": { "magicAttack": 3 },
+      "visual": { "piece": "weapon/magic/simple" }
     },
     {
       "id": "cetro-do-templo",
@@ -59,7 +63,8 @@
       "allowedClasses": ["healer"],
       "requiredLevel": 1,
       "twoHanded": false,
-      "bonuses": { "magicAttack": 2, "maxMp": 5 }
+      "bonuses": { "magicAttack": 2, "maxMp": 5 },
+      "visual": { "piece": "weapon/magic/simple", "modulate": "#e0c070" }
     },
     {
       "id": "gibao-de-tharn",
@@ -71,7 +76,8 @@
       "allowedClasses": ["dk", "arqueiro", "mago", "healer"],
       "requiredLevel": 1,
       "twoHanded": false,
-      "bonuses": { "physicalDefense": 2, "maxHp": 10 }
+      "bonuses": { "physicalDefense": 2, "maxHp": 10 },
+      "visual": { "piece": "torso/armour/leather/male" }
     },
     {
       "id": "calcas-de-lavrador",
@@ -83,7 +89,8 @@
       "allowedClasses": ["dk", "arqueiro", "mago", "healer"],
       "requiredLevel": 1,
       "twoHanded": false,
-      "bonuses": { "physicalDefense": 1 }
+      "bonuses": { "physicalDefense": 1 },
+      "visual": { "piece": "legs/pantaloons/male", "modulate": "#8a7a5a" }
     },
     {
       "id": "botas-de-couro-cru",
@@ -95,7 +102,8 @@
       "allowedClasses": ["dk", "arqueiro", "mago", "healer"],
       "requiredLevel": 1,
       "twoHanded": false,
-      "bonuses": { "physicalDefense": 1 }
+      "bonuses": { "physicalDefense": 1 },
+      "visual": { "piece": "feet/boots/basic/male" }
     },
     {
       "id": "capa-de-viagem",
@@ -107,7 +115,8 @@
       "allowedClasses": ["dk", "arqueiro", "mago", "healer"],
       "requiredLevel": 5,
       "twoHanded": false,
-      "bonuses": { "magicDefense": 1 }
+      "bonuses": { "magicDefense": 1 },
+      "visual": { "piece": "cape/solid", "modulate": "#5a6a48" }
     },
     {
       "id": "carta-do-comprador",

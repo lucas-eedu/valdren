@@ -40,11 +40,11 @@ public partial class Minimap : Control
     /// <summary>Contorno do minimapa. PROVISÓRIO: preto translúcido, 1 px.</summary>
     public static readonly Color BorderColor = new(0f, 0f, 0f, 0.6f);
 
-    /// <summary>Cor do marcador do jogador: a mesma do boneco. PROVISÓRIO.</summary>
-    public static readonly Color MarkerColor = PlaceholderAvatar.SelfColor;
+    /// <summary>Cor do marcador do jogador (<see cref="EntityAvatar.SelfColor"/>). PROVISÓRIO.</summary>
+    public static readonly Color MarkerColor = EntityAvatar.SelfColor;
 
     /// <summary>Contorno claro do marcador do jogador. PROVISÓRIO.</summary>
-    public static readonly Color MarkerOutlineColor = PlaceholderAvatar.SelfOutlineColor;
+    public static readonly Color MarkerOutlineColor = EntityAvatar.SelfOutlineColor;
 
     private ImageTexture? _texture;
     private Vector2I _mapSize;

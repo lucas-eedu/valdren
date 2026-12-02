@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Stats;
 
@@ -204,7 +205,9 @@ public static class GameDataLoader
     /// <c>maxStack</c> 1 sem pilha e ≥ 2 com pilha; duas mãos só na mão
     /// principal; <c>requiredLevel</c> ≤ <see cref="StatCalculator.MaxLevel"/>;
     /// bônus só com as chaves de <see cref="ItemBonusStatNames"/>, inteiros e
-    /// diferentes de 0.
+    /// diferentes de 0. Opcional, só em <c>equipamento</c>: <c>visual</c>, a
+    /// peça do boneco (<c>piece</c>, do catálogo <see cref="LpcPieces"/> e do
+    /// tipo do espaço) e a cor (<c>modulate</c>, <c>#RRGGBB</c>, opcional).
     /// </summary>
     public static DataFileSpec ItemsSpec { get; } = new(
         "items",
@@ -219,6 +222,7 @@ public static class GameDataLoader
             new DataFieldSpec("requiredLevel", DataFieldKind.Integer, Required: false, MinValue: StatCalculator.MinLevel),
             new DataFieldSpec("twoHanded", DataFieldKind.Boolean, Required: false),
             new DataFieldSpec("bonuses", DataFieldKind.Object, Required: false),
+            new DataFieldSpec(VisualField, DataFieldKind.Object, Required: false),
         ]);
 
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
@@ -477,6 +481,11 @@ public static class GameDataLoader
                         errors.Add(new DataError(file, item.Id, field, problem));
                     }
                 }
+
+                if (item.Values.ContainsKey(VisualField))
+                {
+                    errors.Add(new DataError(file, item.Id, VisualField, "só equipamento tem visual"));
+                }
             }
 
             if (hasStackable && TryInteger(item, "maxStack", out var maxStack) && maxStack >= 1)
@@ -519,6 +528,90 @@ public static class GameDataLoader
             {
                 ValidateBonuses(file, item.Id, bonuses, errors);
             }
+
+            if (item.Values.TryGetValue(VisualField, out var visual) && visual.ValueKind == JsonValueKind.Object)
+            {
+                EquipmentSlot? slot = TryChoice(item, "slot", EquipmentSlotNames, out var visualSlot)
+                    ? (EquipmentSlot)visualSlot
+                    : null;
+                ValidateVisual(file, item.Id, visual, slot, errors);
+            }
+        }
+    }
+
+    private const string VisualField = "visual";
+    private const string VisualPieceField = "piece";
+    private const string VisualModulateField = "modulate";
+
+    private static readonly Regex ColorPattern = new("^#[0-9a-fA-F]{6}\\z", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Confere o <c>visual</c> de um equipamento: só as chaves <c>piece</c> e
+    /// <c>modulate</c>, sem repetição; <c>piece</c> obrigatória, do catálogo
+    /// <see cref="LpcPieces"/> e do tipo aceito no espaço do item (quando o
+    /// espaço é válido); <c>modulate</c> opcional, cor <c>#RRGGBB</c>.
+    /// </summary>
+    private static void ValidateVisual(
+        string file, string item, JsonElement visual, EquipmentSlot? slot, List<DataError> errors)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        JsonElement? piece = null;
+        JsonElement? modulate = null;
+        foreach (var property in visual.EnumerateObject())
+        {
+            var path = $"{VisualField}.{property.Name}";
+            if (!seen.Add(property.Name))
+            {
+                errors.Add(new DataError(file, item, path, "campo repetido"));
+                continue;
+            }
+
+            switch (property.Name)
+            {
+                case VisualPieceField:
+                    piece = property.Value;
+                    break;
+                case VisualModulateField:
+                    modulate = property.Value;
+                    break;
+                default:
+                    errors.Add(new DataError(file, item, path, "campo desconhecido"));
+                    break;
+            }
+        }
+
+        var piecePath = $"{VisualField}.{VisualPieceField}";
+        if (piece is not { } pieceValue)
+        {
+            errors.Add(new DataError(file, item, piecePath, "campo obrigatório ausente"));
+        }
+        else if (ValidateValue(new DataFieldSpec(VisualPieceField, DataFieldKind.Text), pieceValue, out _) is { } problem)
+        {
+            errors.Add(new DataError(file, item, piecePath, problem));
+        }
+        else
+        {
+            var pieceId = pieceValue.GetString()!;
+            if (!LpcPieces.TryGet(pieceId, out var found))
+            {
+                errors.Add(new DataError(file, item, piecePath, $"peça '{pieceId}' não existe no catálogo"));
+            }
+            else if (slot is { } s && found.Kind != LpcPieces.KindFor(s))
+            {
+                errors.Add(new DataError(
+                    file,
+                    item,
+                    piecePath,
+                    $"peça '{pieceId}' é de {LpcPieces.KindName(found.Kind)}, o item é de {EquipmentSlotNames[(int)s]}"));
+            }
+        }
+
+        if (modulate is { } color
+            && (color.ValueKind != JsonValueKind.String || !ColorPattern.IsMatch(color.GetString()!)))
+        {
+            var came = color.ValueKind == JsonValueKind.String ? $"'{color.GetString()}'" : Describe(color.ValueKind);
+            errors.Add(new DataError(
+                file, item, $"{VisualField}.{VisualModulateField}", $"esperado cor #RRGGBB, veio {came}"));
         }
     }
 
@@ -695,7 +788,12 @@ public static class GameDataLoader
                     Bonus("physicalAttack"),
                     Bonus("magicAttack"),
                     Bonus("physicalDefense"),
-                    Bonus("magicDefense")));
+                    Bonus("magicDefense")),
+                item.Values.TryGetValue(VisualField, out var visual)
+                    ? new ItemVisual(
+                        visual.GetProperty(VisualPieceField).GetString()!,
+                        visual.TryGetProperty(VisualModulateField, out var modulate) ? modulate.GetString() : null)
+                    : null);
         }
 
         return new ItemData(
