@@ -16,12 +16,50 @@ Como funciona, no código, e o formato que a arte final precisa seguir: `docs/te
 | Arco de Freixo | `weapon/ranged/bow/normal` (com a flecha `weapon/ranged/bow/arrow` no tiro), sem cor | `data/items.json` e `LpcPieces` | Único arco; sem andar no material de licença aceita, some ao andar |
 | Cajado de Aprendiz | `weapon/magic/simple`, sem cor | `data/items.json` | Único cajado com magia (`spellcast`) |
 | Cetro do Templo | `weapon/magic/simple`, `#e0c070` | `data/items.json` | Mesmo desenho do cajado, diferenciado pela cor dourada |
-| Gibão de Tharn | `torso/armour/leather/male`, sem cor | `data/items.json` | Couro combina com o "gibão" do set inicial |
+| Gibão de Tharn | `torso/armour/leather/male`, sem cor | `data/items.json` | Couro combina com o "gibão" do set inicial da 5.2 (desde a 8.6 fora do equipamento inicial) |
 | Calças de Lavrador | `legs/pantaloons/male`, `#8a7a5a` | `data/items.json` | Calça simples de camponês, cor de linho cru |
 | Botas de Couro Cru | `feet/boots/basic/male`, sem cor | `data/items.json` | Bota simples |
 | Capa de Viagem | `cape/solid` (partes de trás e da frente), `#5a6a48` | `data/items.json` | Capa lisa; verde-musgo de viajante |
-| Peças sem item ainda | elmo `hat/helmet/kettle/adult`, luva `arms/hands/gloves/male` | `LpcPieces` | Deixam os 8 espaços com peça no catálogo para os sets da 8.6 |
+| Peças sem item ainda | nenhuma (desde a 8.6 o elmo `hat/helmet/kettle/adult` e a luva `arms/hands/gloves/male` são usados pelos sets) | `LpcPieces` | Antes da 8.6 deixavam os 8 espaços com peça no catálogo |
 | Frente do escudo | variante `fg/male` | `LpcPieces` | Combina com o corpo masculino padrão. Escolhido na implementação |
+
+## Sets e armas dos Campos de Tharn (8.6)
+
+Valores da tarefa 8.6 (#83), também **provisórios, a revisar pelo Lucas**. Bônus e nomes em `docs/design/2026-12-02-valores-provisorios-equipamento.md`. Uma cor de modulação por set, a mesma nas 6 peças, para o set ler como conjunto; o material sobe com o nível onde o catálogo tem peça (couro, cota de malha, placas).
+
+Peças novas no catálogo `LpcPieces` (roupas, `<peça>/<animação>.png`): `torso/chainmail/male` e `torso/armour/plate/male` (torso), `legs/armour/plate/male` (perna), `feet/armour/plate/male` (bota), `arms/armour/plate/male` (luva) e `hat/helmet/greathelm/male` (elmo).
+
+| Set | Elmo | Torso | Perna | Luva | Bota | Capa | Cor |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DK 1 (Recruta) | kettle | leather | pantaloons | gloves | boots basic | cape/solid | `#a08868` |
+| DK 5 (Paliçada) | kettle | chainmail | pantaloons | gloves | boots basic | cape/solid | `#9098a0` |
+| DK 10 (Vigília) | greathelm | plate | plate | arms plate | feet plate | cape/solid | `#c8ccd4` |
+| Arqueiro 1 (Batedor) | kettle | leather | pantaloons | gloves | boots basic | cape/solid | `#8a9a6a` |
+| Arqueiro 5 (Rastreador) | kettle | leather | pantaloons | gloves | boots basic | cape/solid | `#6a8a4a` |
+| Arqueiro 10 (Orla) | kettle | chainmail | pantaloons | gloves | boots basic | cape/solid | `#4a6a3a` |
+| Mago 1 (Aprendiz) | kettle | leather | pantaloons | gloves | boots basic | cape/solid | `#8a8ab0` |
+| Mago 5 (Erudito) | kettle | leather | pantaloons | gloves | boots basic | cape/solid | `#6a6ac0` |
+| Mago 10 (Brasa) | kettle | leather | pantaloons | gloves | boots basic | cape/solid | `#a04a3a` |
+| Healer 1 (Noviço) | kettle | leather | pantaloons | gloves | boots basic | cape/solid | `#d8d0b8` |
+| Healer 5 (Peregrino) | kettle | leather | pantaloons | gloves | boots basic | cape/solid | `#e8e0c0` |
+| Healer 10 (Relicário) | kettle | chainmail | pantaloons | gloves | boots basic | cape/solid | `#f0e0a0` |
+
+| Arma ou escudo do nível 10 | Peça | Cor |
+| --- | --- | --- |
+| Espada da Vigília | `weapon/sword/arming` | `#d0d8e8` |
+| Escudo da Vigília | `shield/crusader` | sem cor |
+| Arco da Orla | `weapon/ranged/bow/normal` | `#806040` |
+| Cajado da Brasa | `weapon/magic/simple` | `#c05030` |
+| Cetro do Relicário | `weapon/magic/simple` | `#d8e8f0` |
+| Escudo do Relicário | `shield/crusader` | `#f0e0a0` |
+
+Motivos e limitações da arte provisória:
+
+- **Cetro continua com o cajado `simple`, não com a maça.** A maça não tem `spellcast` no material trazido, e a animação de skill da maça é golpe (`AttackAnimations`); as skills do Healer são de cura e buff e leem melhor com a magia do cajado, como o `cetro-do-templo` já faz desde a 5.3. A diferença fica na cor.
+- **Cajado do nível 10 também é o `simple`, não o `gnarled`.** O `gnarled` trazido não tem `spellcast`, e a arma sumiria durante as skills do Mago.
+- **Mago e Healer usam o elmo `kettle` tingido** como "capuz", porque não há capuz nem chapéu de mago com licença aceita (o `celestial` ficou de fora por licença, `docs/arte/licencas.md`). O nome fala de capuz; a arte final resolve.
+- **Mago sem cota nem placas** (couro tingido nos três níveis), para não vestir armadura pesada num mago.
+- As 6 peças novas têm as dimensões padrão do LPC e as 6 animações do boneco (conferido por `LpcPiecesTests`); nenhuma troca foi necessária.
 
 ## Animações
 

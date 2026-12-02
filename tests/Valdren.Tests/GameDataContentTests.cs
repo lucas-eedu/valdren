@@ -627,32 +627,38 @@ public class GameDataContentTests
             new CharacterStats(120, 30, 12, 2, 10, 6, 1500, 1, 20, 5),
             new CharacterStats(14, 3, 3, 1, 3, 2, 0, 0, 3, 1),
             AttackType.Physical,
-            ["espada-de-desbravador", "escudo-de-tabuas", .. StartingSet]),
+            [
+                "espada-de-desbravador", "escudo-de-tabuas",
+                "elmo-do-recruta", "gibao-do-recruta", "calcas-do-recruta", "luvas-do-recruta", "botas-do-recruta", "capa-do-recruta",
+            ]),
         new ClassData(
             "arqueiro", "Arqueiro", "Dano físico à distância", "Arco (duas mãos)",
             new CharacterStats(90, 40, 14, 2, 6, 5, 1200, 6, 15, 6),
             new CharacterStats(10, 4, 4, 1, 2, 2, 0, 0, 2, 1),
             AttackType.Physical,
-            ["arco-de-freixo", .. StartingSet]),
+            [
+                "arco-de-freixo",
+                "capuz-do-batedor", "gibao-do-batedor", "calcas-do-batedor", "luvas-do-batedor", "botas-do-batedor", "capa-do-batedor",
+            ]),
         new ClassData(
             "mago", "Mago", "Dano mágico em área", "Cajado (duas mãos)",
             new CharacterStats(70, 80, 4, 16, 4, 8, 1600, 5, 10, 15),
             new CharacterStats(8, 10, 1, 4, 1, 3, 0, 0, 2, 3),
             AttackType.Magic,
-            ["cajado-de-aprendiz", .. StartingSet]),
+            [
+                "cajado-de-aprendiz",
+                "capuz-do-aprendiz", "tunica-do-aprendiz", "calcas-do-aprendiz", "luvas-do-aprendiz", "botas-do-aprendiz", "capa-do-aprendiz",
+            ]),
         new ClassData(
             "healer", "Healer", "Cura e buffs", "Cetro e escudo",
             new CharacterStats(85, 70, 6, 10, 6, 10, 1400, 4, 12, 14),
             new CharacterStats(9, 9, 2, 3, 2, 4, 0, 0, 2, 3),
             AttackType.Magic,
-            ["cetro-do-templo", "escudo-de-tabuas", .. StartingSet]),
+            [
+                "cetro-do-templo", "escudo-de-tabuas",
+                "capuz-do-novico", "tunica-do-novico", "calcas-do-novico", "luvas-do-novico", "botas-do-novico", "capa-do-novico",
+            ]),
     ];
-
-    /// <summary>
-    /// Set inicial comum (torso, perna e bota) de
-    /// <c>docs/design/2026-12-02-valores-provisorios-equipamento.md</c>.
-    /// </summary>
-    private static string[] StartingSet => ["gibao-de-tharn", "calcas-de-lavrador", "botas-de-couro-cru"];
 
     [Fact]
     public void Classes_StartingEquipmentFitsEachClassAtLevelOne()
@@ -979,10 +985,12 @@ public class GameDataContentTests
     }
 
     /// <summary>
-    /// Os itens de exemplo de <c>docs/design/2026-12-02-valores-provisorios-itens.md</c>.
+    /// Os itens de exemplo de <c>docs/design/2026-12-02-valores-provisorios-itens.md</c>
+    /// e os de missão continuam iguais e na mesma ordem relativa; desde a 8.6
+    /// não são os únicos (os sets e armas da região estão em <see cref="EquipmentSetsTests"/>).
     /// </summary>
     [Fact]
-    public void Items_AreTheProvisionalExamples()
+    public void Items_KeepTheProvisionalExamples()
     {
         ItemData Equip(
             string id, string name, EquipmentSlot slot, string[] classes, int level, bool twoHanded, ItemBonuses bonuses, ItemVisual visual) =>
@@ -990,9 +998,8 @@ public class GameDataContentTests
 
         // Peças e cores do boneco: docs/design/2026-12-02-valores-provisorios-boneco.md.
         string[] all = ["dk", "arqueiro", "mago", "healer"];
-        Assert.Equal(
-            new[]
-            {
+        ItemData[] expected =
+            [
                 Equip("espada-de-desbravador", "Espada de Desbravador", EquipmentSlot.MainHand, ["dk"], 1, false, new ItemBonuses(PhysicalAttack: 3), new ItemVisual("weapon/sword/arming")),
                 Equip("escudo-de-tabuas", "Escudo de Tábuas", EquipmentSlot.OffHand, ["dk", "healer"], 1, false, new ItemBonuses(PhysicalDefense: 2), new ItemVisual("shield/crusader", "#a07848")),
                 Equip("arco-de-freixo", "Arco de Freixo", EquipmentSlot.MainHand, ["arqueiro"], 1, true, new ItemBonuses(PhysicalAttack: 3), new ItemVisual("weapon/ranged/bow/normal")),
@@ -1016,8 +1023,10 @@ public class GameDataContentTests
                 new ItemData("junco-do-vau", "Feixe de Junco", ItemType.Quest, true, 20),
                 new ItemData("pele-de-lobo", "Pele de Lobo", ItemType.Quest, true, 20),
                 new ItemData("espiga-das-granjas", "Espiga das Granjas", ItemType.Quest, true, 20),
-            },
-            TestGameData.Real.Items);
+            ];
+
+        var ids = expected.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        Assert.Equal(expected, TestGameData.Real.Items.Where(i => ids.Contains(i.Id)));
     }
 
     [Fact]

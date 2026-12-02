@@ -119,7 +119,7 @@ public class LpcPiecesTests
     public void RealEquipment_HasAVisualPieceOfTheSlotKind()
     {
         var equipment = TestGameData.Real.Items.Where(i => i.Equipment is not null).ToArray();
-        Assert.Equal(9, equipment.Length);
+        Assert.Equal(87, equipment.Length);
         Assert.All(equipment, item =>
         {
             var visual = Assert.IsType<ItemVisual>(item.Equipment!.Visual);

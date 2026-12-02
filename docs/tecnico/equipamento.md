@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: tarefa 5.2 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`. Os 8 espaços e a regra de duas mãos bloqueando a mão secundária são **decididos** (`docs/design/2026-11-30-base-do-jogo.md`), assim como nascer com o set e a arma iniciais já equipados (`docs/design/2026-12-01-regiao-campos-de-tharn.md`). Os itens iniciais, os bônus e as regras de detalhe abaixo marcadas como provisórias são **proposta provisória** (ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`).
 
-Fica fora desta tarefa: o boneco em camadas (5.3), as telas de inventário e equipamento (5.4) e os sets reais (8.6).
+Fica fora desta tarefa: o boneco em camadas (5.3), as telas de inventário e equipamento (5.4) e os sets reais (8.6, que já entraram: ver "Personagem novo").
 
 ## Espaços
 
@@ -78,7 +78,7 @@ Toda recusa de sessão em jogo é respondida com um `EquipmentRejected` só a qu
 
 ## Personagem novo
 
-`data/classes.json` tem, em cada classe, o campo `startingEquipment` (formato e validações em `docs/tecnico/formato-de-dados.md`). `CharacterService.CreateAsync` monta o equipamento com esses itens, cada um no espaço do próprio `slot`, calcula os atributos do nível 1 **com** os bônus e grava a vida e a mana cheias já com eles. O inventário começa vazio. Classe montada à mão (nos testes) com equipamento inicial incoerente recusa a criação com `RejectReason.Unknown` e uma linha de log, sem gravar nada.
+`data/classes.json` tem, em cada classe, o campo `startingEquipment` (formato e validações em `docs/tecnico/formato-de-dados.md`). `CharacterService.CreateAsync` monta o equipamento com esses itens, cada um no espaço do próprio `slot`, calcula os atributos do nível 1 **com** os bônus e grava a vida e a mana cheias já com eles. O inventário começa vazio. Desde a tarefa 8.6, o equipamento inicial de cada classe é a arma do nível 1 (mais o escudo no DK e no Healer) e as 6 peças do set do nível 1 da classe, então os 8 espaços começam ocupados (a secundária fica vazia no Arqueiro e no Mago, pela arma de duas mãos); itens e vida e mana do personagem novo em `docs/design/2026-12-02-valores-provisorios-equipamento.md`. Classe montada à mão (nos testes) com equipamento inicial incoerente recusa a criação com `RejectReason.Unknown` e uma linha de log, sem gravar nada.
 
 Personagens criados antes da migração `AddCharacterEquipment` ficam sem equipamento: não há preenchimento retroativo. Só os criados depois nascem equipados.
 

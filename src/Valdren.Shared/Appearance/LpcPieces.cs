@@ -90,6 +90,12 @@ public static class LpcPieces
         yield return Clothing("feet/boots/basic/male", LpcPieceKind.Feet, LayerSlot.Feet);
         yield return Clothing("hat/helmet/kettle/adult", LpcPieceKind.Helmet, LayerSlot.Helmet);
         yield return Clothing("arms/hands/gloves/male", LpcPieceKind.Gloves, LayerSlot.Gloves);
+        yield return Clothing("torso/chainmail/male", LpcPieceKind.Torso, LayerSlot.Torso);
+        yield return Clothing("torso/armour/plate/male", LpcPieceKind.Torso, LayerSlot.Torso);
+        yield return Clothing("legs/armour/plate/male", LpcPieceKind.Legs, LayerSlot.Legs);
+        yield return Clothing("feet/armour/plate/male", LpcPieceKind.Feet, LayerSlot.Feet);
+        yield return Clothing("arms/armour/plate/male", LpcPieceKind.Gloves, LayerSlot.Gloves);
+        yield return Clothing("hat/helmet/greathelm/male", LpcPieceKind.Helmet, LayerSlot.Helmet);
 
         // Capa: parte de trás em bg/, da frente em fg/.
         yield return new LpcPiece(
