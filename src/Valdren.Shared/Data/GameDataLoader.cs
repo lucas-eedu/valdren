@@ -1,0 +1,519 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Valdren.Shared.Data;
+
+/// <summary>Resultado da carga: os dados, ou a lista completa de erros.</summary>
+public sealed class GameDataLoadResult
+{
+    internal GameDataLoadResult(GameData? data, IReadOnlyList<DataError> errors)
+    {
+        Data = data;
+        Errors = errors;
+    }
+
+    /// <summary>Os dados carregados; <c>null</c> se houve qualquer erro.</summary>
+    public GameData? Data { get; }
+
+    /// <summary>Todos os erros encontrados, na ordem dos arquivos; vazia com sucesso.</summary>
+    public IReadOnlyList<DataError> Errors { get; }
+
+    /// <summary>Se a carga deu certo (sem nenhum erro).</summary>
+    [MemberNotNullWhen(true, nameof(Data))]
+    public bool Success => Data is not null;
+}
+
+/// <summary>
+/// Lê e valida os arquivos de <c>data/</c> (ver <c>docs/tecnico/formato-de-dados.md</c>).
+/// Lê cada arquivo com <see cref="JsonDocument"/> e confere elemento por
+/// elemento contra a <see cref="DataFileSpec"/> do arquivo, juntando todos os
+/// erros (arquivo, id ou posição, campo) numa única carga; só monta o
+/// <see cref="GameData"/> quando não há nenhum erro.
+/// </summary>
+public static class GameDataLoader
+{
+    /// <summary>Valores de <c>behavior</c> no JSON, na ordem de <see cref="MonsterBehavior"/>.</summary>
+    public static IReadOnlyList<string> BehaviorNames { get; } = ["passivo", "defensivo", "agressivo"];
+
+    /// <summary>Especificação de <c>data/classes.json</c>.</summary>
+    public static DataFileSpec ClassesSpec { get; } = new(
+        "classes",
+        [
+            new DataFieldSpec("name", DataFieldKind.Text),
+            new DataFieldSpec("role", DataFieldKind.Text),
+            new DataFieldSpec("weapon", DataFieldKind.Text),
+        ]);
+
+    /// <summary>Especificação de <c>data/monsters.json</c>.</summary>
+    public static DataFileSpec MonstersSpec { get; } = new(
+        "monsters",
+        [
+            new DataFieldSpec("name", DataFieldKind.Text),
+            new DataFieldSpec("minLevel", DataFieldKind.Integer, MinValue: 1),
+            new DataFieldSpec("maxLevel", DataFieldKind.Integer, AtLeastField: "minLevel"),
+            new DataFieldSpec("behavior", DataFieldKind.Choice, AllowedValues: BehaviorNames),
+        ]);
+
+    /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
+    public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } = [ClassesSpec, MonstersSpec];
+
+    private const string IdField = "id";
+    private const string ProvisionalField = "provisorio";
+
+    private static readonly Regex IdPattern = new(
+        "^[a-z0-9]+(-[a-z0-9]+)*\\z", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Diz se o texto segue a convenção de id: minúsculas sem acento,
+    /// algarismos e hífen simples entre as partes, sem hífen no começo ou no fim.
+    /// </summary>
+    public static bool IsValidId(string? id) => id is not null && IdPattern.IsMatch(id);
+
+    /// <summary>Carga dos arquivos do jogo (<see cref="DefaultSpecs"/>) a partir do conteúdo.</summary>
+    /// <param name="files">Nome do arquivo (por exemplo <c>classes.json</c>) → texto JSON.</param>
+    public static GameDataLoadResult Load(IReadOnlyDictionary<string, string> files) =>
+        Load(files, DefaultSpecs);
+
+    /// <summary>
+    /// Carga a partir do conteúdo, com as especificações dadas. As coleções
+    /// <c>classes</c> e <c>monsters</c>, quando presentes, viram o
+    /// <see cref="GameData"/> e precisam dos campos de <see cref="ClassesSpec"/>
+    /// e <see cref="MonstersSpec"/>; as demais só são validadas.
+    /// </summary>
+    /// <param name="files">Nome do arquivo → texto JSON. Arquivos fora das especificações são ignorados.</param>
+    /// <param name="specs">Arquivos esperados.</param>
+    /// <exception cref="ArgumentException">Especificações incoerentes (coleção repetida, referência a coleção que não está na lista, escolha sem valores).</exception>
+    public static GameDataLoadResult Load(IReadOnlyDictionary<string, string> files, IReadOnlyList<DataFileSpec> specs) =>
+        LoadCore(files, specs, new Dictionary<string, DataError>(StringComparer.Ordinal));
+
+    /// <summary>Carga dos arquivos de uma pasta (por exemplo <c>data/</c> ao lado do executável).</summary>
+    /// <param name="dataDir">Pasta dos arquivos.</param>
+    /// <param name="specs">Arquivos esperados; padrão <see cref="DefaultSpecs"/>.</param>
+    public static GameDataLoadResult LoadDirectory(string dataDir, IReadOnlyList<DataFileSpec>? specs = null)
+    {
+        ArgumentNullException.ThrowIfNull(dataDir);
+        specs ??= DefaultSpecs;
+
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        var readErrors = new Dictionary<string, DataError>(StringComparer.Ordinal);
+        foreach (var spec in specs)
+        {
+            var path = Path.Combine(dataDir, spec.FileName);
+            if (!File.Exists(path))
+            {
+                continue;
+            }
+
+            try
+            {
+                files[spec.FileName] = File.ReadAllText(path, Encoding.UTF8);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                readErrors[spec.FileName] = new DataError(
+                    spec.FileName, null, null, $"não foi possível ler o arquivo: {ex.Message}");
+            }
+        }
+
+        return LoadCore(files, specs, readErrors);
+    }
+
+    private static GameDataLoadResult LoadCore(
+        IReadOnlyDictionary<string, string> files,
+        IReadOnlyList<DataFileSpec> specs,
+        IReadOnlyDictionary<string, DataError> readErrors)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(specs);
+        CheckSpecs(specs);
+
+        var errors = new List<DataError>();
+        var collections = new Dictionary<string, List<ParsedItem>>(StringComparer.Ordinal);
+        var references = new List<PendingReference>();
+
+        foreach (var spec in specs)
+        {
+            if (readErrors.TryGetValue(spec.FileName, out var readError))
+            {
+                errors.Add(readError);
+                continue;
+            }
+
+            if (!files.TryGetValue(spec.FileName, out var text))
+            {
+                errors.Add(new DataError(spec.FileName, null, null, "arquivo ausente"));
+                continue;
+            }
+
+            JsonDocument document;
+            try
+            {
+                document = JsonDocument.Parse(text);
+            }
+            catch (JsonException ex)
+            {
+                errors.Add(new DataError(
+                    spec.FileName,
+                    null,
+                    null,
+                    $"JSON malformado (linha {(ex.LineNumber ?? 0) + 1}, coluna {(ex.BytePositionInLine ?? 0) + 1})"));
+                continue;
+            }
+
+            using (document)
+            {
+                var items = ValidateFile(spec, document.RootElement, errors, references);
+                if (items is not null)
+                {
+                    collections[spec.Collection] = items;
+                }
+            }
+        }
+
+        foreach (var reference in references)
+        {
+            // Coleção alvo sem arquivo válido: o erro dela já foi registrado.
+            if (!collections.TryGetValue(reference.TargetCollection, out var targets))
+            {
+                continue;
+            }
+
+            if (!targets.Exists(t => string.Equals(t.Id, reference.Value, StringComparison.Ordinal)))
+            {
+                errors.Add(new DataError(
+                    reference.File,
+                    reference.Item,
+                    reference.Field,
+                    $"id '{reference.Value}' não existe em {reference.TargetCollection}.json"));
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            return new GameDataLoadResult(null, errors);
+        }
+
+        var classes = collections.TryGetValue(ClassesSpec.Collection, out var classItems)
+            ? classItems.Select(i => new ClassData(i.Id, i.Text("name"), i.Text("role"), i.Text("weapon")))
+            : [];
+        var monsters = collections.TryGetValue(MonstersSpec.Collection, out var monsterItems)
+            ? monsterItems.Select(i => new MonsterData(
+                i.Id,
+                i.Text("name"),
+                i.Integer("minLevel"),
+                i.Integer("maxLevel"),
+                (MonsterBehavior)IndexOf(BehaviorNames, i.Text("behavior"))))
+            : [];
+
+        return new GameDataLoadResult(new GameData(classes, monsters), []);
+    }
+
+    private static void CheckSpecs(IReadOnlyList<DataFileSpec> specs)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var spec in specs)
+        {
+            if (!names.Add(spec.Collection))
+            {
+                throw new ArgumentException($"Coleção '{spec.Collection}' repetida nas especificações.", nameof(specs));
+            }
+        }
+
+        foreach (var spec in specs)
+        {
+            foreach (var field in spec.Fields)
+            {
+                if (field.Kind == DataFieldKind.Reference
+                    && (field.ReferencedCollection is null || !names.Contains(field.ReferencedCollection)))
+                {
+                    throw new ArgumentException(
+                        $"O campo '{field.Name}' de '{spec.Collection}' referencia uma coleção que não está nas especificações.",
+                        nameof(specs));
+                }
+
+                if (field.Kind == DataFieldKind.Choice && (field.AllowedValues is null || field.AllowedValues.Count == 0))
+                {
+                    throw new ArgumentException(
+                        $"O campo '{field.Name}' de '{spec.Collection}' é uma escolha sem valores permitidos.",
+                        nameof(specs));
+                }
+            }
+        }
+    }
+
+    private static List<ParsedItem>? ValidateFile(
+        DataFileSpec spec, JsonElement root, List<DataError> errors, List<PendingReference> references)
+    {
+        var file = spec.FileName;
+        if (root.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new DataError(file, null, null, $"a raiz precisa ser um objeto, veio {Describe(root.ValueKind)}"));
+            return null;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var hasProvisional = false;
+        JsonElement? collection = null;
+        foreach (var property in root.EnumerateObject())
+        {
+            if (!seen.Add(property.Name))
+            {
+                errors.Add(new DataError(file, null, property.Name, "campo repetido"));
+                continue;
+            }
+
+            if (property.Name == ProvisionalField)
+            {
+                hasProvisional = true;
+                if (property.Value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                {
+                    errors.Add(new DataError(
+                        file, null, ProvisionalField, $"esperado booleano (true ou false), veio {Describe(property.Value.ValueKind)}"));
+                }
+            }
+            else if (property.Name == spec.Collection)
+            {
+                collection = property.Value;
+            }
+            else
+            {
+                errors.Add(new DataError(file, null, property.Name, "campo desconhecido"));
+            }
+        }
+
+        if (!hasProvisional)
+        {
+            errors.Add(new DataError(file, null, ProvisionalField, "campo obrigatório ausente"));
+        }
+
+        if (collection is not { } list)
+        {
+            errors.Add(new DataError(file, null, spec.Collection, "campo obrigatório ausente"));
+            return null;
+        }
+
+        if (list.ValueKind != JsonValueKind.Array)
+        {
+            errors.Add(new DataError(file, null, spec.Collection, $"esperado lista, veio {Describe(list.ValueKind)}"));
+            return null;
+        }
+
+        var items = new List<ParsedItem>();
+        var idPositions = new Dictionary<string, int>(StringComparer.Ordinal);
+        var index = 0;
+        foreach (var element in list.EnumerateArray())
+        {
+            ValidateItem(spec, element, index, errors, references, idPositions, items);
+            index++;
+        }
+
+        return items;
+    }
+
+    private static void ValidateItem(
+        DataFileSpec spec,
+        JsonElement element,
+        int index,
+        List<DataError> errors,
+        List<PendingReference> references,
+        Dictionary<string, int> idPositions,
+        List<ParsedItem> items)
+    {
+        var file = spec.FileName;
+        var position = $"[{index}]";
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            errors.Add(new DataError(file, position, null, $"esperado objeto, veio {Describe(element.ValueKind)}"));
+            return;
+        }
+
+        var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var repeated = new List<string>();
+        foreach (var property in element.EnumerateObject())
+        {
+            if (!values.TryAdd(property.Name, property.Value.Clone()))
+            {
+                repeated.Add(property.Name);
+            }
+        }
+
+        // O id identifica o elemento nas mensagens; sem id válido e único, vale a posição.
+        var item = position;
+        string? id = null;
+        if (!values.TryGetValue(IdField, out var idElement))
+        {
+            errors.Add(new DataError(file, position, IdField, "campo obrigatório ausente"));
+        }
+        else if (idElement.ValueKind != JsonValueKind.String)
+        {
+            errors.Add(new DataError(file, position, IdField, $"esperado texto, veio {Describe(idElement.ValueKind)}"));
+        }
+        else
+        {
+            var text = idElement.GetString()!;
+            if (!IsValidId(text))
+            {
+                errors.Add(new DataError(
+                    file,
+                    position,
+                    IdField,
+                    $"id '{text}' fora da convenção (minúsculas sem acento, algarismos e hífen simples entre as partes)"));
+            }
+            else if (idPositions.TryGetValue(text, out var first))
+            {
+                errors.Add(new DataError(file, position, IdField, $"id '{text}' repetido (já usado em [{first}])"));
+            }
+            else
+            {
+                id = text;
+                item = text;
+                idPositions[text] = index;
+            }
+        }
+
+        foreach (var name in repeated)
+        {
+            errors.Add(new DataError(file, item, name, "campo repetido"));
+        }
+
+        foreach (var name in values.Keys)
+        {
+            if (name != IdField && !spec.Fields.Any(f => f.Name == name))
+            {
+                errors.Add(new DataError(file, item, name, "campo desconhecido"));
+            }
+        }
+
+        var integers = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var field in spec.Fields)
+        {
+            if (!values.TryGetValue(field.Name, out var value))
+            {
+                if (field.Required)
+                {
+                    errors.Add(new DataError(file, item, field.Name, "campo obrigatório ausente"));
+                }
+
+                continue;
+            }
+
+            var problem = ValidateValue(field, value, out var number);
+            if (problem is not null)
+            {
+                errors.Add(new DataError(file, item, field.Name, problem));
+                continue;
+            }
+
+            if (field.Kind == DataFieldKind.Integer)
+            {
+                integers[field.Name] = number;
+            }
+            else if (field.Kind == DataFieldKind.Reference)
+            {
+                references.Add(new PendingReference(file, item, field.Name, field.ReferencedCollection!, value.GetString()!));
+            }
+        }
+
+        foreach (var field in spec.Fields)
+        {
+            if (field.AtLeastField is { } other
+                && integers.TryGetValue(field.Name, out var value)
+                && integers.TryGetValue(other, out var floor)
+                && value < floor)
+            {
+                errors.Add(new DataError(file, item, field.Name, $"{value} é menor que {other} ({floor})"));
+            }
+        }
+
+        if (id is not null)
+        {
+            items.Add(new ParsedItem(id, values));
+        }
+    }
+
+    /// <summary>Confere um valor contra o tipo do campo; devolve o problema ou <c>null</c>.</summary>
+    private static string? ValidateValue(DataFieldSpec field, JsonElement value, out int number)
+    {
+        number = 0;
+        switch (field.Kind)
+        {
+            case DataFieldKind.Integer:
+                if (value.ValueKind != JsonValueKind.Number)
+                {
+                    return $"esperado número inteiro, veio {Describe(value.ValueKind)}";
+                }
+
+                if (!value.TryGetInt32(out number))
+                {
+                    return $"esperado número inteiro, veio {value.GetRawText()}";
+                }
+
+                if (field.MinValue is { } min && number < min)
+                {
+                    return $"{number} é menor que o mínimo {min}";
+                }
+
+                return null;
+
+            default:
+                if (value.ValueKind != JsonValueKind.String)
+                {
+                    return $"esperado texto, veio {Describe(value.ValueKind)}";
+                }
+
+                var text = value.GetString()!;
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    return "texto vazio";
+                }
+
+                if (field.Kind == DataFieldKind.Choice && IndexOf(field.AllowedValues!, text) < 0)
+                {
+                    return $"valor '{text}' não é {JoinWithNem(field.AllowedValues!)}";
+                }
+
+                return null;
+        }
+    }
+
+    private static int IndexOf(IReadOnlyList<string> values, string value)
+    {
+        for (var i = 0; i < values.Count; i++)
+        {
+            if (string.Equals(values[i], value, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>"a", "a nem b", "a, b nem c".</summary>
+    private static string JoinWithNem(IReadOnlyList<string> values) =>
+        values.Count == 1
+            ? values[0]
+            : string.Join(", ", values.Take(values.Count - 1)) + " nem " + values[values.Count - 1];
+
+    private static string Describe(JsonValueKind kind) => kind switch
+    {
+        JsonValueKind.Object => "objeto",
+        JsonValueKind.Array => "lista",
+        JsonValueKind.String => "texto",
+        JsonValueKind.Number => "número",
+        JsonValueKind.True or JsonValueKind.False => "booleano",
+        JsonValueKind.Null => "null",
+        _ => "valor indefinido",
+    };
+
+    private sealed record PendingReference(string File, string Item, string Field, string TargetCollection, string Value);
+
+    private sealed record ParsedItem(string Id, IReadOnlyDictionary<string, JsonElement> Values)
+    {
+        public string Text(string field) => Values[field].GetString()!;
+
+        public int Integer(string field) => Values[field].GetInt32();
+    }
+}

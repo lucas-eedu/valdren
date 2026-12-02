@@ -1,0 +1,8 @@
+{
+  "classes": [
+    { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada" },
+    { "id": "Arqueiro", "name": "Arqueiro", "role": "Dano", "weapon": "Arco" },
+    { "id": "mago", "name": 3, "weapon": "Cajado", "cor": "azul" },
+    { "id": "dk", "name": "DK de novo", "role": "Tanque", "weapon": "Espada" }
+  ]
+}

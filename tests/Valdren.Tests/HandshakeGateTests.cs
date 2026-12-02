@@ -52,7 +52,7 @@ public class HandshakeGateTests
         Assert.True(_gate.Handle(IncomingCommand.CharacterCompleted(id, outcome)));
 
     private static LoadedCharacter CharacterOf(long characterId, string name) =>
-        new(characterId, name, CharacterClasses.Dk, 1, 0, "vila-de-tharn", 3, 3);
+        new(characterId, name, "dk", 1, 0, "vila-de-tharn", 3, 3);
 
     /// <summary>Conecta, manda a versão e entra com a conta, sem escolher personagem.</summary>
     private void LogIn(long id, long accountId, string username)
@@ -551,7 +551,7 @@ public class HandshakeGateTests
             new LoginRequest("Aldric", Password),
             new CreateAccountRequest("Outra", Password),
             new ListCharactersRequest(),
-            new CreateCharacterRequest("Outro", CharacterClasses.Mago),
+            new CreateCharacterRequest("Outro", "mago"),
             new EnterWorldRequest("Aldric"),
         };
 
@@ -718,8 +718,8 @@ public class HandshakeGateTests
 
         CharacterSummary[] summaries =
         [
-            new("Aldric", CharacterClasses.Dk, 1, "vila-de-tharn"),
-            new("Brann", CharacterClasses.Healer, 3, "pastos-do-moinho"),
+            new("Aldric", "dk", 1, "vila-de-tharn"),
+            new("Brann", "healer", 3, "pastos-do-moinho"),
         ];
         CompleteCharacter(1, CharacterOutcome.Listed(summaries));
 
@@ -752,10 +752,10 @@ public class HandshakeGateTests
         LogIn(1, 7, "Aldric");
         _sessions.Sends.Clear();
 
-        Assert.True(Receive(1, new CreateCharacterRequest("Brann", CharacterClasses.Arqueiro)));
+        Assert.True(Receive(1, new CreateCharacterRequest("Brann", "arqueiro")));
         Assert.Equal(HandshakeState.CharacterPending, StateOf(1));
         Assert.Equal(
-            new CharacterRequestRecord(1, CharacterRequestKind.Create, 7, "Brann", CharacterClasses.Arqueiro),
+            new CharacterRequestRecord(1, CharacterRequestKind.Create, 7, "Brann", "arqueiro"),
             Assert.Single(_characters.Requests));
 
         CompleteCharacter(1, success
@@ -794,7 +794,7 @@ public class HandshakeGateTests
         new()
         {
             new ListCharactersRequest(),
-            new CreateCharacterRequest("Brann", CharacterClasses.Mago),
+            new CreateCharacterRequest("Brann", "mago"),
             new EnterWorldRequest("Aldric"),
         };
 

@@ -1,0 +1,6 @@
+{
+  "provisorio": true,
+  "monsters": [
+    { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo" }
+  ]
+}

@@ -41,6 +41,12 @@ public static class PlayerMessages
     /// <summary>Tela de carregamento da troca de zona.</summary>
     public const string LoadingZone = "Carregando a zona...";
 
+    /// <summary>
+    /// PROVISÓRIO: os dados do jogo embutidos (<c>data/*.json</c>) não passaram
+    /// na validação; a criação de personagem fica desabilitada.
+    /// </summary>
+    public const string GameDataUnavailable = "Não foi possível ler os dados do jogo.";
+
     /// <summary>Aviso curto enquanto um pedido de personagem está em curso.</summary>
     public const string Waiting = "Aguarde...";
 

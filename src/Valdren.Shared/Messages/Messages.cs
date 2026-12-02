@@ -184,7 +184,7 @@ public sealed partial record ListCharactersRequest : IClientMessage;
 /// criar não entra no mundo.
 /// </summary>
 /// <param name="Name">Nome pedido (regras de <c>CharacterNameRules</c>).</param>
-/// <param name="ClassId">Id da classe (<c>CharacterClasses</c>).</param>
+/// <param name="ClassId">Id da classe (de <c>data/classes.json</c>).</param>
 [MemoryPackable]
 public sealed partial record CreateCharacterRequest(string Name, string ClassId) : IClientMessage;
 

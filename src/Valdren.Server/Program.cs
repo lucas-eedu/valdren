@@ -21,6 +21,14 @@ if (!ServerOptions.TryParse(args, out var options, out var optionsError))
 const string StartZoneId = "vila-de-tharn";
 var zonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
+// Dados do jogo (data/*.json, ao lado do executável): carregados e validados
+// antes do banco, para um erro de dados aparecer sem depender dele. Com erro,
+// a lista completa vai para o Console.Error.
+if (!GameDataSetup.TryLoad(Path.Combine(AppContext.BaseDirectory, "data"), Console.Error, out var gameData))
+{
+    return 5;
+}
+
 using var cancellation = new CancellationTokenSource();
 
 // Ctrl+C pede a parada limpa em vez de matar o processo.
@@ -88,7 +96,7 @@ try
     var characterRepository = new EfCharacterRepository(dbFactory);
     var saver = new CharacterSaver(characterRepository, Console.Error);
     var characterService = new CharacterService(
-        characterRepository, saver, world.StartZone.ZoneId, birthX, birthY, Console.Error);
+        characterRepository, saver, gameData, world.StartZone.ZoneId, birthX, birthY, Console.Error);
     var characterRequests = new QueuedCharacterRequests(characterService, commands, Console.Error);
 
     var gate = new HandshakeGate(clock, server, authenticator, characterRequests);

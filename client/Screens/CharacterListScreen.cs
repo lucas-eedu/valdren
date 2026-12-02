@@ -92,7 +92,7 @@ public partial class CharacterListScreen : VBoxContainer
             _names.Add(character.Name);
             _list.AddItem(PlayerMessages.CharacterLine(
                 character.Name,
-                CharacterClassInfo.DisplayNameOf(character.ClassId),
+                ClientGameData.ClassDisplayName(character.ClassId),
                 character.Level,
                 ZoneDisplayNames.For(character.ZoneId)));
         }

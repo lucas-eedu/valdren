@@ -20,6 +20,7 @@
     <EmbeddedResource Include="..\data\zones\*.tmj" LogicalName="data/zones/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\data\tilesets\*.tsj" LogicalName="data/tilesets/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\data\tilesets\*.png" LogicalName="data/tilesets/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\data\*.json" LogicalName="data/%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
