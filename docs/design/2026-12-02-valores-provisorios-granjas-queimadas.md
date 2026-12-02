@@ -65,6 +65,8 @@ Níveis da zona 6 a 8, dentro da faixa de cada monstro; raio de vagar = `raio` +
 
 São 16 pontos e 37 monstros (19 Mortos, 13 Saqueadores e 5 arqueiros), um pouco mais que os 32 das Colinas, compensando a lentidão dos Mortos. Os níveis sobem do sul (6, perto do Vau) para o norte e o leste (7), e o cemitério fica no 8, no caminho para a Orla. Os saqueadores e os arqueiros ficam no 6 e no 7, o máximo deles nos dados; só os Mortos chegam ao 8. Os arqueiros de raio 0 têm vagar de 3 tiles, que cabe no interior de 11×9 das casas. Todo raio de vagar é livre, dentro da grade, fora das saídas e fora da área de interesse das três chegadas: nenhum tile de vagar fica nas colunas 16 a 63 com fileiras 128 a 159 (chegada do Vau), nas colunas 0 a 31 com fileiras 64 a 111 (chegada das Colinas) nem nas colunas 16 a 63 com fileiras 0 a 31 (chegada da Orla). A zona não tem ponto de entrada, renascimento, NPC, local nem coleta. (Atualização da tarefa 8.5: as Granjas ganharam o ponto `local` da casa da Granja do Norte e pontos `coleta` da caixa de cartas e das espigas; ver `docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md`.)
 
+Atualização da tarefa 8.4c (issue #81): para a missão principal `os-mortos-das-granjas`, o cemitério ganhou o `local_cemiterio` (id 26), `local` `cemiterio-das-granjas` em (140, 20) com raio 3, no interior, entre os dois grupos de mortos, ao norte do portão e fora das lápides; o `nextobjectid` subiu de 26 para 27. Ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md`.
+
 ## Onde é conferido
 
 - `tests/Valdren.Tests/GranjasQueimadasZoneTests.cs`: só grama, terra, pedra e madeira; paredes das três casas com a porta, interior livre e alcançável, e fechado sem a porta; celeiro 2 com porta e parede caída (alcançável com qualquer uma, fechado sem as duas); celeiros 1 e 3 bloqueados por inteiro; muro e lápides do cemitério, alcançável pelo portão ou pela brecha; cercas dos campos norte e sul com as quatro aberturas (qualquer uma basta; sem as quatro, o centro fica fechado); trechos de cerca do campo leste; chão de terra nos campos queimados; as três saídas da tabela, alcançáveis das chegadas do Vau e das Colinas; chegadas nos dois sentidos com o Vau e as Colinas; os 16 pontos de monstro, a regra de cada monstro e o raio de vagar livre e fora das áreas de interesse das chegadas.
@@ -77,5 +79,4 @@ São 16 pontos e 37 monstros (19 Mortos, 13 Saqueadores e 5 arqueiros), um pouco
 
 ## Fica para depois
 
-- Os pontos `local` e `coleta` das Granjas, para as missões (tarefas 8.4 e 8.5).
 - Arte final das granjas, dos celeiros e do cemitério, e um tile de terra queimada (a arte continua de cor sólida).

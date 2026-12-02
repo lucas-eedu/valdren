@@ -1222,6 +1222,20 @@
       "type": "missao",
       "stackable": false,
       "maxStack": 1
+    },
+    {
+      "id": "sinal-do-culto",
+      "name": "Sinal do Culto",
+      "type": "missao",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "fragmento-de-metal-escuro",
+      "name": "Fragmento de Metal Escuro",
+      "type": "missao",
+      "stackable": false,
+      "maxStack": 1
     }
   ]
 }

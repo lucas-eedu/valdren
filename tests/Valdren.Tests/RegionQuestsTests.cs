@@ -103,11 +103,11 @@ public class RegionQuestsTests
     }
 
     /// <summary>
-    /// 12 secundárias, 5 repetíveis e as 8 principais dos atos 1 (tarefa 8.4a)
-    /// e 2 (tarefa 8.4b), na ordem do arquivo.
+    /// 12 secundárias, 5 repetíveis e as 12 principais dos atos 1 (tarefa 8.4a),
+    /// 2 (tarefa 8.4b) e 3 (tarefa 8.4c), na ordem do arquivo.
     /// </summary>
     [Fact]
-    public void Quests_HaveTwelveSideFiveRepeatable_AndTheEightMainOfActs1And2()
+    public void Quests_HaveTwelveSideFiveRepeatable_AndTheTwelveMainOfTheThreeActs()
     {
         var quests = TestGameData.Real.Quests;
 
@@ -121,6 +121,7 @@ public class RegionQuestsTests
             [
                 "chegada-a-tharn", "coelhos-dos-pastos", "a-carroca-roubada", "ferro-e-pedra",
                 "olhos-sobre-o-vau", "o-acampamento-do-vau", "o-meio-nome", "as-marcas-da-carta",
+                "o-sinal-nas-colinas", "os-mortos-das-granjas", "o-rastro-ate-a-mata", "o-arauto-cinzento",
             ],
             quests.Where(q => q.Category == QuestCategory.Main).Select(q => q.Id));
     }
@@ -297,12 +298,15 @@ public class RegionQuestsTests
         }
     }
 
+    /// <summary>
+    /// A Vila não tem ponto <c>local</c> nem <c>coleta</c>; a Orla ganhou o
+    /// <c>local</c> do santuário no ato 3 (tarefa 8.4c) e continua sem ponto
+    /// <c>coleta</c>.
+    /// </summary>
     [Fact]
-    public void VilaAndOrla_HaveNoLocalNorGatherPoint()
+    public void Vila_HasNoLocalNorGatherPoint_AndOrlaHasNoGatherPoint()
     {
-        foreach (var zone in new[] { Vila, Orla })
-        {
-            Assert.DoesNotContain(Zones.Value[zone].Points, p => p.Type is ZonePointType.Local or ZonePointType.Gather);
-        }
+        Assert.DoesNotContain(Zones.Value[Vila].Points, p => p.Type is ZonePointType.Local or ZonePointType.Gather);
+        Assert.DoesNotContain(Zones.Value[Orla].Points, p => p.Type == ZonePointType.Gather);
     }
 }

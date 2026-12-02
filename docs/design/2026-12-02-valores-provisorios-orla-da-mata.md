@@ -62,6 +62,8 @@ Níveis da zona 8 a 10, dentro da faixa de cada monstro; raio de vagar = `raio` 
 
 São 13 pontos e 19 monstros (12 Acólitos, 6 Guardiões e o Arauto), menos que nas zonas anteriores, porque os monstros daqui são mais fortes e o santuário é feito para grupo. Os níveis sobem do sul (8) para o norte (10); os guardiões da entrada e o Arauto ficam no 10. Os guardiões têm raio 0, e o vagar de 3 tiles cabe no anel de 8 tiles sem tocar o muro nem a mata. O Arauto é o único ponto dentro do interior do santuário. Todo raio de vagar é livre, dentro da grade, fora das saídas e fora da área de interesse das três chegadas: nenhum tile de vagar fica nas colunas 16 a 63 com fileiras 128 a 159 (chegada das Colinas), nas colunas 96 a 143 com fileiras 128 a 159 (chegada das Granjas) nem nas colunas 64 a 111 com fileiras 0 a 31 (chegada futura do Bosque). A zona não tem ponto de entrada, renascimento, NPC, local nem coleta.
 
+Atualização da tarefa 8.4c (issue #81): para a missão principal `o-rastro-ate-a-mata`, a clareira do santuário ganhou o `local_santuario` (id 17), `local` `santuario-da-orla` em (56, 92) com raio 2, logo depois da boca do corredor escondido e fora do muro; só se chega a ele pelo corredor. O `nextobjectid` subiu de 17 para 18. A Orla continua sem ponto `coleta`. Ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md`.
+
 ## Onde é conferido
 
 - `tests/Valdren.Tests/OrlaDaMataZoneTests.cs`: só grama, terra, pedra e árvore; o tileset com 7 tiles, o sétimo `arvore`, e os seis primeiros com os mesmos nomes e cores; a fração de árvores crescendo de sul para norte (fileiras 140–159 < 122–139 < 0–57); chão de terra livre nas cinco trilhas; dois caminhos até a saída norte (com a T1 ou a T2 fechada ela segue alcançável; com as duas, não); muro de pedra do santuário com a entrada única, interior livre e alcançável das duas chegadas do sul e fechado sem a entrada; corredor como único acesso à clareira do santuário; as três saídas da tabela, alcançáveis das chegadas do sul; chegadas nos dois sentidos com as Colinas e as Granjas; os 13 pontos de monstro, a regra de cada monstro e o raio de vagar livre e fora das áreas de interesse das chegadas.
@@ -76,5 +78,4 @@ São 13 pontos e 19 monstros (12 Acólitos, 6 Guardiões e o Arauto), menos que 
 
 - O Bosque de Ysmer e a chegada real nele; até lá, a saída da Orla para ele fica reservada, com a chegada provisória (80, 155).
 - O comportamento do Arauto Cinzento (tarefa 8.7).
-- Os pontos `local` e `coleta` da Orla, para as missões (tarefas 8.4 e 8.5).
 - Arte final da mata e do santuário (a arte continua de cor sólida).

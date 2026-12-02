@@ -59,9 +59,11 @@ Níveis da zona 5 a 7, dentro da faixa de cada monstro; raio de vagar = `raio` +
 
 São 11 pontos e 32 monstros (27 lobos e 5 acólitos), perto dos 29 dos Pastos e dos 29 do Vau. Os níveis sobem do sul (5) para o norte (7), no caminho para a Orla; os acólitos ficam no nível 7 (o mínimo deles nos dados), só na elevação, como "rastros do culto" perto da torre; o interior da torre fica livre. Todo raio de vagar é livre, dentro da grade, fora das saídas, fora do interior da torre e fora da área de interesse das três chegadas: nenhum tile de vagar fica nas colunas 96 a 143 com fileiras 128 a 159 (chegada do Vau), nas colunas 128 a 159 com fileiras 64 a 111 (chegada das Granjas) nem nas colunas 96 a 143 com fileiras 0 a 31 (chegada da Orla). A zona não tem ponto de entrada, renascimento, NPC, local nem coleta. (Atualização da tarefa 8.5: as Colinas ganharam um ponto `coleta`, da insígnia do vigia; ver `docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md`.)
 
+Atualização da tarefa 8.4c (issue #81): para a missão principal `o-sinal-nas-colinas`, a torre ganhou dois pontos no interior, o `local_torre` (id 16), `local` `torre-de-vigia` em (40, 74) com raio 3, e o `sinal_torre` (id 17), `coleta` `sinal-do-culto` em (37, 71) com 30 s; o `nextobjectid` subiu de 16 para 18. O interior continua sem ponto de monstro. Ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md`.
+
 ## Onde é conferido
 
-- `tests/Valdren.Tests/ColinasDoVigiaZoneTests.cs`: só grama, terra e pedra; encostas de ponta a ponta com as duas passagens cada; mais de um caminho (com qualquer passagem fechada as três saídas seguem alcançáveis; sem as duas da encosta sul, o leste e o norte ficam fora de alcance; sem as duas da encosta norte, o norte fica fora de alcance); anel da elevação com as duas rampas; paredes da torre com porta e brecha e interior livre, alcançável e sem monstro; saídas da tabela; chegadas Vau ↔ Colinas, Granjas ↔ Colinas e Orla ↔ Colinas; os 11 pontos de monstro com raio livre e fora das áreas de interesse das chegadas.
+- `tests/Valdren.Tests/ColinasDoVigiaZoneTests.cs`: só grama, terra e pedra; encostas de ponta a ponta com as duas passagens cada; mais de um caminho (com qualquer passagem fechada as três saídas seguem alcançáveis; sem as duas da encosta sul, o leste e o norte ficam fora de alcance; sem as duas da encosta norte, o norte fica fora de alcance); anel da elevação com as duas rampas; paredes da torre com porta e brecha e interior livre, alcançável e sem monstro (só com os dois pontos da tarefa 8.4c, conferidos em tile livre, fora de saída e alcançáveis); saídas da tabela; chegadas Vau ↔ Colinas, Granjas ↔ Colinas e Orla ↔ Colinas; os 11 pontos de monstro com raio livre e fora das áreas de interesse das chegadas.
 - `tests/Valdren.Tests/TharnDraftZonesTests.cs`: grade 160×160, zona não segura, tileset provisório, saídas livres e chegadas Vau ↔ Colinas.
 - `tests/Valdren.Tests/WorldLoaderTests.cs`: as zonas sobem e Vau ↔ Colinas fica ativa. Desde a tarefa 8.1c (issue #74), Colinas ↔ Granjas também fica ativa, e desde a tarefa 8.1d (issue #75), Colinas ↔ Orla: as três saídas das Colinas ficam ativas.
 - `tests/Valdren.Tests/ZoneMinimapTests.cs`: o minimapa das Colinas, com a saída leste reconhecida como saída de borda.
@@ -69,5 +71,4 @@ São 11 pontos e 32 monstros (27 lobos e 5 acólitos), perto dos 29 dos Pastos e
 
 ## Fica para depois
 
-- O ponto `local` da torre, para a missão do ato 3 (tarefa 8.4c), com referência no tile (40, 74).
 - Arte final das colinas, das encostas e da ruína (a arte continua de cor sólida).

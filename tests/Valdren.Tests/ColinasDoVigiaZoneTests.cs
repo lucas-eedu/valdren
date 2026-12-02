@@ -19,7 +19,7 @@ public class ColinasDoVigiaZoneTests
     /// <summary>Chegada nas Colinas vinda do Vau, a das Granjas e a da Orla, todas existentes (tabela de passagens).</summary>
     private static readonly (int X, int Y)[] Arrivals = [(120, 155), (155, 80), (120, 4)];
 
-    /// <summary>Tile de referência dentro da torre (ponto <c>local</c> futuro da tarefa 8.4c).</summary>
+    /// <summary>Tile de referência dentro da torre (ponto <c>local</c> da tarefa 8.4c).</summary>
     private static readonly (int X, int Y) TowerCenter = (40, 74);
 
     private static ZoneMap Load(string name) => TmjZoneReader.ReadFile(Path.Combine(ZonesDir, name + ".tmj"));
@@ -155,7 +155,7 @@ public class ColinasDoVigiaZoneTests
     }
 
     [Fact]
-    public void Tower_WallsAreBlockedExceptDoorAndBreach_AndInteriorIsFreeAndEmpty()
+    public void Tower_WallsAreBlockedExceptDoorAndBreach_AndInteriorIsFree_WithOnlyTheAct3Points()
     {
         var map = Load(Colinas);
 
@@ -178,7 +178,14 @@ public class ColinasDoVigiaZoneTests
             }
         }
 
-        Assert.DoesNotContain(map.Points, p => InTowerInterior(p.X, p.Y));
+        Assert.DoesNotContain(map.Points, p => p.Type == ZonePointType.Monster && InTowerInterior(p.X, p.Y));
+        Assert.Equal(
+            new[]
+            {
+                new ZonePoint(40, 74, ZonePointType.Local, "torre-de-vigia", Radius: 3),
+                new ZonePoint(37, 71, ZonePointType.Gather, "sinal-do-culto", RespawnSeconds: 30),
+            },
+            map.Points.Where(p => InTowerInterior(p.X, p.Y)).ToArray());
 
         var closed = Reachable(map.Grid, 120, 155, (x, y) => InDoor(x, y) || InBreach(x, y));
         Assert.False(closed[TowerCenter.Y, TowerCenter.X], "Com a porta e a brecha fechadas, o interior da torre ainda é alcançável.");
@@ -266,20 +273,48 @@ public class ColinasDoVigiaZoneTests
     /// Ponto das missões da região (tarefa 8.5, valores de
     /// <c>docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md</c>):
     /// a insígnia do vigia na trilha, ao pé da rampa sul, em tile livre, fora de
-    /// saída, fora do interior da torre e alcançável da chegada do Vau. Nenhum
-    /// ponto <c>local</c> nas Colinas.
+    /// saída, fora do interior da torre e alcançável da chegada do Vau.
     /// </summary>
     [Fact]
     public void HasTheVigilInsigniaBelowTheSouthRamp()
     {
         var map = Load(Colinas);
-        var point = Assert.Single(map.Points, p => p.Type is ZonePointType.Local or ZonePointType.Gather);
+        var point = Assert.Single(map.Points, p => p.Type == ZonePointType.Gather && p.Id == "insignia-do-vigia");
 
         Assert.Equal(new ZonePoint(40, 100, ZonePointType.Gather, "insignia-do-vigia", RespawnSeconds: 30), point);
         Assert.False(map.Grid.IsBlocked(point.X, point.Y));
         Assert.False(point.X is >= 34 and <= 46 && point.Y is >= 68 and <= 80, "A insígnia está na torre.");
         Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(point.X, point.Y, e) >= 1, "A insígnia está dentro de saída."));
         Assert.True(Reachable(map.Grid, 120, 155, (_, _) => false)[point.Y, point.X], "A insígnia fica fora de alcance.");
+    }
+
+    /// <summary>
+    /// Pontos das missões principais do ato 3 (tarefa 8.4c, valores de
+    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md</c>): o
+    /// <c>local</c> da torre e a <c>coleta</c> do sinal do culto, em tile livre,
+    /// fora de saída, dentro da torre e alcançáveis da chegada do Vau.
+    /// </summary>
+    [Fact]
+    public void HasTheAct3TowerLocalAndCultSign()
+    {
+        var map = Load(Colinas);
+        var reachable = Reachable(map.Grid, 120, 155, (_, _) => false);
+        var local = Assert.Single(map.Points, p => p.Type == ZonePointType.Local);
+        var sign = Assert.Single(map.Points, p => p.Type == ZonePointType.Gather && p.Id == "sinal-do-culto");
+
+        Assert.Equal(new ZonePoint(40, 74, ZonePointType.Local, "torre-de-vigia", Radius: 3), local);
+        Assert.Equal(new ZonePoint(37, 71, ZonePointType.Gather, "sinal-do-culto", RespawnSeconds: 30), sign);
+        Assert.Equal(TowerCenter, (local.X, local.Y));
+        foreach (var point in new[] { local, sign })
+        {
+            Assert.False(map.Grid.IsBlocked(point.X, point.Y), $"Ponto '{point.Id}' em tile bloqueado.");
+            Assert.True(InTowerInterior(point.X, point.Y), $"Ponto '{point.Id}' fora da torre.");
+            Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(point.X, point.Y, e) >= 1, $"Ponto '{point.Id}' dentro de saída."));
+            Assert.True(reachable[point.Y, point.X], $"Ponto '{point.Id}' fora de alcance.");
+        }
+
+        // O WalkIntoLocal chega a raio + 1 tiles ao sul do ponto, ainda dentro da torre.
+        Assert.True(InTowerInterior(local.X, local.Y + local.Radius + 1));
     }
 
     [Fact]

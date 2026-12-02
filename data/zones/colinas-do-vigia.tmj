@@ -1075,6 +1075,64 @@
           "width": 0,
           "x": 1296,
           "y": 3216
+        },
+        {
+          "height": 0,
+          "id": 16,
+          "name": "local_torre",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "torre-de-vigia"
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "local"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1296,
+          "y": 2384
+        },
+        {
+          "height": 0,
+          "id": 17,
+          "name": "sinal_torre",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "sinal-do-culto"
+            },
+            {
+              "name": "reaparecimento",
+              "type": "int",
+              "value": 30
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "coleta"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 1200,
+          "y": 2288
         }
       ],
       "opacity": 1,
@@ -1085,7 +1143,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 16,
+  "nextobjectid": 18,
   "orientation": "orthogonal",
   "properties": [
     {

@@ -398,6 +398,7 @@ public class GranjasQueimadasZoneTests
                 new ZonePoint(78, 92, ZonePointType.Gather, "espiga-das-granjas", RespawnSeconds: 30),
                 new ZonePoint(66, 120, ZonePointType.Gather, "espiga-das-granjas", RespawnSeconds: 30),
                 new ZonePoint(78, 122, ZonePointType.Gather, "espiga-das-granjas", RespawnSeconds: 30),
+                new ZonePoint(140, 20, ZonePointType.Local, "cemiterio-das-granjas", Radius: 3),
             },
             points);
 
@@ -405,7 +406,7 @@ public class GranjasQueimadasZoneTests
         var southField = new Box(63, 85, 81, 125);
         Assert.True(northHouseInside.Contains(points[0].X, points[0].Y), "O local fora da casa 1.");
         Assert.True(northHouseInside.Contains(points[1].X, points[1].Y), "A caixa fora da casa 1.");
-        Assert.All(points.Skip(2), p => Assert.True(southField.Contains(p.X, p.Y), $"Espiga em ({p.X}, {p.Y}) fora do campo sul."));
+        Assert.All(points.Skip(2).Take(4), p => Assert.True(southField.Contains(p.X, p.Y), $"Espiga em ({p.X}, {p.Y}) fora do campo sul."));
 
         var reachable = Reachable(map.Grid, 40, 155, (_, _) => false);
         Assert.All(points, p =>
@@ -414,6 +415,33 @@ public class GranjasQueimadasZoneTests
             Assert.True(reachable[p.Y, p.X], $"Ponto em ({p.X}, {p.Y}) fora de alcance.");
             Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(p.X, p.Y, e) >= 1, $"Ponto em ({p.X}, {p.Y}) dentro de saída."));
         });
+    }
+
+    /// <summary>
+    /// Ponto das missões principais do ato 3 (tarefa 8.4c, valores de
+    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md</c>): o
+    /// <c>local</c> do cemitério no interior, fora das lápides, em tile livre,
+    /// fora de saída e alcançável da chegada do Vau, com o tile de chegada do
+    /// percurso (<c>raio + 1</c> ao sul) também livre e dentro do cemitério.
+    /// </summary>
+    [Fact]
+    public void HasTheAct3CemeteryLocal()
+    {
+        var map = Load(Granjas);
+        var local = Assert.Single(map.Points, p => p.Type == ZonePointType.Local && p.Id == "cemiterio-das-granjas");
+
+        Assert.Equal(new ZonePoint(140, 20, ZonePointType.Local, "cemiterio-das-granjas", Radius: 3), local);
+        Assert.False(map.Grid.IsBlocked(local.X, local.Y), "O local do cemitério está bloqueado.");
+        Assert.True(CemeteryInterior.Contains(local.X, local.Y), "O local fora do cemitério.");
+        Assert.DoesNotContain(local.X, TombColumns);
+        Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(local.X, local.Y, e) >= 1, "O local do cemitério está dentro de saída."));
+
+        var reachable = Reachable(map.Grid, 40, 155, (_, _) => false);
+        Assert.True(reachable[local.Y, local.X], "O local do cemitério fica fora de alcance.");
+
+        var (sx, sy) = (local.X, local.Y + local.Radius + 1);
+        Assert.True(CemeteryInterior.Contains(sx, sy), "A chegada do percurso fora do cemitério.");
+        Assert.False(map.Grid.IsBlocked(sx, sy), "A chegada do percurso está bloqueada.");
     }
 
     [Fact]

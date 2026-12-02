@@ -1390,6 +1390,35 @@
           "width": 0,
           "x": 2512,
           "y": 3920
+        },
+        {
+          "height": 0,
+          "id": 26,
+          "name": "local_cemiterio",
+          "point": true,
+          "properties": [
+            {
+              "name": "id",
+              "type": "string",
+              "value": "cemiterio-das-granjas"
+            },
+            {
+              "name": "raio",
+              "type": "int",
+              "value": 3
+            },
+            {
+              "name": "tipo",
+              "type": "string",
+              "value": "local"
+            }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 4496,
+          "y": 656
         }
       ],
       "opacity": 1,
@@ -1400,7 +1429,7 @@
     }
   ],
   "nextlayerid": 6,
-  "nextobjectid": 26,
+  "nextobjectid": 27,
   "orientation": "orthogonal",
   "properties": [
     {

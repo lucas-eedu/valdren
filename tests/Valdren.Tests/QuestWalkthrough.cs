@@ -19,6 +19,12 @@ internal sealed class QuestWalkthrough
     public const string Vila = "vila-de-tharn";
     public const string Pastos = "pastos-do-moinho";
     public const string Vau = "vau-do-tharn";
+    public const string Colinas = "colinas-do-vigia";
+    public const string Granjas = "granjas-queimadas";
+    public const string Orla = "orla-da-mata";
+
+    /// <summary>Passos padrão de <see cref="Kill"/> (50 ms cada) até o monstro cair.</summary>
+    public const int DefaultKillSteps = 4000;
 
     private const long Session = 1;
     private const string Name = "Ana";
@@ -139,6 +145,15 @@ internal sealed class QuestWalkthrough
     /// <summary>Vai ao Vau pela chegada da saída norte dos Pastos, no tile (80, 155).</summary>
     public void GoToVau() => MoveTo(ZoneOf(Vau), 80, 155);
 
+    /// <summary>Vai às Colinas pela chegada da saída norte-oeste do Vau, no tile (120, 155).</summary>
+    public void GoToColinas() => MoveTo(ZoneOf(Colinas), 120, 155);
+
+    /// <summary>Vai às Granjas pela chegada da saída norte-leste do Vau, no tile (40, 155).</summary>
+    public void GoToGranjas() => MoveTo(ZoneOf(Granjas), 40, 155);
+
+    /// <summary>Vai à Orla pela chegada da saída norte das Colinas, no tile (40, 155).</summary>
+    public void GoToOrla() => MoveTo(ZoneOf(Orla), 40, 155);
+
     public void GoToVila()
     {
         var vila = ZoneOf(Vila);
@@ -166,6 +181,21 @@ internal sealed class QuestWalkthrough
         Choose("Até logo.");
     }
 
+    /// <summary>
+    /// Na Vila, espera o estado em combate passar e pede ao Irmão Doran que
+    /// cuide dos ferimentos (ação <c>curar</c>): vida e mana cheias.
+    /// </summary>
+    public void Heal()
+    {
+        Assert.Equal(Vila, _current.ZoneId);
+        Advance(ZoneOptions.DefaultCombatTimeoutMs + 1000);
+        OpenDialog("irmao-doran");
+        Choose("Cuide dos meus ferimentos.");
+        Advance();
+        var me = Me();
+        Assert.Equal(me.MaxHp, me.CurrentHp);
+    }
+
     /// <summary>Abre o diálogo com o NPC e escolhe a escolha visível com o texto dado.</summary>
     public void Choose(string npcId, string text)
     {
@@ -185,7 +215,8 @@ internal sealed class QuestWalkthrough
 
     /// <summary>
     /// Abate um monstro do tipo dado: fica ao lado dele (de novo, se ele
-    /// sair de perto) e ataca até ele sumir da zona.
+    /// sair de perto) e ataca até ele sumir da zona, em até
+    /// <see cref="DefaultKillSteps"/> passos.
     /// </summary>
     public void Kill(string monsterId)
     {
@@ -194,7 +225,7 @@ internal sealed class QuestWalkthrough
             .Where(id => _current.TryGetMonster(id, out var info) && info.MonsterId == monsterId)
             .Order()
             .First();
-        for (var i = 0; i < 4000 && _current.TryGetMonster(monster, out var info); i++)
+        for (var i = 0; i < DefaultKillSteps &&_current.TryGetMonster(monster, out var info); i++)
         {
             var me = Me();
             Assert.True(me.CurrentHp > 0, $"O personagem morreu lutando contra '{monsterId}'.");

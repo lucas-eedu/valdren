@@ -49,7 +49,7 @@ public class MainQuestsAct2Tests
     {
         var main = TestGameData.Real.Quests.Where(q => q.Category == QuestCategory.Main).ToArray();
 
-        Assert.Equal(Act1.Concat(Act.Select(a => a.Id)), main.Select(q => q.Id));
+        Assert.Equal(Act1.Concat(Act.Select(a => a.Id)), main.Take(Act1.Length + Act.Length).Select(q => q.Id));
         var act = main.Skip(Act1.Length).ToArray();
         Assert.Equal(["ferro-e-pedra"], act[0].RequiredQuests);
         for (var i = 1; i < act.Length; i++)
