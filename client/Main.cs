@@ -3,6 +3,7 @@ using Godot;
 using Valdren.Client.Network;
 using Valdren.Client.Screens;
 using Valdren.Shared;
+using Valdren.Shared.Combat;
 using Valdren.Shared.Messages;
 using Valdren.Shared.World;
 
@@ -21,8 +22,12 @@ namespace Valdren.Client;
 /// vez. Falha de criação ou de entrada fica na tela, sem fechar a conexão;
 /// queda ou <see cref="ServerReject"/> volta ao login. Na troca de zona
 /// (<see cref="ZoneChange"/>), uma tela de carregamento curta cobre a troca
-/// do mapa. A rede roda fora da thread principal; aqui os eventos dela são
-/// consumidos em <see cref="_Process"/>.
+/// do mapa. Em jogo, o alvo é escolhido com o clique esquerdo ou com Tab
+/// (<see cref="SelectTarget"/>) e limpo com Esc (<see cref="ClearTarget"/>);
+/// o <see cref="CombatHud"/> mostra as barras e o quadro do alvo e a
+/// <see cref="DeathScreen"/> envia o <see cref="RespawnRequest"/> (ver
+/// <c>docs/tecnico/interface-de-combate.md</c>). A rede roda fora da thread
+/// principal; aqui os eventos dela são consumidos em <see cref="_Process"/>.
 /// </summary>
 public partial class Main : Control
 {
@@ -40,6 +45,18 @@ public partial class Main : Control
     /// </summary>
     private const float CameraSmoothingSpeed = 8f;
 
+    /// <summary>
+    /// Alcance do Tab, em tiles (Chebyshev). PROVISÓRIO: ajuste de interface;
+    /// cabe na tela padrão e não escolhe monstro fora da vista.
+    /// </summary>
+    private const int TabRangeTiles = 12;
+
+    /// <summary>
+    /// Meia largura da caixa do clique em volta do centro do boneco, em
+    /// pixels. PROVISÓRIO: meio tile.
+    /// </summary>
+    private const float ClickHalfSize = ZoneView.TileSize / 2f;
+
     private readonly Dictionary<int, PlaceholderAvatar> _avatars = new();
     private readonly MovementInput _movement = new();
 
@@ -52,8 +69,16 @@ public partial class Main : Control
     private CharacterCreateScreen _createScreen = null!;
     private ColorRect _loadingScreen = null!;
     private Minimap _minimap = null!;
+    private CombatHud _hud = null!;
+    private DeathScreen _deathScreen = null!;
 
     private ServerConnection? _connection;
+
+    // Alvo escolhido localmente (o servidor guarda o dele).
+    private int? _targetId;
+
+    // O próprio jogador morreu e ainda não renasceu.
+    private bool _selfDead;
 
     // Nome pedido na criação em curso; aceito, vira o selecionado na lista refeita.
     private string? _requestedCreateName;
@@ -67,6 +92,9 @@ public partial class Main : Control
 
     public override void _Ready()
     {
+        // O Main cobre a tela inteira: sem isto, ele pegaria o clique no mundo.
+        MouseFilter = MouseFilterEnum.Ignore;
+
         GetNode<Label>("VersionLabel").Text = $"Versão do protocolo: {Protocol.Version}";
 
         _world = GetNode<Node2D>("World");
@@ -96,6 +124,19 @@ public partial class Main : Control
         _minimap = new Minimap { Name = "Minimap", Visible = false };
         minimapLayer.AddChild(_minimap);
 
+        // O HUD de combate fica abaixo do minimapa; a tela de morte, por cima
+        // dos dois e abaixo da tela de carregamento.
+        var hudLayer = new CanvasLayer { Name = "HudLayer", Layer = 4 };
+        AddChild(hudLayer);
+        _hud = new CombatHud { Name = "CombatHud", Visible = false };
+        hudLayer.AddChild(_hud);
+
+        var deathLayer = new CanvasLayer { Name = "DeathLayer", Layer = 8 };
+        AddChild(deathLayer);
+        _deathScreen = new DeathScreen { Name = "DeathScreen" };
+        deathLayer.AddChild(_deathScreen);
+        _deathScreen.RespawnRequested += RequestRespawn;
+
         ShowLoginScreen(string.Empty);
     }
 
@@ -124,9 +165,21 @@ public partial class Main : Control
 
     public override void _UnhandledInput(InputEvent @event)
     {
-        // Tecla física M (mesma posição em qualquer layout), só em jogo e sem
+        // Clique esquerdo no mundo: o que nenhum controle pegou chega aqui.
+        if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+        {
+            if (_inGame)
+            {
+                HandleWorldClick();
+                GetViewport().SetInputAsHandled();
+            }
+
+            return;
+        }
+
+        // Teclas físicas (mesma posição em qualquer layout), só em jogo e sem
         // foco num campo de texto.
-        if (@event is not InputEventKey { Pressed: true } key || key.IsEcho() || key.PhysicalKeycode != Key.M)
+        if (@event is not InputEventKey { Pressed: true } key || key.IsEcho())
         {
             return;
         }
@@ -136,9 +189,162 @@ public partial class Main : Control
             return;
         }
 
-        _minimapEnabled = !_minimapEnabled;
-        UpdateMinimapVisibility();
+        switch (key.PhysicalKeycode)
+        {
+            case Key.M:
+                _minimapEnabled = !_minimapEnabled;
+                UpdateMinimapVisibility();
+                break;
+            case Key.Tab:
+                CycleTarget();
+                break;
+            case Key.Escape:
+                RequestClearTarget();
+                break;
+            default:
+                return;
+        }
+
         GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>
+    /// Se o jogador pode escolher ou limpar alvo agora: em jogo, conectado,
+    /// vivo e sem a tela de carregamento.
+    /// </summary>
+    private bool CanTarget() =>
+        _inGame && !_selfDead && !_loadingScreen.Visible && _connection is not null;
+
+    /// <summary>
+    /// Clique esquerdo em jogo: escolhe a entidade sob o ponto (qualquer uma,
+    /// menos o próprio boneco). O ponto vem do mundo, já com a câmera
+    /// aplicada. Clique no chão vazio não faz nada.
+    /// </summary>
+    private void HandleWorldClick()
+    {
+        if (!CanTarget())
+        {
+            return;
+        }
+
+        var point = _world.GetGlobalMousePosition();
+        var candidates = new List<PickCandidate>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (!avatar.IsSelf)
+            {
+                candidates.Add(new PickCandidate(avatar.EntityId, avatar.GlobalPosition.X, avatar.GlobalPosition.Y));
+            }
+        }
+
+        var picked = EntityPicking.PickAt(point.X, point.Y, candidates, ClickHalfSize);
+        if (OS.IsDebugBuild())
+        {
+            var tileX = EntityPicking.WorldToTile(point.X, ZoneView.TileSize);
+            var tileY = EntityPicking.WorldToTile(point.Y, ZoneView.TileSize);
+            GD.Print($"Clique no tile ({tileX}, {tileY}): entidade {picked?.ToString() ?? "nenhuma"}");
+        }
+
+        if (picked is { } id)
+        {
+            RequestSelectTarget(id);
+        }
+    }
+
+    /// <summary>
+    /// Tab: o próximo monstro vivo por distância ao próprio boneco, em ciclo
+    /// (<see cref="TabTargeting"/>). A lista é refeita a cada Tab.
+    /// </summary>
+    private void CycleTarget()
+    {
+        if (!CanTarget() || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+        {
+            return;
+        }
+
+        var candidates = new List<TargetCandidate>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (avatar.Kind == EntityKind.Monster && avatar.HpPermille > 0 && !avatar.IsDead)
+            {
+                candidates.Add(new TargetCandidate(avatar.EntityId, avatar.TileX, avatar.TileY));
+            }
+        }
+
+        if (TabTargeting.Next(self.TileX, self.TileY, candidates, _targetId, TabRangeTiles) is { } next)
+        {
+            RequestSelectTarget(next);
+        }
+    }
+
+    /// <summary>Marca o alvo local e pede ao servidor.</summary>
+    private void RequestSelectTarget(int entityId)
+    {
+        SetLocalTarget(entityId);
+        _connection?.Send(new SelectTarget(entityId));
+    }
+
+    /// <summary>Esc: limpa o alvo local e pede ao servidor.</summary>
+    private void RequestClearTarget()
+    {
+        if (!CanTarget())
+        {
+            return;
+        }
+
+        ClearLocalTarget();
+        _connection?.Send(new ClearTarget());
+    }
+
+    /// <summary>Botão da tela de morte: pede para renascer na cidade.</summary>
+    private void RequestRespawn()
+    {
+        if (_inGame && _selfDead)
+        {
+            _connection?.Send(new RespawnRequest());
+        }
+    }
+
+    /// <summary>Troca o marcador para o alvo novo e mostra o quadro.</summary>
+    private void SetLocalTarget(int entityId)
+    {
+        if (_targetId is { } previous && previous != entityId && _avatars.TryGetValue(previous, out var old))
+        {
+            old.SetTargeted(false);
+        }
+
+        _targetId = entityId;
+        if (_avatars.TryGetValue(entityId, out var avatar))
+        {
+            avatar.SetTargeted(true);
+        }
+
+        UpdateTargetFrame();
+    }
+
+    /// <summary>Tira o marcador e o quadro do alvo, sem enviar nada.</summary>
+    private void ClearLocalTarget()
+    {
+        if (_targetId is { } previous && _avatars.TryGetValue(previous, out var old))
+        {
+            old.SetTargeted(false);
+        }
+
+        _targetId = null;
+        _hud.HideTarget();
+    }
+
+    /// <summary>Mostra o quadro do alvo com o último estado conhecido; sem alvo, esconde.</summary>
+    private void UpdateTargetFrame()
+    {
+        if (_targetId is { } id && _avatars.TryGetValue(id, out var avatar))
+        {
+            _hud.ShowTarget(avatar.DisplayName, avatar.Level, avatar.HpPermille);
+        }
+        else
+        {
+            _hud.HideTarget();
+        }
     }
 
     public override void _Notification(int what)
@@ -367,11 +573,27 @@ public partial class Main : Control
 
                 break;
             case EntityDespawned despawned:
-                if (_avatars.Remove(despawned.EntityId, out var gone))
-                {
-                    gone.QueueFree();
-                }
-
+                Despawn(despawned.EntityId);
+                break;
+            case PlayerStatus status:
+                _hud.SetPlayerStatus(
+                    status.Level, status.Experience, status.CurrentHp, status.MaxHp,
+                    status.CurrentMp, status.MaxMp, ClientGameData.Data);
+                break;
+            case EntityDamaged damaged:
+                ShowDamage(damaged);
+                break;
+            case EntityDied died:
+                HandleDeath(died.EntityId);
+                break;
+            case EntityLevelUp levelUp:
+                HandleLevelUp(levelUp);
+                break;
+            case ExperienceLost lost:
+                _deathScreen.SetExperienceLost(lost.Amount);
+                break;
+            case ExperienceGained:
+                // Sem efeito visual próprio: o PlayerStatus seguinte atualiza a barra.
                 break;
             case AccountResult result:
                 HandleAccountResult(result);
@@ -395,17 +617,134 @@ public partial class Main : Control
         if (_avatars.TryGetValue(spawned.EntityId, out var existing))
         {
             existing.PlaceAt(spawned.X, spawned.Y);
+            existing.SetLevel(spawned.Level);
             return;
         }
 
+        // O EntitySpawned só traz o nome; o id do monstro (para a cor) vem dos dados.
+        string? monsterId = null;
+        if (spawned.Kind == EntityKind.Monster
+            && ClientGameData.Data is { } data
+            && data.TryGetMonsterByName(spawned.Name, out var monster))
+        {
+            monsterId = monster.Id;
+        }
+
         var avatar = new PlaceholderAvatar();
-        avatar.Setup(spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y);
+        avatar.Setup(
+            spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y,
+            spawned.Kind, spawned.Level, monsterId);
         _avatars.Add(spawned.EntityId, avatar);
         _avatarLayer.AddChild(avatar);
 
         if (avatar.IsSelf && _camera is null)
         {
             CreateCamera(avatar);
+        }
+    }
+
+    /// <summary>
+    /// Entidade saiu da vista. Monstro morto (vida 0) some esmaecendo; o resto
+    /// sai na hora. Se era o alvo, o alvo local é limpo.
+    /// </summary>
+    private void Despawn(int entityId)
+    {
+        if (entityId == _targetId)
+        {
+            ClearLocalTarget();
+        }
+
+        if (!_avatars.Remove(entityId, out var gone))
+        {
+            return;
+        }
+
+        if (gone.Kind == EntityKind.Monster && gone.HpPermille <= 0)
+        {
+            gone.FadeOutAndFree();
+        }
+        else
+        {
+            gone.QueueFree();
+        }
+    }
+
+    /// <summary>
+    /// Dano: atualiza a vida conhecida do alvo, mostra o número, pisca quem
+    /// levou e faz o atacante avançar na direção dele.
+    /// </summary>
+    private void ShowDamage(EntityDamaged damaged)
+    {
+        if (!_avatars.TryGetValue(damaged.TargetId, out var target))
+        {
+            return;
+        }
+
+        target.HpPermille = damaged.TargetHpPermille;
+        target.Flash();
+
+        var number = new FloatingNumber();
+        number.Setup(damaged.Damage, target.Position, target.IsSelf);
+        _avatarLayer.AddChild(number);
+
+        if (damaged.AttackerId != damaged.TargetId && _avatars.TryGetValue(damaged.AttackerId, out var attacker))
+        {
+            attacker.Lunge(target.Position - attacker.Position);
+        }
+
+        if (damaged.TargetId == _targetId)
+        {
+            // Monstro com vida 0 morreu: o alvo sai (o boneco some no EntityDespawned).
+            if (target.Kind == EntityKind.Monster && target.HpPermille <= 0)
+            {
+                ClearLocalTarget();
+            }
+            else
+            {
+                UpdateTargetFrame();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Morte de jogador: esmaece o boneco; se era o alvo, o alvo sai. Do
+    /// próprio jogador, abre a tela de morte e limpa o alvo local.
+    /// </summary>
+    private void HandleDeath(int entityId)
+    {
+        if (_avatars.TryGetValue(entityId, out var avatar))
+        {
+            avatar.MarkDead();
+        }
+
+        if (entityId == _selfId)
+        {
+            _selfDead = true;
+            ClearLocalTarget();
+            _deathScreen.Open();
+        }
+        else if (entityId == _targetId)
+        {
+            ClearLocalTarget();
+        }
+    }
+
+    /// <summary>Subida de nível: troca o nível do boneco; do próprio jogador, mostra o aviso.</summary>
+    private void HandleLevelUp(EntityLevelUp levelUp)
+    {
+        if (_avatars.TryGetValue(levelUp.EntityId, out var avatar))
+        {
+            avatar.SetLevel(levelUp.Level);
+        }
+
+        if (levelUp.EntityId == _selfId)
+        {
+            _hud.ShowLevelUp(levelUp.Level);
+        }
+
+        if (levelUp.EntityId == _targetId)
+        {
+            UpdateTargetFrame();
         }
     }
 
@@ -497,6 +836,7 @@ public partial class Main : Control
         GetViewport().GuiReleaseFocus();
         ShowOnly(null);
         _world.Visible = true;
+        _hud.Visible = true;
     }
 
     /// <summary>
@@ -530,6 +870,11 @@ public partial class Main : Control
         _loadingScreen.Visible = true;
         _loadingHideAtMs = Time.GetTicksMsec() + (ulong)(MinLoadingSeconds * 1000);
 
+        // Renascimento (ou saída): a tela de morte fecha e o alvo local sai;
+        // o servidor já limpa o dele.
+        _selfDead = false;
+        _deathScreen.Close();
+        ClearLocalTarget();
         ClearAvatars();
 
         // A direção segurada volta a ser enviada depois da troca.
@@ -587,6 +932,11 @@ public partial class Main : Control
 
     private void ShowLoginScreen(string notice)
     {
+        ClearLocalTarget();
+        _selfDead = false;
+        _deathScreen.Close();
+        _hud.Clear();
+        _hud.Visible = false;
         ClearAvatars();
         _loadingScreen.Visible = false;
         _zoneView.Clear();

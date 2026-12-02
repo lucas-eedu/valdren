@@ -113,5 +113,5 @@ A propriedade de mapa `segura` (`bool` no Tiled; ver `docs/tecnico/formato-de-zo
 
 - Dano de jogador em jogador (sem PvP na base). Nada do combate é gravado no banco: a vida do jogador já é salva desde a 3.2.
 - Saque do monstro (itens). A experiência e a morte do jogador estão em `docs/tecnico/progressao.md`.
-- Mostrar alvo, barra de vida e números de dano no cliente.
+- A parte do cliente (alvo, barras de vida e números de dano) está em `docs/tecnico/interface-de-combate.md`.
 - Habilidades e crítico.

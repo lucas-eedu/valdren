@@ -7,7 +7,9 @@ namespace Valdren.Client;
 /// a redação ser trocada num só lugar. São avisos técnicos, não texto de jogo.
 /// Os textos de recusa do servidor ficam em <see cref="RejectReasonTexts"/>
 /// (em <c>Valdren.Shared</c>, com teste); a tabela dos provisórios está em
-/// <c>docs/tecnico/personagens.md</c>.
+/// <c>docs/tecnico/personagens.md</c> e, para os textos da interface de
+/// combate (HUD, quadro do alvo e tela de morte), em
+/// <c>docs/design/2026-12-02-valores-provisorios-interface-de-combate.md</c>.
 /// </summary>
 public static class PlayerMessages
 {
@@ -68,4 +70,37 @@ public static class PlayerMessages
     /// <summary>Texto do botão de cada classe na criação: "Classe — Papel — Arma".</summary>
     public static string ClassOption(string className, string role, string weapon) =>
         $"{className} — {role} — {weapon}";
+
+    /// <summary>PROVISÓRIO: título da tela de morte.</summary>
+    public const string DeathTitle = "Você morreu.";
+
+    /// <summary>PROVISÓRIO: botão da tela de morte, que envia o pedido de renascer.</summary>
+    public const string RespawnButton = "Renascer na Vila de Tharn";
+
+    /// <summary>PROVISÓRIO: experiência perdida na morte.</summary>
+    public static string ExperienceLost(long amount) => $"Experiência perdida: {amount}.";
+
+    /// <summary>PROVISÓRIO: aviso de subida de nível do próprio jogador.</summary>
+    public static string LevelReached(int level) => $"Você alcançou o nível {level}.";
+
+    /// <summary>PROVISÓRIO: rótulo acima do monstro, "Nome — Nv. N".</summary>
+    public static string NameWithLevel(string name, int level) => $"{name} — Nv. {level}";
+
+    /// <summary>PROVISÓRIO: segunda linha do quadro do alvo.</summary>
+    public static string TargetLevel(int level) => $"Nível {level}";
+
+    /// <summary>PROVISÓRIO: nível do próprio jogador no HUD.</summary>
+    public static string PlayerLevel(int level) => $"Nível {level}";
+
+    /// <summary>PROVISÓRIO: texto da barra de vida.</summary>
+    public static string HpBar(long current, long max) => $"Vida {current} / {max}";
+
+    /// <summary>PROVISÓRIO: texto da barra de mana.</summary>
+    public static string MpBar(long current, long max) => $"Mana {current} / {max}";
+
+    /// <summary>PROVISÓRIO: texto da barra de experiência do nível.</summary>
+    public static string ExperienceBar(long current, long max) => $"Experiência {current} / {max}";
+
+    /// <summary>PROVISÓRIO: texto da barra de experiência no nível 30 (teto).</summary>
+    public const string ExperienceMax = "Experiência máxima";
 }

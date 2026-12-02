@@ -226,6 +226,29 @@ public class GameDataContentTests
         Assert.False(TestGameData.Real.TryGetMonster(null, out _));
     }
 
+    [Theory]
+    [InlineData("Coelho-de-chifre", "coelho-de-chifre")]
+    [InlineData("Javali do campo", "javali-do-campo")]
+    [InlineData("Saqueador", "saqueador")]
+    public void TryGetMonsterByName_FindsByExactName(string name, string expectedId)
+    {
+        Assert.True(TestGameData.Real.TryGetMonsterByName(name, out var found));
+        Assert.Equal(expectedId, found.Id);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("saqueador")]
+    [InlineData("SAQUEADOR")]
+    [InlineData("javali do campo")]
+    [InlineData("Lobo")]
+    public void TryGetMonsterByName_RefusesUnknownNullOrOtherCase(string? name)
+    {
+        Assert.False(TestGameData.Real.TryGetMonsterByName(name, out var found));
+        Assert.Null(found);
+    }
+
     [Fact]
     public void GameData_RepeatedId_IsRefused()
     {
