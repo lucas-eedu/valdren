@@ -21,7 +21,7 @@ Nomes curtos, inventados, sem acento no nome próprio, com epíteto traduzível.
 | `mestre-velmor` | Velmor, mestre de magia | `mago` | `velmor-inicio` | (83, 86) |
 | `irma-ilsa` | Irmã Ilsa, mestra curandeira | `healer` | `ilsa-inicio` | (86, 86) |
 
-Posições: fileira 86 do terreiro de terra (colunas 70 a 89), abaixo da entrada (80, 80), longe da Capitã (84, 76) e do renascimento (72, 72), com 3 tiles entre os mestres. A disposição final é da tarefa 8.1e.
+Posições: fileira 86 do terreiro de terra (colunas 70 a 89), abaixo da entrada (80, 80), longe da Capitã (84, 76) e do renascimento (72, 72), com 3 tiles entre os mestres. Posições substituídas na 8.1e; ver `docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md`.
 
 ## Falas
 

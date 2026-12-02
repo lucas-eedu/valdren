@@ -270,7 +270,7 @@ public class MonsterSpawnTests
 
         var zone = Create(map, TestGameData.Real, new SystemCombatRandom(), "pastos-do-moinho");
 
-        Assert.Equal(14, zone.MonsterIds.Count);
+        Assert.Equal(29, zone.MonsterIds.Count);
         foreach (var id in zone.MonsterIds)
         {
             var info = Info(zone, id);

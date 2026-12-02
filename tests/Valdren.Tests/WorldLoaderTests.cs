@@ -168,7 +168,7 @@ public sealed class WorldLoaderTests : IDisposable
         Assert.True(Load(DataZonesDir, out var world, out var error), error);
 
         Assert.Empty(world!.Zones[Vila].MonsterIds);
-        Assert.Equal(6, world.Zones[Pastos].SpawnPoints.Count);
+        Assert.Equal(12, world.Zones[Pastos].SpawnPoints.Count);
         Assert.Equal(world.Zones[Pastos].SpawnPoints.Sum(p => p.Quantity), world.Zones[Pastos].MonsterIds.Count);
     }
 
@@ -215,7 +215,7 @@ public sealed class WorldLoaderTests : IDisposable
 
         Assert.Null(world);
         Assert.Contains($"'{Vila}'", error);
-        Assert.Contains("(84, 76)", error);
+        Assert.Contains("(88, 65)", error);
         Assert.Contains("mareth-ivenn", error);
         Assert.Contains("não existe em data/npcs.json", error);
     }
@@ -225,14 +225,14 @@ public sealed class WorldLoaderTests : IDisposable
     {
         var root = VilaJson();
         var width = root["width"]!.GetValue<int>();
-        Layer(root, TmjZoneReader.CollisionLayer)["data"]!.AsArray()[(76 * width) + 84] = 5;
+        Layer(root, TmjZoneReader.CollisionLayer)["data"]!.AsArray()[(65 * width) + 88] = 5;
         File.WriteAllText(Path.Combine(_tempDir, Vila + ".tmj"), root.ToJsonString());
 
         Assert.False(Load(_tempDir, out var world, out var error));
 
         Assert.Null(world);
         Assert.Contains($"'{Vila}'", error);
-        Assert.Contains("(84, 76)", error);
+        Assert.Contains("(88, 65)", error);
         Assert.Contains("mareth-ivenn", error);
         Assert.Contains("tile bloqueado", error);
     }

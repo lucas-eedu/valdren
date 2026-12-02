@@ -13,6 +13,8 @@ Nada abaixo contradiz isso. Os diálogos novos não dão nem recebem missão (as
 
 ## Posições na Vila
 
+Posições substituídas na 8.1e; ver `docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md`.
+
 Terreiro de terra de (70, 70) a (89, 89). Já ocupados: entrada (80, 80), renascimento (72, 72), Capitã (84, 76), quadro de avisos (76, 76) e mestres em (74, 86), (77, 86), (83, 86) e (86, 86).
 
 | NPC | Id | Tile | Motivo |
