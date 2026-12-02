@@ -780,6 +780,9 @@ public enum DialogRejectReason : byte
 
     /// <summary>Índice fora da lista de escolhas visíveis; o diálogo continua aberto.</summary>
     InvalidChoice = 4,
+
+    /// <summary>Ação recusada porque o jogador está em combate; o diálogo continua aberto.</summary>
+    InCombat = 5,
 }
 
 /// <summary>

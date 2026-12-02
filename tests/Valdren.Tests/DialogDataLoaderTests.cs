@@ -186,8 +186,8 @@ public class DialogDataLoaderTests
     public void Choice_UnknownAction_IsRefused()
     {
         Assert.Equal(
-            "dialogs.json: a: choices[0].action: valor 'curar' não é fechar, ensinar-skill, aceitar_missao nem entregar_missao",
-            SingleError(LoadChoice("""{ "text": "Curar", "action": "curar" }""")));
+            "dialogs.json: a: choices[0].action: valor 'vender' não é fechar, ensinar-skill, aceitar_missao, entregar_missao nem curar",
+            SingleError(LoadChoice("""{ "text": "Vender", "action": "vender" }""")));
     }
 
     [Theory]

@@ -106,6 +106,8 @@ public class GameDataContentTests
                     "Há trabalho nos pastos?", ActionId: DialogActionIds.AcceptQuest, QuestId: "coelhos-dos-pastos"),
                 new DialogChoiceData(
                     "Os coelhos foram abatidos.", ActionId: DialogActionIds.DeliverQuest, QuestId: "coelhos-dos-pastos"),
+                new DialogChoiceData("Quem são os Desbravadores?", NextNodeId: "mareth-desbravadores"),
+                new DialogChoiceData("Do que o posto precisa?", NextNodeId: "mareth-suprimentos"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             welcome.Choices);
@@ -115,7 +117,15 @@ public class GameDataContentTests
             "Servir é fazer o que é pedido, quando é pedido. Quando eu tiver trabalho para você, vai saber.",
             ready.Text);
 
-        foreach (var id in new[] { "mareth-sobre-tharn", "mareth-pronto" })
+        Assert.True(TestGameData.Real.TryGetDialog("mareth-desbravadores", out var pathfinders));
+        Assert.StartsWith("A Regência governa do sul o que restou do reino", pathfinders.Text);
+        Assert.Contains("Vocês são os Desbravadores.", pathfinders.Text);
+
+        Assert.True(TestGameData.Real.TryGetDialog("mareth-suprimentos", out var supplies));
+        Assert.StartsWith("Comida e madeira.", supplies.Text);
+        Assert.Contains("Os saqueadores atacam as carroças no caminho.", supplies.Text);
+
+        foreach (var id in new[] { "mareth-sobre-tharn", "mareth-pronto", "mareth-desbravadores", "mareth-suprimentos" })
         {
             Assert.True(TestGameData.Real.TryGetDialog(id, out var node), id);
             Assert.Equal(
@@ -127,8 +137,13 @@ public class GameDataContentTests
                 node.Choices);
         }
 
-        var captainNodes = new[] { "mareth-boas-vindas", "mareth-sobre-tharn", "mareth-pronto" };
-        Assert.Equal(captainNodes, TestGameData.Real.Dialogs.Select(d => d.Id).Take(3));
+        Assert.Equal(
+            ["mareth-boas-vindas", "mareth-sobre-tharn", "mareth-pronto"],
+            TestGameData.Real.Dialogs.Select(d => d.Id).Take(3));
+        var captainNodes = new[]
+        {
+            "mareth-boas-vindas", "mareth-sobre-tharn", "mareth-pronto", "mareth-desbravadores", "mareth-suprimentos",
+        };
         Assert.All(
             TestGameData.Real.Dialogs.Where(d => captainNodes.Contains(d.Id)).SelectMany(d => d.Choices),
             c => Assert.Equal(c.QuestId is not null, c.HasCondition));
@@ -202,14 +217,138 @@ public class GameDataContentTests
     }
 
     [Fact]
-    public void Npcs_AreTheCaptainTheFourMastersAndTheNoticeBoard()
+    public void Npcs_AreTheNineOfTharnVillage()
     {
         Assert.Equal(
-            ["mareth-ivenn", "mestre-bram", "mestra-kaela", "mestre-velmor", "irma-ilsa", "quadro-de-avisos-tharn"],
+            [
+                "mareth-ivenn", "mestre-bram", "mestra-kaela", "mestre-velmor", "irma-ilsa", "quadro-de-avisos-tharn",
+                "irmao-doran", "olna-ferreira", "velho-tobias",
+            ],
             TestGameData.Real.Npcs.Select(n => n.Id));
         Assert.All(
             TestGameData.Real.Npcs.Where(n => n.Id != "quadro-de-avisos-tharn"),
             n => Assert.Equal(NpcKind.Person, n.Kind));
+    }
+
+    /// <summary>
+    /// Irmão Doran, Olna e o Velho Tobias (decididos em
+    /// <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>, seção 3), com os
+    /// textos provisórios de <c>docs/design/2026-12-02-valores-provisorios-npcs-da-vila.md</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("irmao-doran", "Irmão Doran", "doran-inicio")]
+    [InlineData("olna-ferreira", "Olna, a ferreira", "olna-inicio")]
+    [InlineData("velho-tobias", "Velho Tobias", "tobias-inicio")]
+    public void Npcs_VillageFolk_AreTheProvisionalNpcs(string npcId, string name, string nodeId)
+    {
+        Assert.True(TestGameData.Real.TryGetNpc(npcId, out var npc));
+        Assert.Equal(new NpcData(npcId, name, nodeId), npc);
+        Assert.True(TestGameData.Real.TryGetDialog(nodeId, out _));
+    }
+
+    [Fact]
+    public void Npcs_IrmaoDoran_HealsAndTalksAboutTheTempleAndRebirth()
+    {
+        Assert.True(TestGameData.Real.TryGetDialog("doran-inicio", out var start));
+        Assert.StartsWith("O templo é pouco mais que um telhado e uma mesa", start.Text);
+        Assert.Equal(
+            new[]
+            {
+                new DialogChoiceData("Cuide dos meus ferimentos.", ActionId: DialogActionIds.Heal),
+                new DialogChoiceData("Que templo é este?", NextNodeId: "doran-templo"),
+                new DialogChoiceData("O que acontece com quem cai lá fora?", NextNodeId: "doran-renascimento"),
+                new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+            },
+            start.Choices);
+        Assert.False(start.Choices[0].HasCondition);
+
+        AssertBackAndBye("doran-templo", "doran-inicio", "Era a capela da vila");
+        AssertBackAndBye("doran-renascimento", "doran-inicio", "Quem cai nos campos acorda aqui");
+    }
+
+    [Fact]
+    public void Npcs_Olna_TalksAboutTheForgeTheIronAndTheSets()
+    {
+        Assert.True(TestGameData.Real.TryGetDialog("olna-inicio", out var start));
+        Assert.StartsWith("Cuidado com a bigorna. Sou Olna.", start.Text);
+        Assert.Equal(
+            new[]
+            {
+                new DialogChoiceData("Por que falta ferro?", NextNodeId: "olna-ferro"),
+                new DialogChoiceData("O que você forja?", NextNodeId: "olna-sets"),
+                new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+            },
+            start.Choices);
+
+        AssertBackAndBye("olna-ferro", "olna-inicio", "Ferro novo vem do sul");
+        AssertBackAndBye("olna-sets", "olna-inicio", "Armadura não é para quem só passa.");
+    }
+
+    [Fact]
+    public void Npcs_VelhoTobias_TellsTheNightOfAshes()
+    {
+        Assert.True(TestGameData.Real.TryGetDialog("tobias-inicio", out var start));
+        Assert.StartsWith("Senta, se quiser. Sou Tobias.", start.Text);
+        Assert.Equal(
+            new[]
+            {
+                new DialogChoiceData("Conte sobre a Noite das Cinzas.", NextNodeId: "tobias-noite"),
+                new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+            },
+            start.Choices);
+
+        Assert.True(TestGameData.Real.TryGetDialog("tobias-noite", out var night));
+        Assert.StartsWith("Em Tharn se conta assim:", night.Text);
+        Assert.Equal(
+            new[]
+            {
+                new DialogChoiceData("E o rei?", NextNodeId: "tobias-rei"),
+                new DialogChoiceData("E a vila, depois?", NextNodeId: "tobias-vila"),
+                new DialogChoiceData("Voltar.", NextNodeId: "tobias-inicio"),
+                new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+            },
+            night.Choices);
+
+        AssertBackAndBye("tobias-rei", "tobias-noite", "Ninguém sabe.");
+        AssertBackAndBye("tobias-vila", "tobias-noite", "As granjas queimaram");
+    }
+
+    /// <summary>
+    /// Os nós de Doran, Olna e Tobias: todos têm saída <c>fechar</c>, nenhum dá
+    /// nem recebe missão e nenhuma escolha tem condição.
+    /// </summary>
+    [Fact]
+    public void Npcs_VillageFolk_HaveNoQuestsAndAlwaysAWayOut()
+    {
+        var nodes = TestGameData.Real.Dialogs
+            .Where(d => d.Id.StartsWith("doran-", StringComparison.Ordinal)
+                || d.Id.StartsWith("olna-", StringComparison.Ordinal)
+                || d.Id.StartsWith("tobias-", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(10, nodes.Length);
+        Assert.All(nodes, n => Assert.Contains(n.Choices, c => c.ActionId == DialogActionIds.Close));
+        Assert.All(
+            nodes.SelectMany(n => n.Choices),
+            c =>
+            {
+                Assert.NotEqual(DialogActionIds.AcceptQuest, c.ActionId);
+                Assert.NotEqual(DialogActionIds.DeliverQuest, c.ActionId);
+                Assert.False(c.HasCondition);
+            });
+    }
+
+    private static void AssertBackAndBye(string nodeId, string backTo, string textStart)
+    {
+        Assert.True(TestGameData.Real.TryGetDialog(nodeId, out var node), nodeId);
+        Assert.StartsWith(textStart, node.Text);
+        Assert.Equal(
+            new[]
+            {
+                new DialogChoiceData("Voltar.", NextNodeId: backTo),
+                new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+            },
+            node.Choices);
     }
 
     /// <summary>

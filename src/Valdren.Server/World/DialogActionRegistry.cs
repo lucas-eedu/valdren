@@ -47,7 +47,10 @@ public sealed class DialogActionRegistry
     /// <c>entregar_missao</c> (<see cref="DialogActionIds.DeliverQuest"/>)
     /// aceitam e entregam a missão do <c>questId</c> da escolha
     /// (<see cref="Zone.AcceptQuest"/> e <see cref="Zone.DeliverQuest"/>),
-    /// com a mesma regra de fechar.
+    /// com a mesma regra de fechar. <c>curar</c>
+    /// (<see cref="DialogActionIds.Heal"/>) deixa vida e mana cheias
+    /// (<see cref="Zone.HealAtNpc"/>) e fecha; em combate é recusada e o
+    /// diálogo continua no mesmo nó.
     /// </summary>
     public static DialogActionRegistry Default { get; } = new(
         new Dictionary<string, DialogAction>(StringComparer.Ordinal)
@@ -56,6 +59,7 @@ public sealed class DialogActionRegistry
             [DialogActionIds.TeachSkill] = c => c.Zone.TeachSkill(c.SessionId, c.NpcEntityId, c.Choice.SkillId),
             [DialogActionIds.AcceptQuest] = c => c.Zone.AcceptQuest(c.SessionId, c.NpcEntityId, c.Choice.QuestId),
             [DialogActionIds.DeliverQuest] = c => c.Zone.DeliverQuest(c.SessionId, c.NpcEntityId, c.Choice.QuestId),
+            [DialogActionIds.Heal] = c => c.Zone.HealAtNpc(c.SessionId),
         });
 
     /// <summary>Ids registrados, em ordem ordinal.</summary>

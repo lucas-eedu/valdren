@@ -4,13 +4,13 @@ Data: 2026-12-02
 
 Status: regras da tarefa 6.1 (issue #64). Aplica a decisão 9 do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decidida**: o conteúdo fica em `data/` e o comportamento em código, ligado pelo id. Os números e textos marcados como provisórios estão em `docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md`.
 
-É a base dos mestres de classe (4.3, ver `docs/tecnico/mestres-e-barra-de-skills.md`), das missões (6.2) e dos NPCs da vila (8.2). Os exemplos são a Capitã Mareth Ivenn e os quatro mestres de classe, na Vila de Tharn.
+É a base dos mestres de classe (4.3, ver `docs/tecnico/mestres-e-barra-de-skills.md`), das missões (6.2) e dos NPCs da vila (8.2). Os exemplos são os NPCs da Vila de Tharn: a Capitã Mareth Ivenn, os quatro mestres de classe, o quadro de avisos e, desde a 8.2 (issue #77), o Irmão Doran (curandeiro do templo, com a ação `curar`), Olna, a ferreira, e o Velho Tobias. Os textos e as posições provisórios da 8.2 estão em `docs/design/2026-12-02-valores-provisorios-npcs-da-vila.md`.
 
 ## Dados
 
 - `data/npcs.json`: cada NPC tem `id`, `name`, `dialog` (o nó inicial) e o tipo opcional `kind` (tarefa 6.5): `pessoa` (padrão, quando ausente) ou `quadro` (`NpcKind.Person` e `NpcKind.NoticeBoard` em `NpcData.Kind`). O exemplo de `quadro` é o quadro de avisos da Vila de Tharn (`quadro-de-avisos-tharn`, "Quadro de avisos", nó `quadro-tharn-avisos`), que só dá missões `repetivel` (ver `docs/tecnico/missoes.md`). Formato em `docs/tecnico/formato-de-dados.md`.
 - `data/dialogs.json`: um elemento por **nó**, com `text` (a fala do NPC) e `choices`. Cada escolha tem `text`, exatamente um de `next` (outro nó) ou `action` (id de ação), as condições opcionais `minLevel` e `classId`, só com a ação `ensinar-skill` o `skillId` (obrigatório nela) e só com as ações `aceitar_missao` e `entregar_missao` o `questId` (obrigatório nelas; tarefa 6.2). Todo nó precisa de pelo menos uma escolha sem condição (escolha com `questId` conta como com condição). Ciclos entre nós são permitidos.
-- Os ids de ação conhecidos ficam em `DialogActionIds` (`src/Valdren.Shared/Data/`), porque o cliente usa o mesmo carregador: `fechar`, `ensinar-skill`, `aceitar_missao` e `entregar_missao`.
+- Os ids de ação conhecidos ficam em `DialogActionIds` (`src/Valdren.Shared/Data/`), porque o cliente usa o mesmo carregador: `fechar`, `ensinar-skill`, `aceitar_missao`, `entregar_missao` e `curar`.
 - Escolhas visíveis (`DialogRules.VisibleChoices`, biblioteca compartilhada): as do nó com `minLevel` até o nível do personagem e `classId` igual à classe dele (comparação exata), quando presentes, na ordem do arquivo, cada uma com o índice original. A escolha de missão só aparece com o contexto das missões (`QuestChoiceContext`: dados, estado das missões do personagem e o NPC do diálogo) e quando a missão cabe: `aceitar_missao` quando o NPC dá a missão, ela não está ativa, não foi concluída (ou é `repetivel`), o nível chega ao mínimo e os pré-requisitos estão concluídos (o limite de 20 ativas não esconde); `entregar_missao` quando o NPC recebe a missão, ela está ativa e todos os objetivos estão completos. Regras em `docs/tecnico/missoes.md`.
 
 ## NPC na zona
@@ -40,7 +40,7 @@ Vale em zona segura e fora dela.
 3. NPC a mais do alcance na hora (ou fora da zona): fecha com `DialogClosed`, sem olhar o índice. Na prática não acontece, porque o passo já fecha antes (abaixo).
 4. Índice fora da lista visível (negativo ou grande demais): `DialogRejected(InvalidChoice)`, e o diálogo continua aberto no mesmo nó.
 5. Escolha com `next`: vai ao nó e envia `DialogShown` com as escolhas visíveis recalculadas.
-6. Escolha com `action`: executa a ação do registro; se ela pede, fecha com `DialogClosed`. `fechar` só fecha. `ensinar-skill` fecha só quando o jogador aprende; na recusa (`SkillLearnRejected`) o diálogo continua aberto no mesmo nó. `aceitar_missao` e `entregar_missao` fecham quando aceitam ou entregam (o `QuestAccepted` ou o `QuestCompleted` vem antes do `DialogClosed`); na recusa (`QuestRejected`) o diálogo continua aberto no mesmo nó.
+6. Escolha com `action`: executa a ação do registro; se ela pede, fecha com `DialogClosed`. `fechar` só fecha. `ensinar-skill` fecha só quando o jogador aprende; na recusa (`SkillLearnRejected`) o diálogo continua aberto no mesmo nó. `aceitar_missao` e `entregar_missao` fecham quando aceitam ou entregam (o `QuestAccepted` ou o `QuestCompleted` vem antes do `DialogClosed`); na recusa (`QuestRejected`) o diálogo continua aberto no mesmo nó. `curar` fecha quando cura; em combate é recusada com `DialogRejected(InCombat)` e o diálogo continua aberto no mesmo nó.
 
 ### Fechar sem escolher
 
@@ -55,12 +55,13 @@ Vale em zona segura e fora dela.
 - `fechar`: só fecha.
 - `ensinar-skill`: chama `Zone.TeachSkill` com o `skillId` da escolha (regras em `docs/tecnico/mestres-e-barra-de-skills.md`) e fecha só quando o jogador aprende.
 - `aceitar_missao` e `entregar_missao` (tarefa 6.2): chamam `Zone.AcceptQuest` e `Zone.DeliverQuest` com o `questId` da escolha (regras em `docs/tecnico/missoes.md`) e fecham só quando aceitam ou entregam. Os ids usam sublinhado, como escritos na issue (**provisório**; o `ensinar-skill` usa hífen).
+- `curar` (tarefa 8.2): chama `Zone.HealAtNpc` (`src/Valdren.Server/World/Zone.Heal.cs`). Sessão fora da zona ou jogador morto: ignorado, sem mensagem, e o diálogo fica. Jogador em combate (o estado de 5 s de `docs/tecnico/combate.md`): `DialogRejected(InCombat)`, vida e mana não mudam e o diálogo continua aberto no mesmo nó. Senão vida e mana ficam cheias (`Vitals.RestoreFull`) e o diálogo fecha. Sem custo nem recarga e sem `EntityHealed` (**provisório**): o aviso é o `PlayerStatus` do fim do passo seguinte, porque a cura entra numa lista pendente que o `Zone.Step` copia para `StatusChangedSessions` depois de limpá-la (os pedidos de diálogo chegam antes do passo). As barras do grupo mostram a cura no estado periódico do grupo, que lê a vida ao vivo. Usada pelo Irmão Doran.
 
-Para criar uma ação (por exemplo curar na 8.2): acrescente o id em `DialogActionIds.All`, o manipulador em `DialogActionRegistry.Default`, e use o id no `action` de `data/dialogs.json`. Campo extra que a ação precise vai na escolha, validado pelo carregador (como o `skillId` e o `questId`).
+Para criar uma ação: acrescente o id em `DialogActionIds.All`, o manipulador em `DialogActionRegistry.Default`, e use o id no `action` de `data/dialogs.json`. Campo extra que a ação precise vai na escolha, validado pelo carregador (como o `skillId` e o `questId`).
 
-## Protocolo, versão 12 (atual: 14)
+## Protocolo, versão 12 (atual: 18)
 
-A versão 13 acrescenta as mensagens do aprendizado (`SkillLearned`, `SkillLearnRejected`, `LearnedSkills`, tags 127 a 129), descritas em `docs/tecnico/mestres-e-barra-de-skills.md`. A versão 14 acrescenta as das missões (`AbandonQuest` tag 17, `ActiveQuests` a `GatherRejected` tags 130 a 137, `EntityKind.Gatherable = 3` e o `NpcQuestMarker` logo depois do `EntitySpawned` de cada NPC com marcador), descritas em `docs/tecnico/missoes.md`. As do diálogo não mudaram.
+A versão 13 acrescenta as mensagens do aprendizado (`SkillLearned`, `SkillLearnRejected`, `LearnedSkills`, tags 127 a 129), descritas em `docs/tecnico/mestres-e-barra-de-skills.md`. A versão 14 acrescenta as das missões (`AbandonQuest` tag 17, `ActiveQuests` a `GatherRejected` tags 130 a 137, `EntityKind.Gatherable = 3` e o `NpcQuestMarker` logo depois do `EntitySpawned` de cada NPC com marcador), descritas em `docs/tecnico/missoes.md`. A versão 18 acrescenta `DialogRejectReason.InCombat = 5`, usado pela ação `curar`; nenhuma tag mudou.
 
 | Mensagem | Tag | Direção | Conteúdo |
 | --- | --- | --- | --- |
@@ -70,7 +71,7 @@ A versão 13 acrescenta as mensagens do aprendizado (`SkillLearned`, `SkillLearn
 | `DialogClosed` | 125 | servidor → só o jogador | `NpcEntityId` |
 | `DialogRejected` | 126 | servidor → só o jogador | `Reason` (`DialogRejectReason`) |
 
-`DialogRejectReason : byte`: `Unknown = 0`, `InvalidTarget = 1`, `OutOfRange = 2`, `NoDialogOpen = 3`, `InvalidChoice = 4`. Nenhuma tag antiga mudou.
+`DialogRejectReason : byte`: `Unknown = 0`, `InvalidTarget = 1`, `OutOfRange = 2`, `NoDialogOpen = 3`, `InvalidChoice = 4`, `InCombat = 5` (versão 18: ação recusada porque o jogador está em combate; o diálogo continua aberto; texto no cliente: "Você está em combate. Volte quando a luta acabar."). Nenhuma tag antiga mudou.
 
 O `GameStep` repassa os dois pedidos ao `GameWorld`, que entrega à zona da sessão (como o `SelectTarget`).
 
@@ -83,14 +84,16 @@ A janela de diálogo (`client/Screens/DialogWindow.cs`) veio da 4.3 e foi comple
 - `tests/Valdren.Tests/DialogDataLoaderTests.cs`: carga de `dialogs.json` e `npcs.json` e cada recusa, com a mensagem exata.
 - `tests/Valdren.Tests/DialogRulesTests.cs`: escolhas visíveis por nível e classe.
 - `tests/Valdren.Tests/NpcDialogTests.cs`: NPC de ponto `npc` na zona; interagir perto, a exatamente 3 e longe; alvos inválidos; navegar entre nós; condição esconde a escolha e os índices seguem a lista visível; `fechar`; afastar-se fecha no passo do movimento; morte fecha; escolha sem diálogo e índice inexistente; NPC sem dano (ataque básico, skill `inimigo` e área) em zona não segura; `DialogShown` só para o próprio jogador.
-- `tests/Valdren.Tests/DialogActionRegistryTests.cs`: o registro cobre exatamente `DialogActionIds.All` (`fechar`, `ensinar-skill`, `aceitar_missao` e `entregar_missao`).
+- `tests/Valdren.Tests/DialogActionRegistryTests.cs`: o registro cobre exatamente `DialogActionIds.All` (`fechar`, `ensinar-skill`, `aceitar_missao`, `entregar_missao` e `curar`); `curar` com jogador fora da zona é ignorada e mantém o diálogo.
+- `tests/Valdren.Tests/HealActionTests.cs`: a ação `curar` pelo diálogo; fora de combate enche vida e mana, fecha com `DialogClosed` e a sessão entra em `StatusChangedSessions` no passo seguinte; em combate só `DialogRejected(InCombat)`, sem mudar vida nem mana e com o diálogo aberto no mesmo nó; fora de combate de novo, a mesma escolha cura.
+- `tests/Valdren.Tests/GameDataContentTests.cs`: os nove NPCs da Vila, as conversas da Capitã e os diálogos do Irmão Doran, de Olna e do Velho Tobias (sem missão e sempre com saída `fechar`).
 - `tests/Valdren.Tests/QuestTests.cs`: as ações de missão pelo diálogo, o `falar` ao conversar e a coleta pelo `InteractWithEntity` (ver `docs/tecnico/missoes.md`).
 - `tests/Valdren.Tests/SkillLearningTests.cs`: a ação `ensinar-skill` na zona e pelo diálogo (ver `docs/tecnico/mestres-e-barra-de-skills.md`).
-- `tests/Valdren.Tests/MessageCodecTests.cs`, `GameStepTests.cs`, `TharnDraftZonesTests.cs` e `WorldLoaderTests.cs`: tags e ida e volta das mensagens, o repasse do `GameStep`, a Capitã na Vila e as falhas de carga dos pontos `npc`.
+- `tests/Valdren.Tests/MessageCodecTests.cs`, `GameStepTests.cs`, `TharnDraftZonesTests.cs` e `WorldLoaderTests.cs`: tags e ida e volta das mensagens, o repasse do `GameStep`, os NPCs da Vila nas posições provisórias e as falhas de carga dos pontos `npc`.
 
 ## O que fica fora
 
 - Avisar o servidor quando o jogador fecha a conversa com Esc (exigiria mensagem nova; ver `docs/tecnico/interface-de-missoes.md`).
 - Mostrar `offerText`, `progressText` e `completionText` dentro da janela de diálogo (o `DialogShown` não diz qual missão a conversa oferece).
-- NPCs que andam, loja e outras ações (curar): tarefas seguintes, pelo registro de ações.
+- NPCs que andam, loja e outras ações: tarefas seguintes, pelo registro de ações.
 - Linha de visão para conversar e tempo máximo de conversa.

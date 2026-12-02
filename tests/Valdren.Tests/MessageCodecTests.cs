@@ -214,6 +214,7 @@ public class MessageCodecTests
             new DialogShown(7, "Capitã", string.Empty, []),
             new DialogClosed(7),
             new DialogRejected(DialogRejectReason.InvalidChoice),
+            new DialogRejected(DialogRejectReason.InCombat),
             new DialogRejected(DialogRejectReason.Unknown),
         ];
 
@@ -516,7 +517,7 @@ public class MessageCodecTests
     public void DialogRejectReason_ValuesAreFixed()
     {
         Assert.Equal(
-            [0, 1, 2, 3, 4],
+            [0, 1, 2, 3, 4, 5],
             new[]
             {
                 DialogRejectReason.Unknown,
@@ -524,6 +525,7 @@ public class MessageCodecTests
                 DialogRejectReason.OutOfRange,
                 DialogRejectReason.NoDialogOpen,
                 DialogRejectReason.InvalidChoice,
+                DialogRejectReason.InCombat,
             }.Select(r => (int)r));
     }
 

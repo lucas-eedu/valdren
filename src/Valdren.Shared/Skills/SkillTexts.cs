@@ -61,6 +61,7 @@ public static class SkillTexts
     public static string DialogRejected(DialogRejectReason reason) => reason switch
     {
         DialogRejectReason.OutOfRange => "Chegue mais perto para conversar.",
+        DialogRejectReason.InCombat => "Você está em combate. Volte quando a luta acabar.",
         _ => "Não foi possível conversar.",
     };
 }

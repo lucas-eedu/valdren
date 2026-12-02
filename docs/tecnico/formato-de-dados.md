@@ -224,7 +224,7 @@ Cada escolha:
 | --- | --- | --- |
 | `text` | texto | Obrigatório, não vazio. |
 | `next` | texto | Id de outro nó de `dialogs.json` (ciclos são permitidos, como o "Voltar."). |
-| `action` | texto | Id de ação conhecida: `fechar`, `ensinar-skill`, `aceitar_missao` ou `entregar_missao` (`DialogActionIds.All`). |
+| `action` | texto | Id de ação conhecida: `fechar`, `ensinar-skill`, `aceitar_missao`, `entregar_missao` ou `curar` (`DialogActionIds.All`; `curar` desde a tarefa 8.2). |
 | `minLevel` | inteiro | Opcional, de 1 a 30: a escolha só aparece a partir desse nível. |
 | `classId` | texto | Opcional, id de `classes.json`: a escolha só aparece para essa classe. |
 | `skillId` | texto | Só com `action` `ensinar-skill`, e obrigatório nela: id de `skills.json`, a skill que o mestre ensina. |
@@ -233,7 +233,7 @@ Cada escolha:
 Exatamente um de `next` ou `action`. A escolha com `minLevel`, `classId` ou `questId` é **com condição** (a de missão só aparece quando a missão cabe, ver `docs/tecnico/missoes.md`); todo nó precisa de pelo menos uma escolha **sem condição**, para o jogador sempre ter como sair. A validação extra (`ValidateDialogs`) roda depois da especificação; mensagens, uma por caso:
 
 - `next` inexistente: `dialogs.json: a: choices[0].next: id 'sumido' não existe em dialogs.json`;
-- `action` desconhecida: `dialogs.json: a: choices[0].action: valor 'curar' não é fechar, ensinar-skill, aceitar_missao nem entregar_missao`;
+- `action` desconhecida: `dialogs.json: a: choices[0].action: valor 'vender' não é fechar, ensinar-skill, aceitar_missao, entregar_missao nem curar`;
 - `aceitar_missao` ou `entregar_missao` sem `questId`: `dialogs.json: a: choices[0].questId: a ação aceitar_missao precisa de questId`;
 - `questId` com outra ação ou com `next`: `dialogs.json: a: choices[0].questId: questId só vale com as ações aceitar_missao e entregar_missao`;
 - `questId` inexistente (conferido depois da carga de `quests.json`, só quando os dois arquivos não tiveram outros erros): `dialogs.json: a: choices[0].questId: id 'sumida' não existe em quests.json`;
