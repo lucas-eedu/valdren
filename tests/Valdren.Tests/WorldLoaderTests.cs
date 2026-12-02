@@ -14,6 +14,7 @@ public sealed class WorldLoaderTests : IDisposable
     private const string Vila = "vila-de-tharn";
     private const string Pastos = "pastos-do-moinho";
     private const string Vau = "vau-do-tharn";
+    private const string Colinas = "colinas-do-vigia";
 
     private static readonly string DataZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
@@ -45,28 +46,34 @@ public sealed class WorldLoaderTests : IDisposable
         _log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
 
     [Fact]
-    public void DataZones_LoadsTheThreeZonesWithStartAtVila()
+    public void DataZones_LoadsTheFourZonesWithStartAtVila()
     {
         Assert.True(Load(DataZonesDir, out var world, out var error), error);
 
         Assert.Null(error);
-        Assert.Equal([Pastos, Vau, Vila], world!.Zones.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal([Colinas, Pastos, Vau, Vila], world!.Zones.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(Vila, world.StartZone.ZoneId);
         Assert.True(world.StartZone.HasEntry);
         Assert.False(world.Zones[Pastos].HasEntry);
         Assert.False(world.Zones[Vau].HasEntry);
+        Assert.False(world.Zones[Colinas].HasEntry);
     }
 
     [Fact]
-    public void DataZones_ReservedExitsOfVau_AreInactiveAndLoggedOncePerExit()
+    public void DataZones_ReservedExits_AreInactiveAndLoggedOncePerExit()
     {
         Assert.True(Load(DataZonesDir, out var world, out var error), error);
 
         var lines = LogLines();
-        Assert.Equal(2, lines.Length);
-        Assert.All(lines, line => Assert.Contains(Vau, line));
-        Assert.Single(lines, line => line.Contains("colinas-do-vigia", StringComparison.Ordinal));
-        Assert.Single(lines, line => line.Contains("granjas-queimadas", StringComparison.Ordinal));
+        Assert.Equal(3, lines.Length);
+        Assert.Single(lines, line => line.Contains("'vau-do-tharn'", StringComparison.Ordinal)
+            && line.Contains("granjas-queimadas", StringComparison.Ordinal));
+        Assert.Single(lines, line => line.Contains("'colinas-do-vigia'", StringComparison.Ordinal)
+            && line.Contains("granjas-queimadas", StringComparison.Ordinal));
+        Assert.Single(lines, line => line.Contains("'colinas-do-vigia'", StringComparison.Ordinal)
+            && line.Contains("orla-da-mata", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("para 'colinas-do-vigia'", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("para 'vau-do-tharn'", StringComparison.Ordinal));
 
         foreach (var zoneId in new[] { Vila, Pastos })
         {
@@ -81,7 +88,14 @@ public sealed class WorldLoaderTests : IDisposable
         Assert.Equal(3, vau.Exits.Count);
         for (var i = 0; i < vau.Exits.Count; i++)
         {
-            Assert.Equal(vau.Exits[i].DestinationZone == Pastos, vau.IsExitActive(i));
+            Assert.Equal(vau.Exits[i].DestinationZone != "granjas-queimadas", vau.IsExitActive(i));
+        }
+
+        var colinas = world.Zones[Colinas];
+        Assert.Equal(3, colinas.Exits.Count);
+        for (var i = 0; i < colinas.Exits.Count; i++)
+        {
+            Assert.Equal(colinas.Exits[i].DestinationZone == Vau, colinas.IsExitActive(i));
         }
     }
 

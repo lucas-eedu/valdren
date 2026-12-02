@@ -574,11 +574,6 @@
               "name": "destino_zona",
               "type": "string",
               "value": "colinas-do-vigia"
-            },
-            {
-              "name": "reservada",
-              "type": "bool",
-              "value": true
             }
           ],
           "rotation": 0,

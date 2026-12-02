@@ -34,7 +34,7 @@ Geometria da tabela de passagens da issue; cada passagem do Vau tem 8×2 tiles, 
 | Saída | Retângulo (tiles) | Destino | Chegada | Situação |
 | --- | --- | --- | --- | --- |
 | `saida_sul` | (76, 158), 8×2 | `pastos-do-moinho` | (79, 4) | ativa |
-| `saida_colinas` | (36, 0), 8×2 | `colinas-do-vigia` | (120, 155) | `reservada` |
+| `saida_colinas` | (36, 0), 8×2 | `colinas-do-vigia` | (120, 155) | ativa (era `reservada`; deixou de ser com a tarefa 8.1b, issue #73) |
 | `saida_granjas` | (116, 0), 8×2 | `granjas-queimadas` | (40, 155) | `reservada` |
 | Pastos `saida_norte` | (78, 0), 4×1 (inalterada) | `vau-do-tharn` | (80, 155) | passa a ativa |
 
@@ -67,11 +67,11 @@ São 14 pontos e 29 monstros (8 javalis, 13 saqueadores, 7 arqueiros e o Brask),
 
 - `tests/Valdren.Tests/VauDoTharnZoneTests.cs`: rio de ponta a ponta, vau de água rasa, vão da ponte bloqueado, duas travessias (cada uma sozinha basta para chegar ao norte; sem as duas, não se chega), saídas da tabela, chegada dos Pastos, paliçada com exatamente duas aberturas cercando o Brask e os 14 pontos de monstro com raio livre e fora das áreas de interesse das chegadas.
 - `tests/Valdren.Tests/TharnDraftZonesTests.cs`: grade 160×160, zona não segura, tileset provisório de 6 tiles, saídas livres e chegadas Pastos ↔ Vau.
-- `tests/Valdren.Tests/WorldLoaderTests.cs`: as três zonas sobem, a passagem Pastos ↔ Vau fica ativa e as duas saídas do norte do Vau ficam inativas, com uma linha de log cada.
+- `tests/Valdren.Tests/WorldLoaderTests.cs`: as zonas sobem, as passagens Pastos ↔ Vau e Vau ↔ Colinas ficam ativas e a saída do Vau para as Granjas fica inativa, com uma linha de log.
 - `tests/Valdren.Tests/ZoneContentTests.cs`: integridade de todas as zonas de `data/zones/`.
 
 ## Fica para depois
 
 - Comportamento do Brask (tarefa 8.7).
 - Arte final do rio, da ponte, do vau e do acampamento (a arte continua de cor sólida).
-- As Colinas do Vigia e as Granjas Queimadas (tarefas 8.1b a 8.1d); até lá, as saídas do norte do Vau ficam reservadas.
+- As Granjas Queimadas; até lá, a saída do Vau para elas fica reservada. As Colinas do Vigia já existem (tarefa 8.1b, `docs/design/2026-12-02-valores-provisorios-colinas-do-vigia.md`).

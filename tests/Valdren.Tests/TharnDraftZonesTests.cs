@@ -5,15 +5,18 @@ using Valdren.Shared.World;
 namespace Valdren.Tests;
 
 /// <summary>
-/// Confere os rascunhos provisórios da Vila de Tharn e dos Pastos do Moinho
-/// (gerados por <c>tools/gerar-zonas-rascunho.cs</c>), copiados de <c>data/</c>
-/// para a saída dos testes.
+/// Confere os rascunhos provisórios dos Campos de Tharn (Vila de Tharn, Pastos do
+/// Moinho, Vau do Tharn e Colinas do Vigia, gerados por
+/// <c>tools/gerar-zonas-rascunho.cs</c>), copiados de <c>data/</c> para a saída
+/// dos testes. Os testes específicos do Vau e das Colinas ficam em
+/// <see cref="VauDoTharnZoneTests"/> e <see cref="ColinasDoVigiaZoneTests"/>.
 /// </summary>
 public class TharnDraftZonesTests
 {
     private const string Vila = "vila-de-tharn";
     private const string Pastos = "pastos-do-moinho";
     private const string Vau = "vau-do-tharn";
+    private const string Colinas = "colinas-do-vigia";
     private const int ZoneSize = 160;
 
     private static readonly string ZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
@@ -29,6 +32,7 @@ public class TharnDraftZonesTests
     [InlineData(Vila)]
     [InlineData(Pastos)]
     [InlineData(Vau)]
+    [InlineData(Colinas)]
     public void Zone_LoadsWith160x160Grid(string name)
     {
         var map = Load(name);
@@ -41,6 +45,7 @@ public class TharnDraftZonesTests
     [InlineData(Vila, true)]
     [InlineData(Pastos, false)]
     [InlineData(Vau, false)]
+    [InlineData(Colinas, false)]
     public void OnlyVila_IsSafeZone(string name, bool expected)
     {
         Assert.Equal(expected, Load(name).IsSafe);
@@ -50,6 +55,7 @@ public class TharnDraftZonesTests
     [InlineData(Vila)]
     [InlineData(Pastos)]
     [InlineData(Vau)]
+    [InlineData(Colinas)]
     public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(name)));
@@ -76,6 +82,7 @@ public class TharnDraftZonesTests
     [InlineData(Vila)]
     [InlineData(Pastos)]
     [InlineData(Vau)]
+    [InlineData(Colinas)]
     public void DrawnGids_AllExistInProvisionalTileset(string name)
     {
         var mapPath = $"data/zones/{name}.tmj";
@@ -108,6 +115,7 @@ public class TharnDraftZonesTests
     [InlineData(Vila)]
     [InlineData(Pastos)]
     [InlineData(Vau)]
+    [InlineData(Colinas)]
     public void BlockedTiles_AllHaveSomethingDrawn(string name)
     {
         var map = Load(name);
@@ -277,6 +285,8 @@ public class TharnDraftZonesTests
     [InlineData(Pastos, Vila)]
     [InlineData(Pastos, Vau)]
     [InlineData(Vau, Pastos)]
+    [InlineData(Vau, Colinas)]
+    [InlineData(Colinas, Vau)]
     public void ExitDestination_IsFreeInsideTargetAndInFrontOfReturnExit(string from, string to)
     {
         var exit = ExitTo(Load(from), to);
@@ -304,6 +314,8 @@ public class TharnDraftZonesTests
     [InlineData(Pastos, Vila)]
     [InlineData(Pastos, Vau)]
     [InlineData(Vau, Pastos)]
+    [InlineData(Vau, Colinas)]
+    [InlineData(Colinas, Vau)]
     public void ExitDestination_IsAtLeastTwoTilesFromEveryTargetExit(string from, string to)
     {
         var exit = ExitTo(Load(from), to);
@@ -321,6 +333,7 @@ public class TharnDraftZonesTests
     [InlineData(Vila)]
     [InlineData(Pastos)]
     [InlineData(Vau)]
+    [InlineData(Colinas)]
     public void ExitTiles_AreFree(string name)
     {
         var map = Load(name);
