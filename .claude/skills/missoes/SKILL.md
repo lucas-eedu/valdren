@@ -1,7 +1,7 @@
 ---
 name: missoes
-description: Vigia da esteira de agentes do Valdren. Lista as issues em A fazer e as bloqueadas no Project "Valdren", e a issue escolhida percorre especialista, segurança, executor, revisor, CI e testador até o merge em develop, movendo o card e comentando cada etapa. Com "<número da issue>", vai direto a ela (ou retoma um card bloqueado); com "auto [N]", executa em sequência até N issues prontas sem perguntar qual; com "encerrar", encerra a missão ativa.
-argument-hint: "[auto [N] | encerrar | <número da issue>]"
+description: Vigia da esteira de agentes do Valdren. Lista as issues em A fazer e as bloqueadas no Project "Valdren", e a issue escolhida percorre especialista, segurança, executor, revisor, CI e testador até o merge em develop, movendo o card e comentando cada etapa. Com "<número da issue>", vai direto a ela (ou retoma um card bloqueado); com "auto [N]" ou "auto tudo", executa em sequência as issues prontas sem perguntar qual; com "encerrar", encerra a missão ativa.
+argument-hint: "[auto [N] | auto tudo | encerrar | <número da issue>]"
 disable-model-invocation: true
 ---
 
@@ -24,9 +24,9 @@ Argumento recebido: `$ARGUMENTS`.
 
 - Vazio → listar e escolher (seção 4).
 - `encerrar` → seção 17.
-- `auto` ou `auto <N>` (`^auto( \d+)?$`, N de 1 a 10; sem N, 5) → modo automático (seção 18).
+- `auto`, `auto <N>` ou `auto tudo` (`^auto( \d+| tudo)?$`, N de 1 a 100; sem N, 5; `tudo` = até a fila esvaziar) → modo automático (seção 18).
 - Número (`^#?\d+$`) → forma direta (aceite `#12`, mas use só os dígitos daqui em diante, inclusive no `ativar`): seção 4 sem a tabela e sem a pergunta (digitar o número conta como a escolha do Lucas). Faça o passo 4.1, leia o card no board (passo 4.2, sem o filtro de coluna) e aceite só se: a issue é aberta, de `lucas-eedu/valdren`, sem `tipo:spike`, `área:design` nem `área:arte`, e está em **A fazer** sem dependência aberta (não aparece na consulta 3 de `references/board.md`) ou tem a label `bloqueado` (esta vai para a retomada, seção 16). Senão, diga o motivo e pare, sem ativar; para a dependência, o motivo é "a issue #<n> depende de outra ainda aberta (veja 'Bloqueada por' na issue)".
-- Qualquer outra coisa → diga os formatos aceitos (`/missoes`, `/missoes <número da issue>`, `/missoes auto [N]`, `/missoes encerrar`) e pare.
+- Qualquer outra coisa → diga os formatos aceitos (`/missoes`, `/missoes <número da issue>`, `/missoes auto [N]`, `/missoes auto tudo`, `/missoes encerrar`) e pare.
 
 ## 2. Regras fixas
 
@@ -64,6 +64,7 @@ Argumento recebido: `$ARGUMENTS`.
 
 ## 5. Ativar
 
+0. **Raiz atualizada**, antes de ativar (o guarda ainda está desligado), cada comando numa chamada própria: `git -C <raiz> branch --show-current` deve ser `develop` e `git -C <raiz> status --porcelain` deve sair vazio; então `git -C <raiz> pull --ff-only`. O especialista lê os documentos e a segurança lê o registro de dependências na raiz, por isso ela precisa estar em dia com o que as missões anteriores mesclaram. Branch diferente, mudança pendente ou pull recusado → relate e pare, sem ativar (no modo automático, pare a rodada).
 1. `missao-state.mjs ativar <n>` (`<n>` só dígitos, sem `#`). Erro → relate e pare.
 2. **Fumaça do guarda**, numa chamada própria: `gh --version`. O esperado é um bloqueio que começa com `Bloqueado pela esteira:`. Se o comando rodar, o guarda não está ativo: `missao-state.mjs desativar` (chamada própria), `status` noutra para confirmar `null`, relate ao Lucas e pare.
 3. Labels com `mcp__github__issue_write` (método `update`, campo `labels` com a lista completa: as atuais + `agente`, sem `bloqueado` se houver). Leia as atuais antes com `issue_read` (`get`).
@@ -76,7 +77,7 @@ Argumento recebido: `$ARGUMENTS`.
 2. `aprovado` → leia o tamanho com a **ferramenta Read** em `<raiz>/.claude/state/planos/issue-<n>.md`, procurando a linha que seja exatamente `Tamanho: P`, `Tamanho: M` ou `Tamanho: G` (vale a primeira); se a ferramenta Grep existir, pode usá-la (`pattern: ^Tamanho: [PMG]$`, `output_mode: content`, `head_limit: 1`). Não precisa do Bash. Sem essa linha → `M` (anote no resumo). Vale sempre o tamanho do arquivo, mesmo se o ARTEFATOS disser outro.
 3. Preencha o campo **Tamanho** do card (`references/board.md`).
 4. Comente o plano na issue: `Missão: plano — tamanho <T>`, seguido do texto do plano (Read do arquivo), sem caminhos locais.
-5. **Tamanho G** → AskUserQuestion: "Aprovar o plano e seguir" (recomendado, se o plano estiver coerente) ou "Parar". Parar → seção 14, motivo "plano G não aprovado; ajuste a issue e retome". **No modo automático**, sem pergunta: seção 14, motivo "plano G aguarda aprovação do Lucas; leia o plano comentado e retome com `/missoes <n>`".
+5. **Tamanho G** → AskUserQuestion: "Aprovar o plano e seguir" (recomendado, se o plano estiver coerente) ou "Parar". Parar → seção 14, motivo "plano G não aprovado; ajuste a issue e retome". **No modo automático**, sem pergunta: o plano G segue como aprovado (decisão do Lucas em 2026-12-01, para a esteira rodar sozinha) e o comentário do plano na issue ganha a linha "Plano G seguido no modo automático."
 6. `bloqueado` com **decisões de design em aberto** (o ARTEFATOS lista cada uma; o plano também é gravado). Uma dependência sem registro em `docs/tecnico/dependencias.md` também chega aqui: não é escolha de opções, é o Lucas conferir a licença e registrar fora da esteira; nesse caso, vá direto à seção 14 com o motivo "dependência <pacote> <versão> sem registro; confira a licença, registre em `docs/tecnico/dependencias.md` e retome". Para as demais decisões: para cada decisão, AskUserQuestion com as opções, prós, contras e a recomendação do plano, mais a opção "Decidir depois". Decidiu tudo → comente `Missão: decisão — <decisão>` (uma linha por decisão, na voz do Lucas) e dispare o especialista de novo com as decisões na entrada; o plano novo deve incluir o registro da decisão no documento da área e em `docs/proximos-passos.md` (regra do `AGENTS.md`). "Decidir depois" → seção 14, listando as decisões. **No modo automático**, sem pergunta: seção 14, motivo "decisões de design em aberto", listando cada decisão com as opções e a recomendação do plano, para o Lucas responder e retomar com `/missoes <n>`.
 7. Outro `bloqueado` (issue de tipo ou área não aceito, guarda) ou `reprovado` → seção 14.
 
@@ -185,11 +186,11 @@ Depois da ativação (seção 5, com o card parado onde está):
 2. Missão ativa → comente `Missão: interrompida — <último passo concluído>` na issue dela e faça o encerramento (seção 15). Numa sessão nova, sem o contexto da missão, a worktree e a branch vêm de `git worktree list` e do comentário `Missão: implementação` da issue; o PR, do registro em `status` e do `pull_request_read`. A worktree e a branch ficam como estiverem se não houver PR mesclado; o card não se move.
 3. Sem missão → diga "Nenhuma missão ativa." e pare.
 
-## 18. Modo automático (`/missoes auto [N]`)
+## 18. Modo automático (`/missoes auto [N]` ou `/missoes auto tudo`)
 
-Executa em sequência as issues prontas, sem perguntar qual, até N missões (padrão 5, máximo 10). Decidido pelo Lucas em 2026-12-01. Cada missão segue as seções 5 a 15 exatamente como no modo normal; muda só a escolha da issue e o que acontece quando algo precisaria do Lucas.
+Executa em sequência as issues prontas, sem perguntar qual, até N missões (padrão 5, máximo 100) ou, com `tudo`, até a fila esvaziar. Decidido pelo Lucas em 2026-12-01 e ampliado no mesmo dia para rodar a noite inteira: plano G segue sozinho (seção 6.5) e um bloqueio pula a issue em vez de parar a rodada. Cada missão segue as seções 5 a 15 exatamente como no modo normal; muda só a escolha da issue e o que acontece quando algo precisaria do Lucas.
 
-1. Diga, numa linha, que está em modo automático e o limite N. Contadores da rodada: missões = 0; listas de concluídas, bloqueadas e puladas vazias.
+1. Diga, numa linha, que está em modo automático e o limite (N ou "até a fila esvaziar"). Contadores da rodada: missões = 0; bloqueios seguidos = 0; listas de concluídas, bloqueadas e puladas vazias.
 2. **Escolher** (repita a cada missão, sempre com consulta nova ao board, porque a missão anterior pode ter liberado dependências):
    1. `missao-state.mjs status`. Missão ativa → pare a rodada (passo 4), motivo "missão ativa; rode `/missoes encerrar` ou retome".
    2. Consulta 1 de `references/board.md` (prontas em A fazer, sem dependência aberta, com o filtro de labels). **Não** use a consulta 2: issues com label `bloqueado` esperam o Lucas e só voltam por `/missoes <n>`.
@@ -197,12 +198,13 @@ Executa em sequência as issues prontas, sem perguntar qual, até N missões (pa
    4. Lista vazia → pare a rodada (passo 4), motivo "fila vazia", citando as da consulta 3 (aguardando dependência), se houver.
    5. Escolha a de **menor milestone** ("Marco 0" antes de "Marco 1"; sem milestone por último) e, dentro dele, a de **menor número**. Diga numa linha qual vai fazer e por quê.
 3. **Executar** a escolhida pelas seções 5 a 15. Ao terminar:
-   - **Concluída** → anote; missões + 1.
-   - **Bloqueada por plano G ou por decisões de design** (passos 6.5 e 6.6, inclusive dependência ainda sem registro em `docs/tecnico/dependencias.md`) → anote como "aguarda o Lucas"; missões + 1; siga para a próxima. São pausas esperadas, não falhas.
-   - **Qualquer outro bloqueio ou erro** (guarda, segurança, terceira reprovação, CI, testes, missão expirada, MCP) → anote e **pare a rodada** (passo 4). Uma falha desse tipo pode se repetir nas próximas issues; o Lucas olha antes.
-   - Missões = N → pare a rodada (passo 4), motivo "limite de N missões".
+   - **Concluída** → anote; missões + 1; bloqueios seguidos = 0.
+   - **Bloqueada por decisões de design** (passo 6.6, inclusive dependência ainda sem registro em `docs/tecnico/dependencias.md`) → anote como "aguarda o Lucas"; missões + 1; siga para a próxima. É pausa esperada, não falha, e não conta como bloqueio seguido.
+   - **Qualquer outro bloqueio ou erro** (guarda, segurança, terceira reprovação, CI, testes, missão expirada) → a seção 14 já deixou a issue com a label `bloqueado` e o motivo comentado, e a seção 15 encerrou a missão. Anote; missões + 1; bloqueios seguidos + 1; **siga para a próxima** (as issues que dependem da bloqueada ficam esperando sozinhas, porque a dependência continua aberta).
+   - **Pare a rodada** (passo 4) quando: bloqueios seguidos = 3 (sinal de problema geral, como guarda, MCP, CI ou máquina), motivo "três bloqueios seguidos"; o encerramento da seção 15 falhar (missão que não desativa, worktree que não sai); a missão continuar ativa depois do encerramento; o MCP do GitHub não responder; ou o passo 5.0 recusar a raiz.
+   - Missões = N (sem `tudo`) → pare a rodada (passo 4), motivo "limite de N missões".
    - Senão → volte ao passo 2.
-4. **Resumo da rodada**, no terminal: motivo da parada; tabela com cada issue tentada (número, título, resultado, PR e SHA do merge ou motivo do bloqueio); as que aguardam o Lucas e o que cada uma pede; as que seguem aguardando dependência; e o próximo passo sugerido (por exemplo, aprovar um plano G e rodar `/missoes <n>`, ou mover mais issues para A fazer).
+4. **Resumo da rodada**, no terminal: motivo da parada; tabela com cada issue tentada (número, título, resultado, PR e SHA do merge ou motivo do bloqueio); as que aguardam o Lucas e o que cada uma pede; as que seguem aguardando dependência; as bloqueadas com o motivo e como retomar; e o próximo passo sugerido (por exemplo, responder uma decisão e rodar `/missoes <n>`, ou mover mais issues para A fazer).
 
 Regras do modo automático:
 
@@ -210,3 +212,4 @@ Regras do modo automático:
 - O limite de voltas (seção 9) e todas as barreiras do guarda valem igual.
 - Uma missão por vez, encerrada (seção 15) antes de escolher a próxima.
 - Nunca mexe em `main` (seção 15, passo 4).
+- **Rodada longa:** a conversa pode ser resumida no meio da rodada. Mantenha os contadores e a tabela da rodada atualizados no resumo; se se perder, recupere o andamento pelo board (Concluído e label `bloqueado`) e pelos comentários `Missão:` antes de escolher a próxima.

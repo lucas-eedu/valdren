@@ -24,6 +24,13 @@ Registro das bibliotecas e pacotes de terceiros usados no código: NuGet, comple
 | xunit | 2.9.3 | `tests/Valdren.Tests` | Apache-2.0 | 2026-12-01 | nuspec do NuGet |
 | xunit.runner.visualstudio | 3.1.4 | `tests/Valdren.Tests` | Apache-2.0 | 2026-12-01 | nuspec do NuGet |
 | Godot.NET.Sdk | 4.7.2 | `client/` (SDK do Godot com C#) | MIT | 2026-12-01 | nuspec do NuGet |
+| Microsoft.EntityFrameworkCore | 10.0.15 | `src/Valdren.Server` (banco, marco 2) | MIT | 2026-12-01 | nuspec do NuGet |
+| Microsoft.EntityFrameworkCore.Design | 10.0.15 | `src/Valdren.Server` (migrações; `PrivateAssets=all`) | MIT | 2026-12-01 | nuspec do NuGet |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 10.0.4 | `src/Valdren.Server` (provedor PostgreSQL) | PostgreSQL | 2026-12-01 | nuspec do NuGet |
+| Konscious.Security.Cryptography.Argon2 | 1.3.1 | `src/Valdren.Server` (senha com Argon2id) | MIT | 2026-12-01 | nuspec do NuGet |
+| Testcontainers.PostgreSql | 4.17.0 | `tests/Valdren.Tests` (PostgreSQL real em container nos testes) | MIT | 2026-12-01 | nuspec do NuGet |
+| dotnet-ef (ferramenta local) | 10.0.15 | `.config/dotnet-tools.json` (gerar migrações) | MIT | 2026-12-01 | nuspec do NuGet |
+| Imagem Docker `postgres:17-alpine` | 17 | `docker-compose.yml` e testes (Testcontainers) | PostgreSQL | 2026-12-01 | licença do PostgreSQL (postgresql.org/about/licence) |
 
 ### Já vem no framework (sem pacote nem registro)
 
@@ -34,11 +41,12 @@ APIs que fazem parte do framework alvo e não precisam de `PackageReference`. A 
 | `System.IO.Pipelines` | sim | **não** (seria pacote) | 2026-12-01, no `Microsoft.NETCore.App.Ref` 10.0.15 e 8.0.34 |
 | `System.Text.Json` | sim | sim | 2026-12-01, no `Microsoft.NETCore.App.Ref` 10.0.15 e 8.0.34 |
 
+### Dependências transitivas conferidas
+
+Pacotes que entram junto com os de cima, resolvidos por `dotnet restore` de um projeto de teste com as versões registradas, em 2026-12-01. Todos com licença aceita: **PostgreSQL** (Npgsql 10.0.4) e **MIT** (os demais): BouncyCastle.Cryptography 2.7.0; Docker.DotNet.Enhanced 4.3.3 e seus pacotes Handler.Abstractions, LegacyHttp, NativeHttp, NPipe, Unix e X509; Humanizer.Core 2.14.1; Konscious.Security.Cryptography.Blake2 1.1.1; Microsoft.Build.Framework 18.0.2; Microsoft.CodeAnalysis.* 5.0.0 e Analyzers 3.11.0; Microsoft.EntityFrameworkCore.Abstractions, .Analyzers e .Relational 10.0.15; Microsoft.Extensions.* 10.0.15 (Caching, Configuration.Abstractions, DependencyInjection, DependencyModel, Logging, Options, Primitives); Microsoft.VisualStudio.SolutionPersistence 1.0.52; Mono.TextTemplating 3.0.0; Newtonsoft.Json 13.0.4; SharpZipLib 1.4.2; SSH.NET 2026.0.0; System.CodeDom 6.0.0; System.Composition.* 9.0.0; Testcontainers 4.17.0.
+
+Atenção: o EF Core 11 exige `net11.0`. O servidor e os testes estão em `net10.0`, por isso o registro fica na linha 10.
+
 ### Próximas dependências previstas no plano técnico
 
-Ainda sem registro. Precisam entrar na tabela acima antes da issue que as usa ir para A fazer:
-
-| Pacote | Issue que vai usar | Licença esperada |
-| --- | --- | --- |
-| Npgsql.EntityFrameworkCore.PostgreSQL e Microsoft.EntityFrameworkCore | marco 2 (banco) | PostgreSQL e MIT, a conferir |
-| Konscious.Security.Cryptography.Argon2 (ou outra para Argon2id) | marco 2 (contas) | MIT, a conferir |
+Nenhuma no momento. As do marco 2 (EF Core, Npgsql, Argon2id e Testcontainers) foram registradas acima em 2026-12-01.

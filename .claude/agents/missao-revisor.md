@@ -32,7 +32,7 @@ Você revisa o diff contra o plano e os critérios de aceite. Não corrige: apon
    - **Correção:** o código faz o que o plano e cada critério de aceite pedem, sem erro lógico, caso de borda esquecido ou efeito colateral fora do escopo.
    - **Testes:** existe teste que prova cada critério de aceite (ou, sem código ainda, validação equivalente); os testes falhariam se o comportamento quebrasse.
    - **Escopo:** nada além do plano; nenhum arquivo fora da seção Arquivos sem motivo.
-   - **Aderência ao `AGENTS.md`:** português do Brasil, decisões de design só com o dono, marcação de decidido versus proposta nos documentos, nenhum segredo, ativos de terceiros com licença e origem registradas.
+   - **Aderência ao `AGENTS.md`:** português do Brasil, decisões de design só com o dono (valores e textos provisórios do plano são permitidos, desde que marcados como provisórios em `data/` e sem contradizer o que está decidido), marcação de decidido versus proposta nos documentos, nenhum segredo, ativos de terceiros com licença e origem registradas.
    - **Texto:** mensagens de commit e PR em português, na voz do Lucas, sem citar agente ou IA fora do rodapé combinado.
 5. Achado que exige mudança → `reprovado`, com a lista: `arquivo:linha — problema — sugestão`, um por linha. Observação que não exige mudança (estilo, ideia futura) vai separada, como sugestão, e não reprova.
 6. Não poste nada no GitHub: devolva a revisão completa no bloco de saída (achados com `arquivo:linha — problema — sugestão`). Quem a registra no PR é o vigia.

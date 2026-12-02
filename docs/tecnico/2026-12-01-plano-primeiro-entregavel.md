@@ -121,7 +121,7 @@ Cada marco lista as tarefas que viram issues. Tamanho: P (até meio dia), M (um 
 
 | # | Tarefa | Área | Tamanho |
 | --- | --- | --- | --- |
-| 2.1 | PostgreSQL local com Docker Compose e migrações em SQL aplicadas ao subir | servidor | M |
+| 2.1 | PostgreSQL local com Docker Compose e migrações do EF Core aplicadas ao subir (decisão 7) | servidor | M |
 | 2.2 | Contas com usuário e senha (Argon2id), login e recusa de senha errada | servidor | M |
 | 2.3 | Personagens: criar (nome, classe), listar, entrar; salvar posição, nível e experiência | servidor | M |
 | 2.4 | Telas de login, lista e criação de personagem no cliente | cliente | M |
@@ -241,4 +241,6 @@ Todas decididas pelo Lucas em 2026-12-01.
 | 8. Tiled (`.tmj`) com leitor próprio na biblioteca compartilhada, usado pelo servidor e pelo cliente (YATI descartado) | **Decidido** |
 | 9. Data-driven: dados em JSON tipado e validado em `data/`, comportamento em C# | **Decidido** |
 | Marcos 0 a 9 e a lista de tarefas | **Decidido** |
-| Criar no board só as issues dos marcos 0 e 1 | **Decidido** |
+| Criar no board só as issues dos marcos 0 e 1 | **Decidido**; substituído em 2026-12-01: o Lucas pediu as issues dos marcos 2 a 8 de uma vez, para a esteira rodar a noite inteira até o nível 10 |
+| Números e textos de jogo provisórios definidos pela esteira, marcados em `data/` | **Decidido** em 2026-12-01 |
+| Testes de banco com Testcontainers (PostgreSQL real) | **Decidido** em 2026-12-01 |
