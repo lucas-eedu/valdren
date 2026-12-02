@@ -1,0 +1,103 @@
+{
+  "provisorio": true,
+  "items": [
+    {
+      "id": "espada-de-desbravador",
+      "name": "Espada de Desbravador",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "mao_principal",
+      "allowedClasses": ["dk"],
+      "requiredLevel": 1,
+      "twoHanded": false,
+      "bonuses": { "physicalAttack": 3 }
+    },
+    {
+      "id": "escudo-de-tabuas",
+      "name": "Escudo de Tábuas",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "mao_secundaria",
+      "allowedClasses": ["dk", "healer"],
+      "requiredLevel": 1,
+      "twoHanded": false,
+      "bonuses": { "physicalDefense": 2 }
+    },
+    {
+      "id": "arco-de-freixo",
+      "name": "Arco de Freixo",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "mao_principal",
+      "allowedClasses": ["arqueiro"],
+      "requiredLevel": 1,
+      "twoHanded": true,
+      "bonuses": { "physicalAttack": 3 }
+    },
+    {
+      "id": "cajado-de-aprendiz",
+      "name": "Cajado de Aprendiz",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "mao_principal",
+      "allowedClasses": ["mago"],
+      "requiredLevel": 1,
+      "twoHanded": true,
+      "bonuses": { "magicAttack": 3 }
+    },
+    {
+      "id": "cetro-do-templo",
+      "name": "Cetro do Templo",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "mao_principal",
+      "allowedClasses": ["healer"],
+      "requiredLevel": 1,
+      "twoHanded": false,
+      "bonuses": { "magicAttack": 2, "maxMp": 5 }
+    },
+    {
+      "id": "gibao-de-tharn",
+      "name": "Gibão de Tharn",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "torso",
+      "allowedClasses": ["dk", "arqueiro", "mago", "healer"],
+      "requiredLevel": 1,
+      "twoHanded": false,
+      "bonuses": { "physicalDefense": 2, "maxHp": 10 }
+    },
+    {
+      "id": "capa-de-viagem",
+      "name": "Capa de Viagem",
+      "type": "equipamento",
+      "stackable": false,
+      "maxStack": 1,
+      "slot": "capa",
+      "allowedClasses": ["dk", "arqueiro", "mago", "healer"],
+      "requiredLevel": 5,
+      "twoHanded": false,
+      "bonuses": { "magicDefense": 1 }
+    },
+    {
+      "id": "carta-do-comprador",
+      "name": "Carta do Comprador",
+      "type": "missao",
+      "stackable": false,
+      "maxStack": 1
+    },
+    {
+      "id": "pedra-com-marca",
+      "name": "Pedra com Marca do Reino",
+      "type": "missao",
+      "stackable": true,
+      "maxStack": 20
+    }
+  ]
+}

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Valdren.Server.Persistence;
 using Valdren.Shared;
 using Valdren.Shared.Data;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Stats;
 
@@ -153,9 +154,11 @@ public sealed class CharacterService
 
     /// <summary>
     /// Carrega o personagem da conta para entrar no mundo. Antes de ler a
-    /// posição, espera as gravações pendentes dele (sair e entrar logo em
-    /// seguida nunca lê posição velha) e marca o último acesso. Nome fora das
-    /// regras, inexistente ou de outra conta: <see cref="RejectReason.CharacterNotFound"/>.
+    /// posição e o inventário, espera as gravações pendentes dele (sair e
+    /// entrar logo em seguida nunca lê estado velho) e marca o último acesso.
+    /// Nome fora das regras, inexistente ou de outra conta:
+    /// <see cref="RejectReason.CharacterNotFound"/>. Classe, nível ou
+    /// inventário salvo inválidos: <see cref="RejectReason.Unknown"/>, com log.
     /// </summary>
     public async Task<CharacterOutcome> EnterAsync(long accountId, string? name, CancellationToken cancellationToken = default)
     {
@@ -192,6 +195,16 @@ public sealed class CharacterService
                 return CharacterOutcome.Failed(kind, RejectReason.Unknown);
             }
 
+            // Inventário lido depois das gravações pendentes, como a posição.
+            // Entrada inválida recusa a entrada: descartar o item em silêncio
+            // faria a próxima gravação apagá-lo do banco.
+            var inventory = await _repository.LoadInventoryAsync(fresh.Id, cancellationToken);
+            if (!Inventory.TryFromEntries(inventory, _gameData, out _, out var problem))
+            {
+                await _log.WriteLineAsync($"Entrada recusada do personagem {fresh.Id}: inventário inválido: {problem}.");
+                return CharacterOutcome.Failed(kind, RejectReason.Unknown);
+            }
+
             await _repository.MarkLastSeenAsync(fresh.Id, _utcNow(), cancellationToken);
 
             return CharacterOutcome.Entered(new LoadedCharacter(
@@ -204,7 +217,8 @@ public sealed class CharacterService
                 fresh.X,
                 fresh.Y,
                 fresh.CurrentHp,
-                fresh.CurrentMp));
+                fresh.CurrentMp,
+                inventory.ToArray()));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {

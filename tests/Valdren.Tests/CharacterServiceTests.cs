@@ -3,6 +3,7 @@ using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Server.Persistence;
 using Valdren.Shared.Data;
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Stats;
 
@@ -214,7 +215,7 @@ public class CharacterServiceTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _repository.BeforeSave = _ => release.Task;
 
-        _saver.Submit(new CharacterSnapshot(id, "pastos-do-moinho", 40, 41, 1, 0, 55, 12, Now));
+        _saver.Submit(new CharacterSnapshot(id, "pastos-do-moinho", 40, 41, 1, 0, 55, 12, Now, []));
         var entering = _service.EnterAsync(7, "Aldric");
         await Task.Delay(50);
         Assert.False(entering.IsCompleted);
@@ -251,6 +252,44 @@ public class CharacterServiceTests
         Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.Unknown), outcome);
         Assert.Contains("Entrada recusada", _log.ToString());
     }
+
+    [Fact]
+    public async Task Enter_LoadsTheSavedInventoryAfterPendingSaves()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        InventoryEntry[] inventory = [new(1, "pedra-com-marca", 7), new(4, "espada-de-desbravador", 1)];
+        _saver.Submit(new CharacterSnapshot(id, BirthZone, BirthX, BirthY, 1, 0, 120, 30, Now, inventory));
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(inventory, outcome.Character!.Inventory);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidInventories))]
+    public async Task Enter_InvalidSavedInventory_IsUnknownAndLoggedWithoutDeletingAnything(InventoryEntry[] inventory, string problem)
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetInventory(id, inventory);
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.Unknown), outcome);
+        Assert.Contains($"Entrada recusada do personagem {id}: inventário inválido: {problem}", _log.ToString());
+        Assert.Equal(inventory, _repository.InventoryOf(id));
+    }
+
+    public static TheoryData<InventoryEntry[], string> InvalidInventories => new()
+    {
+        { [new InventoryEntry(0, "item-sumido", 1)], "item 'item-sumido' no espaço 0 não existe em items.json" },
+        { [new InventoryEntry(30, "pedra-com-marca", 1)], "espaço 30 fora do intervalo 0 a 29" },
+        { [new InventoryEntry(2, "pedra-com-marca", 1), new InventoryEntry(2, "capa-de-viagem", 1)], "espaço 2 repetido" },
+        { [new InventoryEntry(2, "pedra-com-marca", 0)], "quantidade 0 do item 'pedra-com-marca' no espaço 2 fora de 1 a 20" },
+        { [new InventoryEntry(2, "pedra-com-marca", 21)], "quantidade 21 do item 'pedra-com-marca' no espaço 2 fora de 1 a 20" },
+    };
 
     /// <summary>Grava um personagem direto no repositório, sem as regras da criação.</summary>
     private async Task AddRaw(string name, string classId, int level, int? hp, int? mp)

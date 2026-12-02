@@ -32,8 +32,11 @@ public static class Protocol
     /// <c>SkillUsed</c> (tag 116), <c>EntityHealed</c> (tag 117),
     /// <c>EffectApplied</c> (tag 118) e <c>EffectRemoved</c> (tag 119), e o
     /// <c>PlayerStatus</c> passa a levar os atributos efetivos (com os efeitos).
+    /// Versão 10: itens e inventário; entram <c>MoveInventoryItem</c> (tag 12),
+    /// <c>InventoryState</c> (tag 120), enviado ao entrar no mundo logo depois
+    /// do <c>PlayerStatus</c>, e <c>InventorySlotChanged</c> (tag 121).
     /// </summary>
-    public const int Version = 9;
+    public const int Version = 10;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

@@ -29,8 +29,8 @@ public static class TestSkills
         Data.TryGetSkill(id, out var skill) ? skill : throw new ArgumentException($"Skill de teste '{id}' não existe.", nameof(id));
 
     /// <summary>
-    /// Os arquivos reais de <c>classes.json</c>, <c>monsters.json</c> e
-    /// <c>levels.json</c>, com o <c>skills.json</c> dado.
+    /// Os arquivos reais de <c>classes.json</c>, <c>monsters.json</c>,
+    /// <c>levels.json</c> e <c>items.json</c>, com o <c>skills.json</c> dado.
     /// </summary>
     public static Dictionary<string, string> Files(string skillsJson) => new(StringComparer.Ordinal)
     {
@@ -38,5 +38,6 @@ public static class TestSkills
         ["monsters.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "monsters.json")),
         ["levels.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "levels.json")),
         ["skills.json"] = skillsJson,
+        ["items.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "items.json")),
     };
 }

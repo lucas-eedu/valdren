@@ -21,6 +21,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(9, typeof(RespawnRequest))]
 [MemoryPackUnion(10, typeof(UseSkill))]
 [MemoryPackUnion(11, typeof(UseSkillAtPoint))]
+[MemoryPackUnion(12, typeof(MoveInventoryItem))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -41,6 +42,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(117, typeof(EntityHealed))]
 [MemoryPackUnion(118, typeof(EffectApplied))]
 [MemoryPackUnion(119, typeof(EffectRemoved))]
+[MemoryPackUnion(120, typeof(InventoryState))]
+[MemoryPackUnion(121, typeof(InventorySlotChanged))]
 public partial interface IMessage
 {
 }
@@ -511,6 +514,75 @@ public sealed partial record EffectApplied(int EntityId, string SkillId, int Eff
 /// <param name="EffectIndex">Posição do efeito na lista <c>effects</c> da skill.</param>
 [MemoryPackable]
 public sealed partial record EffectRemoved(int EntityId, string SkillId, int EffectIndex) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para mover o conteúdo de um espaço do inventário para
+/// outro (ver <c>docs/tecnico/inventario.md</c>). Destino vazio: passa para
+/// lá; mesmo item empilhável: junta até a pilha máxima; outro item: troca.
+/// Cada espaço mudado volta como <see cref="InventorySlotChanged"/>. Pedido
+/// inválido (espaço fora do intervalo, origem vazia, origem igual ao
+/// destino) é ignorado sem resposta.
+/// </summary>
+/// <param name="FromSlot">Espaço de origem (0 a 29).</param>
+/// <param name="ToSlot">Espaço de destino (0 a 29).</param>
+[MemoryPackable]
+public sealed partial record MoveInventoryItem(int FromSlot, int ToSlot) : IClientMessage;
+
+/// <summary>
+/// Um espaço ocupado do inventário no <see cref="InventoryState"/>. Não é uma
+/// mensagem: não entra na união.
+/// </summary>
+/// <param name="Slot">Espaço (0 a 29).</param>
+/// <param name="ItemId">Id do item em <c>data/items.json</c>.</param>
+/// <param name="Quantity">Quantidade (1 até a pilha máxima do item).</param>
+[MemoryPackable]
+public sealed partial record InventorySlotState(int Slot, string ItemId, int Quantity);
+
+/// <summary>
+/// Inventário inteiro do próprio personagem, enviado ao entrar no mundo logo
+/// depois do <see cref="PlayerStatus"/>.
+/// </summary>
+/// <param name="SlotCount">Quantidade de espaços do inventário.</param>
+/// <param name="Slots">Só os espaços ocupados, em ordem de espaço; vazio se não há item.</param>
+[MemoryPackable]
+public sealed partial record InventoryState(int SlotCount, InventorySlotState[] Slots) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos espaços (em ordem).</summary>
+    public bool Equals(InventoryState? other) =>
+        other is not null
+        && SlotCount == other.SlotCount
+        && (Slots ?? []).SequenceEqual(other.Slots ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SlotCount);
+        foreach (var slot in Slots ?? [])
+        {
+            hash.Add(slot);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("SlotCount = ").Append(SlotCount)
+            .Append(", Slots = [").AppendJoin<InventorySlotState>(", ", Slots ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// Um espaço do inventário do próprio personagem mudou. Espaço vazio:
+/// <paramref name="ItemId"/> vazio (<c>""</c>) e <paramref name="Quantity"/> 0.
+/// </summary>
+/// <param name="Slot">Espaço (0 a 29).</param>
+/// <param name="ItemId">Id do item; vazio se o espaço ficou vazio.</param>
+/// <param name="Quantity">Quantidade; 0 se o espaço ficou vazio.</param>
+[MemoryPackable]
+public sealed partial record InventorySlotChanged(int Slot, string ItemId, int Quantity) : IServerMessage;
 
 /// <summary>
 /// Estado do próprio personagem: nível, experiência, vida e mana e os demais

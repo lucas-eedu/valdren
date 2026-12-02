@@ -1,4 +1,5 @@
 using Valdren.Server.Persistence;
+using Valdren.Shared.Items;
 
 namespace Valdren.Server.Characters;
 
@@ -25,11 +26,16 @@ public interface ICharacterRepository
         long accountId, string normalizedName, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Grava a cópia: zona, tile, nível, experiência, vida e mana atuais e último acesso
-    /// (<see cref="CharacterSnapshot.TakenAt"/>), pelo id.
+    /// Grava a cópia numa única transação: zona, tile, nível, experiência,
+    /// vida e mana atuais e último acesso (<see cref="CharacterSnapshot.TakenAt"/>),
+    /// pelo id, e troca o inventário inteiro pelo da cópia. Qualquer erro
+    /// desfaz tudo (nada fica gravado pela metade) e sobe para quem chamou.
     /// </summary>
-    /// <returns><c>false</c> se o personagem não existe.</returns>
+    /// <returns><c>false</c> se o personagem não existe (nada é gravado).</returns>
     Task<bool> SaveSnapshotAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken);
+
+    /// <summary>Espaços ocupados do inventário do personagem, em ordem de espaço.</summary>
+    Task<IReadOnlyList<InventoryEntry>> LoadInventoryAsync(long characterId, CancellationToken cancellationToken);
 
     /// <summary>Marca o último acesso do personagem.</summary>
     Task MarkLastSeenAsync(long characterId, DateTimeOffset at, CancellationToken cancellationToken);

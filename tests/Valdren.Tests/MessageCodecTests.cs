@@ -95,6 +95,9 @@ public class MessageCodecTests
             (new EntityHealed(1, 2, 30, 900), 117),
             (new EffectApplied(1, "forca-teste", 0, false, 5000), 118),
             (new EffectRemoved(1, "forca-teste", 0), 119),
+            (new MoveInventoryItem(0, 1), 12),
+            (new InventoryState(30, []), 120),
+            (new InventorySlotChanged(0, string.Empty, 0), 121),
         ];
 
         foreach (var (message, tag) in expected)
@@ -123,6 +126,39 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_InventoryMessages()
+    {
+        IMessage[] originals =
+        [
+            new MoveInventoryItem(0, 29),
+            new MoveInventoryItem(-1, 30),
+            new InventorySlotChanged(3, "pedra-com-marca", 20),
+            new InventorySlotChanged(4, string.Empty, 0),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void RoundTrip_InventoryState()
+    {
+        InventorySlotState[] slots =
+        [
+            new(0, "espada-de-desbravador", 1),
+            new(5, "pedra-com-marca", 12),
+        ];
+
+        var decoded = Assert.IsType<InventoryState>(RoundTrip(new InventoryState(30, slots)));
+        Assert.Equal(30, decoded.SlotCount);
+        Assert.Equal(slots, decoded.Slots);
+        Assert.Contains("pedra-com-marca", decoded.ToString());
+        Assert.Empty(Assert.IsType<InventoryState>(RoundTrip(new InventoryState(30, []))).Slots);
     }
 
     [Fact]

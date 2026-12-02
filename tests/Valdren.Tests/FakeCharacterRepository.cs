@@ -1,5 +1,6 @@
 using Valdren.Server.Characters;
 using Valdren.Server.Persistence;
+using Valdren.Shared.Items;
 
 namespace Valdren.Tests;
 
@@ -12,6 +13,7 @@ namespace Valdren.Tests;
 public sealed class FakeCharacterRepository : ICharacterRepository
 {
     private readonly Dictionary<long, Character> _byId = new();
+    private readonly Dictionary<long, InventoryEntry[]> _inventories = new();
     private readonly object _lock = new();
     private long _nextId = 1;
     private int _savesRunning;
@@ -125,6 +127,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
                 character.CurrentHp = snapshot.CurrentHp;
                 character.CurrentMp = snapshot.CurrentMp;
                 character.LastSeenAt = snapshot.TakenAt;
+                _inventories[snapshot.CharacterId] = snapshot.Inventory.ToArray();
                 return true;
             }
         }
@@ -134,6 +137,36 @@ public sealed class FakeCharacterRepository : ICharacterRepository
             {
                 _savesRunning--;
             }
+        }
+    }
+
+    public Task<IReadOnlyList<InventoryEntry>> LoadInventoryAsync(long characterId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            IReadOnlyList<InventoryEntry> entries = _inventories.TryGetValue(characterId, out var saved)
+                ? saved.OrderBy(e => e.Slot).ToArray()
+                : [];
+            return Task.FromResult(entries);
+        }
+    }
+
+    /// <summary>Troca o inventário gravado do personagem (cópia), sem passar pela gravação.</summary>
+    public void SetInventory(long characterId, params InventoryEntry[] entries)
+    {
+        lock (_lock)
+        {
+            _inventories[characterId] = entries.ToArray();
+        }
+    }
+
+    /// <summary>Inventário gravado do personagem (cópia); vazio se nunca gravado.</summary>
+    public IReadOnlyList<InventoryEntry> InventoryOf(long characterId)
+    {
+        lock (_lock)
+        {
+            return _inventories.TryGetValue(characterId, out var saved) ? saved.ToArray() : [];
         }
     }
 

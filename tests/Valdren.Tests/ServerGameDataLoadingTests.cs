@@ -22,6 +22,7 @@ public class ServerGameDataLoadingTests
         Assert.Equal(3, data.Monsters.Count);
         Assert.Equal(30, data.Levels.Count);
         Assert.Equal(12, data.Skills.Count);
+        Assert.Equal(9, data.Items.Count);
         Assert.Equal(string.Empty, log.ToString());
     }
 
@@ -53,5 +54,6 @@ public class ServerGameDataLoadingTests
         Assert.Contains("monsters.json: arquivo ausente", log.ToString());
         Assert.Contains("levels.json: arquivo ausente", log.ToString());
         Assert.Contains("skills.json: arquivo ausente", log.ToString());
+        Assert.Contains("items.json: arquivo ausente", log.ToString());
     }
 }

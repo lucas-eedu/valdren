@@ -41,7 +41,7 @@ public class CharacterSaverTests
     }
 
     private static CharacterSnapshot At(long id, int x, int minute = 0) =>
-        new(id, "vila-de-tharn", x, 0, 1, 0, 120, 30, Now.AddMinutes(minute));
+        new(id, "vila-de-tharn", x, 0, 1, 0, 120, 30, Now.AddMinutes(minute), []);
 
     [Fact]
     public async Task Submit_SavesSnapshot()

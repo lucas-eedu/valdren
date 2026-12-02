@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Valdren.Server.Persistence;
+using Valdren.Shared.Items;
 
 namespace Valdren.Server.Characters;
 
@@ -76,6 +77,10 @@ public sealed class EfCharacterRepository : ICharacterRepository
         ArgumentNullException.ThrowIfNull(snapshot);
 
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+
+        // Uma transação para o personagem e o inventário: sem o CommitAsync, o
+        // descarte da transação desfaz tudo (inclusive quando uma exceção sobe).
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         var updated = await context.Characters
             .Where(c => c.Id == snapshot.CharacterId)
             .ExecuteUpdateAsync(
@@ -89,7 +94,38 @@ public sealed class EfCharacterRepository : ICharacterRepository
                     .SetProperty(c => c.CurrentMp, snapshot.CurrentMp)
                     .SetProperty(c => c.LastSeenAt, snapshot.TakenAt),
                 cancellationToken);
-        return updated > 0;
+        if (updated == 0)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+
+        // O inventário inteiro é trocado: as linhas que saíram da cópia somem.
+        await context.CharacterItems
+            .Where(i => i.CharacterId == snapshot.CharacterId)
+            .ExecuteDeleteAsync(cancellationToken);
+        context.CharacterItems.AddRange(snapshot.Inventory.Select(e => new CharacterItem
+        {
+            CharacterId = snapshot.CharacterId,
+            Slot = e.Slot,
+            ItemId = e.ItemId,
+            Quantity = e.Quantity,
+        }));
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<InventoryEntry>> LoadInventoryAsync(long characterId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        return await context.CharacterItems
+            .AsNoTracking()
+            .Where(i => i.CharacterId == characterId)
+            .OrderBy(i => i.Slot)
+            .Select(i => new InventoryEntry(i.Slot, i.ItemId, i.Quantity))
+            .ToListAsync(cancellationToken);
     }
 
     /// <inheritdoc />

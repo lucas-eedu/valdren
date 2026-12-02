@@ -1,0 +1,63 @@
+# Inventário (itens no servidor)
+
+Data: 2026-12-02
+
+Status: tarefa 5.1 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`. Aplica os itens 7 (banco fora do ciclo, EF Core) e 9 (dados em `data/`) do plano técnico, **decididos**. O tamanho do inventário e os itens de exemplo são **proposta provisória** (ver `docs/design/2026-12-02-valores-provisorios-itens.md`).
+
+Fica fora desta tarefa: equipar (5.2), telas (5.4), largar item no chão, comércio, drops e consumíveis.
+
+## Itens
+
+Os itens são dados do jogo, em `data/items.json` (formato em `docs/tecnico/formato-de-dados.md`). O `GameData` responde `TryGetItem(id)` com comparação exata. Cada item tem tipo (`equipamento` ou `missao`), se empilha e a pilha máxima (`maxStack`: 1 sem pilha, pelo menos 2 com pilha). Equipamento nunca empilha.
+
+## Regras do inventário
+
+Classe pura `Inventory` em `src/Valdren.Shared/Items/`, sem rede nem banco. No servidor, só a thread do ciclo mexe nela. Toda operação recusada deixa o inventário exatamente como estava, e a operação aceita devolve os espaços que mudaram, em ordem crescente (`InventoryChange.ChangedSlots`).
+
+- **Espaços:** 30 (`Inventory.SlotCount`, PROVISÓRIO), numerados de 0 a 29. Cada espaço está vazio ou tem um item com quantidade entre 1 e o `maxStack` do item.
+- **Dar** (`TryAdd(itemId, quantidade)`): a quantidade precisa ser pelo menos 1 (`InvalidQuantity`) e o item precisa existir (`UnknownItem`). Primeiro completa as pilhas do mesmo item, na ordem dos espaços; depois ocupa os espaços vazios, na ordem, com pilhas de até `maxStack`. Se a quantidade inteira não cabe, recusa com `Full` **sem mudar nada**: nem as pilhas parciais que caberiam uma parte são completadas.
+- **Tirar** (`TryRemove(itemId, quantidade)`): quantidade pelo menos 1. Se o total do item no inventário é menor que a quantidade, recusa com `NotEnough` sem mudar nada. Senão tira dos espaços do item do último para o primeiro, esvaziando os que chegam a 0.
+- **Mover** (`TryMove(de, para)`): os dois espaços de 0 a 29 (`InvalidSlot`), diferentes (`SameSlot`) e a origem ocupada (`EmptySource`); senão recusa sem mudar nada.
+  - Destino vazio: o conteúdo passa para lá.
+  - Destino com o mesmo item empilhável e espaço na pilha: junta até `maxStack`, e o que sobra fica na origem (a origem esvazia se tudo coube).
+  - Destino com o mesmo item empilhável e a pilha cheia: troca os dois espaços.
+  - Destino com outro item, ou com o mesmo item não empilhável: troca os dois espaços. Trocar dois conteúdos iguais é aceito e não muda nenhum espaço.
+- **Carga e cópia:** `Inventory.TryFromEntries(entradas, gameData, …)` monta o inventário a partir das entradas salvas (`InventoryEntry(Slot, ItemId, Quantity)`) e recusa o conjunto inteiro no primeiro problema. As mensagens são: `item 'x' no espaço N não existe em items.json`, `espaço N fora do intervalo 0 a 29`, `espaço N repetido` e `quantidade Q do item 'x' no espaço N fora de 1 a M`. `ToEntries()` devolve só os espaços ocupados, em ordem de espaço.
+
+## Protocolo (versão 10)
+
+| Mensagem | Tag | Sentido | Conteúdo |
+| --- | --- | --- | --- |
+| `MoveInventoryItem` | 12 | cliente → servidor | `FromSlot`, `ToSlot`. |
+| `InventoryState` | 120 | servidor → cliente | `SlotCount` (30) e `Slots`: só os espaços ocupados (`InventorySlotState(Slot, ItemId, Quantity)`), em ordem de espaço. |
+| `InventorySlotChanged` | 121 | servidor → cliente | `Slot`, `ItemId`, `Quantity`; espaço vazio vai com `ItemId` vazio (`""`) e `Quantity` 0. |
+
+- Ao entrar no mundo, o cliente recebe o `InventoryState` logo depois do `PlayerStatus`.
+- `MoveInventoryItem` de sessão em jogo aplica o `TryMove` e envia um `InventorySlotChanged` por espaço mudado. Pedido inválido (espaço fora do intervalo, origem vazia, origem igual ao destino) é ignorado sem resposta, como o `RespawnRequest` fora de hora.
+- Mover não salva na hora: a cópia sai nos gatilhos de sempre (ver `docs/tecnico/personagens.md`).
+- O cliente ainda ignora as mensagens de inventário; as telas vêm na tarefa 5.4.
+
+## Carga ao entrar
+
+`CharacterService.EnterAsync` espera as gravações pendentes do personagem (`CharacterSaver.WaitForAsync`) e só então lê o inventário (`ICharacterRepository.LoadInventoryAsync`, em ordem de espaço). Em seguida confere as entradas com `Inventory.TryFromEntries` contra o `GameData`. Inventário inválido recusa a entrada com `RejectReason.Unknown` e uma linha de log (`Entrada recusada do personagem <id>: inventário inválido: <problema>.`). Nenhum item é descartado em silêncio, porque a próxima gravação apagaria do banco o que foi descartado. O inventário vai ao ciclo no `LoadedCharacter.Inventory`. O `GameStep` monta o `Inventory` do personagem em jogo (`OnlineCharacter.Inventory`); se mesmo assim a carga falhar ali, a sessão é fechada sem entrar, como na classe ou no nível inválidos.
+
+## Gravação
+
+A cópia de salvamento (`CharacterSnapshot`) leva o inventário inteiro, como array montado no ciclo. `EfCharacterRepository.SaveSnapshotAsync` grava tudo numa **única transação**:
+
+1. `BeginTransactionAsync`;
+2. `ExecuteUpdateAsync` do personagem; com 0 linhas (personagem inexistente), faz o rollback e devolve `false` sem criar nenhuma linha de item;
+3. `ExecuteDeleteAsync` de todas as linhas de `CharacterItems` do personagem;
+4. `AddRange` das entradas da cópia e `SaveChangesAsync`;
+5. `CommitAsync`.
+
+Qualquer exceção desfaz tudo: o descarte da transação sem commit faz o rollback. O erro sobe para o `CharacterSaver`, que já registra a falha. O teste com erro no meio (duas entradas no mesmo espaço) prova que o personagem e o inventário continuam os da última gravação boa.
+
+Tabela `CharacterItems` (migração `20261202160000_AddCharacterItems`): `CharacterId`, `Slot`, `ItemId` (até 64, `ItemIdMaxLength`, PROVISÓRIO) e `Quantity`, com chave primária `(CharacterId, Slot)` e chave estrangeira para `Characters` com exclusão em cascata. Ver `docs/tecnico/banco.md`.
+
+## Testes
+
+- `tests/Valdren.Tests/InventoryTests.cs`: dar, tirar, mover e a carga, sem rede nem banco, com os itens reais.
+- `tests/Valdren.Tests/ItemDataLoaderTests.cs`: carga e cada recusa de `items.json`.
+- `tests/Valdren.Tests/InventoryStepTests.cs`: `InventoryState` ao entrar, `MoveInventoryItem` com as mudanças, pedido inválido sem resposta e a cópia com o inventário.
+- `tests/Valdren.Tests/Persistence/InventoryPersistenceTests.cs` (Testcontainers): salvar e carregar, troca do inventário inteiro, erro no meio da transação sem gravação parcial e personagem inexistente.

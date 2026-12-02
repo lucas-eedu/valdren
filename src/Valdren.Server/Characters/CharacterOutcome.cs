@@ -1,3 +1,4 @@
+using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Server.Characters;
@@ -28,6 +29,7 @@ public enum CharacterRequestKind
 /// <param name="Y">Fileira do tile salvo.</param>
 /// <param name="CurrentHp">Vida salva; nulo (personagem anterior à coluna) entra cheio.</param>
 /// <param name="CurrentMp">Mana salva; nulo (personagem anterior à coluna) entra cheio.</param>
+/// <param name="Inventory">Espaços ocupados do inventário, já conferidos contra os dados; nulo = vazio.</param>
 public sealed record LoadedCharacter(
     long Id,
     string Name,
@@ -38,7 +40,8 @@ public sealed record LoadedCharacter(
     int X,
     int Y,
     int? CurrentHp = null,
-    int? CurrentMp = null);
+    int? CurrentMp = null,
+    IReadOnlyList<InventoryEntry>? Inventory = null);
 
 /// <summary>
 /// Resultado de um pedido de personagem, levado do serviço ao ciclo pela fila
