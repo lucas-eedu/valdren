@@ -6,7 +6,8 @@ namespace Valdren.Shared.World;
 /// <summary>
 /// Leitor próprio de zonas salvas pelo Tiled no formato <c>.tmj</c> (JSON), usado
 /// pelo servidor e pelo cliente. Transforma o mapa na grade da zona, na lista de
-/// saídas e na lista de pontos, e recusa com <see cref="ZoneFormatException"/>
+/// saídas, na lista de pontos, nas camadas desenháveis (<c>chao</c> e
+/// <c>decoracao</c>) e na lista de tilesets externos, e recusa com <see cref="ZoneFormatException"/>
 /// qualquer mapa fora do formato aceito (ver <c>docs/tecnico/formato-de-zona.md</c>).
 /// </summary>
 public static class TmjZoneReader
@@ -126,8 +127,8 @@ public static class TmjZoneReader
                 RequireType(layers, name, ObjectGroupType, "camada de objetos");
             }
 
-            ReadTiles(layers[GroundLayer], GroundLayer);
-            ReadTiles(layers[DecorationLayer], DecorationLayer);
+            var ground = ZoneTileLayer.FromGids(_width, _height, ReadTiles(layers[GroundLayer], GroundLayer));
+            var decoration = ZoneTileLayer.FromGids(_width, _height, ReadTiles(layers[DecorationLayer], DecorationLayer));
             var collision = ReadTiles(layers[CollisionLayer], CollisionLayer);
 
             var blocked = new bool[collision.Length];
@@ -139,8 +140,62 @@ public static class TmjZoneReader
             var grid = ZoneGrid.FromBlocked(_width, _height, blocked);
             var exits = ReadExits(layers[ExitsLayer]);
             var points = ReadPoints(layers[PointsLayer]);
+            var tilesets = ReadTilesets(root);
 
-            return new ZoneMap(grid, exits, points);
+            return new ZoneMap(grid, exits, points, ground, decoration, tilesets);
+        }
+
+        private List<ZoneTilesetRef> ReadTilesets(JsonElement root)
+        {
+            var tilesets = new List<ZoneTilesetRef>();
+            if (!root.TryGetProperty("tilesets", out var list) || list.ValueKind == JsonValueKind.Null)
+            {
+                return tilesets;
+            }
+
+            if (list.ValueKind != JsonValueKind.Array)
+            {
+                throw Error("o campo 'tilesets' do mapa precisa ser uma lista.");
+            }
+
+            var index = 0;
+            foreach (var item in list.EnumerateArray())
+            {
+                var label = $"o tileset {index} da lista 'tilesets'";
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    throw Error($"{label} é {Describe(item)}, mas o esperado é um objeto.");
+                }
+
+                if (!item.TryGetProperty("firstgid", out var firstGidElement)
+                    || firstGidElement.ValueKind != JsonValueKind.Number
+                    || !firstGidElement.TryGetInt32(out var firstGid)
+                    || firstGid <= 0)
+                {
+                    var actual = item.TryGetProperty("firstgid", out var f) ? Describe(f) : "(ausente)";
+                    throw Error($"{label} tem 'firstgid' igual a {actual}, mas o esperado é um inteiro maior que zero.");
+                }
+
+                if (!item.TryGetProperty("source", out var sourceElement))
+                {
+                    throw Error($"{label} está embutido no mapa (sem 'source'); use um tileset externo .tsj (no Tiled, exporte o tileset em JSON).");
+                }
+
+                if (sourceElement.ValueKind != JsonValueKind.String || sourceElement.GetString()!.Length == 0)
+                {
+                    throw Error($"{label} tem 'source' igual a {Describe(sourceElement)}, mas o esperado é o caminho (texto não vazio) de um tileset externo .tsj.");
+                }
+
+                if (tilesets.Exists(t => t.FirstGid == firstGid))
+                {
+                    throw Error($"{label} repete o 'firstgid' {firstGid}; cada tileset precisa de um 'firstgid' diferente.");
+                }
+
+                tilesets.Add(new ZoneTilesetRef(firstGid, sourceElement.GetString()!));
+                index++;
+            }
+
+            return tilesets;
         }
 
         private void RequireTileSize(JsonElement root, string field)

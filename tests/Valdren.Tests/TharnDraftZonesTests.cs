@@ -60,6 +60,58 @@ public class TharnDraftZonesTests
         }
     }
 
+    [Theory]
+    [InlineData(Vila)]
+    [InlineData(Pastos)]
+    public void DrawnGids_AllExistInProvisionalTileset(string name)
+    {
+        var mapPath = $"data/zones/{name}.tmj";
+        var map = Load(name);
+        var tileset = Assert.Single(map.Tilesets);
+        var tilesetPath = ZoneAssets.ResolveRelativePath(mapPath, tileset.Source);
+        Assert.Equal("data/tilesets/provisorio.tsj", tilesetPath);
+        var provisional = TsjTilesetReader.ReadFile(Path.Combine(AppContext.BaseDirectory, tilesetPath));
+        Assert.Equal("data/tilesets/provisorio.png", ZoneAssets.ResolveRelativePath(tilesetPath, provisional.Image));
+
+        foreach (var layer in new[] { map.Ground, map.Decoration })
+        {
+            for (var y = 0; y < layer.Height; y++)
+            {
+                for (var x = 0; x < layer.Width; x++)
+                {
+                    var tile = ZoneAssets.SplitGid(layer.GetGid(x, y), map.Tilesets, mapPath);
+                    if (tile is { } found)
+                    {
+                        Assert.True(
+                            provisional.Contains(found.LocalId),
+                            $"Tile ({x}, {y}) de '{name}' usa o id local {found.LocalId}, fora do tileset provisório.");
+                    }
+                }
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(Vila)]
+    [InlineData(Pastos)]
+    public void BlockedTiles_AllHaveSomethingDrawn(string name)
+    {
+        var map = Load(name);
+
+        for (var y = 0; y < map.Grid.Height; y++)
+        {
+            for (var x = 0; x < map.Grid.Width; x++)
+            {
+                if (map.Grid.IsBlocked(x, y))
+                {
+                    Assert.True(
+                        map.Ground.GetGid(x, y) != 0 || map.Decoration.GetGid(x, y) != 0,
+                        $"Tile ({x}, {y}) de '{name}' bloqueia, mas não tem nada desenhado em 'chao' nem em 'decoracao'.");
+                }
+            }
+        }
+    }
+
     [Fact]
     public void TilesetPng_Is160x32()
     {

@@ -23,7 +23,7 @@ public class GameStepTests
     public GameStepTests()
     {
         _gate = new HandshakeGate(_clock, _sessions);
-        _zone = new Zone(1, TestZone.Grid, TestZone.EntryX, TestZone.EntryY, _clock, _sessions);
+        _zone = new Zone("zona-de-teste", TestZone.Grid, TestZone.EntryX, TestZone.EntryY, _clock, _sessions);
         _step = new GameStep(_commands, _gate, _zone);
     }
 
@@ -63,7 +63,7 @@ public class GameStepTests
         Assert.True(_zone.TryGetEntity(1, out var entity));
         Assert.Equal((3, 3), (entity.X, entity.Y));
         Assert.Equal(
-            new IServerMessage[] { new ServerWelcome(1, 1), new EntitySpawned(1, "Ana", 3, 3) },
+            new IServerMessage[] { new ServerWelcome(1, "zona-de-teste"), new EntitySpawned(1, "Ana", 3, 3) },
             _sessions.SentTo(1));
         Assert.Equal(0, _step.MessagesReceived);
     }

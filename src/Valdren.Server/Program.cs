@@ -12,6 +12,42 @@ if (!ServerOptions.TryParse(args, out var options, out var optionsError))
     return 2;
 }
 
+// Zona inicial PROVISÓRIA: fica fixa aqui até a persistência do personagem
+// (marco 2). O mapa vem de data/zones/, copiado ao lado do executável.
+const string StartZoneId = "vila-de-tharn";
+var startZonePath = Path.Combine(AppContext.BaseDirectory, "data", "zones", StartZoneId + ZoneAssets.ZoneExtension);
+
+ZoneMap startMap;
+try
+{
+    startMap = TmjZoneReader.ReadFile(startZonePath);
+}
+catch (ZoneFormatException ex)
+{
+    Console.Error.WriteLine($"O mapa da zona inicial é inválido. {ex.Message}");
+    return 3;
+}
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+{
+    Console.Error.WriteLine($"Não foi possível ler o mapa da zona inicial '{startZonePath}': {ex.Message}");
+    return 3;
+}
+
+if (!startMap.Points.Any(p => p.Type == ZonePointType.Entry))
+{
+    Console.Error.WriteLine(
+        $"O mapa da zona inicial '{startZonePath}' não tem ponto de entrada (ponto com 'tipo' igual a 'entrada' na camada 'pontos').");
+    return 3;
+}
+
+var startEntry = startMap.Points.First(p => p.Type == ZonePointType.Entry);
+if (startMap.Grid.IsBlocked(startEntry.X, startEntry.Y))
+{
+    Console.Error.WriteLine(
+        $"O ponto de entrada ({startEntry.X}, {startEntry.Y}) do mapa da zona inicial '{startZonePath}' está num tile bloqueado.");
+    return 3;
+}
+
 using var cancellation = new CancellationTokenSource();
 
 // Ctrl+C pede a parada limpa em vez de matar o processo.
@@ -38,14 +74,7 @@ try
 
     var clock = new SystemClock();
     var gate = new HandshakeGate(clock, server);
-    var zone = new Zone(
-        zoneId: 1,
-        TestZone.Grid,
-        TestZone.EntryX,
-        TestZone.EntryY,
-        clock,
-        server,
-        new ZoneOptions());
+    var zone = Zone.FromMap(StartZoneId, startMap, clock, server, new ZoneOptions());
 
     // O passo do ciclo é o único consumidor da fila de comandos: a rede só
     // enfileira, e todo efeito no jogo acontece no GameStep, na thread do
@@ -65,7 +94,8 @@ try
 
     Console.WriteLine(
         $"Servidor Valdren iniciado na porta {server.LocalEndPoint?.Port}. " +
-        $"Versão do protocolo: {Protocol.Version}. Ciclo: {loop.TicksPerSecond} por segundo.");
+        $"Versão do protocolo: {Protocol.Version}. Ciclo: {loop.TicksPerSecond} por segundo. " +
+        $"Zona: {zone.ZoneId}.");
 
     await loop.RunAsync(cancellation.Token);
 

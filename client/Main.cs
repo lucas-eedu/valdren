@@ -8,7 +8,8 @@ namespace Valdren.Client;
 
 /// <summary>
 /// Cena principal do cliente, com dois estados: a tela inicial (servidor,
-/// porta, nome e Entrar) e o jogo (zona de teste com os bonecos). A rede roda
+/// porta, nome e Entrar) e o jogo (a zona indicada pelo servidor, com os
+/// bonecos e a câmera provisória no próprio boneco). A rede roda
 /// fora da thread principal; aqui os eventos dela são consumidos em
 /// <see cref="_Process"/>.
 /// </summary>
@@ -19,6 +20,8 @@ public partial class Main : Control
 
     private Node2D _world = null!;
     private Node2D _avatarLayer = null!;
+    private ZoneView _zoneView = null!;
+    private Camera2D? _camera;
     private Control _startScreen = null!;
     private LineEdit _serverEdit = null!;
     private LineEdit _portEdit = null!;
@@ -36,6 +39,7 @@ public partial class Main : Control
 
         _world = GetNode<Node2D>("World");
         _avatarLayer = GetNode<Node2D>("World/Avatars");
+        _zoneView = GetNode<ZoneView>("World/ZoneView");
         _startScreen = GetNode<Control>("StartScreen");
         _serverEdit = GetNode<LineEdit>("StartScreen/ServerEdit");
         _portEdit = GetNode<LineEdit>("StartScreen/PortEdit");
@@ -133,6 +137,14 @@ public partial class Main : Control
         switch (message)
         {
             case ServerWelcome welcome:
+                // A zona é montada antes de mostrar o mundo; falha volta à tela inicial.
+                if (!_zoneView.TryLoad(welcome.ZoneId, out var zoneError))
+                {
+                    GD.Print($"Falha ao carregar a zona: {zoneError}");
+                    EndSession(PlayerMessages.ZoneLoadFailed);
+                    break;
+                }
+
                 _selfId = welcome.EntityId;
                 EnterGame();
                 break;
@@ -173,6 +185,29 @@ public partial class Main : Control
         avatar.Setup(spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y);
         _avatars.Add(spawned.EntityId, avatar);
         _avatarLayer.AddChild(avatar);
+
+        if (avatar.IsSelf && _camera is null)
+        {
+            // Câmera PROVISÓRIA: presa ao próprio boneco, sem limites, suavização
+            // nem zoom. A câmera de verdade é a tarefa 1.5 (#30).
+            _camera = new Camera2D { Name = "CameraProvisoria" };
+            avatar.AddChild(_camera);
+            _camera.MakeCurrent();
+        }
+    }
+
+    /// <summary>Tira a câmera provisória e volta a vista para a origem.</summary>
+    private void RemoveCamera()
+    {
+        if (_camera is not null)
+        {
+            _camera.GetParent()?.RemoveChild(_camera);
+            _camera.QueueFree();
+            _camera = null;
+        }
+
+        // A câmera deixa o deslocamento aplicado na vista; a tela inicial volta ao lugar.
+        GetViewport().CanvasTransform = Transform2D.Identity;
     }
 
     private void EnterGame()
@@ -199,6 +234,8 @@ public partial class Main : Control
         }
 
         _avatars.Clear();
+        RemoveCamera();
+        _zoneView.Clear();
         _selfId = null;
         _inGame = false;
         _movement.Reset();

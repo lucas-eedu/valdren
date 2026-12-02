@@ -48,9 +48,14 @@ public sealed partial record MoveIntent(Direction Direction) : IClientMessage;
 /// Resposta do servidor aceitando o cliente.
 /// </summary>
 /// <param name="EntityId">Id da entidade do próprio jogador.</param>
-/// <param name="ZoneId">Id da zona em que o jogador entrou.</param>
+/// <param name="ZoneId">
+/// Id da zona em que o jogador entrou: o nome do arquivo da zona sem extensão
+/// (por exemplo <c>vila-de-tharn</c> para <c>data/zones/vila-de-tharn.tmj</c>),
+/// a mesma convenção de <c>destino_zona</c>. Quem recebe confere o formato
+/// (<c>^[a-z0-9-]+$</c>) antes de usar.
+/// </param>
 [MemoryPackable]
-public sealed partial record ServerWelcome(int EntityId, int ZoneId) : IServerMessage;
+public sealed partial record ServerWelcome(int EntityId, string ZoneId) : IServerMessage;
 
 /// <summary>
 /// Código do motivo de uma recusa do servidor. O texto mostrado ao jogador

@@ -4,7 +4,7 @@ Data: 2026-12-01
 
 Status: formato da tarefa 1.1; aplica a decisão 8 do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decidida**: o Tiled é a fonte de cada zona e um leitor próprio na biblioteca compartilhada é usado pelo servidor e pelo cliente.
 
-O leitor é o `TmjZoneReader` (`src/Valdren.Shared/World/TmjZoneReader.cs`). Ele transforma um `.tmj` num `ZoneMap` com a grade (`ZoneGrid`), as saídas (`ZoneExit`) e os pontos (`ZonePoint`). Qualquer mapa fora deste formato é recusado com `ZoneFormatException`, cuja mensagem cita o arquivo e o que está errado. Os exemplos usados nos testes ficam em `tests/Valdren.Tests/Zones/` (`valida.tmj`, `camada-faltando.tmj`, `saida-sem-destino.tmj`, `comprimido.tmj`), e os testes em `tests/Valdren.Tests/TmjZoneReaderTests.cs`.
+O leitor é o `TmjZoneReader` (`src/Valdren.Shared/World/TmjZoneReader.cs`). Ele transforma um `.tmj` num `ZoneMap` com a grade (`ZoneGrid`), as saídas (`ZoneExit`), os pontos (`ZonePoint`), as camadas desenháveis (`ZoneTileLayer`) e as referências de tileset (`ZoneTilesetRef`). Qualquer mapa fora deste formato é recusado com `ZoneFormatException`, cuja mensagem cita o arquivo e o que está errado. Os exemplos usados nos testes ficam em `tests/Valdren.Tests/Zones/` (`valida.tmj`, `camada-faltando.tmj`, `saida-sem-destino.tmj`, `comprimido.tmj`), e os testes em `tests/Valdren.Tests/TmjZoneReaderTests.cs`.
 
 ## O que o leitor aceita no mapa
 
@@ -31,13 +31,48 @@ As cinco camadas são procuradas pelo nome exato, **só no nível de cima** da l
 
 | Nome | Tipo no Tiled | Para que serve | O que o servidor usa |
 | --- | --- | --- | --- |
-| `chao` | camada de tiles (`tilelayer`) | piso da zona | nada; o leitor só confere formato e tamanho (o cliente desenha) |
-| `decoracao` | camada de tiles (`tilelayer`) | enfeites por cima do chão | nada; o leitor só confere formato e tamanho (o cliente desenha) |
+| `chao` | camada de tiles (`tilelayer`) | piso da zona | nada; o leitor devolve os GIDs em `ZoneMap.Ground` e o cliente desenha |
+| `decoracao` | camada de tiles (`tilelayer`) | enfeites por cima do chão | nada; o leitor devolve os GIDs em `ZoneMap.Decoration` e o cliente desenha |
 | `colisao` | camada de tiles (`tilelayer`) | tiles que bloqueiam a passagem | a grade: tile diferente de zero bloqueia, zero é livre |
 | `saidas` | camada de objetos (`objectgroup`) | retângulos que levam a outra zona | a lista de saídas |
 | `pontos` | camada de objetos (`objectgroup`) | entrada, renascimento, monstros e NPCs | a lista de pontos |
 
 As camadas de tiles precisam ter `width` e `height` iguais aos do mapa e `width × height` valores em `data`. Os valores são GIDs do Tiled, que podem passar de 2³¹ por causa dos bits de espelhamento; o leitor os lê como inteiros sem sinal.
+
+## Tilesets (lista `tilesets`)
+
+A lista `tilesets` do mapa é opcional (mapa sem ela, ou com `"tilesets": []`, é aceito; os mapas de teste são assim). Cada item precisa de:
+
+| Campo | Valor aceito |
+| --- | --- |
+| `firstgid` | inteiro maior que zero, sem repetir entre os itens |
+| `source` | texto não vazio: caminho do tileset **externo** `.tsj`, relativo à pasta do mapa (por exemplo `../tilesets/provisorio.tsj`) |
+
+Tileset **embutido** no mapa (item sem `source`) é recusado com a mensagem "use um tileset externo .tsj". No Tiled: no painel de tilesets, botão "Exportar tileset", formato JSON; depois o mapa passa a apontar para o arquivo.
+
+O caminho do `source` (e o `image` dentro do `.tsj`) é resolvido a partir da pasta do arquivo que o cita e precisa ficar dentro de `data/` (`ZoneAssets.ResolveRelativePath`): `../tilesets/provisorio.tsj` a partir de `data/zones/` dá `data/tilesets/provisorio.tsj`. Caminho absoluto, com `\` ou `:`, com parte vazia ou que sai de `data/` é recusado.
+
+### GID, tileset e espelhamento
+
+- GID 0 é célula vazia.
+- Antes de achar o tileset, saem os 4 bits altos do GID (espelhamento horizontal, vertical, diagonal e rotação hexagonal; máscara `0x0FFFFFFF`). Célula com só esses bits também é vazia.
+- O tileset do GID é o de **maior `firstgid` menor ou igual** ao GID; o id local é `GID − firstgid`. GID sem tileset (abaixo de todos os `firstgid`, ou mapa sem tilesets) é erro que cita o mapa.
+- **Espelhamento e rotação não são desenhados** nesta versão: o cliente desenha o tile sem espelhar. Não use "Virar" nem "Girar" no Tiled até o cliente desenhar isso.
+
+### Formato aceito do `.tsj`
+
+Lido pelo `TsjTilesetReader` (`src/Valdren.Shared/World/TsjTilesetReader.cs`); fora disto, recusa com `ZoneFormatException` que cita o arquivo `.tsj`.
+
+| Campo | Valor aceito |
+| --- | --- |
+| `type` | `tileset`, quando presente |
+| `tilewidth`, `tileheight` | `32` |
+| `image` | texto não vazio: uma imagem em grade (tileset de coleção de imagens é recusado) |
+| `imagewidth`, `imageheight` | inteiros maiores que zero |
+| `columns`, `tilecount` | inteiros maiores que zero (obrigatórios) |
+| `margin`, `spacing` | inteiros maiores ou iguais a zero; ausentes valem 0 |
+
+Os tiles, nas colunas e fileiras declaradas, com margem e espaçamento, precisam caber na imagem. O id local `n` fica na coluna `n % columns` e na fileira `n / columns` do atlas. Outros campos (`name`, `properties`, `tiles`) são ignorados.
 
 ## Saídas (camada `saidas`)
 
@@ -67,6 +102,14 @@ Quando `id` falta (ou está vazio) em `entrada` ou `renascimento`, o resultado t
 - O tileset provisório, de cor sólida, fica em `data/tilesets/` (`provisorio.png` e `provisorio.tsj`). Mapas e tileset levam a propriedade `provisorio` (`bool`, `true`).
 - Os rascunhos da Vila de Tharn e dos Pastos do Moinho, e o tileset provisório, são gerados por `tools/gerar-zonas-rascunho.cs` (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Os arquivos gerados ficam versionados e continuam editáveis no Tiled; rodar o script de novo sobrescreve as edições. Os testes em `tests/Valdren.Tests/TharnDraftZonesTests.cs` conferem as duas zonas.
 
+## Como o servidor e o cliente usam a zona
+
+- **Id da zona**: o nome do arquivo sem extensão (`vila-de-tharn`), a mesma convenção de `destino_zona`. Só é aceito `^[a-z0-9-]+$` (`ZoneAssets.IsValidZoneId`); o recurso da zona é `data/zones/<id>.tmj`.
+- **Servidor**: sobe na zona inicial `vila-de-tharn`, **provisória** e fixa em `src/Valdren.Server/Program.cs` até a persistência do personagem (marco 2). Lê `data/zones/vila-de-tharn.tmj` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` de `data/zones/` para a saída), usa a camada `colisao` como grade e o primeiro ponto `entrada` como entrada. Mapa ausente, inválido, sem ponto `entrada` ou com a entrada bloqueada encerra o servidor com mensagem em português e código de saída 3.
+- **Protocolo**: o `ServerWelcome` leva o id textual da zona (`ZoneId`); versão 2 do protocolo.
+- **Cliente**: os `.tmj` de `data/zones/` e os `.tsj` e `.png` de `data/tilesets/` entram no assembly do cliente como **recursos embutidos** (`EmbeddedResource` em `client/Valdren.Client.csproj`, nome lógico igual ao caminho relativo, por exemplo `data/zones/vila-de-tharn.tmj`). Assim funcionam no editor e no export, sem cópia manual e sem duplicar arquivos em `client/`. Ao receber o `ServerWelcome`, o `ZoneView` confere o id, lê o mapa e os tilesets com os mesmos leitores do servidor, monta um `TileSet` em tempo de execução (um `TileSetAtlasSource` por tileset, tile 32×32, PNG carregado com `Image.LoadPngFromBuffer`) e desenha `chao` e `decoracao` em dois `TileMapLayer` (chão embaixo), com filtro de textura nearest. Id inválido, recurso ausente ou arquivo fora do formato volta à tela inicial com o aviso "Não foi possível carregar a zona." e registra o detalhe no log.
+- A troca de zona pelas saídas fica para a tarefa 1.3.
+
 ## Unidades
 
 - No arquivo, posições e tamanhos de objetos estão em **pixels**; no resultado, em **tiles**.
@@ -76,6 +119,8 @@ Quando `id` falta (ou está vazio) em `entrada` ou `renascimento`, o resultado t
 ## O que fica fora
 
 - Grupos de camadas (as camadas dentro de um grupo não são lidas).
+- Tilesets embutidos no mapa e tilesets de coleção de imagens.
+- Desenho de tiles espelhados ou girados (os bits são ignorados).
 - Mapas infinitos.
 - Camadas em base64 ou com compressão.
 - Orientações diferentes de ortogonal (isométrica, hexagonal, escalonada) e tiles diferentes de 32×32.
