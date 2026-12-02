@@ -74,7 +74,7 @@ O próprio jogador usa o `EntityAppearance` da própria entidade como estado do 
 2. o `EntityAppearance` novo, a quem vê o jogador e a ele;
 3. no fim do passo, o `PlayerStatus` com os atributos novos.
 
-Toda recusa de sessão em jogo é respondida com um `EquipmentRejected` só a quem pediu (PROVISÓRIO), diferente do `MoveInventoryItem`, que ignora pedido inválido. Sessão fora do jogo nunca recebe resposta de equipamento: na seleção de personagem, o handshake trata a mensagem. Equipar ou desequipar não salva na hora: a cópia sai nos gatilhos de sempre (ver `docs/tecnico/personagens.md`). Desde a tarefa 5.3, o cliente usa o `EntityAppearance` para montar o boneco em camadas de cada jogador, inclusive o próprio (ver `docs/tecnico/boneco-em-camadas.md`); o `EquipmentRejected` continua ignorado, e as telas de inventário e equipamento vêm na tarefa 5.4.
+Toda recusa de sessão em jogo é respondida com um `EquipmentRejected` só a quem pediu (PROVISÓRIO), diferente do `MoveInventoryItem`, que ignora pedido inválido. Sessão fora do jogo nunca recebe resposta de equipamento: na seleção de personagem, o handshake trata a mensagem. Equipar ou desequipar não salva na hora: a cópia sai nos gatilhos de sempre (ver `docs/tecnico/personagens.md`). Desde a tarefa 5.3, o cliente usa o `EntityAppearance` para montar o boneco em camadas de cada jogador, inclusive o próprio (ver `docs/tecnico/boneco-em-camadas.md`); desde a tarefa 5.4, o `EquipmentRejected` aparece como aviso curto nas telas de inventário e equipamento (ver `docs/tecnico/telas-de-itens.md`).
 
 ## Personagem novo
 

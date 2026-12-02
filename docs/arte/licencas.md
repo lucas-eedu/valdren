@@ -72,3 +72,12 @@ Limitação da arte provisória: o arco não tem animação de andar no material
 | Origem | Gerado por `tools/gerar-zonas-rascunho.cs`, no próprio repositório: cinco tiles de 32×32 de cor sólida (grama, terra, água, parede, madeira) |
 | Licença | Sem ativo de terceiros; não há licença de terceiros a registrar |
 | Uso | Só nos rascunhos das zonas (Vila de Tharn e Pastos do Moinho), até a arte final |
+
+### Ícones provisórios de cor sólida (gerados no repositório)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `client/assets/provisorio/icones/` (`mao_principal.png`, `mao_secundaria.png`, `elmo.png`, `torso.png`, `perna.png`, `luva.png`, `bota.png`, `capa.png`, `missao.png`) |
+| Origem | Gerados por `tools/gerar-icones-provisorios.cs`, no próprio repositório: nove ícones de 32×32 de cor sólida com borda mais escura, um por espaço de equipamento e um para item de missão |
+| Licença | Sem ativo de terceiros; não há licença de terceiros a registrar |
+| Uso | Só nas telas de inventário e equipamento (tarefa 5.4, `docs/tecnico/telas-de-itens.md`), até a arte final |
