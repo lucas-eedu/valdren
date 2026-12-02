@@ -1,8 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://ZoneView.cs" id="2_zone"]
-[ext_resource type="Script" path="res://PlaceholderAvatar.cs" id="3_avatar"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -14,14 +13,53 @@ grow_vertical = 2
 script = ExtResource("1_main")
 
 [node name="World" type="Node2D" parent="."]
+visible = false
 position = Vector2(16, 56)
 scale = Vector2(0.5, 0.5)
 
 [node name="ZoneView" type="Node2D" parent="World"]
 script = ExtResource("2_zone")
 
-[node name="PlaceholderAvatar" type="Node2D" parent="World"]
-script = ExtResource("3_avatar")
+[node name="Avatars" type="Node2D" parent="World"]
+
+[node name="StartScreen" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 56.0
+offset_right = 376.0
+offset_bottom = 360.0
+
+[node name="ServerLabel" type="Label" parent="StartScreen"]
+layout_mode = 2
+text = "Servidor"
+
+[node name="ServerEdit" type="LineEdit" parent="StartScreen"]
+layout_mode = 2
+text = "127.0.0.1"
+
+[node name="PortLabel" type="Label" parent="StartScreen"]
+layout_mode = 2
+text = "Porta"
+
+[node name="PortEdit" type="LineEdit" parent="StartScreen"]
+layout_mode = 2
+text = "7700"
+
+[node name="NameLabel" type="Label" parent="StartScreen"]
+layout_mode = 2
+text = "Nome"
+
+[node name="NameEdit" type="LineEdit" parent="StartScreen"]
+layout_mode = 2
+max_length = 16
+
+[node name="EnterButton" type="Button" parent="StartScreen"]
+layout_mode = 2
+text = "Entrar"
+
+[node name="NoticeLabel" type="Label" parent="StartScreen"]
+layout_mode = 2
+autowrap_mode = 3
 
 [node name="VersionLabel" type="Label" parent="."]
 layout_mode = 0
