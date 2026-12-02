@@ -1,0 +1,53 @@
+using Valdren.Shared;
+using Valdren.Shared.Messages;
+
+namespace Valdren.Client;
+
+/// <summary>
+/// Textos de interface mostrados ao jogador, PROVISÓRIOS e reunidos aqui para
+/// a redação ser trocada num só lugar. São avisos técnicos, não texto de jogo.
+/// </summary>
+public static class PlayerMessages
+{
+    /// <summary>Recusa por versão do protocolo diferente da do servidor.</summary>
+    public const string RejectVersionMismatch =
+        "A versão do jogo é diferente da do servidor. Atualize o cliente.";
+
+    /// <summary>Recusa por nome de personagem inválido.</summary>
+    public const string RejectInvalidName = "O servidor recusou o nome do personagem.";
+
+    /// <summary>Recusa por nome já em uso.</summary>
+    public const string RejectNameInUse = "Esse nome já está em uso. Escolha outro.";
+
+    /// <summary>Recusa sem motivo conhecido.</summary>
+    public const string RejectUnknown = "O servidor recusou a entrada.";
+
+    /// <summary>Não foi possível conectar ao servidor.</summary>
+    public const string ConnectFailed =
+        "Não foi possível conectar ao servidor. Confira o endereço e a porta.";
+
+    /// <summary>A conexão caiu durante o jogo.</summary>
+    public const string ConnectionLost = "A conexão com o servidor caiu.";
+
+    /// <summary>Porta fora de 1 a 65535 ou não numérica.</summary>
+    public const string InvalidPort = "Porta inválida. Use um número de 1 a 65535.";
+
+    /// <summary>Endereço do servidor vazio.</summary>
+    public const string EmptyServer = "Informe o endereço do servidor.";
+
+    /// <summary>Nome que não passa nas regras, detectado antes de conectar.</summary>
+    public static readonly string InvalidName =
+        $"Nome inválido. Use de {CharacterNameRules.MinLength} a {CharacterNameRules.MaxLength} letras ou números, sem espaços nem acentos.";
+
+    /// <summary>Aviso enquanto a conexão é aberta.</summary>
+    public const string Connecting = "Conectando...";
+
+    /// <summary>Texto de cada motivo de recusa do servidor.</summary>
+    public static string ForReject(RejectReason reason) => reason switch
+    {
+        RejectReason.VersionMismatch => RejectVersionMismatch,
+        RejectReason.InvalidName => RejectInvalidName,
+        RejectReason.NameInUse => RejectNameInUse,
+        _ => RejectUnknown,
+    };
+}
