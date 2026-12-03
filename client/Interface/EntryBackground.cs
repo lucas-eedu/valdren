@@ -169,14 +169,19 @@ public partial class EntryBackground : Control
     {
         QueueRedraw();
         _mistMaterial?.SetShaderParameter("rect_size", Size);
-        if (!TryGetPlacement(out var offset, out var scale))
+        var width = (int)Size.X;
+        var height = (int)Size.Y;
+        if (_current is null || width <= 0 || height <= 0)
         {
             return;
         }
 
+        var textureSize = _current.GetSize();
         for (var i = 0; i < _embers.Count; i++)
         {
-            _embers[i].Position = offset + TorchPoints[i] * scale;
+            var (x, y) = BackdropScale.MapPoint(
+                width, height, (int)textureSize.X, (int)textureSize.Y, TorchPoints[i].X, TorchPoints[i].Y);
+            _embers[i].Position = new Vector2(x, y);
         }
     }
 

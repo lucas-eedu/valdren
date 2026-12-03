@@ -15,7 +15,9 @@ namespace Valdren.Client;
 /// <c>docs/design/2026-12-02-valores-provisorios-telas-de-itens.md</c>).
 /// Os textos da tela de entrada (login e criação de conta) estão resumidos em
 /// <c>docs/design/2026-12-03-valores-provisorios-login-e-conta.md</c>; as dicas
-/// ao vivo da criação ficam em <c>Valdren.Shared.AccountFormTexts</c>.
+/// ao vivo da criação ficam em <c>Valdren.Shared.AccountFormTexts</c>. Os textos
+/// da seleção de personagem estão resumidos em
+/// <c>docs/design/2026-12-03-valores-provisorios-selecao-de-personagem.md</c>.
 /// </summary>
 public static class PlayerMessages
 {
@@ -78,9 +80,45 @@ public static class PlayerMessages
     public static readonly string InvalidCharacterName =
         $"Nome inválido. Use de {CharacterNameRules.MinLength} a {CharacterNameRules.MaxLength} letras ou números.";
 
-    /// <summary>Linha da lista de personagens: "Nome — Classe — Nível N — Zona".</summary>
-    public static string CharacterLine(string name, string className, int level, string zoneName) =>
-        $"{name} — {className} — Nível {level} — {zoneName}";
+    /// <summary>PROVISÓRIO: título da coluna de cartões da seleção.</summary>
+    public const string CharactersTitle = "Personagens";
+
+    /// <summary>PROVISÓRIO: aviso da seleção enquanto a lista não chega.</summary>
+    public const string LoadingCharacters = "Carregando personagens…";
+
+    /// <summary>PROVISÓRIO: segunda linha do cartão vazio, abaixo do "+".</summary>
+    public const string FreeSlot = "Vaga livre";
+
+    /// <summary>PROVISÓRIO: texto abaixo do "+" grande da conta sem personagens.</summary>
+    public const string CreateCharacter = "Criar personagem";
+
+    /// <summary>PROVISÓRIO: botão principal da seleção.</summary>
+    public const string EnterWorld = "Entrar no mundo";
+
+    /// <summary>PROVISÓRIO: botão de criar na seleção.</summary>
+    public const string CreateButton = "Criar";
+
+    /// <summary>PROVISÓRIO: botão de apagar na seleção e no diálogo.</summary>
+    public const string DeleteButton = "Apagar";
+
+    /// <summary>PROVISÓRIO: botão de cancelar o diálogo de apagar.</summary>
+    public const string CancelButton = "Cancelar";
+
+    /// <summary>PROVISÓRIO: botão que fecha a conexão e volta ao login.</summary>
+    public const string BackToLogin = "Voltar ao login";
+
+    /// <summary>PROVISÓRIO: título do diálogo de apagar.</summary>
+    public const string DeleteTitle = "Apagar personagem";
+
+    /// <summary>PROVISÓRIO: segunda linha do cartão de personagem, "Nível N · Classe".</summary>
+    public static string LevelAndClass(int level, string className) => $"Nível {level} · {className}";
+
+    /// <summary>PROVISÓRIO: texto do diálogo de apagar.</summary>
+    public static string DeleteConfirmText(string name) =>
+        $"Apagar {name} para sempre? Isto não tem volta. Digite o nome do personagem para confirmar.";
+
+    /// <summary>PROVISÓRIO: aviso depois de apagar o personagem.</summary>
+    public static string CharacterDeleted(string name) => $"{name} foi apagado.";
 
     /// <summary>Texto do botão de cada classe na criação: "Classe — Papel — Arma".</summary>
     public static string ClassOption(string className, string role, string weapon) =>

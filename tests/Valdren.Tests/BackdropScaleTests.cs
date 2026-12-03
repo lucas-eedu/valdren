@@ -52,6 +52,56 @@ public class BackdropScaleTests
     }
 
     [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(1152, 648)]
+    [InlineData(2560, 1080)]
+    public void MapPoint_ImageCenter_FallsOnAreaCenter(int areaWidth, int areaHeight)
+    {
+        var (x, y) = BackdropScale.MapPoint(areaWidth, areaHeight, 960, 540, 480, 270);
+
+        Assert.Equal(areaWidth / 2f, x, 3);
+        Assert.Equal(areaHeight / 2f, y, 3);
+    }
+
+    [Fact]
+    public void MapPoint_IntegerScale_MultipliesWithoutOffset()
+    {
+        // Full HD: escala 2, sem corte.
+        var (x, y) = BackdropScale.MapPoint(1920, 1080, 960, 540, 432, 336);
+
+        Assert.Equal(864f, x, 3);
+        Assert.Equal(672f, y, 3);
+    }
+
+    [Fact]
+    public void MapPoint_NonIntegerScale_UsesComputeScale()
+    {
+        // 1152×648: escala 1,2, sem corte.
+        var (x, y) = BackdropScale.MapPoint(1152, 648, 960, 540, 432, 336);
+
+        Assert.Equal(518.4f, x, 3);
+        Assert.Equal(403.2f, y, 3);
+    }
+
+    [Fact]
+    public void MapPoint_CroppedArea_AppliesCenteredOffset()
+    {
+        // 1000×540 com escala 1000/960: a altura escalada passa de 540 e é cortada pela metade em cima e embaixo.
+        var scale = BackdropScale.Compute(1000, 540, 960, 540);
+        var (x, y) = BackdropScale.MapPoint(1000, 540, 960, 540, 0, 0);
+
+        Assert.Equal(0f, x, 3);
+        Assert.Equal((540 - 540 * scale) / 2f, y, 3);
+        Assert.True(y < 0);
+    }
+
+    [Fact]
+    public void MapPoint_NonPositiveSize_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => BackdropScale.MapPoint(0, 540, 960, 540, 0, 0));
+    }
+
+    [Theory]
     [InlineData(0, 540, 960, 540)]
     [InlineData(960, -1, 960, 540)]
     [InlineData(960, 540, 0, 540)]

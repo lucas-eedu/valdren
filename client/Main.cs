@@ -24,21 +24,25 @@ namespace Valdren.Client;
 /// (<see cref="LoginScreen"/>, <see cref="CharacterListScreen"/> e
 /// <see cref="CharacterCreateScreen"/>, que não conhecem a rede) e o jogo. As
 /// três telas ficam na camada de entrada (<c>EntryLayer</c>, presa à janela e
-/// abaixo do HUD), centralizadas sobre o fundo animado
-/// (<see cref="EntryBackground"/>): o login tem painel próprio com coluna
-/// lateral, logo abaixo do logo; a lista e a criação de personagem dividem um
-/// painel do tema. O logo aparece só no login, com o fade de entrada
-/// (<see cref="ScreenFade"/>) a cada troca e o rodapé com a versão do cliente e
-/// do protocolo (<see cref="ClientVersionText"/>); em jogo, a camada some. O
+/// abaixo do HUD), sobre o fundo animado (<see cref="EntryBackground"/>): o
+/// login tem painel próprio com coluna lateral, centralizado logo abaixo do
+/// logo; a lista de personagens ocupa a camada de entrada em tela cheia, com
+/// os cartões, o boneco no foco de luz e a confirmação de apagar; só a
+/// criação de personagem usa o painel comum do tema, centralizado. O logo
+/// aparece só no login, com o fade de entrada (<see cref="ScreenFade"/>) a
+/// cada troca e o rodapé com a versão do cliente e do protocolo
+/// (<see cref="ClientVersionText"/>); em jogo, a camada some. O último
+/// personagem usado em cada conta fica em <see cref="SelectionPreferences"/>. O
 /// jogo mostra a zona indicada pelo servidor, com os bonecos, a câmera que
 /// segue o próprio boneco dentro das bordas da zona e o minimapa, alternado
 /// pela tecla M. A iluminação da zona (luz ambiente, fontes de luz e a luz do
 /// jogador no escuro) fica no <see cref="ZoneLighting"/>, filho de <c>World</c>.
 /// Depois do login, a sessão fica selecionando personagem: a lista pede
 /// <see cref="ListCharactersRequest"/>, a criação envia
-/// <see cref="CreateCharacterRequest"/> e Entrar envia
+/// <see cref="CreateCharacterRequest"/>, Apagar envia
+/// <see cref="DeleteCharacterRequest"/> e Entrar envia
 /// <see cref="EnterWorldRequest"/>, sempre por ação do jogador e um pedido por
-/// vez. Falha de criação ou de entrada fica na tela, sem fechar a conexão;
+/// vez. Falha de criação, de apagar ou de entrada fica na tela, sem fechar a conexão;
 /// queda ou <see cref="ServerReject"/> volta ao login. Na troca de zona
 /// (<see cref="ZoneChange"/>), uma tela de carregamento curta cobre a troca
 /// do mapa. Em jogo, o alvo é escolhido com o clique esquerdo ou com Tab
@@ -168,6 +172,10 @@ public partial class Main : Control
     // depois da criação e para o "Lembrar usuário".
     private string _sessionUsername = string.Empty;
 
+    // Servidor e porta da sessão, para a chave do último personagem usado.
+    private string _sessionHost = string.Empty;
+    private int _sessionPort;
+
     // Tela de entrada visível agora; nula em jogo (para saber quando fazer o fade).
     private Control? _shownScreen;
 
@@ -225,6 +233,15 @@ public partial class Main : Control
 
     // Personagem a selecionar quando a próxima lista chegar.
     private string? _selectOnNextList;
+
+    // Aviso a mostrar quando a próxima lista chegar (o "apagado"); nulo = sem aviso.
+    private string? _noticeOnNextList;
+
+    // Nome do pedido de entrada em curso; vira o último usado quando o ServerWelcome chega.
+    private string? _pendingEnterName;
+
+    // Nome do pedido de apagar em curso, para o aviso de apagado.
+    private string? _pendingDeleteName;
     private int? _selfId;
     private bool _inGame;
     private bool _minimapEnabled = true;
@@ -243,7 +260,7 @@ public partial class Main : Control
         _zoneLighting = new ZoneLighting { Name = "ZoneLighting" };
         _world.AddChild(_zoneLighting);
 
-        // Camada de entrada: fundo animado, logo, painel com as três telas e rodapé.
+        // Camada de entrada: fundo animado, logo com o login, painel da criação, seleção em tela cheia e rodapé.
         _entryLayer = GetNode<CanvasLayer>("EntryLayer");
         _entryBackground = GetNode<EntryBackground>("EntryLayer/EntryBackground");
         _entryColumn = GetNode<Control>(EntryColumnPath);
@@ -252,7 +269,7 @@ public partial class Main : Control
 
         // O login tem painel próprio (formulário e coluna lateral) logo abaixo do logo.
         _loginScreen = GetNode<LoginScreen>(EntryColumnPath + "/LoginScreen");
-        _listScreen = GetNode<CharacterListScreen>(EntryPanelPath + "/CharacterListScreen");
+        _listScreen = GetNode<CharacterListScreen>("EntryLayer/CharacterListScreen");
         _createScreen = GetNode<CharacterCreateScreen>(EntryPanelPath + "/CharacterCreateScreen");
         GetNode<Label>("EntryLayer/Footer").Text = ClientVersionText.Format(
             ProjectSettings.GetSetting("application/config/version").AsString(), Protocol.Version);
@@ -260,6 +277,8 @@ public partial class Main : Control
         _loginScreen.LoginRequested += StartSession;
         _listScreen.EnterRequested += RequestEnter;
         _listScreen.CreateRequested += OpenCreateScreen;
+        _listScreen.DeleteRequested += RequestDelete;
+        _listScreen.BackRequested += BackToLogin;
         _createScreen.CreateRequested += RequestCreate;
         _createScreen.BackRequested += BackToList;
 
@@ -1262,6 +1281,8 @@ public partial class Main : Control
         }
 
         _sessionUsername = username;
+        _sessionHost = host;
+        _sessionPort = port;
         _loginScreen.SetNotice(PlayerMessages.Connecting);
         _loginScreen.SetBusy(true);
         _movement.Reset();
@@ -1300,8 +1321,9 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Mostra a lista travada, à espera, e pede os personagens da conta; ao
-    /// chegar, seleciona <paramref name="selectName"/> (ou o primeiro).
+    /// Mostra a seleção no estado de carregando, travada, e pede os
+    /// personagens da conta; ao chegar, seleciona <paramref name="selectName"/>
+    /// (senão o último usado, senão o primeiro).
     /// </summary>
     private void RequestList(string? selectName)
     {
@@ -1312,12 +1334,15 @@ public partial class Main : Control
 
         _selectOnNextList = selectName;
         ShowOnly(_listScreen);
-        _listScreen.SetBusy(true);
-        _listScreen.Open(PlayerMessages.Waiting);
+        _listScreen.Open(string.Empty);
+        _listScreen.ShowLoading();
         _connection.Send(new ListCharactersRequest());
     }
 
-    /// <summary>Preenche a lista recebida e libera os botões.</summary>
+    /// <summary>
+    /// Preenche a seleção com a lista recebida (a pedida ou a que o servidor
+    /// manda depois de apagar) e libera a tela.
+    /// </summary>
     private void HandleCharacterList(CharacterList list)
     {
         if (_connection is null)
@@ -1327,10 +1352,37 @@ public partial class Main : Control
 
         _lastCharacters.Clear();
         _lastCharacters.AddRange(list.Characters ?? []);
-        _listScreen.SetCharacters(list.Characters ?? [], _selectOnNextList);
+        var lastUsed = SelectionPreferences.LoadLastCharacter(_sessionHost, _sessionPort, _sessionUsername);
+        _listScreen.SetCharacters(list.Characters ?? [], _selectOnNextList, lastUsed);
         _selectOnNextList = null;
-        _listScreen.SetNotice(string.Empty);
+        _listScreen.SetNotice(_noticeOnNextList ?? string.Empty);
+        _noticeOnNextList = null;
         _listScreen.SetBusy(false);
+    }
+
+    /// <summary>Apagar confirmado na seleção: um pedido por vez, com a tela travada.</summary>
+    private void RequestDelete(string name, string confirm)
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        _pendingDeleteName = name;
+        _listScreen.SetBusy(true);
+        _listScreen.SetNotice(PlayerMessages.Waiting);
+        _connection.Send(new DeleteCharacterRequest(name, confirm));
+    }
+
+    /// <summary>"Voltar ao login": fecha a conexão e abre o login sem aviso (a senha já saiu no login aceito).</summary>
+    private void BackToLogin()
+    {
+        if (_connection is null)
+        {
+            return;
+        }
+
+        EndSession(string.Empty);
     }
 
     /// <summary>Entrar escolhido na lista: um pedido por vez, com a lista travada.</summary>
@@ -1340,6 +1392,8 @@ public partial class Main : Control
         {
             return;
         }
+
+        _pendingEnterName = name;
 
         // A classe e o nível de quem entra vêm da lista (o PlayerStatus traz o nível, não a classe).
         _selfClassId = string.Empty;
@@ -1402,11 +1456,34 @@ public partial class Main : Control
     /// <summary>
     /// Resposta a um pedido de personagem. Criação aceita volta à lista
     /// refeita, com o personagem novo selecionado; criação recusada fica na
-    /// criação com o motivo. Entrada recusada fica na lista com o motivo;
-    /// aceita, espera o <see cref="ServerWelcome"/>. A conexão continua.
+    /// criação com o motivo. Apagar recusado mostra o motivo no diálogo, que
+    /// continua aberto; aceito, fecha o diálogo, mostra o aviso e espera o
+    /// <see cref="CharacterList"/> que o servidor manda em seguida, com a tela
+    /// travada. Entrada recusada fica na lista com o motivo; aceita, espera o
+    /// <see cref="ServerWelcome"/>. A conexão continua.
     /// </summary>
     private void HandleCharacterResult(CharacterResult result)
     {
+        if (result.Operation == CharacterOperation.Delete)
+        {
+            var deletedName = _pendingDeleteName ?? string.Empty;
+            _pendingDeleteName = null;
+            if (!result.Success)
+            {
+                _listScreen.SetNotice(string.Empty);
+                _listScreen.ShowDeleteError(RejectReasonTexts.For(result.Reason));
+                _listScreen.SetBusy(false);
+                return;
+            }
+
+            // A tela continua travada até o CharacterList seguinte, que traz o aviso.
+            var deletedNotice = PlayerMessages.CharacterDeleted(deletedName);
+            _listScreen.CloseDeleteDialog();
+            _listScreen.SetNotice(deletedNotice);
+            _noticeOnNextList = deletedNotice;
+            return;
+        }
+
         if (result.Operation == CharacterOperation.Create)
         {
             var createdName = _requestedCreateName;
@@ -1424,6 +1501,7 @@ public partial class Main : Control
 
         if (!result.Success)
         {
+            _pendingEnterName = null;
             _listScreen.SetNotice(RejectReasonTexts.For(result.Reason));
             _listScreen.SetBusy(false);
         }
@@ -1431,30 +1509,35 @@ public partial class Main : Control
 
     /// <summary>
     /// Deixa visível só a tela indicada (ou nenhuma, com <c>null</c>, e então
-    /// a camada de entrada some). O logo aparece só no login; o fundo é o da
-    /// entrada no login e o da seleção na lista e na criação. A tela que
-    /// acabou de aparecer entra com fade; quando a camada inteira volta (no
-    /// início ou ao sair do jogo), a coluna com o logo e o painel também.
+    /// a camada de entrada some). O login mostra a coluna com o logo e o
+    /// próprio painel; a lista ocupa a tela cheia, sem a coluna (sem logo e
+    /// sem painel); a criação mostra a coluna sem o logo, com o painel comum.
+    /// O fundo é o da entrada no login e o da seleção na lista e na criação. A
+    /// tela que acabou de aparecer entra com fade; a coluna também, quando
+    /// volta a aparecer (a camada estava oculta, no início ou ao sair do jogo,
+    /// ou a tela anterior era a lista).
     /// </summary>
     private void ShowOnly(Control? screen)
     {
         var layerWasVisible = _entryLayer.Visible && _shownScreen is not null;
+        var columnWasVisible = layerWasVisible && _shownScreen != _listScreen;
 
         _loginScreen.Visible = screen == _loginScreen;
         _listScreen.Visible = screen == _listScreen;
         _createScreen.Visible = screen == _createScreen;
 
         _entryLayer.Visible = screen is not null;
+        _entryColumn.Visible = screen is not null && screen != _listScreen;
         _logo.Visible = screen == _loginScreen;
 
-        // O login tem painel próprio; o painel comum é só da lista e da criação.
-        _entryPanel.Visible = screen is not null && screen != _loginScreen;
+        // O login tem painel próprio e a lista ocupa a tela cheia; o painel comum é só da criação.
+        _entryPanel.Visible = screen == _createScreen;
         _entryBackground.SetScene(screen == _loginScreen ? EntryScene.Entrance : EntryScene.Selection);
 
         if (screen is not null && screen != _shownScreen)
         {
             ScreenFade.FadeIn(screen, ScreenFade.FadeSeconds);
-            if (!layerWasVisible)
+            if (_entryColumn.Visible && !columnWasVisible)
             {
                 ScreenFade.FadeIn(_entryColumn, ScreenFade.FadeSeconds);
             }
@@ -1495,6 +1578,13 @@ public partial class Main : Control
                     GD.Print($"Falha ao carregar a zona: {zoneError}");
                     EndSession(PlayerMessages.ZoneLoadFailed);
                     break;
+                }
+
+                // Entrada aceita e zona carregada: o personagem vira o último usado da conta.
+                if (_pendingEnterName is { } enteredName)
+                {
+                    SelectionPreferences.SaveLastCharacter(_sessionHost, _sessionPort, _sessionUsername, enteredName);
+                    _pendingEnterName = null;
                 }
 
                 ApplyZoneLighting();
@@ -2198,5 +2288,8 @@ public partial class Main : Control
         _connection = null;
         _requestedCreateName = null;
         _selectOnNextList = null;
+        _noticeOnNextList = null;
+        _pendingEnterName = null;
+        _pendingDeleteName = null;
     }
 }

@@ -28,7 +28,7 @@ Desde a tarefa 2.3, o login aceito leva à **seleção de personagem** (listar, 
 
 ## Preferências do login no cliente
 
-"Lembrar usuário" guarda **só o nome do usuário** em `user://preferencias.cfg` (pasta de usuário do Godot, fora do repositório), seção `login`, chaves `usuario` e `lembrar`, depois de um login aceito; desmarcado, o nome guardado é apagado. **A senha nunca é gravada.** O mesmo arquivo guarda o servidor e a porta do painel Opções (seção `servidor`, chaves `endereco` e `porta`; padrões `127.0.0.1` e `7700`). Arquivo ausente ou inválido usa os padrões. Código em `client/Interface/LoginPreferences.cs`.
+"Lembrar usuário" guarda **só o nome do usuário** em `user://preferencias.cfg` (pasta de usuário do Godot, fora do repositório), seção `login`, chaves `usuario` e `lembrar`, depois de um login aceito; desmarcado, o nome guardado é apagado. **A senha nunca é gravada.** O mesmo arquivo guarda o servidor e a porta do painel Opções (seção `servidor`, chaves `endereco` e `porta`; padrões `127.0.0.1` e `7700`). Arquivo ausente ou inválido usa os padrões. Código em `client/Interface/LoginPreferences.cs`. Desde a #156, o arquivo também tem a seção `selecao`, com o último personagem usado em cada conta (`client/Interface/SelectionPreferences.cs`); ao gravar, cada classe lê o arquivo e só troca as próprias chaves, então uma não apaga as seções da outra.
 
 ## Hash da senha (Argon2id)
 
@@ -66,7 +66,7 @@ Valores técnicos (não de balanceamento), em constantes marcadas com **PROVISÓ
 | Textos de validação no login do cliente | "Usuário inválido. Use de 3 a 20 letras, números ou _.", "Senha inválida. Use de 8 a 128 caracteres." | `client/PlayerMessages.cs` |
 | Dicas ao vivo da criação de conta | uma por problema de usuário, senha e confirmação (lista em `docs/design/2026-12-03-valores-provisorios-login-e-conta.md`) | `src/Valdren.Shared/AccountFormTexts.cs` |
 | Avisos da tela de entrada | "Conectando…", "Não foi possível conectar ao servidor. Ele pode estar fora do ar. Tente de novo em instantes.", "Conta criada. Digite a senha para entrar." | `client/PlayerMessages.cs` |
-| Preferências do login | `user://preferencias.cfg`; servidor padrão `127.0.0.1`, porta `7700` | `client/Interface/LoginPreferences.cs` |
+| Preferências do login | `user://preferencias.cfg`; servidor padrão `127.0.0.1`, porta `7700`. O mesmo arquivo guarda a seção `selecao` (último personagem por servidor, porta e usuário, desde a #156); cada classe lê o arquivo antes de gravar e preserva as seções da outra | `client/Interface/LoginPreferences.cs`, `client/Interface/SelectionPreferences.cs` |
 
 ## Pendências
 
