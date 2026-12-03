@@ -48,7 +48,7 @@ Nenhum código de jogo começa antes destes três itens estarem fechados. Situa�
 
 ### 1. Escolher a stack — **fechado em 2026-11-30**
 
-Caminho A: Godot 4 com C# no cliente, servidor .NET (C#), biblioteca compartilhada, PostgreSQL. Launcher em .NET com Avalonia (decidido em 2026-12-03, #159); Velopack 1.2.161 na etapa 2, cliente por manifesto SHA-256, distribuição por GitHub Releases num repositório público até a VPS, publicação por tag em `main` (decidido em 2026-12-03, #162; workflow na #195), ver `docs/tecnico/2026-11-30-como-construir.md` e `docs/tecnico/2026-12-03-launcher-etapa-2.md`.
+Caminho A: Godot 4 com C# no cliente, servidor .NET (C#), biblioteca compartilhada, PostgreSQL. Launcher em .NET com Avalonia (decidido em 2026-12-03, #159); Velopack 1.2.161 na etapa 2, cliente por manifesto SHA-256, distribuição por GitHub Releases num repositório público até a VPS, publicação por tag em `main` (decidido em 2026-12-03, #162; workflow na #195); pasta padrão do jogo em `<LocalApplicationData>/Valdren/jogo`, fora da pasta do launcher (decidido em 2026-12-03, #199), ver `docs/tecnico/2026-11-30-como-construir.md` e `docs/tecnico/2026-12-03-launcher-etapa-2.md`.
 
 ### 2. Definir onde fica o kanban — **fechado em 2026-11-30**
 

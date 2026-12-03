@@ -99,6 +99,30 @@ public sealed class ClientUpdaterTests : IDisposable
     }
 
     [Fact]
+    public async Task MissingGameFolder_IsCreatedAndClientInstalled()
+    {
+        var gameFolder = Path.Combine(_game.Path, "Valdren", "jogo");
+        Write(_release.Path, "Valdren.exe", "executavel");
+        Write(_release.Path, "data/Valdren.pck", "pacote do jogo");
+        Publish("0.2.0", 33);
+        Assert.False(Directory.Exists(gameFolder));
+
+        var updater = new ClientUpdater(BaseUrl, gameFolder, _server, TimeSpan.FromSeconds(10), 1024 * 1024, 3);
+        var result = await updater.UpdateAsync();
+
+        Assert.Equal(UpdateOutcome.Updated, result.Outcome);
+        Assert.True(Directory.Exists(gameFolder));
+        foreach (var (path, bytes) in _server.Files.Where(pair => pair.Key != ClientManifest.FileName))
+        {
+            Assert.Equal(bytes, File.ReadAllBytes(UpdatePlanner.FullPath(gameFolder, path)));
+        }
+
+        Assert.True(File.Exists(Path.Combine(gameFolder, ClientManifest.LocalFileName)));
+        Assert.Equal(33, ClientLocator.InstalledProtocolVersion(gameFolder));
+        Assert.True(ClientLocator.ClientExists(gameFolder, ClientPlatform.Windows));
+    }
+
+    [Fact]
     public async Task SecondRun_DownloadsNothing()
     {
         await InstallVersionOneAsync();

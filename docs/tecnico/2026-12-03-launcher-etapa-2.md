@@ -73,7 +73,12 @@ Roda fora da thread da interface, ao abrir a janela, só se `atualizacaoUrl` for
 
 Falha ou cancelamento em qualquer passo deixa o cliente anterior funcionando, e o Jogar volta a seguir as regras da etapa 1 com a versão instalada (`valdren-versao.json` da pasta do jogo).
 
-**Ponto a revisar na #195:** sem pasta escolhida em Opções, a pasta do jogo continua sendo a do próprio launcher (regra da etapa 1). Instalado pelo Velopack, essa pasta é trocada a cada atualização do launcher, e o cliente seria baixado de novo inteiro. Quando o instalador existir, vale definir uma pasta padrão do jogo fora da pasta do launcher.
+**Pasta padrão do jogo: decidido** pelo Lucas em 2026-12-03 (#199). Sem pasta escolhida em Opções, a pasta do jogo é `<LocalApplicationData>/Valdren/jogo` (`Environment.SpecialFolder.LocalApplicationData`), fora da pasta do launcher, que o Velopack troca a cada atualização:
+
+- Windows: `%LOCALAPPDATA%\Valdren\jogo`;
+- macOS: `~/Library/Application Support/Valdren/jogo`.
+
+A pasta é criada pelo `ClientUpdater` antes da atualização, se ainda não existir. As configurações continuam em `<ApplicationData>/Valdren`. Se o sistema não tiver a pasta especial, a atualização do cliente fica desligada e o Jogar pede "Escolha a pasta do jogo em Opções". Antes da #199, o padrão era a pasta do próprio launcher (regra da etapa 1).
 
 ## Gerar o manifesto (`Valdren.Publish`)
 

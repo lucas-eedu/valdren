@@ -42,8 +42,12 @@ public sealed partial class MainWindow : Window
         Opened += async (_, _) => await RefreshAsync();
     }
 
-    /// <summary>Pasta do jogo em uso: a escolhida em Opções ou a do próprio launcher.</summary>
-    private string GameFolder => _settings.GameFolder ?? AppContext.BaseDirectory;
+    /// <summary>
+    /// Pasta do jogo em uso: a escolhida em Opções ou a padrão
+    /// (<c>&lt;LocalApplicationData&gt;/Valdren/jogo</c>). Nula se o sistema não
+    /// tiver a pasta especial.
+    /// </summary>
+    private string? GameFolder => _settings.ResolveGameFolder();
 
     private static string LauncherVersion()
     {
@@ -89,14 +93,16 @@ public sealed partial class MainWindow : Window
             ShowUpdateStatus(warning, null);
         }
 
-        if (!_config.ClientUpdateEnabled)
+        // Sem pasta do jogo (pasta especial indisponível), a atualização fica desligada.
+        var gameFolder = GameFolder;
+        if (!_config.ClientUpdateEnabled || gameFolder is null)
         {
             return;
         }
 
         var updater = new ClientUpdater(
             _config.ClientUpdateUrl,
-            GameFolder,
+            gameFolder,
             Http,
             _config.DownloadTimeout,
             _config.MaxFileBytes,
@@ -200,7 +206,7 @@ public sealed partial class MainWindow : Window
 
     private async void OnOptionsClick(object? sender, RoutedEventArgs e)
     {
-        var options = new OptionsWindow(_settings, LauncherSettings.PathIn(_dataDirectory), GameFolder);
+        var options = new OptionsWindow(_settings, LauncherSettings.PathIn(_dataDirectory), GameFolder ?? string.Empty);
         var saved = await options.ShowDialog<bool>(this);
         if (saved)
         {

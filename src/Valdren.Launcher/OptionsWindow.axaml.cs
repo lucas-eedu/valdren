@@ -18,7 +18,7 @@ public sealed partial class OptionsWindow : Window
 
     /// <summary>Construtor sem parâmetros, só para o designer do Avalonia.</summary>
     public OptionsWindow()
-        : this(new LauncherSettings(), LauncherSettings.PathIn(LauncherSettings.DefaultDataDirectory()), AppContext.BaseDirectory)
+        : this(new LauncherSettings(), LauncherSettings.PathIn(LauncherSettings.DefaultDataDirectory()), LauncherSettings.DefaultGameFolder() ?? string.Empty)
     {
     }
 

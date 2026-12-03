@@ -12,11 +12,18 @@ public sealed class LauncherSettings
     /// <summary>Nome do arquivo de configuração do usuário.</summary>
     public const string FileName = "launcher.json";
 
+    /// <summary>Nome da pasta do Valdren dentro das pastas especiais do sistema.</summary>
+    public const string AppFolderName = "Valdren";
+
+    /// <summary>Nome da pasta do jogo dentro de <c>&lt;LocalApplicationData&gt;/Valdren</c>.</summary>
+    public const string GameFolderName = "jogo";
+
     private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
 
     /// <summary>
-    /// Pasta do jogo escolhida em Opções; nula usa a pasta do próprio launcher,
-    /// que na etapa 1 vai no mesmo pacote do cliente.
+    /// Pasta do jogo escolhida em Opções; nula usa a pasta padrão do jogo
+    /// (<see cref="DefaultGameFolder()"/>), fora da pasta do launcher, que o
+    /// Velopack troca a cada atualização (#199).
     /// </summary>
     [JsonPropertyName("pastaDoJogo")]
     public string? GameFolder { get; set; }
@@ -26,7 +33,28 @@ public sealed class LauncherSettings
     /// ficam esta configuração e a cópia salva das notícias.
     /// </summary>
     public static string DefaultDataDirectory() =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Valdren");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppFolderName);
+
+    /// <summary>
+    /// Pasta padrão do jogo: <c>&lt;LocalApplicationData&gt;/Valdren/jogo</c>
+    /// (Windows <c>%LOCALAPPDATA%\Valdren\jogo</c>; macOS
+    /// <c>~/Library/Application Support/Valdren/jogo</c>). Nula se o sistema não
+    /// tiver essa pasta especial.
+    /// </summary>
+    public static string? DefaultGameFolder() =>
+        DefaultGameFolder(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    /// <summary>
+    /// Pasta padrão do jogo dentro de <paramref name="localApplicationData"/>;
+    /// nula se o argumento for nulo, vazio ou só espaços.
+    /// </summary>
+    public static string? DefaultGameFolder(string? localApplicationData) =>
+        string.IsNullOrWhiteSpace(localApplicationData)
+            ? null
+            : Path.Combine(localApplicationData, AppFolderName, GameFolderName);
+
+    /// <summary>Pasta do jogo em uso: a escolhida em Opções ou a padrão.</summary>
+    public string? ResolveGameFolder() => GameFolder ?? DefaultGameFolder();
 
     /// <summary>Caminho do arquivo de configuração dentro da pasta de dados.</summary>
     public static string PathIn(string dataDirectory)

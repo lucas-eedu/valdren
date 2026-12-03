@@ -14,7 +14,7 @@ Valores e textos escolhidos para a etapa 1 do launcher. Os números ficam em `sr
 | Tamanho máximo do JSON de notícias | 1 MiB | Bem acima de 20 notícias de texto; barra um arquivo errado ou grande demais |
 | Notícias mostradas | até 20, mais nova primeiro | Quadro legível sem paginação |
 | Links | lista vazia | Não há site nem Discord ainda; a área fica escondida |
-| Pasta do jogo padrão | a pasta do próprio launcher | Na etapa 1 o launcher vai no mesmo pacote do cliente |
+| Pasta do jogo padrão | `<LocalApplicationData>/Valdren/jogo` (Windows `%LOCALAPPDATA%\Valdren\jogo`; macOS `~/Library/Application Support/Valdren/jogo`) | **Decidido** pelo Lucas em 2026-12-03 (#199): fora da pasta do launcher, que o Velopack troca a cada atualização |
 | Textos | "Jogar", "Opções", "Notícias", "Anúncio", "Servidor", "Servidor online", "Servidor offline", "Atualize o cliente", "Escolha a pasta do jogo em Opções", "Consultando o servidor…" | Diretos, no tom sério do mundo |
 | Textos de Opções | "Pasta do jogo", "Escolher pasta", "Cancelar", "Salvar" | Diretos, iguais aos botões das telas de entrada |
 | Origem das notícias | "online", "cópia salva", "padrão" | Mostra ao jogador se o quadro está atualizado |
