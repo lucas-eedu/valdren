@@ -4,6 +4,8 @@ Data: 2026-12-02
 
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.5 (issue #82). Tudo aqui é dado: `data/quests.json`, `data/items.json` e `data/dialogs.json` (os três com `"provisorio": true`) e os pontos `local` e `coleta` gravados por `tools/gerar-zonas-rascunho.cs` nas zonas. Trocar um texto ou número é editar o arquivo de `data/`; trocar um ponto é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Coordenadas em tiles, (coluna, fileira).
 
+> **Colinas refeitas (issue #149, 2026-12-03).** As Colinas do Vigia passaram a sair do gerador v2, em 96×96. A posição da `coleta` `insignia-do-vigia` mudou (continua ao pé da rampa sul do platô da torre) e fica em `data/geracao/zonas/colinas-do-vigia.json`, resumida em `2026-12-03-valores-provisorios-colinas-do-vigia-v2.md`; o id e o reaparecimento são os mesmos. As coordenadas das Colinas citadas abaixo são as do rascunho anterior.
+
 ## O que é decidido e não muda aqui
 
 - Quantidade e tipo das missões opcionais da região 1–10: **12 secundárias**, duas por zona, com histórias pequenas dos moradores, e **5 repetíveis** do quadro de avisos, de caça e coleta, uma por faixa (1–3, 3–5, 5–7, 6–8 e 8–10) (`docs/design/2026-12-01-regiao-campos-de-tharn.md`, seção 5).

@@ -156,6 +156,10 @@ public sealed class TerrainGenerator
     // Reserva (retângulo mais 1 tile) dos carimbos com 'sobreAgua': a água
     // fica, e a passagem do alcance não abre areia ali.
     private readonly Mask _overWaterReserved;
+
+    // Reserva (retângulo mais 1 tile) dos carimbos com 'sobrePlato': o platô
+    // fica, sem borda em volta do carimbo. Sem carimbo 'sobrePlato', é vazia.
+    private readonly Mask _onPlateauReserved;
     private readonly Mask _bridgeMask;
     private readonly Mask _fordMask;
     private readonly List<(Stamp Stamp, int X, int Y)> _pasted = new();
@@ -179,6 +183,7 @@ public sealed class TerrainGenerator
         _reserved = new Mask(_width, _height);
         _dryReserved = new Mask(_width, _height);
         _overWaterReserved = new Mask(_width, _height);
+        _onPlateauReserved = new Mask(_width, _height);
         _bridgeMask = new Mask(_width, _height);
         _fordMask = new Mask(_width, _height);
     }
@@ -190,7 +195,8 @@ public sealed class TerrainGenerator
     private GeneratedZone Run()
     {
         // Reserva dos carimbos antes de água, platôs e manchas. Com
-        // 'sobreAgua', a reserva vale para tudo menos a água.
+        // 'sobreAgua', a reserva vale para tudo menos a água; com 'sobrePlato',
+        // para tudo menos o platô.
         foreach (var placement in _config.Stamps)
         {
             var stamp = _stamps[placement.File];
@@ -200,6 +206,11 @@ public sealed class TerrainGenerator
                 for (var x = placement.X - 1; x <= placement.X + stamp.Width; x++)
                 {
                     _reserved[x, y] = true;
+                    if (placement.OnPlateau)
+                    {
+                        _onPlateauReserved[x, y] = true;
+                    }
+
                     if (placement.OverWater)
                     {
                         _overWaterReserved[x, y] = true;
@@ -957,7 +968,8 @@ public sealed class TerrainGenerator
             plateauRaw.UnionWith(part);
         }
 
-        var plateau = Transitions.Regularize(plateauRaw.Except(water.Dilate(1)).Except(sand.Dilate(1)).Except(_reserved));
+        // A reserva dos carimbos 'sobrePlato' não tira o platô.
+        var plateau = Transitions.Regularize(plateauRaw.Except(water.Dilate(1)).Except(sand.Dilate(1)).Except(_reserved.Except(_onPlateauReserved)));
         var parts = _plateaus.Select(part => IntersectWith(part, plateau)).ToList();
 
         // Manchas, na ordem de prioridade, separadas 1 tile das de cima. O
@@ -1017,6 +1029,8 @@ public sealed class TerrainGenerator
             }
         }
 
+        CheckOnPlateauStamps(plateau, edge);
+
         var rampRaw = _extraRamps.Clone();
         for (var i = 0; i < parts.Count; i++)
         {
@@ -1043,6 +1057,33 @@ public sealed class TerrainGenerator
             Collision = collision,
             Blocked = blocked,
         };
+    }
+
+    /// <summary>
+    /// Cada carimbo com <c>sobrePlato</c> precisa ficar inteiro (retângulo
+    /// mais 1 tile) no topo de um platô, sem célula fora dele nem na borda.
+    /// </summary>
+    private void CheckOnPlateauStamps(Mask plateau, Mask edge)
+    {
+        foreach (var placement in _config.Stamps)
+        {
+            if (!placement.OnPlateau)
+            {
+                continue;
+            }
+
+            var stamp = _stamps[placement.File];
+            for (var y = placement.Y - 1; y <= placement.Y + stamp.Height; y++)
+            {
+                for (var x = placement.X - 1; x <= placement.X + stamp.Width; x++)
+                {
+                    if (!plateau.Inside(x, y) || !plateau[x, y] || edge[x, y])
+                    {
+                        throw new GenerationException($"o carimbo '{placement.File}' com sobrePlato precisa ficar inteiro no topo de um platô, longe da borda; o tile ({x}, {y}) não é topo de platô.");
+                    }
+                }
+            }
+        }
     }
 
     private IReadOnlyList<RampConfig> RampsOf(int index, Mask part)
@@ -1196,7 +1237,7 @@ public sealed class TerrainGenerator
 
         for (var i = 0; i < plateauParts.Count; i++)
         {
-            if (TopCell(plateauParts[i], plateauRing) is { } top && !reached[top.X, top.Y])
+            if (TopCell(plateauParts[i], plateauRing, _reserved) is { } top && !reached[top.X, top.Y])
             {
                 return ($"O topo do platô platos[{i}] no tile ({top.X}, {top.Y})", new[] { top });
             }
@@ -1205,8 +1246,12 @@ public sealed class TerrainGenerator
         return (null, Array.Empty<(int, int)>());
     }
 
-    /// <summary>Célula do topo (platô fora da borda) mais perto do centro do platô.</summary>
-    public static (int X, int Y)? TopCell(Mask part, Mask ring)
+    /// <summary>
+    /// Célula do topo (platô fora da borda) mais perto do centro do platô,
+    /// ignorando as células de <paramref name="excluded"/> (a reserva dos
+    /// carimbos, que no topo só existe com <c>sobrePlato</c>).
+    /// </summary>
+    public static (int X, int Y)? TopCell(Mask part, Mask ring, Mask? excluded = null)
     {
         long sumX = 0;
         long sumY = 0;
@@ -1237,7 +1282,7 @@ public sealed class TerrainGenerator
         {
             for (var x = 0; x < part.Width; x++)
             {
-                if (!part[x, y] || ring[x, y])
+                if (!part[x, y] || ring[x, y] || (excluded is not null && excluded[x, y]))
                 {
                     continue;
                 }

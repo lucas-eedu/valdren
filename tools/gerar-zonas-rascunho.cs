@@ -1,18 +1,17 @@
-// Gera os rascunhos PROVISÓRIOS de quatro zonas dos Campos de Tharn (Pastos do
-// Moinho, Colinas do Vigia, Granjas Queimadas e Orla da Mata) e o tileset
-// provisório de cor sólida, com o tile de árvore.
+// Gera os rascunhos PROVISÓRIOS de três zonas dos Campos de Tharn (Pastos do
+// Moinho, Granjas Queimadas e Orla da Mata) e o tileset provisório de cor sólida,
+// com o tile de árvore.
 //
 // Desde a issue #146 a Vila de Tharn não sai mais daqui: ela vem do gerador v2
 // (tools/Valdren.ZoneGen, configuração em data/geracao/zonas/vila-de-tharn.json).
 // Desde a issue #148 o Vau do Tharn também não sai mais daqui: ele vem do gerador
 // v2 (configuração em data/geracao/zonas/vau-do-tharn.json).
+// Desde a issue #149 as Colinas do Vigia também não saem mais daqui: elas vêm do
+// gerador v2 (configuração em data/geracao/zonas/colinas-do-vigia.json).
 //
 // O traçado dos Pastos é o da tarefa 8.1e (cercado do moinho e distribuição dos
 // monstros), com a saida_sul apontando para a chegada na Vila nova e a saida_norte
-// para a chegada no Vau novo; o das Colinas é o da tarefa 8.1b (encostas de rocha
-// com duas passagens cada,
-// elevação com a ruína da torre de vigia, trilhas, lobos e acólitos do culto); o das
-// Granjas é o da tarefa 8.1c (três granjas em ruína, campos queimados com cercas
+// para a chegada no Vau novo; o das Granjas é o da tarefa 8.1c (três granjas em ruína, campos queimados com cercas
 // caídas, cemitério, mortos e saqueadores); o da Orla é o da tarefa 8.1d (mata que
 // fecha de sul para norte, trilhas, santuário escondido com entrada única, acólitos,
 // guardiões e o Arauto Cinzento).
@@ -20,7 +19,6 @@
 // pela arte final mais adiante.
 // Resumo da disposição:
 //     docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md
-//     docs/design/2026-12-02-valores-provisorios-colinas-do-vigia.md
 //     docs/design/2026-12-02-valores-provisorios-granjas-queimadas.md
 //     docs/design/2026-12-02-valores-provisorios-orla-da-mata.md
 // Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
@@ -34,7 +32,6 @@
 //     data/tilesets/provisorio.png
 //     data/tilesets/provisorio.tsj
 //     data/zones/pastos-do-moinho.tmj
-//     data/zones/colinas-do-vigia.tmj
 //     data/zones/granjas-queimadas.tmj
 //     data/zones/orla-da-mata.tmj
 //
@@ -73,7 +70,6 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 File.WriteAllBytes(Path.Combine(tilesetDir, "provisorio.png"), Draft.TilesetPng());
 Draft.WriteText(Path.Combine(tilesetDir, "provisorio.tsj"), Json.Write(Draft.Tileset()));
 Draft.WriteText(Path.Combine(zonesDir, "pastos-do-moinho.tmj"), Json.Write(Draft.PastosDoMoinho()));
-Draft.WriteText(Path.Combine(zonesDir, "colinas-do-vigia.tmj"), Json.Write(Draft.ColinasDoVigia()));
 Draft.WriteText(Path.Combine(zonesDir, "granjas-queimadas.tmj"), Json.Write(Draft.GranjasQueimadas()));
 Draft.WriteText(Path.Combine(zonesDir, "orla-da-mata.tmj"), Json.Write(Draft.OrlaDaMata()));
 
@@ -225,95 +221,6 @@ static class Draft
         return map.ToJson(exits, points, nextObjectId: 25);
     }
 
-    public static Obj ColinasDoVigia()
-    {
-        var map = new DraftMap();
-        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
-
-        // Trilhas de terra (PROVISÓRIO): T1 de sul a norte; T2 da torre, pela rampa
-        // leste, até a passagem leste; T3 da porta da torre, pela rampa sul e pela
-        // passagem oeste da encosta sul, de volta à T1; T4 da T2, pela passagem oeste
-        // da encosta norte, até a T1.
-        map.Fill(map.Ground, 118, 0, 121, Size - 1, Terra);
-        map.Fill(map.Ground, 47, 78, Size - 1, 81, Terra);
-        map.Fill(map.Ground, 38, 81, 41, 131, Terra);
-        map.Fill(map.Ground, 38, 130, 121, 131, Terra);
-        map.Fill(map.Ground, 68, 22, 71, 77, Terra);
-        map.Fill(map.Ground, 68, 22, 121, 23, Terra);
-
-        // Encosta sul: rocha de oeste a leste, com duas passagens.
-        map.Block(0, 108, Size - 1, 111, Parede);
-        map.Clear(36, 108, 43, 111);
-        map.Clear(116, 108, 123, 111);
-
-        // Encosta norte: rocha de oeste a leste, com duas passagens.
-        map.Block(0, 40, Size - 1, 43, Parede);
-        map.Clear(66, 40, 73, 43);
-        map.Clear(116, 40, 123, 43);
-
-        // Elevação da torre: anel de rocha de 2 tiles, com a rampa leste e a rampa sul.
-        map.Outline(22, 56, 62, 96, Parede);
-        map.Outline(23, 57, 61, 95, Parede);
-        map.Clear(61, 78, 62, 81);
-        map.Clear(38, 95, 41, 96);
-
-        // Ruína da torre de vigia em cima da elevação: chão de terra, paredes de pedra,
-        // porta ao sul e uma brecha (parede caída) a leste. O interior fica livre.
-        map.Fill(map.Ground, 35, 69, 45, 79, Terra);
-        map.Outline(34, 68, 46, 80, Parede);
-        map.Clear(39, 80, 41, 80);
-        map.Clear(46, 72, 46, 73);
-
-        // Rochas soltas das colinas pedregosas, fora das trilhas e dos raios de vagar.
-        map.Block(12, 30, 17, 34, Parede);
-        map.Block(100, 15, 105, 19, Parede);
-        map.Block(80, 62, 84, 66, Parede);
-        map.Block(140, 50, 145, 54, Parede);
-        map.Block(95, 140, 100, 144, Parede);
-
-        // Passagens da tabela da tarefa 8.1, as três ativas: a do sul volta ao Vau do
-        // gerador v2 (96×96, issue #148), chegando no tile (15, 4), 3 tiles ao sul da
-        // saída das Colinas (PROVISÓRIO); a do leste (Granjas Queimadas) está ativa
-        // desde a tarefa 8.1c, e a do norte (Orla da Mata), desde a tarefa 8.1d.
-        var exits = new List<object>
-        {
-            Exit(1, "saida_sul", 116, Size - 2, 8, 2, "vau-do-tharn", 15, 4, reserved: false),
-            Exit(2, "saida_granjas", Size - 2, 76, 2, 8, "granjas-queimadas", 4, 80, reserved: false),
-            Exit(3, "saida_orla", 116, 0, 8, 2, "orla-da-mata", 40, 155, reserved: false),
-        };
-
-        // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1b, níveis 5 a 7):
-        // lobos em bando pelas encostas, com o nível subindo do sul para o norte, e
-        // acólitos do culto só na elevação, perto da torre. Todos ficam fora do interior
-        // da torre e dos setores vizinhos das chegadas (120, 155), (155, 80) e (120, 4).
-        var points = new List<object>
-        {
-            MonsterPoint(4, "lobos_sul_oeste", 30, 125, "lobo-das-colinas", quantity: 3, radius: 3, level: 5),
-            MonsterPoint(5, "lobos_sul_centro", 75, 142, "lobo-das-colinas", quantity: 3, radius: 3, level: 5),
-            MonsterPoint(6, "lobos_sudeste", 150, 122, "lobo-das-colinas", quantity: 3, radius: 3, level: 6),
-            MonsterPoint(7, "lobos_meio_norte", 92, 54, "lobo-das-colinas", quantity: 4, radius: 3, level: 6),
-            MonsterPoint(8, "lobos_meio_leste", 100, 95, "lobo-das-colinas", quantity: 4, radius: 3, level: 6),
-            MonsterPoint(9, "lobos_norte_oeste", 40, 20, "lobo-das-colinas", quantity: 4, radius: 3, level: 7),
-            MonsterPoint(10, "lobos_norte_centro", 85, 30, "lobo-das-colinas", quantity: 3, radius: 3, level: 7),
-            MonsterPoint(11, "lobos_nordeste", 150, 30, "lobo-das-colinas", quantity: 3, radius: 3, level: 7),
-            MonsterPoint(12, "acolitos_torre_leste", 52, 74, "acolito-do-culto", quantity: 2, radius: 2, level: 7),
-            MonsterPoint(13, "acolitos_torre_sul", 40, 88, "acolito-do-culto", quantity: 2, radius: 2, level: 7),
-            MonsterPoint(14, "acolito_torre_norte", 40, 62, "acolito-do-culto", quantity: 1, radius: 1, level: 7),
-
-            // Ponto das missões da região (PROVISÓRIO, tarefa 8.5): a insígnia do vigia na
-            // trilha, ao pé da rampa sul da elevação, fora da torre.
-            GatherPoint(15, "insignia_rampa_sul", 40, 100, "insignia-do-vigia", respawnSeconds: 30),
-
-            // Pontos das missões principais do ato 3 (PROVISÓRIO, tarefa 8.4c): o local da
-            // torre no centro do interior e o sinal do culto no canto noroeste dele.
-            LocalPoint(16, "local_torre", 40, 74, "torre-de-vigia", radius: 3),
-            GatherPoint(17, "sinal_torre", 37, 71, "sinal-do-culto", respawnSeconds: 30),
-        };
-
-        // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 18);
-    }
-
     public static Obj GranjasQueimadas()
     {
         var map = new DraftMap();
@@ -387,12 +294,13 @@ static class Draft
 
         // Passagens da tabela da tarefa 8.1: a do sul volta ao Vau do gerador v2
         // (96×96, issue #148), chegando no tile (79, 4), 3 tiles ao sul da saída das
-        // Granjas (PROVISÓRIO), e a do oeste, às Colinas do Vigia; a do norte (Orla da
-        // Mata) está ativa desde a tarefa 8.1d.
+        // Granjas (PROVISÓRIO), e a do oeste, às Colinas do Vigia do gerador v2 (96×96,
+        // issue #149), chegando no tile (91, 47), 3 tiles a oeste da saída leste delas
+        // (PROVISÓRIO); a do norte (Orla da Mata) está ativa desde a tarefa 8.1d.
         var exits = new List<object>
         {
             Exit(1, "saida_sul", 36, Size - 2, 8, 2, "vau-do-tharn", 79, 4, reserved: false),
-            Exit(2, "saida_colinas", 0, 76, 2, 8, "colinas-do-vigia", 155, 80, reserved: false),
+            Exit(2, "saida_colinas", 0, 76, 2, 8, "colinas-do-vigia", 91, 47, reserved: false),
             Exit(3, "saida_orla", 36, 0, 8, 2, "orla-da-mata", 120, 155, reserved: false),
         };
 
@@ -498,12 +406,14 @@ static class Draft
         map.Outline(62, 78, 98, 102, Parede);
         map.Clear(79, 78, 81, 78);
 
-        // Passagens da tabela da tarefa 8.1: as do sul voltam às Colinas e às Granjas; a
-        // do norte (Bosque de Ysmer) fica reservada até a zona existir, com a chegada
-        // provisória no meio da passagem sul do Bosque.
+        // Passagens da tabela da tarefa 8.1: as do sul voltam às Colinas e às Granjas (a
+        // das Colinas chega nas Colinas do gerador v2, 96×96, issue #149, no tile (87, 4),
+        // 3 tiles ao sul da saída norte delas, PROVISÓRIO); a do norte (Bosque de Ysmer)
+        // fica reservada até a zona existir, com a chegada provisória no meio da passagem
+        // sul do Bosque.
         var exits = new List<object>
         {
-            Exit(1, "saida_colinas", 36, Size - 2, 8, 2, "colinas-do-vigia", 120, 4, reserved: false),
+            Exit(1, "saida_colinas", 36, Size - 2, 8, 2, "colinas-do-vigia", 87, 4, reserved: false),
             Exit(2, "saida_granjas", 116, Size - 2, 8, 2, "granjas-queimadas", 40, 4, reserved: false),
             Exit(3, "saida_bosque", 76, 0, 8, 2, "bosque-de-ysmer", 80, 155, reserved: true),
         };

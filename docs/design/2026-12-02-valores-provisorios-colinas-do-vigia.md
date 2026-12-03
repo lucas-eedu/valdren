@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Traçado substituído (issue #149, 2026-12-03).** As Colinas passaram a sair do gerador v2, em 96×96, e o traçado deste documento (encostas, elevação, torre de cor sólida, posições dos pontos e das saídas) foi substituído pelo de `2026-12-03-valores-provisorios-colinas-do-vigia-v2.md`. Os ids, quantidades, raios, níveis e reaparecimentos dos pontos continuam valendo.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.1b (issue #73). Tudo aqui é disposição de mapa (posições, tamanhos e quantidades) e arte de cor sólida, gravada por `tools/gerar-zonas-rascunho.cs` em `data/zones/colinas-do-vigia.tmj`. O mapa leva a propriedade `provisorio`; trocar qualquer valor é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Retângulos em tiles, inclusivos, (coluna, fileira).
 
 ## O que é decidido e não muda aqui

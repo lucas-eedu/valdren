@@ -32,11 +32,13 @@ Geometria da tabela de passagens da issue; cada passagem tem 8×2 tiles, colada 
 
 | Saída | Retângulo (tiles) | Destino | Chegada | Situação |
 | --- | --- | --- | --- | --- |
-| `saida_colinas` | (36, 158), 8×2 | `colinas-do-vigia` | (120, 4) | ativa |
+| `saida_colinas` | (36, 158), 8×2 | `colinas-do-vigia` | (87, 4) desde a #149 (antes (120, 4)) | ativa |
 | `saida_granjas` | (116, 158), 8×2 | `granjas-queimadas` | (40, 4) | ativa |
 | `saida_bosque` | (76, 0), 8×2 | `bosque-de-ysmer` | (80, 155), provisória | `reservada` |
-| Colinas `saida_orla` | (116, 0), 8×2 (inalterada) | `orla-da-mata` | (40, 155) | passa a ativa |
+| Colinas `saida_orla` | (116, 0), 8×2 (inalterada); (84, 0), 8×2 desde a #149 | `orla-da-mata` | (40, 155) | passa a ativa |
 | Granjas `saida_orla` | (36, 0), 8×2 (inalterada) | `orla-da-mata` | (120, 155) | passa a ativa |
+
+Desde a #149 as Colinas vêm do gerador v2, em 96×96 (`2026-12-03-valores-provisorios-colinas-do-vigia-v2.md`): a saída delas para a Orla fica em (84, 0), 8×2, e continua chegando em (40, 155); a saída da Orla para as Colinas chega em (87, 4).
 
 As chegadas na Orla, pela mesma tabela: vindo das Colinas, (40, 155); vindo das Granjas, (120, 155); vindo do Bosque, no futuro, (80, 4). As três são livres, ficam fora das saídas e a pelo menos 2 tiles delas. A chegada no Bosque, (80, 155), segue a convenção da tabela (meio da passagem, 4 tiles para dentro), supondo a passagem sul do Bosque em x = 80; ajusta-se quando o Bosque for feito.
 

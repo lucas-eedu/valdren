@@ -1477,6 +1477,206 @@ public sealed class ZoneGenTests
         }
     }
 
+    // ------------------------------------------------------------ carimbo sobre o platô (issue #149)
+
+    private const int OnPlateauX = 21;
+    private const int OnPlateauY = 20;
+
+    /// <summary>
+    /// Zona de 48×48 com um platô retangular de 28×28 (x e y de 10 a 37, rampas
+    /// ao sul e a oeste) e o carimbo <c>teste-praca</c> (6×6) colado em
+    /// (<paramref name="x"/>, <paramref name="y"/>), com ou sem
+    /// <c>sobrePlato</c> (<paramref name="onPlateau"/> é o texto JSON do valor).
+    /// </summary>
+    private static string OnPlateauConfig(string? onPlateau, int x = OnPlateauX, int y = OnPlateauY) => $$"""
+        {
+          "semente": 11,
+          "largura": 48,
+          "altura": 48,
+          "platos": [ { "retangulo": { "x": 10, "y": 10, "largura": 28, "altura": 28 }, "rampas": [ { "lado": "sul", "posicao": 24 }, { "lado": "oeste", "posicao": 24 } ] } ],
+          "saidas": [ { "nome": "saida_norte", "x": 4, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 63, "destino_y": 91 } ],
+          "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 4, "y": 44 } ],
+          "carimbos": [ { "arquivo": "teste-praca", "x": {{x}}, "y": {{y}}{{(onPlateau is null ? string.Empty : $", \"sobrePlato\": {onPlateau}")}} } ]
+        }
+        """;
+
+    private static GeneratedZone GenerateOnPlateau(string? onPlateau)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "sobre-plato.json");
+            File.WriteAllText(config, OnPlateauConfig(onPlateau));
+            return TerrainGenerator.Generate(ZoneGenCli.Load(Root, config, StampsDir));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    /// <summary>Anel de 1 tile em volta do retângulo 6×6 do carimbo, a <paramref name="distance"/> tiles dele.</summary>
+    private static List<(int X, int Y)> OnPlateauRing(int distance = 1)
+    {
+        var cells = new List<(int X, int Y)>();
+        for (var y = OnPlateauY - distance; y <= OnPlateauY + 5 + distance; y++)
+        {
+            for (var x = OnPlateauX - distance; x <= OnPlateauX + 5 + distance; x++)
+            {
+                if (Math.Max(Math.Max(OnPlateauX - x, x - (OnPlateauX + 5)), Math.Max(OnPlateauY - y, y - (OnPlateauY + 5))) == distance)
+                {
+                    cells.Add((x, y));
+                }
+            }
+        }
+
+        return cells;
+    }
+
+    [Fact]
+    public void SobrePlato_deixa_o_carimbo_no_topo_sem_borda_em_volta_e_alcancavel()
+    {
+        var zone = GenerateOnPlateau("true");
+
+        // A reserva (retângulo mais 1 tile) é toda topo de platô, sem colisão no anel.
+        for (var y = OnPlateauY - 1; y <= OnPlateauY + 6; y++)
+        {
+            for (var x = OnPlateauX - 1; x <= OnPlateauX + 6; x++)
+            {
+                Assert.True(zone.Plateau[x, y], $"Tile ({x}, {y}) da reserva fora do platô.");
+                Assert.False(zone.PlateauRing[x, y], $"Tile ({x}, {y}) da reserva na borda do platô.");
+            }
+        }
+
+        Assert.All(OnPlateauRing(), c => Assert.Equal(0u, zone.Collision[Index(zone, c.X, c.Y)]));
+        Assert.All(OnPlateauRing(2), c => Assert.False(zone.PlateauRing[c.X, c.Y], $"Tile ({c.X}, {c.Y}) a 2 tiles do carimbo na borda."));
+
+        // O anel em volta do carimbo é alcançável da entrada (grade relida, 4 direções).
+        var map = Reread(TmjWriter.Write(zone));
+        var seen = new bool[map.Grid.Height, map.Grid.Width];
+        var queue = new Queue<(int X, int Y)>();
+        seen[44, 4] = true;
+        queue.Enqueue((4, 44));
+        while (queue.Count > 0)
+        {
+            var (x, y) = queue.Dequeue();
+            foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
+            {
+                if (nx >= 0 && ny >= 0 && nx < map.Grid.Width && ny < map.Grid.Height && !seen[ny, nx] && !map.Grid.IsBlocked(nx, ny))
+                {
+                    seen[ny, nx] = true;
+                    queue.Enqueue((nx, ny));
+                }
+            }
+        }
+
+        Assert.Contains(OnPlateauRing(), c => seen[c.Y, c.X]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("false")]
+    public void Sem_sobrePlato_o_carimbo_abre_um_buraco_com_borda_no_plato(string? onPlateau)
+    {
+        var zone = GenerateOnPlateau(onPlateau);
+
+        // A reserva sai do platô, e a borda nasce logo depois dela.
+        Assert.All(OnPlateauRing(), c => Assert.False(zone.Plateau[c.X, c.Y], $"Tile ({c.X}, {c.Y}) da reserva no platô."));
+        Assert.Contains(OnPlateauRing(2), c => zone.PlateauRing[c.X, c.Y] && zone.Collision[Index(zone, c.X, c.Y)] != 0);
+    }
+
+    [Fact]
+    public void SobrePlato_encostado_na_borda_e_recusado_com_codigo_2_citando_o_carimbo()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "sobre-plato-borda.json");
+            File.WriteAllText(config, OnPlateauConfig("true", x: 8, y: 20));
+            var target = Path.Combine(dir, "sobre-plato-borda.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target, "--carimbos", StampsDir);
+
+            Assert.Equal(ZoneGenCli.ExitConfig, run.Code);
+            Assert.Contains("o carimbo 'teste-praca' com sobrePlato precisa ficar inteiro no topo de um platô, longe da borda", run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"sim\"")]
+    [InlineData("1")]
+    public void SobrePlato_com_tipo_errado_e_recusado_com_codigo_2(string onPlateau)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "sobre-plato-errado.json");
+            File.WriteAllText(config, OnPlateauConfig(onPlateau));
+            var target = Path.Combine(dir, "sobre-plato-errado.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target, "--carimbos", StampsDir);
+
+            Assert.Equal(ZoneGenCli.ExitConfig, run.Code);
+            Assert.Contains(config, run.Err, StringComparison.Ordinal);
+            Assert.Contains("'carimbos[0].sobrePlato'", run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // ------------------------------------------------------------ Colinas do Vigia (issue #149)
+
+    [Fact]
+    public void Colinas_do_Vigia_regeradas_dao_exatamente_os_bytes_versionados()
+    {
+        var repo = RepositoryRoot();
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, "colinas-do-vigia.tmj");
+
+            var run = RunCli(
+                repo,
+                "colinas-do-vigia",
+                "--config",
+                Path.Combine(repo, "data", "geracao", "zonas", "colinas-do-vigia.json"),
+                "--carimbos",
+                Path.Combine(repo, "tools", "carimbos"),
+                "--saida",
+                target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(repo, "data", "zones", "colinas-do-vigia.tmj")), File.ReadAllBytes(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Colinas_do_Vigia_nao_tem_janela_so_de_grama_lisa()
+    {
+        var repo = RepositoryRoot();
+        var inputs = ZoneGenCli.Load(
+            repo,
+            Path.Combine(repo, "data", "geracao", "zonas", "colinas-do-vigia.json"),
+            Path.Combine(repo, "tools", "carimbos"));
+        var zone = TerrainGenerator.Generate(inputs);
+
+        var failing = Density.FailingWindows(zone, inputs.Blocks);
+
+        Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+    }
+
     // ------------------------------------------------------------ Vau do Tharn (issue #148)
 
     [Fact]

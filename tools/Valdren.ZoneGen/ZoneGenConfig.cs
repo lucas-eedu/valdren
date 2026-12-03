@@ -130,9 +130,12 @@ public sealed record AreaConfig(
 /// <summary>
 /// Carimbo colado na zona, com o canto superior esquerdo em (x, y). Com
 /// <paramref name="OverWater"/> (<c>sobreAgua</c>), a reserva do carimbo não
-/// tira a água: rios e lagos seguem como se o carimbo não existisse.
+/// tira a água: rios e lagos seguem como se o carimbo não existisse. Com
+/// <paramref name="OnPlateau"/> (<c>sobrePlato</c>), a reserva não tira o
+/// platô: o carimbo fica no topo, sem borda bloqueada em volta, e precisa
+/// ficar inteiro (com 1 tile a mais) no topo de um platô.
 /// </summary>
-public sealed record StampPlacement(string File, int X, int Y, bool OverWater = false);
+public sealed record StampPlacement(string File, int X, int Y, bool OverWater = false, bool OnPlateau = false);
 
 /// <summary>Ponto (x, y) em tiles, com fração.</summary>
 public readonly record struct Vec(double X, double Y);
@@ -364,7 +367,8 @@ public static class ZoneGenConfig
             var x = f.RequireInt(item, "x", $"{where}.x", 0, width - 1);
             var y = f.RequireInt(item, "y", $"{where}.y", 0, height - 1);
             var overWater = f.OptionalBool(item, "sobreAgua", $"{where}.sobreAgua") ?? false;
-            stamps.Add(new StampPlacement(name, x, y, overWater));
+            var onPlateau = f.OptionalBool(item, "sobrePlato", $"{where}.sobrePlato") ?? false;
+            stamps.Add(new StampPlacement(name, x, y, overWater, onPlateau));
         }
 
         var vegetation = root.TryGetProperty("vegetacao", out var veg) && veg.ValueKind != JsonValueKind.Null

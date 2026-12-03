@@ -281,7 +281,7 @@ public class GranjasQueimadasZoneTests
             new[]
             {
                 (36, 158, 8, 2, Vau, 79, 4, false),
-                (0, 76, 2, 8, Colinas, 155, 80, false),
+                (0, 76, 2, 8, Colinas, 91, 47, false),
                 (36, 0, 8, 2, "orla-da-mata", 120, 155, false),
             },
             map.Exits.Select(e => (e.X, e.Y, e.Width, e.Height, e.DestinationZone, e.DestinationX, e.DestinationY, reserved[e.DestinationZone])).ToArray());
@@ -321,14 +321,15 @@ public class GranjasQueimadasZoneTests
         var granjas = Load(Granjas);
         // O Vau vem do gerador v2 desde a #148: a água bloqueia pelo 'colide' do tileset.
         var vau = VilaDeTharnZoneTests.LoadCombined(Vau);
-        var colinas = Load(Colinas);
+        // As Colinas vêm do gerador v2 desde a #149 (96×96).
+        var colinas = VilaDeTharnZoneTests.LoadCombined(Colinas);
 
         var fromVau = Assert.Single(vau.Exits, e => e.DestinationZone == Granjas);
         Assert.Equal((76, 0, 40, 155), (fromVau.X, fromVau.Y, fromVau.DestinationX, fromVau.DestinationY));
         Assert.False(TharnDraftZonesTests.ReservedByDestination(Vau)[Granjas]);
 
         var fromColinas = Assert.Single(colinas.Exits, e => e.DestinationZone == Granjas);
-        Assert.Equal((158, 76, 4, 80), (fromColinas.X, fromColinas.Y, fromColinas.DestinationX, fromColinas.DestinationY));
+        Assert.Equal((94, 44, 4, 80), (fromColinas.X, fromColinas.Y, fromColinas.DestinationX, fromColinas.DestinationY));
         Assert.False(TharnDraftZonesTests.ReservedByDestination(Colinas)[Granjas]);
         Assert.False(TharnDraftZonesTests.ReservedByDestination(Colinas)["orla-da-mata"]);
 
@@ -340,7 +341,7 @@ public class GranjasQueimadasZoneTests
                 $"Chegada ({ax}, {ay}) perto da saída para '{e.DestinationZone}'."));
         }
 
-        foreach (var (target, x, y) in new[] { (vau, 79, 4), (colinas, 155, 80) })
+        foreach (var (target, x, y) in new[] { (vau, 79, 4), (colinas, 91, 47) })
         {
             Assert.False(target.Grid.IsBlocked(x, y), $"Chegada ({x}, {y}) bloqueada.");
             Assert.All(target.Exits, e => Assert.True(
