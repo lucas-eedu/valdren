@@ -7,20 +7,23 @@ namespace Valdren.Tests;
 
 /// <summary>
 /// Testes do gerador de zonas v2, parte 1 (issue #144): terreno base,
-/// transições, água, relevo, proteção, alcance, modo misto e validação.
+/// transições, água, relevo, proteção, alcance, modo misto e validação; e
+/// parte 2 (issue #145): caminhos, pontes, vau, vegetação, densidade,
+/// carimbos e <c>colide</c> dos objetos.
 /// </summary>
 public sealed class ZoneGenTests
 {
     private static readonly string Root = AppContext.BaseDirectory;
     private static readonly string CasesDir = Path.Combine(Root, "Geracao");
+    private static readonly string StampsDir = Path.Combine(CasesDir, "carimbos");
     private static readonly string ExamplePath = Path.Combine(CasesDir, "exemplo.json");
 
-    private static ZoneGenInputs LoadCase(string name) => ZoneGenCli.Load(Root, Path.Combine(CasesDir, name));
+    private static ZoneGenInputs LoadCase(string name) => ZoneGenCli.Load(Root, Path.Combine(CasesDir, name), StampsDir);
 
     private static GeneratedZone Generate(ZoneGenInputs inputs, int? seed = null)
     {
         var zone = seed is { } s ? inputs.Zone with { Seed = s } : inputs.Zone;
-        return TerrainGenerator.Generate(inputs.Terrain, inputs.Blocks, zone);
+        return TerrainGenerator.Generate(inputs with { Zone = zone });
     }
 
     private static ZoneMap Reread(string json, string id = "exemplo") => ZoneGenCli.Verify(json, id, Root);
@@ -93,7 +96,7 @@ public sealed class ZoneGenTests
     // ------------------------------------------------------------ formato
 
     [Fact]
-    public void Mapa_gerado_tem_96_por_96_um_tileset_e_camadas_em_csv()
+    public void Mapa_gerado_tem_96_por_96_tres_tilesets_e_camadas_em_csv()
     {
         var json = TmjWriter.Write(Generate(LoadCase("exemplo.json")));
         using var document = JsonDocument.Parse(json);
@@ -102,9 +105,13 @@ public sealed class ZoneGenTests
         Assert.Equal(96, root.GetProperty("width").GetInt32());
         Assert.Equal(96, root.GetProperty("height").GetInt32());
         var tilesets = root.GetProperty("tilesets");
-        Assert.Equal(1, tilesets.GetArrayLength());
+        Assert.Equal(3, tilesets.GetArrayLength());
         Assert.Equal(1, tilesets[0].GetProperty("firstgid").GetInt32());
         Assert.Equal("../tilesets/lpc-terreno.tsj", tilesets[0].GetProperty("source").GetString());
+        Assert.Equal(1025, tilesets[1].GetProperty("firstgid").GetInt32());
+        Assert.Equal("../tilesets/lpc-construcoes.tsj", tilesets[1].GetProperty("source").GetString());
+        Assert.Equal(2049, tilesets[2].GetProperty("firstgid").GetInt32());
+        Assert.Equal("../tilesets/lpc-objetos-diversos.tsj", tilesets[2].GetProperty("source").GetString());
 
         var names = new List<string>();
         foreach (var layer in root.GetProperty("layers").EnumerateArray())
@@ -119,7 +126,7 @@ public sealed class ZoneGenTests
             }
         }
 
-        Assert.Equal(new[] { "chao", "chao_2", "decoracao", "colisao", "saidas", "pontos" }, names);
+        Assert.Equal(new[] { "chao", "chao_2", "decoracao", "objetos", "acima", "colisao", "saidas", "pontos" }, names);
     }
 
     [Fact]
@@ -132,9 +139,11 @@ public sealed class ZoneGenTests
         var tilesets = ZoneTilesetLoader.LoadAll(map, logical, path => File.ReadAllText(Path.Combine(Root, path)));
         var combined = ZoneCollision.Apply(map, tilesets, logical);
 
-        Assert.Single(tilesets);
+        Assert.Equal(3, tilesets.Count);
         Assert.Equal(96, combined.Grid.Width);
         Assert.NotNull(combined.Ground2);
+        Assert.NotNull(combined.Objects);
+        Assert.NotNull(combined.Above);
         Assert.Equal(3, combined.Exits.Count);
         Assert.Equal(6, combined.Points.Count);
     }
@@ -279,8 +288,9 @@ public sealed class ZoneGenTests
                     Assert.NotEqual(0u, zone.Collision[Index(zone, x, y)]);
                     Assert.True(map.Grid.IsBlocked(x, y));
                 }
-                else if (zone.Plateau[x, y])
+                else if (zone.Plateau[x, y] && zone.Objects[Index(zone, x, y)] == 0)
                 {
+                    // Fora as bases de objeto (que bloqueiam pelo 'colide'), o topo é andável.
                     Assert.False(map.Grid.IsBlocked(x, y), $"topo bloqueado em ({x}, {y})");
                 }
             }
@@ -300,7 +310,7 @@ public sealed class ZoneGenTests
     {
         var inputs = LoadCase("exemplo.json");
         var plateaus = inputs.Zone.Plateaus.Select(p => p with { Ramps = Array.Empty<RampConfig>() }).ToList();
-        var zone = TerrainGenerator.Generate(inputs.Terrain, inputs.Blocks, inputs.Zone with { Plateaus = plateaus });
+        var zone = TerrainGenerator.Generate(inputs with { Zone = inputs.Zone with { Plateaus = plateaus } });
 
         Assert.True(zone.Ramps.Count() >= 2 * 3 * 3);
         Reread(TmjWriter.Write(zone));
@@ -553,8 +563,9 @@ public sealed class ZoneGenTests
         var path = Path.Combine(Root, "data", "geracao", "terreno.json");
         var text = File.ReadAllText(path).Replace("\"blocoPlato\": \"cascalho_escuro\"", "\"blocoPlato\": \"neve\"", StringComparison.Ordinal);
         var blocks = TerrainBlocks.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-terreno-blocos.json")), "blocos");
+        var objects = WorldObjectCatalog.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-objetos.json")), "objetos");
 
-        var ex = Assert.Throws<ConfigException>(() => ZoneGenConfig.ParseTerrain(text, path, blocks));
+        var ex = Assert.Throws<ConfigException>(() => ZoneGenConfig.ParseTerrain(text, path, blocks, objects));
 
         Assert.Contains(path, ex.Message, StringComparison.Ordinal);
         Assert.Contains("blocoPlato", ex.Message, StringComparison.Ordinal);
@@ -597,7 +608,546 @@ public sealed class ZoneGenTests
         }
     }
 
+    [Fact]
+    public void Terreno_json_tem_os_campos_da_parte_2()
+    {
+        var text = File.ReadAllText(Path.Combine(Root, "data", "geracao", "terreno.json"));
+        using var document = JsonDocument.Parse(text);
+        var root = document.RootElement;
+
+        foreach (var field in new[] { "caminho", "vegetacao", "pontes", "densidade" })
+        {
+            Assert.True(root.TryGetProperty(field, out _), $"falta '{field}'");
+        }
+    }
+
+    // ------------------------------------------------------------ caminhos
+
+    public static IEnumerable<object[]> PathCases() =>
+        new[] { "exemplo.json", "caminho-vau.json", "caminho-ponte.json", "carimbo-praca.json" }.Select(c => new object[] { c });
+
+    [Theory]
+    [MemberData(nameof(PathCases))]
+    public void Caminhos_ligam_todos_os_alvos_so_por_caminho_ponte_e_vau(string file)
+    {
+        var inputs = LoadCase(file);
+        var zone = Generate(inputs);
+        var map = Reread(TmjWriter.Write(zone));
+        var walk = WalkablePath(zone);
+        var targets = Paths.Targets(zone.Config, zone.Reserved);
+        Assert.True(targets.Count >= 2);
+
+        var free = new Mask(zone.Width, zone.Height);
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                free[x, y] = !walk[x, y];
+                if (walk[x, y])
+                {
+                    Assert.False(map.Grid.IsBlocked(x, y), $"caminho bloqueado em ({x}, {y}) em {file}");
+                }
+            }
+        }
+
+        var reached = Reachability.Flood(free, new[] { (targets[0].X, targets[0].Y) });
+        foreach (var target in targets)
+        {
+            Assert.True(reached[target.X, target.Y], $"{target.Label} fora da rede de caminhos em {file}");
+        }
+
+        // Os pontos 'monstro' não são alvo.
+        Assert.DoesNotContain(targets, t => t.Label.Contains("lobos", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(PathCases))]
+    public void Caminhos_tem_largura_minima_2_e_nao_passam_por_agua_nem_borda(string file)
+    {
+        var zone = Generate(LoadCase(file));
+        var walk = WalkablePath(zone);
+        var crossing = zone.BridgeMask.Clone();
+        crossing.UnionWith(zone.FordMask);
+        crossing = crossing.Dilate(1);
+
+        foreach (var line in zone.PathLines)
+        {
+            foreach (var (x, y) in line)
+            {
+                Assert.False(zone.Water[x, y], $"traçado na água em ({x}, {y}) em {file}");
+                Assert.False(zone.PlateauRing[x, y] && !zone.Ramps[x, y], $"traçado na borda do platô em ({x}, {y}) em {file}");
+                if (crossing[x, y])
+                {
+                    continue;
+                }
+
+                var wide = false;
+                for (var oy = -1; oy <= 0 && !wide; oy++)
+                {
+                    for (var ox = -1; ox <= 0 && !wide; ox++)
+                    {
+                        wide = walk[x + ox, y + oy] && walk[x + ox + 1, y + oy] && walk[x + ox, y + oy + 1] && walk[x + ox + 1, y + oy + 1];
+                    }
+                }
+
+                Assert.True(wide, $"caminho com menos de 2 tiles de largura em ({x}, {y}) em {file}");
+            }
+        }
+    }
+
+    [Fact]
+    public void Caminho_longo_nao_e_reto()
+    {
+        var zone = Generate(LoadCase("exemplo.json"));
+        var longest = zone.PathLines.OrderByDescending(l => l.Count).First();
+        var (ax, ay) = longest[0];
+        var (bx, by) = longest[^1];
+        var length = Math.Sqrt(((bx - ax) * (bx - ax)) + ((by - ay) * (by - ay)));
+        Assert.True(length > 20, $"traçado curto: {length}");
+
+        var deviation = longest.Max(c => Math.Abs(((bx - ax) * (ay - c.Y)) - ((ax - c.X) * (by - ay))) / length);
+        Assert.True(deviation >= 2, $"traçado quase reto: desvio máximo {deviation}");
+    }
+
+    [Fact]
+    public void Cruzamento_com_carimbo_de_ponte_cola_a_ponte_andavel()
+    {
+        var inputs = LoadCase("caminho-ponte.json");
+        var zone = Generate(inputs);
+        var map = Reread(TmjWriter.Write(zone), "caminho-ponte");
+
+        Assert.Empty(zone.Warnings);
+        Assert.Equal(0, zone.FordMask.Count());
+        var bridge = Assert.Single(zone.StampAreas);
+        Assert.Equal("teste-ponte-horizontal", bridge.Name);
+        var stamp = inputs.Stamps[bridge.Name];
+        for (var y = 0; y < bridge.Height; y++)
+        {
+            for (var x = 0; x < bridge.Width; x++)
+            {
+                var i = Index(zone, bridge.X + x, bridge.Y + y);
+                Assert.Equal(stamp.Get("chao", x, y), zone.Ground[i]);
+                Assert.Equal(stamp.Get("chao_2", x, y), zone.Ground2[i]);
+                Assert.False(map.Grid.IsBlocked(bridge.X + x, bridge.Y + y), $"ponte bloqueada em ({bridge.X + x}, {bridge.Y + y})");
+            }
+        }
+
+        AssertReachable(map, inputs.Zone.Seed);
+    }
+
+    [Fact]
+    public void Cruzamento_sem_carimbo_de_ponte_vira_vau_com_aviso_e_codigo_0()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, "caminho-vau.tmj");
+            var run = RunCli(Root, "caminho-vau", "--config", Path.Combine(CasesDir, "caminho-vau.json"), "--saida", target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            Assert.Contains("Aviso: cruzamento de água em (", run.Out, StringComparison.Ordinal);
+            Assert.Contains("sem carimbo de ponte que sirva; aberto um vau de areia.", run.Out, StringComparison.Ordinal);
+
+            var inputs = LoadCase("caminho-vau.json");
+            var zone = Generate(inputs);
+            Assert.True(zone.FordMask.Count() > 0);
+            Assert.Empty(zone.StampAreas);
+            var map = Reread(TmjWriter.Write(zone), "caminho-vau");
+            for (var y = 0; y < zone.Height; y++)
+            {
+                for (var x = 0; x < zone.Width; x++)
+                {
+                    if (zone.FordMask[x, y])
+                    {
+                        Assert.False(zone.Water[x, y], $"vau com água em ({x}, {y})");
+                        Assert.False(map.Grid.IsBlocked(x, y), $"vau bloqueado em ({x}, {y})");
+                    }
+                }
+            }
+
+            AssertReachable(map, inputs.Zone.Seed);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // ------------------------------------------------------------ vegetação
+
+    [Fact]
+    public void Vegetacao_tem_floresta_na_borda_e_nas_areas_e_objetos_soltos_no_campo()
+    {
+        var inputs = LoadCase("exemplo.json");
+        var zone = Generate(inputs);
+        var border = inputs.Terrain.Vegetation.ForestBorder;
+        var inBorder = 0;
+        var inArea = 0;
+        var inField = 0;
+        foreach (var placed in zone.PlacedObjects)
+        {
+            var obj = inputs.Objects.Find(placed.Name)!;
+            var ax = placed.X + obj.Anchor.Dx;
+            var ay = placed.Y + obj.Anchor.Dy;
+            if (ax < border || ay < border || ax >= zone.Width - border || ay >= zone.Height - border)
+            {
+                inBorder++;
+            }
+            else if (inputs.Zone.Forests.Any(f => f.Contains(ax, ay)))
+            {
+                inArea++;
+            }
+            else
+            {
+                inField++;
+            }
+        }
+
+        Assert.True(inBorder > 50, $"pouca floresta na borda: {inBorder}");
+        Assert.True(inArea > 3, $"pouca floresta na área: {inArea}");
+        Assert.True(inField > 3, $"poucos objetos no campo: {inField}");
+    }
+
+    [Fact]
+    public void Nenhum_objeto_sobre_caminho_agua_pontos_saidas_ou_clareiras()
+    {
+        var inputs = LoadCase("exemplo.json");
+        var zone = Generate(inputs);
+        var forbidden = zone.PathMask.Clone();
+        forbidden.UnionWith(zone.BridgeMask);
+        forbidden.UnionWith(zone.FordMask);
+        forbidden.UnionWith(zone.Water);
+        forbidden.UnionWith(zone.Reserved);
+        forbidden.UnionWith(zone.Clearings);
+        var radius = inputs.Terrain.PointProtection;
+        foreach (var p in inputs.Zone.Points)
+        {
+            Mark(forbidden, p.X - radius, p.Y - radius, p.X + radius, p.Y + radius);
+        }
+
+        var margin = inputs.Terrain.ExitProtection;
+        foreach (var e in inputs.Zone.Exits)
+        {
+            Mark(forbidden, e.X - margin, e.Y - margin, e.X + e.Width - 1 + margin, e.Y + e.Height - 1 + margin);
+        }
+
+        Assert.True(zone.Clearings.Count() > 0);
+        var cells = 0;
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                var i = Index(zone, x, y);
+                if (zone.Objects[i] == 0 && zone.Above[i] == 0)
+                {
+                    continue;
+                }
+
+                cells++;
+                Assert.False(forbidden[x, y], $"objeto em célula proibida ({x}, {y})");
+            }
+        }
+
+        Assert.True(cells > 100);
+    }
+
+    [Fact]
+    public void Objetos_sem_licenca_ou_fora_da_grade_nunca_aparecem()
+    {
+        var inputs = LoadCase("exemplo.json");
+        var allowed = inputs.Objects.Objects.Where(o => o.Usable).SelectMany(o => o.Cells).Select(c => c.Gid).ToHashSet();
+        Assert.Contains(inputs.Objects.Objects, o => !o.LicenseChecked);
+        Assert.Contains(inputs.Objects.Objects, o => !o.OnGrid);
+
+        foreach (var seed in new[] { 1, 2, 3 })
+        {
+            var zone = Generate(inputs, seed);
+            foreach (var gid in zone.Objects.Concat(zone.Above).Where(g => g != 0))
+            {
+                Assert.Contains(gid, allowed);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("tenda", "licencaConferida")]
+    [InlineData("pinheiro_tronco", "grade de 32 px")]
+    [InlineData("ponte_madeira", "grade de 32 px")]
+    [InlineData("objeto_inexistente", "não existe")]
+    public void Objeto_nao_utilizavel_na_vegetacao_e_recusado_com_codigo_2(string name, string reason)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "vegetacao-ruim.json");
+            File.WriteAllText(config, $$"""
+                {
+                  "semente": 3,
+                  "largura": 40,
+                  "altura": 40,
+                  "vegetacao": {
+                    "bordaFloresta": 4,
+                    "densidadeFloresta": 0.3,
+                    "densidadeCampo": 0.01,
+                    "objetosFloresta": [ { "objeto": "carvalho", "peso": 1 } ],
+                    "objetosCampo": [ { "objeto": "{{name}}", "peso": 1 } ]
+                  },
+                  "saidas": [ { "nome": "saida_norte", "x": 16, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 80, "destino_y": 155 } ],
+                  "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 20, "y": 30 } ]
+                }
+                """);
+            var target = Path.Combine(dir, "saida.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target);
+
+            Assert.Equal(ZoneGenCli.ExitConfig, run.Code);
+            Assert.Contains(config, run.Err, StringComparison.Ordinal);
+            Assert.Contains("vegetacao.objetosCampo[0].objeto", run.Err, StringComparison.Ordinal);
+            Assert.Contains(reason, run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // ------------------------------------------------------------ densidade
+
+    [Fact]
+    public void Densidade_minima_com_vinte_sementes()
+    {
+        var inputs = LoadCase("exemplo.json");
+        for (var seed = 1; seed <= 20; seed++)
+        {
+            var zone = Generate(inputs, seed * 104729);
+            var failing = Density.FailingWindows(zone, inputs.Blocks);
+            Assert.True(failing.Count == 0, $"semente {zone.Config.Seed}: {failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+        }
+    }
+
+    [Theory]
+    [InlineData("caminho-ponte.json")]
+    [InlineData("caminho-vau.json")]
+    [InlineData("carimbo-praca.json")]
+    public void Nenhum_mapa_gerado_sai_com_janela_so_de_grama_lisa(string file)
+    {
+        // Conferência depois da última retirada de objetos para o alcance:
+        // nenhuma semente pode gravar um mapa com janela falhando.
+        var inputs = LoadCase(file);
+        for (var seed = 1; seed <= 10; seed++)
+        {
+            var zone = Generate(inputs, seed * 7919);
+            var failing = Density.FailingWindows(zone, inputs.Blocks);
+            Assert.True(failing.Count == 0, $"{file}, semente {zone.Config.Seed}: {failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+        }
+    }
+
+    [Fact]
+    public void Teste_de_densidade_acha_janela_so_de_grama_lisa_e_respeita_clareira()
+    {
+        const int Size = 24;
+        var ground = Enumerable.Repeat(182u, Size * Size).ToArray();
+        var empty = new uint[Size * Size];
+        var grass = new[] { 181, 182, 183 };
+        var clearings = new Mask(Size, Size);
+
+        var failing = Density.FailingWindows(Size, Size, 20, ground, empty, empty, empty, empty, grass, clearings);
+        Assert.Equal(25, failing.Count);
+        Assert.Equal((0, 0), failing[0]);
+
+        clearings[12, 12] = true;
+        Assert.Empty(Density.FailingWindows(Size, Size, 20, ground, empty, empty, empty, empty, grass, clearings));
+    }
+
+    // ------------------------------------------------------------ carimbos
+
+    [Fact]
+    public void Carimbo_aparece_com_todas_as_camadas_e_gids_remapeados()
+    {
+        var inputs = LoadCase("carimbo-praca.json");
+        var zone = Generate(inputs);
+        var map = Reread(TmjWriter.Write(zone), "carimbo-praca");
+        var area = Assert.Single(zone.StampAreas);
+        Assert.Equal(("teste-praca", 21, 22, 6, 6), area);
+
+        // Remapeamento: no carimbo o terreno tem firstgid 1025 e as construções, 1.
+        Assert.Equal(182u, zone.Ground[Index(zone, 21, 22)]);
+        Assert.Equal(80u, zone.Ground2[Index(zone, 21, 22)]);
+        Assert.Equal(113u, zone.Ground2[Index(zone, 23, 24)]);
+        Assert.Equal(1025u + 285, zone.Objects[Index(zone, 22, 24)]);
+        Assert.Equal(1025u + 319, zone.Objects[Index(zone, 24, 25)]);
+        Assert.Equal(1025u + 765, zone.Objects[Index(zone, 26, 23)]);
+        Assert.Equal(1025u + 733, zone.Above[Index(zone, 26, 22)]);
+        Assert.Equal(122u, zone.Collision[Index(zone, 21, 27)]);
+
+        Assert.True(map.Grid.IsBlocked(21, 27), "colisão do carimbo");
+        for (var x = 22; x <= 24; x++)
+        {
+            Assert.True(map.Grid.IsBlocked(x, 25), $"base dos barris livre em ({x}, 25)");
+        }
+
+        Assert.True(map.Grid.IsBlocked(26, 23), "base da tocha");
+        Assert.False(map.Grid.IsBlocked(23, 23));
+
+        // Nada gerado na área reservada (retângulo mais 1 tile).
+        for (var y = 21; y <= 28; y++)
+        {
+            for (var x = 20; x <= 27; x++)
+            {
+                var i = Index(zone, x, y);
+                Assert.False(zone.Water[x, y], $"água na área do carimbo ({x}, {y})");
+                Assert.False(zone.PathMask[x, y], $"caminho na área do carimbo ({x}, {y})");
+                var inside = x >= 21 && x <= 26 && y >= 22 && y <= 27;
+                if (!inside)
+                {
+                    Assert.Equal(0u, zone.Ground2[i]);
+                    Assert.Equal(0u, zone.Objects[i]);
+                    Assert.Equal(0u, zone.Above[i]);
+                    Assert.Equal(0u, zone.Decoration[i]);
+                }
+            }
+        }
+
+        Assert.DoesNotContain(zone.PlacedObjects, p => p.X <= 27 && p.X + 3 >= 20 && p.Y <= 28 && p.Y + 4 >= 21
+            && inputs.Objects.Find(p.Name)!.Cells.Any(c => p.X + c.Dx >= 20 && p.X + c.Dx <= 27 && p.Y + c.Dy >= 21 && p.Y + c.Dy <= 28));
+        AssertReachable(map, inputs.Zone.Seed);
+    }
+
+    public static IEnumerable<object[]> BadStamps() => new[]
+    {
+        new object[] { "fora-do-mapa", """[ { "arquivo": "teste-praca", "x": 45, "y": 20 } ]""", null!, "teste-praca.tmj" },
+        new object[] { "sobre-saida", """[ { "arquivo": "teste-praca", "x": 18, "y": 0 } ]""", null!, "teste-praca.tmj" },
+        new object[] { "cruzado", """[ { "arquivo": "teste-praca", "x": 10, "y": 20 }, { "arquivo": "teste-praca", "x": 13, "y": 22 } ]""", null!, "teste-praca.tmj" },
+        new object[] { "ausente", """[ { "arquivo": "nao-existe", "x": 10, "y": 20 } ]""", null!, "nao-existe.tmj" },
+        new object[] { "tileset", """[ { "arquivo": "teste-ruim", "x": 10, "y": 20 } ]""", "tileset", "teste-ruim.tmj" },
+        new object[] { "espelhado", """[ { "arquivo": "teste-ruim", "x": 10, "y": 20 } ]""", "espelhado", "teste-ruim.tmj" },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadStamps))]
+    public void Carimbo_invalido_e_recusado_com_codigo_2_citando_o_arquivo(string label, string stamps, string? bad, string cited)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var stampsDir = Path.Combine(dir, "carimbos");
+            Directory.CreateDirectory(stampsDir);
+            var praca = File.ReadAllText(Path.Combine(StampsDir, "teste-praca.tmj"));
+            File.WriteAllText(Path.Combine(stampsDir, "teste-praca.tmj"), praca);
+            if (bad == "tileset")
+            {
+                File.WriteAllText(Path.Combine(stampsDir, "teste-ruim.tmj"), praca.Replace("lpc-construcoes.tsj", "provisorio.tsj", StringComparison.Ordinal));
+            }
+            else if (bad == "espelhado")
+            {
+                File.WriteAllText(Path.Combine(stampsDir, "teste-ruim.tmj"), praca.Replace("0, 286, 287", "0, 2147483934, 287", StringComparison.Ordinal));
+            }
+
+            var config = Path.Combine(dir, $"carimbo-{label}.json");
+            File.WriteAllText(config, $$"""
+                {
+                  "semente": 5,
+                  "largura": 48,
+                  "altura": 48,
+                  "carimbos": {{stamps}},
+                  "saidas": [ { "nome": "saida_norte", "x": 20, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 80, "destino_y": 155 } ],
+                  "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 24, "y": 40 } ]
+                }
+                """);
+            var target = Path.Combine(dir, "saida.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target, "--carimbos", stampsDir);
+
+            Assert.True(run.Code == ZoneGenCli.ExitConfig, $"{label}: código {run.Code}, {run.Err}");
+            Assert.Contains(cited, run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // ------------------------------------------------------------ colisão dos objetos
+
+    [Fact]
+    public void Colisao_dos_objetos_sai_do_colide_e_a_camada_colisao_so_tem_a_borda_dos_platos()
+    {
+        var inputs = LoadCase("exemplo.json");
+        var zone = Generate(inputs);
+        var map = Reread(TmjWriter.Write(zone));
+
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                var edge = zone.PlateauRing[x, y] && !zone.Ramps[x, y];
+                Assert.Equal(edge, zone.Collision[Index(zone, x, y)] != 0);
+            }
+        }
+
+        Assert.NotEmpty(zone.PlacedObjects);
+        foreach (var placed in zone.PlacedObjects)
+        {
+            foreach (var cell in inputs.Objects.Find(placed.Name)!.Cells.Where(c => c.IsBase))
+            {
+                Assert.True(map.Grid.IsBlocked(placed.X + cell.Dx, placed.Y + cell.Dy), $"base de '{placed.Name}' livre em ({placed.X + cell.Dx}, {placed.Y + cell.Dy})");
+            }
+        }
+    }
+
+    [Fact]
+    public void Toda_celula_da_base_dos_objetos_utilizaveis_tem_colide()
+    {
+        var inputs = LoadCase("exemplo.json");
+        var withBase = inputs.Objects.Objects.Where(o => o.Usable && o.HasBase).ToList();
+
+        Assert.True(withBase.Count >= 9, $"objetos utilizáveis com base: {withBase.Count}");
+        Assert.Empty(inputs.Objects.MissingCollides(inputs.Tilesets));
+    }
+
+    [Fact]
+    public void Celulas_dos_objetos_seguem_a_regra_da_base_e_do_acima()
+    {
+        var objects = LoadCase("exemplo.json").Objects;
+        var oak = objects.Find("carvalho")!;
+        Assert.Equal(12, oak.Cells.Count);
+        Assert.Equal(new[] { 1022 }, oak.Cells.Where(c => c.IsBase).Select(c => c.LocalId));
+        Assert.Equal(6, oak.Cells.Count(c => c.Above));
+        Assert.Equal((1, 3), (oak.Anchor.Dx, oak.Anchor.Dy));
+
+        var small = objects.Find("arvore_pequena")!;
+        Assert.Equal(new[] { 1019, 1020 }, small.Cells.Where(c => c.IsBase).Select(c => c.LocalId));
+
+        var torch = objects.Find("tocha")!;
+        Assert.Equal(new[] { 765 }, torch.Cells.Where(c => c.IsBase).Select(c => c.LocalId));
+        Assert.Equal(1025u + 765, torch.Cells.Single(c => c.IsBase).Gid);
+
+        Assert.False(objects.Find("parede_tijolo")!.OnGrid);
+        Assert.False(objects.Find("porta_madeira")!.OnGrid);
+    }
+
     // ------------------------------------------------------------ apoio
+
+    private static Mask WalkablePath(GeneratedZone zone)
+    {
+        var walk = zone.PathMask.Clone();
+        walk.UnionWith(zone.BridgeMask);
+        walk.UnionWith(zone.FordMask);
+        return walk;
+    }
+
+    private static void Mark(Mask mask, int x0, int y0, int x1, int y1)
+    {
+        for (var y = y0; y <= y1; y++)
+        {
+            for (var x = x0; x <= x1; x++)
+            {
+                mask[x, y] = true;
+            }
+        }
+    }
 
     private static HashSet<int> TilesOf(TerrainBlock block)
     {

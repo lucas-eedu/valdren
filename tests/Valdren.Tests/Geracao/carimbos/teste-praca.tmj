@@ -1,0 +1,129 @@
+{
+  "compressionlevel": -1,
+  "height": 6,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [
+        1206, 1206, 1206, 1206, 1206, 1206,
+        1206, 1206, 1206, 1206, 1206, 1206,
+        1206, 1206, 1206, 1206, 1206, 1206,
+        1206, 1206, 1206, 1206, 1206, 1206,
+        1206, 1206, 1206, 1206, 1206, 1206,
+        1206, 1206, 1206, 1206, 1206, 1206
+      ],
+      "height": 6,
+      "id": 1,
+      "name": "chao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        1104, 1105, 1105, 1105, 1105, 1106,
+        1136, 1137, 1137, 1137, 1137, 1138,
+        1136, 1137, 1137, 1137, 1137, 1138,
+        1136, 1137, 1137, 1137, 1137, 1138,
+        1136, 1137, 1137, 1137, 1137, 1138,
+        1168, 1169, 1169, 1169, 1169, 1170
+      ],
+      "height": 6,
+      "id": 2,
+      "name": "chao_2",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 766,
+        0, 286, 287, 288, 0, 0,
+        0, 318, 319, 320, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0
+      ],
+      "height": 6,
+      "id": 3,
+      "name": "objetos",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        0, 0, 0, 0, 0, 734,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0
+      ],
+      "height": 6,
+      "id": 4,
+      "name": "acima",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
+        1146, 0, 0, 0, 0, 0
+      ],
+      "height": 6,
+      "id": 5,
+      "name": "colisao",
+      "opacity": 0.5,
+      "type": "tilelayer",
+      "visible": false,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 6,
+  "nextobjectid": 1,
+  "orientation": "orthogonal",
+  "properties": [
+    {
+      "name": "nota",
+      "type": "string",
+      "value": "Carimbo de teste (issue #145): chão de terra 6x6, barris, tocha e uma célula de colisão. Os tilesets estão em ordem trocada de propósito, para testar o remapeamento dos GIDs."
+    }
+  ],
+  "renderorder": "right-down",
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "source": "../../../../data/tilesets/lpc-construcoes.tsj"
+    },
+    {
+      "firstgid": 1025,
+      "source": "../../../../data/tilesets/lpc-terreno.tsj"
+    }
+  ],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 6
+}

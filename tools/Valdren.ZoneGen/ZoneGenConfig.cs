@@ -57,7 +57,78 @@ public sealed record TerrainSettings(
     int RampWidth,
     int PointProtection,
     int ExitProtection,
-    int PassageWidth);
+    int PassageWidth,
+    PathSettings Path,
+    VegetationSettings Vegetation,
+    IReadOnlyList<BridgeConfig> Bridges,
+    DensitySettings Density);
+
+/// <summary>Caminhos de terra entre os alvos da zona (<c>caminho</c> em <c>terreno.json</c>).</summary>
+/// <param name="Block">Bloco pintado no <c>chao_2</c>.</param>
+/// <param name="MinWidth">Largura mínima, em tiles.</param>
+/// <param name="MaxWidth">Largura máxima, em tiles.</param>
+/// <param name="WidthScale">Escala do ruído 1D da largura, em células do traçado.</param>
+/// <param name="CurveWeight">Peso do ruído no custo de cada passo (curvas).</param>
+/// <param name="CurveScale">Escala do ruído das curvas, em tiles.</param>
+/// <param name="WaterCost">Custo extra de cada célula de água no traçado.</param>
+public sealed record PathSettings(
+    string Block,
+    int MinWidth,
+    int MaxWidth,
+    double WidthScale,
+    double CurveWeight,
+    double CurveScale,
+    double WaterCost);
+
+/// <summary>Objeto de uma lista ponderada de vegetação.</summary>
+public sealed record WeightedObject(string Name, int Weight);
+
+/// <summary>Vegetação por densidade (<c>vegetacao</c>).</summary>
+/// <param name="ForestBorder">Largura da faixa de floresta na borda do mapa, em tiles.</param>
+/// <param name="ForestDensity">Chance de cada célula da floresta virar âncora de objeto.</param>
+/// <param name="FieldDensity">Chance de cada célula do campo virar âncora de objeto.</param>
+/// <param name="ForestObjects">Objetos da floresta, com peso.</param>
+/// <param name="FieldObjects">Objetos do campo, com peso; também usados no passe de densidade mínima.</param>
+public sealed record VegetationSettings(
+    int ForestBorder,
+    double ForestDensity,
+    double FieldDensity,
+    IReadOnlyList<WeightedObject> ForestObjects,
+    IReadOnlyList<WeightedObject> FieldObjects);
+
+/// <summary>Carimbo de ponte: arquivo, orientação do tabuleiro e vão máximo de água, em tiles.</summary>
+public sealed record BridgeConfig(string File, string Orientation, int Span);
+
+/// <summary>Densidade mínima (<c>densidade</c>): lado da janela e bloco da mancha de correção.</summary>
+public sealed record DensitySettings(int Window, string CorrectionBlock);
+
+/// <summary>Área de floresta ou clareira: retângulo ou elipse.</summary>
+public sealed record AreaConfig(
+    bool IsRect,
+    int RectX,
+    int RectY,
+    int RectWidth,
+    int RectHeight,
+    Vec Center,
+    double RadiusX,
+    double RadiusY)
+{
+    /// <summary>Diz se a célula está na área.</summary>
+    public bool Contains(int x, int y)
+    {
+        if (IsRect)
+        {
+            return x >= RectX && x < RectX + RectWidth && y >= RectY && y < RectY + RectHeight;
+        }
+
+        var qx = (x + 0.5 - Center.X) / RadiusX;
+        var qy = (y + 0.5 - Center.Y) / RadiusY;
+        return (qx * qx) + (qy * qy) <= 1.0;
+    }
+}
+
+/// <summary>Carimbo colado na zona, com o canto superior esquerdo em (x, y).</summary>
+public sealed record StampPlacement(string File, int X, int Y);
 
 /// <summary>Ponto (x, y) em tiles, com fração.</summary>
 public readonly record struct Vec(double X, double Y);
@@ -123,7 +194,12 @@ public sealed record ZoneConfig(
     IReadOnlyList<LakeConfig> Lakes,
     IReadOnlyList<PlateauConfig> Plateaus,
     IReadOnlyList<ExitConfig> Exits,
-    IReadOnlyList<PointConfig> Points);
+    IReadOnlyList<PointConfig> Points,
+    IReadOnlyList<AreaConfig> Forests,
+    IReadOnlyList<AreaConfig> Clearings,
+    IReadOnlyList<StampPlacement> Stamps,
+    VegetationSettings Vegetation,
+    IReadOnlyList<BridgeConfig> Bridges);
 
 /// <summary>Leitura e validação de <c>terreno.json</c> e da configuração da zona.</summary>
 public static class ZoneGenConfig
@@ -134,7 +210,7 @@ public static class ZoneGenConfig
     private static readonly string[] Sides = { "norte", "sul", "leste", "oeste" };
 
     /// <summary>Lê <c>terreno.json</c> e confere os blocos citados.</summary>
-    public static TerrainSettings ParseTerrain(string json, string file, TerrainBlocks blocks)
+    public static TerrainSettings ParseTerrain(string json, string file, TerrainBlocks blocks, WorldObjectCatalog objects)
     {
         using var document = Parse(json, file);
         var root = document.RootElement;
@@ -145,6 +221,10 @@ public static class ZoneGenConfig
         var stream = ReadRange(f, f.RequireProperty(root, "riacho", "riacho"), "riacho", 1);
         var sand = f.RequireProperty(root, "margemAreia", "margemAreia");
         f.RequireObject(sand, "margemAreia");
+        var path = ReadPath(f, f.RequireProperty(root, "caminho", "caminho"), blocks);
+        var vegetation = ReadVegetation(f, f.RequireProperty(root, "vegetacao", "vegetacao"), "vegetacao", objects);
+        var bridges = ReadBridges(f, f.RequireArray(root, "pontes", "pontes"), "pontes");
+        var density = ReadDensity(f, f.RequireProperty(root, "densidade", "densidade"), blocks);
 
         var settings = new TerrainSettings(
             DefaultWidth: f.RequireInt(root, "larguraPadrao", "larguraPadrao", 8),
@@ -169,7 +249,11 @@ public static class ZoneGenConfig
             RampWidth: f.RequireInt(root, "larguraRampa", "larguraRampa", 2),
             PointProtection: f.RequireInt(root, "raioProtecaoPontos", "raioProtecaoPontos", 0),
             ExitProtection: f.RequireInt(root, "margemProtecaoSaidas", "margemProtecaoSaidas", 0),
-            PassageWidth: f.RequireInt(root, "larguraPassagem", "larguraPassagem", 2));
+            PassageWidth: f.RequireInt(root, "larguraPassagem", "larguraPassagem", 2),
+            Path: path,
+            Vegetation: vegetation,
+            Bridges: bridges,
+            Density: density);
 
         if (blocks.Find(settings.WaterBlock)!.Opaque is false)
         {
@@ -189,7 +273,7 @@ public static class ZoneGenConfig
     }
 
     /// <summary>Lê e valida a configuração de uma zona.</summary>
-    public static ZoneConfig ParseZone(string json, string file, TerrainSettings terrain, TerrainBlocks blocks)
+    public static ZoneConfig ParseZone(string json, string file, TerrainSettings terrain, TerrainBlocks blocks, WorldObjectCatalog objects)
     {
         using var document = Parse(json, file);
         var root = document.RootElement;
@@ -260,7 +344,218 @@ public static class ZoneGenConfig
             throw new ConfigException(file, "os campos 'saidas' e 'pontos' não têm nenhuma saída nem ponto 'entrada'; o alcance precisa de uma origem.");
         }
 
-        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points);
+        var forests = ReadAreas(f, root, "florestas", width, height);
+        var clearings = ReadAreas(f, root, "clareiras", width, height);
+
+        var stamps = new List<StampPlacement>();
+        i = 0;
+        foreach (var item in f.OptionalArray(root, "carimbos", "carimbos"))
+        {
+            var where = $"carimbos[{i++}]";
+            f.RequireObject(item, where);
+            var name = RequireStampName(f, item, $"{where}.arquivo");
+            var x = f.RequireInt(item, "x", $"{where}.x", 0, width - 1);
+            var y = f.RequireInt(item, "y", $"{where}.y", 0, height - 1);
+            stamps.Add(new StampPlacement(name, x, y));
+        }
+
+        var vegetation = root.TryGetProperty("vegetacao", out var veg) && veg.ValueKind != JsonValueKind.Null
+            ? ReadVegetation(f, veg, "vegetacao", objects)
+            : terrain.Vegetation;
+        var bridges = root.TryGetProperty("pontes", out var b) && b.ValueKind != JsonValueKind.Null
+            ? ReadBridges(f, f.RequireArray(root, "pontes", "pontes"), "pontes")
+            : terrain.Bridges;
+
+        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges);
+    }
+
+    /// <summary>
+    /// Confere a posição de cada carimbo depois de ler os arquivos: o
+    /// retângulo cabe no mapa, não cruza outro carimbo nem uma saída.
+    /// </summary>
+    /// <exception cref="ConfigException">Posição inválida (cita a configuração e o arquivo do carimbo).</exception>
+    public static void CheckStampPlacements(ZoneConfig zone, string file, IReadOnlyDictionary<string, Stamp> stamps)
+    {
+        var rects = new List<(string Name, int X, int Y, int W, int H)>();
+        for (var i = 0; i < zone.Stamps.Count; i++)
+        {
+            var placement = zone.Stamps[i];
+            var stamp = stamps[placement.File];
+            var where = $"carimbos[{i}]";
+            var label = $"o carimbo '{placement.File}' ({where}, arquivo '{stamp.Path}')";
+            if (placement.X + stamp.Width > zone.Width || placement.Y + stamp.Height > zone.Height)
+            {
+                throw new ConfigException(file, $"{label} tem {stamp.Width}×{stamp.Height} tiles e, em ({placement.X}, {placement.Y}), sai do mapa de {zone.Width}×{zone.Height}.");
+            }
+
+            foreach (var exit in zone.Exits)
+            {
+                if (Overlaps(placement.X, placement.Y, stamp.Width, stamp.Height, exit.X, exit.Y, exit.Width, exit.Height))
+                {
+                    throw new ConfigException(file, $"{label} em ({placement.X}, {placement.Y}) cruza a saída '{exit.Name}'.");
+                }
+            }
+
+            foreach (var other in rects)
+            {
+                if (Overlaps(placement.X, placement.Y, stamp.Width, stamp.Height, other.X, other.Y, other.W, other.H))
+                {
+                    throw new ConfigException(file, $"{label} em ({placement.X}, {placement.Y}) cruza o carimbo '{other.Name}'.");
+                }
+            }
+
+            rects.Add((placement.File, placement.X, placement.Y, stamp.Width, stamp.Height));
+        }
+    }
+
+    /// <summary>Diz se dois retângulos (x, y, largura, altura) se cruzam.</summary>
+    public static bool Overlaps(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) =>
+        ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+
+    private static string RequireStampName(JsonFields f, JsonElement item, string where)
+    {
+        var name = f.RequireString(item, "arquivo", where);
+        if (!IsStampName(name))
+        {
+            throw new ConfigException(f.File, $"o campo '{where}' é '{name}', fora do formato de nome de carimbo (minúsculas, algarismos e hífen, sem extensão).");
+        }
+
+        return name;
+    }
+
+    private static bool IsStampName(string name) =>
+        name.Length > 0 && name.All(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-');
+
+    private static PathSettings ReadPath(JsonFields f, JsonElement obj, TerrainBlocks blocks)
+    {
+        f.RequireObject(obj, "caminho");
+        var block = RequireBlockName(f, f.RequireString(obj, "bloco", "caminho.bloco"), "caminho.bloco", blocks);
+        if (blocks.Find(block)!.Opaque || blocks.Find(block)!.Collides)
+        {
+            throw new ConfigException(f.File, $"o campo 'caminho.bloco' cita o bloco '{block}', que é opaco ou bloqueia; o caminho precisa de um bloco transparente e andável.");
+        }
+
+        var min = f.RequireInt(obj, "larguraMin", "caminho.larguraMin", 2, 8);
+        var max = f.RequireInt(obj, "larguraMax", "caminho.larguraMax", 2, 8);
+        if (max < min)
+        {
+            throw new ConfigException(f.File, $"o campo 'caminho.larguraMax' ({max}) é menor que 'caminho.larguraMin' ({min}).");
+        }
+
+        return new PathSettings(
+            block,
+            min,
+            max,
+            f.RequirePositive(obj, "escalaLargura", "caminho.escalaLargura"),
+            f.RequireNumber(obj, "pesoCurva", "caminho.pesoCurva", 0, 1000),
+            f.RequirePositive(obj, "escalaCurva", "caminho.escalaCurva"),
+            f.RequireNumber(obj, "custoAgua", "caminho.custoAgua", 0, 100000));
+    }
+
+    private static VegetationSettings ReadVegetation(JsonFields f, JsonElement obj, string where, WorldObjectCatalog objects)
+    {
+        f.RequireObject(obj, where);
+        return new VegetationSettings(
+            f.RequireInt(obj, "bordaFloresta", $"{where}.bordaFloresta", 0, 100),
+            f.RequireNumber(obj, "densidadeFloresta", $"{where}.densidadeFloresta", 0, 1),
+            f.RequireNumber(obj, "densidadeCampo", $"{where}.densidadeCampo", 0, 1),
+            ReadWeighted(f, f.RequireArray(obj, "objetosFloresta", $"{where}.objetosFloresta"), $"{where}.objetosFloresta", objects),
+            ReadWeighted(f, f.RequireArray(obj, "objetosCampo", $"{where}.objetosCampo"), $"{where}.objetosCampo", objects));
+    }
+
+    private static List<WeightedObject> ReadWeighted(JsonFields f, JsonElement list, string where, WorldObjectCatalog objects)
+    {
+        var result = new List<WeightedObject>();
+        var i = 0;
+        foreach (var item in list.EnumerateArray())
+        {
+            var w = $"{where}[{i++}]";
+            f.RequireObject(item, w);
+            var name = f.RequireString(item, "objeto", $"{w}.objeto");
+            var problem = objects.ProblemForVegetation(name);
+            if (problem is not null)
+            {
+                throw new ConfigException(f.File, $"o campo '{w}.objeto' cita '{name}', {problem}");
+            }
+
+            result.Add(new WeightedObject(name, f.RequireInt(item, "peso", $"{w}.peso", 1, 1000)));
+        }
+
+        return result;
+    }
+
+    private static List<BridgeConfig> ReadBridges(JsonFields f, JsonElement list, string where)
+    {
+        var result = new List<BridgeConfig>();
+        var i = 0;
+        foreach (var item in list.EnumerateArray())
+        {
+            var w = $"{where}[{i++}]";
+            f.RequireObject(item, w);
+            var name = RequireStampName(f, item, $"{w}.arquivo");
+            var orientation = f.RequireString(item, "orientacao", $"{w}.orientacao");
+            if (orientation is not ("horizontal" or "vertical"))
+            {
+                throw new ConfigException(f.File, $"o campo '{w}.orientacao' é '{orientation}', mas o esperado é 'horizontal' ou 'vertical'.");
+            }
+
+            result.Add(new BridgeConfig(name, orientation, f.RequireInt(item, "vao", $"{w}.vao", 1, 100)));
+        }
+
+        return result;
+    }
+
+    private static DensitySettings ReadDensity(JsonFields f, JsonElement obj, TerrainBlocks blocks)
+    {
+        f.RequireObject(obj, "densidade");
+        var window = f.RequireInt(obj, "janela", "densidade.janela", 4, 1024);
+        var block = RequireBlockName(f, f.RequireString(obj, "blocoCorrecao", "densidade.blocoCorrecao"), "densidade.blocoCorrecao", blocks);
+        if (blocks.Find(block)!.Opaque || blocks.Find(block)!.Collides)
+        {
+            throw new ConfigException(f.File, $"o campo 'densidade.blocoCorrecao' cita o bloco '{block}', que é opaco ou bloqueia; a mancha de correção precisa de um bloco transparente e andável.");
+        }
+
+        return new DensitySettings(window, block);
+    }
+
+    private static List<AreaConfig> ReadAreas(JsonFields f, JsonElement root, string field, int width, int height)
+    {
+        var result = new List<AreaConfig>();
+        var i = 0;
+        foreach (var item in f.OptionalArray(root, field, field))
+        {
+            var where = $"{field}[{i++}]";
+            f.RequireObject(item, where);
+            if (item.TryGetProperty("retangulo", out var rect))
+            {
+                var w = $"{where}.retangulo";
+                f.RequireObject(rect, w);
+                var x = f.RequireInt(rect, "x", $"{w}.x", 0, width - 1);
+                var y = f.RequireInt(rect, "y", $"{w}.y", 0, height - 1);
+                var rw = f.RequireInt(rect, "largura", $"{w}.largura", 1, width - x);
+                var rh = f.RequireInt(rect, "altura", $"{w}.altura", 1, height - y);
+                result.Add(new AreaConfig(true, x, y, rw, rh, default, 0, 0));
+                continue;
+            }
+
+            if (!item.TryGetProperty("centro", out _))
+            {
+                throw new ConfigException(f.File, $"o campo '{where}' precisa de 'retangulo' ou de 'centro' e 'raios'.");
+            }
+
+            var center = ReadVec(f, item, "centro", $"{where}.centro", width, height);
+            var radii = f.RequireArray(item, "raios", $"{where}.raios");
+            if (radii.GetArrayLength() != 2)
+            {
+                throw new ConfigException(f.File, $"o campo '{where}.raios' precisa ter 2 números (raio em x e em y).");
+            }
+
+            var rx = f.NumberValue(radii[0], $"{where}.raios[0]", 1, 1000);
+            var ry = f.NumberValue(radii[1], $"{where}.raios[1]", 1, 1000);
+            result.Add(new AreaConfig(false, 0, 0, 0, 0, center, rx, ry));
+        }
+
+        return result;
     }
 
     private static JsonDocument Parse(string json, string file)

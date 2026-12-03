@@ -54,7 +54,11 @@ public static class Reachability
     /// células do caminho, da origem ao alvo, ou lista vazia se não há
     /// caminho dentro do mapa.
     /// </summary>
-    public static IReadOnlyList<(int X, int Y)> CheapestPath(Mask blocked, Mask reached, IReadOnlyList<(int X, int Y)> targets)
+    /// <param name="blocked">Grade combinada; cada célula bloqueada custa caro.</param>
+    /// <param name="reached">Células de partida (já alcançadas).</param>
+    /// <param name="targets">Alvos.</param>
+    /// <param name="impassable">Células que o caminho nunca atravessa (opcional).</param>
+    public static IReadOnlyList<(int X, int Y)> CheapestPath(Mask blocked, Mask reached, IReadOnlyList<(int X, int Y)> targets, Mask? impassable = null)
     {
         // Uma célula bloqueada custa mais que qualquer caminho livre no mapa.
         const long BlockedCost = 1L << 32;
@@ -104,7 +108,7 @@ public static class Reachability
             {
                 var nx = x + dx;
                 var ny = y + dy;
-                if (!blocked.Inside(nx, ny))
+                if (!blocked.Inside(nx, ny) || (impassable is not null && impassable[nx, ny]))
                 {
                     continue;
                 }

@@ -46,11 +46,13 @@ public static class TmjWriter
                 TileLayer(1, "chao", zone.Ground, zone, visible: true, opacity: "1"),
                 TileLayer(2, "chao_2", zone.Ground2, zone, visible: true, opacity: "1"),
                 TileLayer(3, "decoracao", zone.Decoration, zone, visible: true, opacity: "1"),
-                TileLayer(4, "colisao", zone.Collision, zone, visible: false, opacity: "0.5"),
-                ObjectLayer(5, "saidas", exits),
-                ObjectLayer(6, "pontos", points),
+                TileLayer(4, "objetos", zone.Objects, zone, visible: true, opacity: "1"),
+                TileLayer(5, "acima", zone.Above, zone, visible: true, opacity: "1"),
+                TileLayer(6, "colisao", zone.Collision, zone, visible: false, opacity: "0.5"),
+                ObjectLayer(7, "saidas", exits),
+                ObjectLayer(8, "pontos", points),
             },
-            ["nextlayerid"] = 7,
+            ["nextlayerid"] = 9,
             ["nextobjectid"] = nextId,
             ["orientation"] = "orthogonal",
             ["properties"] = new List<object>
@@ -62,10 +64,7 @@ public static class TmjWriter
             ["renderorder"] = "right-down",
             ["tiledversion"] = "1.10.2",
             ["tileheight"] = Tile,
-            ["tilesets"] = new List<object>
-            {
-                new Obj { ["firstgid"] = 1, ["source"] = TilesetSource },
-            },
+            ["tilesets"] = Tilesets(),
             ["tilewidth"] = Tile,
             ["type"] = "map",
             ["version"] = "1.10",
@@ -105,6 +104,18 @@ public static class TmjWriter
         }
 
         return false;
+    }
+
+    /// <summary>Os três tilesets LPC, na ordem e com os <c>firstgid</c> fixos.</summary>
+    private static List<object> Tilesets()
+    {
+        var list = new List<object>();
+        for (var i = 0; i < GeneratedTilesets.Files.Count; i++)
+        {
+            list.Add(new Obj { ["firstgid"] = GeneratedTilesets.FirstGids[i], ["source"] = "../tilesets/" + GeneratedTilesets.Files[i] });
+        }
+
+        return list;
     }
 
     private static Obj Property(string name, string type, object value) => new()

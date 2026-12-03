@@ -1,6 +1,12 @@
 {
-  "nota": "Configuração de exemplo do gerador de zonas v2 (issue #144), usada só nos testes. Não é uma zona do jogo.",
+  "nota": "Configuração de exemplo do gerador de zonas v2 (issues #144 e #145), usada só nos testes. Não é uma zona do jogo.",
   "semente": 1440,
+  "florestas": [
+    { "centro": [34, 18], "raios": [9, 6] }
+  ],
+  "clareiras": [
+    { "retangulo": { "x": 70, "y": 8, "largura": 14, "altura": 10 } }
+  ],
   "rios": [
     {
       "tipo": "rio",

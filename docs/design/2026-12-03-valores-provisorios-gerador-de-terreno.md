@@ -37,7 +37,7 @@ Nomes técnicos novos (propostas, trocáveis depois): projeto `tools/Valdren.Zon
 
 ## O que fica de fora
 
-- Caminhos, vegetação e carimbos (issue #145).
+- Caminhos, vegetação e carimbos (issue #145; valores em `docs/design/2026-12-03-valores-provisorios-gerador-de-caminhos-e-vegetacao.md`).
 - Iluminação: o gerador não grava `luz_ambiente` nem pontos `luz` (aplicar luz é das issues de zona refeita).
 - Arte de penhasco para a borda dos platôs.
 - Refazer as zonas do jogo com o gerador (issues #146 a #151).

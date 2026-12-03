@@ -23,6 +23,96 @@
   "tileheight": 32,
   "tiles": [
     {
+      "id": 317,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 318,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 319,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 419,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 420,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 421,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 451,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 452,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 453,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
       "id": 733,
       "properties": [
         {
@@ -39,6 +129,16 @@
           "name": "nota",
           "type": "string",
           "value": "PROVISÓRIO: chama da tocha; luz e luz_raio em docs/design/2026-12-03-valores-provisorios-iluminacao.md"
+        }
+      ]
+    },
+    {
+      "id": 765,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
         }
       ]
     }
