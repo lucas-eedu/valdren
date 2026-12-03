@@ -772,11 +772,13 @@ public sealed partial class Zone
     /// grupo, entra um abate por elegível (ver <see cref="FindKillSharers"/>),
     /// cada um com a parte de <see cref="PartyRules.ShareBaseExperience"/>.
     /// Cada elegível, na mesma ordem, também avança as missões (<c>derrotar</c>
-    /// e as quedas de item, ver <c>docs/tecnico/missoes.md</c>). O
-    /// <c>chefe</c> de um chefe avança antes, uma vez por jogador, para todos
-    /// da tabela de dano dele ainda na zona e para os elegíveis (ver
-    /// <see cref="BossCreditOf"/>); de monstro que não é chefe, avança junto
-    /// com o <c>derrotar</c>. Ajudante chamado por chefe sai sem abate, sem
+    /// e, em monstro que não é chefe, as quedas de item, ver
+    /// <c>docs/tecnico/missoes.md</c>). O <c>chefe</c> de um chefe avança
+    /// antes, uma vez por jogador, para todos da tabela de dano dele ainda na
+    /// zona e para os elegíveis (ver <see cref="BossCreditOf"/>), e cada um
+    /// deles sorteia logo depois as quedas de item de missão do chefe
+    /// (decisão do dono, #132); de monstro que não é chefe, o <c>chefe</c>
+    /// avança junto com o <c>derrotar</c>. Ajudante chamado por chefe sai sem abate, sem
     /// missão e sem reaparecimento; chefe que morre leva junto os ajudantes
     /// vivos (somem, ver <c>docs/tecnico/chefes.md</c>).
     /// </summary>
@@ -805,7 +807,8 @@ public sealed partial class Zone
                 }
             }
 
-            // Missões: o chefe de chefe primeiro (todos da tabela e os elegíveis, uma vez cada).
+            // Missões: o chefe de chefe primeiro, com a queda de item de missão
+            // (todos da tabela e os elegíveis, uma vez cada; #132).
             if (data.Boss && !monster.Brain.IsSummon)
             {
                 foreach (var player in BossCreditOf(monster.Brain, eligible))
@@ -814,7 +817,7 @@ public sealed partial class Zone
                 }
             }
 
-            // Depois derrotar e queda de item, para cada elegível, na mesma ordem.
+            // Depois derrotar e, em monstro que não é chefe, queda de item, para cada elegível, na mesma ordem.
             foreach (var member in eligible)
             {
                 OnMonsterKilled(member, data);
