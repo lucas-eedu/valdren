@@ -62,13 +62,14 @@ texture = ExtResource("7_logo")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="EntryPanel" type="PanelContainer" parent="EntryLayer/EntryCenter/EntryColumn"]
+[node name="LoginScreen" parent="EntryLayer/EntryCenter/EntryColumn" instance=ExtResource("3_login")]
 layout_mode = 2
 size_flags_horizontal = 4
 
-[node name="LoginScreen" parent="EntryLayer/EntryCenter/EntryColumn/EntryPanel" instance=ExtResource("3_login")]
-custom_minimum_size = Vector2(360, 0)
+[node name="EntryPanel" type="PanelContainer" parent="EntryLayer/EntryCenter/EntryColumn"]
+visible = false
 layout_mode = 2
+size_flags_horizontal = 4
 
 [node name="CharacterListScreen" parent="EntryLayer/EntryCenter/EntryColumn/EntryPanel" instance=ExtResource("4_list")]
 visible = false

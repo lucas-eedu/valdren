@@ -13,12 +13,24 @@ namespace Valdren.Client;
 /// Os textos das telas de itens ficam em <c>Valdren.Shared.Items.ItemTexts</c>
 /// e <c>ItemTooltip</c>; os títulos das janelas, aqui (ver
 /// <c>docs/design/2026-12-02-valores-provisorios-telas-de-itens.md</c>).
+/// Os textos da tela de entrada (login e criação de conta) estão resumidos em
+/// <c>docs/design/2026-12-03-valores-provisorios-login-e-conta.md</c>; as dicas
+/// ao vivo da criação ficam em <c>Valdren.Shared.AccountFormTexts</c>.
 /// </summary>
 public static class PlayerMessages
 {
-    /// <summary>Não foi possível conectar ao servidor.</summary>
+    /// <summary>
+    /// PROVISÓRIO: não foi possível conectar ao servidor. Sem endereço, porta
+    /// nem detalhe técnico (o detalhe vai só para o log).
+    /// </summary>
     public const string ConnectFailed =
-        "Não foi possível conectar ao servidor. Confira o endereço e a porta.";
+        "Não foi possível conectar ao servidor. Ele pode estar fora do ar. Tente de novo em instantes.";
+
+    /// <summary>
+    /// PROVISÓRIO: a conta foi criada; a conexão é fechada e o login volta com
+    /// o usuário preenchido e a senha vazia.
+    /// </summary>
+    public const string AccountCreated = "Conta criada. Digite a senha para entrar.";
 
     /// <summary>A conexão caiu durante o jogo.</summary>
     public const string ConnectionLost = "A conexão com o servidor caiu.";
@@ -40,8 +52,8 @@ public static class PlayerMessages
     /// <summary>A zona indicada pelo servidor não pôde ser carregada.</summary>
     public const string ZoneLoadFailed = "Não foi possível carregar a zona.";
 
-    /// <summary>Aviso enquanto a conexão é aberta.</summary>
-    public const string Connecting = "Conectando...";
+    /// <summary>PROVISÓRIO: aviso enquanto a conexão é aberta.</summary>
+    public const string Connecting = "Conectando…";
 
     /// <summary>Tela de carregamento da troca de zona.</summary>
     public const string LoadingZone = "Carregando a zona...";

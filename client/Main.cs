@@ -24,8 +24,10 @@ namespace Valdren.Client;
 /// (<see cref="LoginScreen"/>, <see cref="CharacterListScreen"/> e
 /// <see cref="CharacterCreateScreen"/>, que não conhecem a rede) e o jogo. As
 /// três telas ficam na camada de entrada (<c>EntryLayer</c>, presa à janela e
-/// abaixo do HUD), num painel do tema centralizado sobre o fundo animado
-/// (<see cref="EntryBackground"/>), com o logo só no login, o fade de entrada
+/// abaixo do HUD), centralizadas sobre o fundo animado
+/// (<see cref="EntryBackground"/>): o login tem painel próprio com coluna
+/// lateral, logo abaixo do logo; a lista e a criação de personagem dividem um
+/// painel do tema. O logo aparece só no login, com o fade de entrada
 /// (<see cref="ScreenFade"/>) a cada troca e o rodapé com a versão do cliente e
 /// do protocolo (<see cref="ClientVersionText"/>); em jogo, a camada some. O
 /// jogo mostra a zona indicada pelo servidor, com os bonecos, a câmera que
@@ -160,6 +162,11 @@ public partial class Main : Control
     private EntryBackground _entryBackground = null!;
     private Control _entryColumn = null!;
     private Control _logo = null!;
+    private Control _entryPanel = null!;
+
+    // Usuário do pedido de conta em curso, para o login voltar preenchido
+    // depois da criação e para o "Lembrar usuário".
+    private string _sessionUsername = string.Empty;
 
     // Tela de entrada visível agora; nula em jogo (para saber quando fazer o fade).
     private Control? _shownScreen;
@@ -241,7 +248,10 @@ public partial class Main : Control
         _entryBackground = GetNode<EntryBackground>("EntryLayer/EntryBackground");
         _entryColumn = GetNode<Control>(EntryColumnPath);
         _logo = GetNode<Control>(EntryColumnPath + "/Logo");
-        _loginScreen = GetNode<LoginScreen>(EntryPanelPath + "/LoginScreen");
+        _entryPanel = GetNode<Control>(EntryPanelPath);
+
+        // O login tem painel próprio (formulário e coluna lateral) logo abaixo do logo.
+        _loginScreen = GetNode<LoginScreen>(EntryColumnPath + "/LoginScreen");
         _listScreen = GetNode<CharacterListScreen>(EntryPanelPath + "/CharacterListScreen");
         _createScreen = GetNode<CharacterCreateScreen>(EntryPanelPath + "/CharacterCreateScreen");
         GetNode<Label>("EntryLayer/Footer").Text = ClientVersionText.Format(
@@ -1242,7 +1252,7 @@ public partial class Main : Control
 
     /// <summary>
     /// Conecta com os campos já validados pela tela de login, para entrar ou
-    /// criar a conta (e entrar em seguida, depois da confirmação do servidor).
+    /// criar a conta (a criação aceita fecha a conexão e volta ao login).
     /// </summary>
     private void StartSession(string host, int port, string username, string password, AccountOperation operation)
     {
@@ -1251,6 +1261,7 @@ public partial class Main : Control
             return;
         }
 
+        _sessionUsername = username;
         _loginScreen.SetNotice(PlayerMessages.Connecting);
         _loginScreen.SetBusy(true);
         _movement.Reset();
@@ -1260,8 +1271,10 @@ public partial class Main : Control
 
     /// <summary>
     /// Resposta a um pedido de conta: falha encerra a sessão com o texto do
-    /// motivo e apaga a senha; a criação aceita segue para o login com os
-    /// mesmos dados; o login aceito abre a lista de personagens.
+    /// motivo e apaga a senha; a criação aceita fecha a conexão e volta ao
+    /// login com o usuário preenchido e a senha vazia (nenhum login é enviado
+    /// sozinho); o login aceito guarda ou apaga o usuário lembrado e abre a
+    /// lista de personagens.
     /// </summary>
     private void HandleAccountResult(AccountResult result)
     {
@@ -1273,11 +1286,15 @@ public partial class Main : Control
 
         if (result.Operation == AccountOperation.CreateAccount)
         {
-            _connection?.SendLogin();
+            // O servidor aceita a conexão ser fechada depois de criar a conta.
+            CloseConnection();
+            ShowOnly(_loginScreen);
+            _loginScreen.ShowAccountCreated(_sessionUsername);
             return;
         }
 
         // Login aceito: a senha já saiu da conexão e não fica mais no campo.
+        _loginScreen.SaveRememberedUsername(_sessionUsername);
         _loginScreen.ClearPassword();
         RequestList(null);
     }
@@ -1429,6 +1446,9 @@ public partial class Main : Control
 
         _entryLayer.Visible = screen is not null;
         _logo.Visible = screen == _loginScreen;
+
+        // O login tem painel próprio; o painel comum é só da lista e da criação.
+        _entryPanel.Visible = screen is not null && screen != _loginScreen;
         _entryBackground.SetScene(screen == _loginScreen ? EntryScene.Entrance : EntryScene.Selection);
 
         if (screen is not null && screen != _shownScreen)

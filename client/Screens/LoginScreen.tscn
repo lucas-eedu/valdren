@@ -2,53 +2,188 @@
 
 [ext_resource type="Script" path="res://Screens/LoginScreen.cs" id="1_login"]
 
-[node name="LoginScreen" type="VBoxContainer"]
-offset_right = 360.0
-offset_bottom = 384.0
+[node name="LoginScreen" type="HBoxContainer"]
+offset_right = 536.0
+offset_bottom = 420.0
+size_flags_horizontal = 4
+theme_override_constants/separation = 16
 script = ExtResource("1_login")
 
-[node name="ServerLabel" type="Label" parent="."]
+[node name="FormPanel" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
-text = "Servidor"
 
-[node name="ServerEdit" type="LineEdit" parent="."]
+[node name="LoginPanel" type="VBoxContainer" parent="FormPanel"]
 layout_mode = 2
-text = "127.0.0.1"
 
-[node name="PortLabel" type="Label" parent="."]
-layout_mode = 2
-text = "Porta"
-
-[node name="PortEdit" type="LineEdit" parent="."]
-layout_mode = 2
-text = "7700"
-
-[node name="UsernameLabel" type="Label" parent="."]
+[node name="UsernameLabel" type="Label" parent="FormPanel/LoginPanel"]
 layout_mode = 2
 text = "Usuário"
 
-[node name="UsernameEdit" type="LineEdit" parent="."]
+[node name="UsernameEdit" type="LineEdit" parent="FormPanel/LoginPanel"]
 layout_mode = 2
+focus_next = NodePath("../PasswordEdit")
+focus_previous = NodePath("../QuitButton")
 max_length = 20
 
-[node name="PasswordLabel" type="Label" parent="."]
+[node name="PasswordLabel" type="Label" parent="FormPanel/LoginPanel"]
 layout_mode = 2
 text = "Senha"
 
-[node name="PasswordEdit" type="LineEdit" parent="."]
+[node name="PasswordEdit" type="LineEdit" parent="FormPanel/LoginPanel"]
 layout_mode = 2
+focus_next = NodePath("../RememberCheck")
+focus_previous = NodePath("../UsernameEdit")
 max_length = 128
 secret = true
 
-[node name="EnterButton" type="Button" parent="."]
+[node name="RememberCheck" type="CheckBox" parent="FormPanel/LoginPanel"]
 layout_mode = 2
+focus_next = NodePath("../EnterButton")
+focus_previous = NodePath("../PasswordEdit")
+text = "Lembrar usuário"
+
+[node name="EnterButton" type="Button" parent="FormPanel/LoginPanel"]
+layout_mode = 2
+focus_next = NodePath("../QuitButton")
+focus_previous = NodePath("../RememberCheck")
 theme_type_variation = &"PrimaryButton"
 text = "Entrar"
 
-[node name="CreateAccountButton" type="Button" parent="."]
+[node name="QuitButton" type="Button" parent="FormPanel/LoginPanel"]
+layout_mode = 2
+focus_next = NodePath("../UsernameEdit")
+focus_previous = NodePath("../EnterButton")
+text = "Sair"
+
+[node name="NoticeLabel" type="Label" parent="FormPanel/LoginPanel"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="CreatePanel" type="VBoxContainer" parent="FormPanel"]
+visible = false
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Criar conta"
+
+[node name="UsernameLabel" type="Label" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+text = "Usuário"
+
+[node name="UsernameEdit" type="LineEdit" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+focus_next = NodePath("../PasswordEdit")
+focus_previous = NodePath("../BackButton")
+max_length = 20
+
+[node name="UsernameHint" type="Label" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="PasswordLabel" type="Label" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+text = "Senha"
+
+[node name="PasswordEdit" type="LineEdit" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+focus_next = NodePath("../ConfirmEdit")
+focus_previous = NodePath("../UsernameEdit")
+max_length = 128
+secret = true
+
+[node name="PasswordHint" type="Label" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="ConfirmLabel" type="Label" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+text = "Confirmar senha"
+
+[node name="ConfirmEdit" type="LineEdit" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+focus_next = NodePath("../CreateButton")
+focus_previous = NodePath("../PasswordEdit")
+max_length = 128
+secret = true
+
+[node name="ConfirmHint" type="Label" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="CreateButton" type="Button" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+focus_next = NodePath("../BackButton")
+focus_previous = NodePath("../ConfirmEdit")
+disabled = true
+theme_type_variation = &"PrimaryButton"
+text = "Criar"
+
+[node name="BackButton" type="Button" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+focus_next = NodePath("../UsernameEdit")
+focus_previous = NodePath("../CreateButton")
+text = "Voltar"
+
+[node name="NoticeLabel" type="Label" parent="FormPanel/CreatePanel"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="OptionsPanel" type="VBoxContainer" parent="FormPanel"]
+visible = false
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="FormPanel/OptionsPanel"]
+layout_mode = 2
+theme_type_variation = &"TitleLabel"
+text = "Opções"
+
+[node name="ServerLabel" type="Label" parent="FormPanel/OptionsPanel"]
+layout_mode = 2
+text = "Servidor"
+
+[node name="ServerEdit" type="LineEdit" parent="FormPanel/OptionsPanel"]
+layout_mode = 2
+focus_next = NodePath("../PortEdit")
+focus_previous = NodePath("../BackButton")
+text = "127.0.0.1"
+
+[node name="PortLabel" type="Label" parent="FormPanel/OptionsPanel"]
+layout_mode = 2
+text = "Porta"
+
+[node name="PortEdit" type="LineEdit" parent="FormPanel/OptionsPanel"]
+layout_mode = 2
+focus_next = NodePath("../BackButton")
+focus_previous = NodePath("../ServerEdit")
+text = "7700"
+
+[node name="BackButton" type="Button" parent="FormPanel/OptionsPanel"]
+layout_mode = 2
+focus_next = NodePath("../ServerEdit")
+focus_previous = NodePath("../PortEdit")
+text = "Voltar"
+
+[node name="NoticeLabel" type="Label" parent="FormPanel/OptionsPanel"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="SideColumn" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="CreateAccountButton" type="Button" parent="SideColumn"]
+custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
 text = "Criar conta"
 
-[node name="NoticeLabel" type="Label" parent="."]
+[node name="OptionsButton" type="Button" parent="SideColumn"]
+custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
-autowrap_mode = 3
+text = "Opções"
+
+[node name="QuitButton" type="Button" parent="SideColumn"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "Sair"

@@ -11,7 +11,7 @@ Desde a tarefa 2.3, o login aceito leva à **seleção de personagem** (listar, 
 3. O `HandshakeGate` (thread do ciclo) confere o formato com `AccountRules`. Fora das regras: `AccountResult(op, false, InvalidCredentials)` na hora, sem consultar o banco (no login, conta como tentativa errada).
 4. Com o formato válido, a sessão passa a **verificando** e o pedido vai ao `IAccountAuthenticator`, que roda o `AccountService` fora do ciclo (`Task.Run`). Ao terminar, o resultado (sem a senha) volta ao ciclo pela `CommandQueue` como o item `AccountCompleted`. O gate nunca espera o hash nem o banco. Durante a verificação, qualquer mensagem do cliente (inclusive um segundo pedido) fecha a conexão.
 5. Resposta (`AccountResult`, tag 106):
-   - **Criar conta**: `AccountResult(CreateAccount, true)` ou `UsernameTaken`; a sessão volta a esperar um pedido. Criar conta **não** entra no jogo: o cliente manda o `LoginRequest` em seguida, na mesma conexão.
+   - **Criar conta**: `AccountResult(CreateAccount, true)` ou `UsernameTaken`; a sessão volta a esperar um pedido. Criar conta **não** entra no jogo. Desde a #153, o cliente **fecha a conexão** depois da criação aceita e volta ao login com o usuário preenchido e a senha vazia, para o jogador digitar a senha e entrar numa conexão nova; nenhum `LoginRequest` sai sozinho. O servidor e o protocolo não mudaram: o servidor continua aceitando um `LoginRequest` na mesma conexão depois da criação, e também a conexão ser fechada.
    - **Login aceito**: se a conta já está dentro do jogo em outra sessão, `AccountResult(Login, false, AccountInUse)` e a sessão volta a esperar; senão `AccountResult(Login, true)` e a sessão passa à seleção de personagem (ver `docs/tecnico/personagens.md`), ainda fora do mundo. A checagem de conta em uso é feita na chegada do resultado, na thread do ciclo, para cobrir dois logins simultâneos. A conta fica reservada até o `Disconnected` da sessão.
    - **Login errado** (senha errada, usuário inexistente ou formato inválido, todos com a mesma resposta): `AccountResult(Login, false, InvalidCredentials)` e uma tentativa a mais na conexão. Na **5ª**, o servidor envia `ServerReject(TooManyAttempts)` e fecha.
    - **Falha do banco**: `AccountResult(op, false, Unknown)`, sem contar tentativa; o log tem o tipo e a mensagem do erro, sem a senha e sem a string de conexão.
@@ -24,6 +24,11 @@ Desde a tarefa 2.3, o login aceito leva à **seleção de personagem** (listar, 
 - **Usuário**: de 3 a 20 caracteres, só `A-Z`, `a-z`, `0-9` e `_`. Único **sem diferença de caixa**: o banco guarda também o usuário normalizado (`ToUpperInvariant`, seguro porque o usuário é só ASCII) com índice único. O usuário é mostrado como foi digitado na criação.
 - **Senha**: de 8 a 128 caracteres, qualquer caractere.
 - O cliente valida com as mesmas regras antes de conectar; o servidor valida de novo.
+- Na criação de conta, o cliente mostra uma dica ao vivo abaixo de cada campo (usuário, senha e confirmação), com `AccountFormValidation` e `AccountFormTexts` (em `Valdren.Shared`, com teste), e só libera Criar com tudo válido e a confirmação igual à senha. `AccountFormValidation` aceita exatamente o que `AccountRules` aceita.
+
+## Preferências do login no cliente
+
+"Lembrar usuário" guarda **só o nome do usuário** em `user://preferencias.cfg` (pasta de usuário do Godot, fora do repositório), seção `login`, chaves `usuario` e `lembrar`, depois de um login aceito; desmarcado, o nome guardado é apagado. **A senha nunca é gravada.** O mesmo arquivo guarda o servidor e a porta do painel Opções (seção `servidor`, chaves `endereco` e `porta`; padrões `127.0.0.1` e `7700`). Arquivo ausente ou inválido usa os padrões. Código em `client/Interface/LoginPreferences.cs`.
 
 ## Hash da senha (Argon2id)
 
@@ -58,7 +63,10 @@ Valores técnicos (não de balanceamento), em constantes marcadas com **PROVISÓ
 | Prazo do `ClientHello` | 5 s (sem mudança) | `HandshakeGate.DefaultTimeout` |
 | Hashes simultâneos | 4 (pico perto de 256 MiB) | `AccountService.MaxConcurrentHashes` |
 | Textos de recusa | "Usuário ou senha inválidos.", "Esse usuário já existe. Escolha outro.", "Essa conta já está conectada.", "Muitas tentativas. Tente de novo mais tarde." | `src/Valdren.Shared/RejectReasonTexts.cs` |
-| Textos de validação no cliente | "Usuário inválido. Use de 3 a 20 letras, números ou _.", "Senha inválida. Use de 8 a 128 caracteres." | `client/PlayerMessages.cs` |
+| Textos de validação no login do cliente | "Usuário inválido. Use de 3 a 20 letras, números ou _.", "Senha inválida. Use de 8 a 128 caracteres." | `client/PlayerMessages.cs` |
+| Dicas ao vivo da criação de conta | uma por problema de usuário, senha e confirmação (lista em `docs/design/2026-12-03-valores-provisorios-login-e-conta.md`) | `src/Valdren.Shared/AccountFormTexts.cs` |
+| Avisos da tela de entrada | "Conectando…", "Não foi possível conectar ao servidor. Ele pode estar fora do ar. Tente de novo em instantes.", "Conta criada. Digite a senha para entrar." | `client/PlayerMessages.cs` |
+| Preferências do login | `user://preferencias.cfg`; servidor padrão `127.0.0.1`, porta `7700` | `client/Interface/LoginPreferences.cs` |
 
 ## Pendências
 
