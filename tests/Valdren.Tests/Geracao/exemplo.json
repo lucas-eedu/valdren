@@ -1,0 +1,42 @@
+{
+  "nota": "Configuração de exemplo do gerador de zonas v2 (issue #144), usada só nos testes. Não é uma zona do jogo.",
+  "semente": 1440,
+  "rios": [
+    {
+      "tipo": "rio",
+      "pontos": [[-2, 44], [20, 48], [45, 42], [70, 50], [98, 46]],
+      "travessias": [{ "ponto": [30, 46] }]
+    },
+    {
+      "tipo": "riacho",
+      "pontos": [[60, -2], [62, 20], [66, 46]],
+      "travessias": [{ "ponto": [62, 15], "largura": 4 }]
+    }
+  ],
+  "lagos": [
+    { "centro": [20, 75], "raio": 7 }
+  ],
+  "platos": [
+    {
+      "centro": [72, 74],
+      "raios": [11, 8],
+      "rampas": [
+        { "lado": "norte", "posicao": 72 },
+        { "lado": "oeste", "posicao": 74 }
+      ]
+    }
+  ],
+  "saidas": [
+    { "nome": "saida_sul", "x": 44, "y": 94, "largura": 8, "altura": 2, "destino_zona": "pastos-do-moinho", "destino_x": 79, "destino_y": 4 },
+    { "nome": "saida_norte", "x": 20, "y": 0, "largura": 8, "altura": 2, "destino_zona": "colinas-do-vigia", "destino_x": 40, "destino_y": 155 },
+    { "nome": "saida_leste", "x": 94, "y": 20, "largura": 2, "altura": 8, "destino_zona": "granjas-queimadas", "destino_x": 4, "destino_y": 80, "reservada": true }
+  ],
+  "pontos": [
+    { "nome": "entrada", "tipo": "entrada", "x": 47, "y": 88 },
+    { "nome": "renascimento", "tipo": "renascimento", "x": 52, "y": 86 },
+    { "nome": "lobos", "tipo": "monstro", "id": "lobo-das-colinas", "x": 30, "y": 30, "quantidade": 3, "raio": 3, "nivel": 5 },
+    { "nome": "bram", "tipo": "npc", "id": "mestre-bram", "x": 40, "y": 85 },
+    { "nome": "local_plato", "tipo": "local", "id": "moinho-abandonado", "x": 72, "y": 74, "raio": 3 },
+    { "nome": "erva", "tipo": "coleta", "id": "erva-de-cicatriz", "x": 15, "y": 60, "reaparecimento": 45 }
+  ]
+}

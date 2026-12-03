@@ -1,0 +1,300 @@
+using System.Text;
+using System.Text.Json;
+using Valdren.Shared.World;
+
+namespace Valdren.ZoneGen;
+
+/// <summary>Ponto de entrada do gerador de zonas v2.</summary>
+public static class Program
+{
+    /// <summary>Roda o gerador com os argumentos da linha de comando.</summary>
+    public static int Main(string[] args) => ZoneGenCli.Run(args, Console.Out, Console.Error);
+}
+
+/// <summary>Dados lidos para gerar uma zona.</summary>
+public sealed record ZoneGenInputs(TerrainSettings Terrain, TerrainBlocks Blocks, ZoneConfig Zone);
+
+/// <summary>
+/// Linha de comando do gerador:
+/// <c>dotnet run --project tools/Valdren.ZoneGen -- &lt;raiz&gt; &lt;id&gt; [--config &lt;arquivo .json&gt;] [--saida &lt;arquivo .tmj&gt;]</c>.
+/// Códigos de saída: 0 ok, 1 erro de leitura ou gravação, 2 uso errado ou
+/// configuração inválida, 3 recusa por zona ajustada à mão.
+/// </summary>
+public static class ZoneGenCli
+{
+    /// <summary>Tudo certo.</summary>
+    public const int ExitOk = 0;
+
+    /// <summary>Erro de leitura ou gravação.</summary>
+    public const int ExitIo = 1;
+
+    /// <summary>Uso errado ou configuração inválida.</summary>
+    public const int ExitConfig = 2;
+
+    /// <summary>Recusa: o arquivo de saída é uma zona ajustada à mão.</summary>
+    public const int ExitAdjusted = 3;
+
+    private const string Usage =
+        "Uso: dotnet run --project tools/Valdren.ZoneGen -- <raiz do repositório> <id da zona> [--config <arquivo .json>] [--saida <arquivo .tmj>]";
+
+    private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
+
+    /// <summary>Roda o gerador e devolve o código de saída.</summary>
+    public static int Run(string[] args, TextWriter output, TextWriter error)
+    {
+        if (!TryParseArgs(args, out var root, out var id, out var configPath, out var outputPath, out var problem))
+        {
+            error.WriteLine(problem);
+            error.WriteLine(Usage);
+            return ExitConfig;
+        }
+
+        configPath ??= Path.Combine(root, "data", "geracao", "zonas", id + ".json");
+        outputPath ??= Path.Combine(root, "data", "zones", id + ".tmj");
+
+        // Modo misto: zona ajustada à mão nunca é sobrescrita.
+        if (File.Exists(outputPath))
+        {
+            bool adjusted;
+            try
+            {
+                adjusted = TmjWriter.IsAdjustedByHand(File.ReadAllText(outputPath));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                error.WriteLine($"Não foi possível ler o arquivo de saída já existente '{outputPath}' para conferir a marca '{TmjWriter.AdjustedProperty}': {ex.Message}");
+                return ExitIo;
+            }
+
+            if (adjusted)
+            {
+                error.WriteLine(
+                    $"Recusado: '{outputPath}' tem a propriedade '{TmjWriter.AdjustedProperty}' = true (zona ajustada à mão) e não será sobrescrito. "
+                    + "Se quiser mesmo gerar de novo, apague o arquivo à mão e rode o gerador outra vez.");
+                return ExitAdjusted;
+            }
+        }
+
+        string json;
+        try
+        {
+            var inputs = Load(root, configPath);
+            var zone = TerrainGenerator.Generate(inputs.Terrain, inputs.Blocks, inputs.Zone);
+            json = TmjWriter.Write(zone);
+            Verify(json, id, root);
+        }
+        catch (ConfigException ex)
+        {
+            error.WriteLine(ex.Message);
+            return ExitConfig;
+        }
+        catch (GenerationException ex)
+        {
+            error.WriteLine($"Não foi possível gerar a zona '{id}' a partir de '{configPath}': {ex.Message}");
+            return ExitConfig;
+        }
+        catch (ZoneFormatException ex)
+        {
+            error.WriteLine($"O mapa gerado para '{id}' não passou na releitura: {ex.Message}");
+            return ExitIo;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"Erro de leitura: {ex.Message}");
+            return ExitIo;
+        }
+
+        try
+        {
+            var directory = Path.GetDirectoryName(Path.GetFullPath(outputPath));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllText(outputPath, json, Utf8);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"Não foi possível gravar '{outputPath}': {ex.Message}");
+            return ExitIo;
+        }
+
+        output.WriteLine($"Zona '{id}' gerada em '{outputPath}'.");
+        return ExitOk;
+    }
+
+    /// <summary>
+    /// Lê <c>data/tilesets/lpc-terreno-blocos.json</c>, <c>data/geracao/terreno.json</c>
+    /// e a configuração da zona.
+    /// </summary>
+    /// <exception cref="ConfigException">Configuração inválida.</exception>
+    /// <exception cref="IOException">Arquivo ausente ou ilegível.</exception>
+    public static ZoneGenInputs Load(string root, string configPath)
+    {
+        var blocksPath = Path.Combine(root, "data", "tilesets", "lpc-terreno-blocos.json");
+        var terrainPath = Path.Combine(root, "data", "geracao", "terreno.json");
+        var blocks = TerrainBlocks.Parse(ReadText(blocksPath), blocksPath);
+        var terrain = ZoneGenConfig.ParseTerrain(ReadText(terrainPath), terrainPath, blocks);
+        var zone = ZoneGenConfig.ParseZone(ReadText(configPath), configPath, terrain, blocks);
+        return new ZoneGenInputs(terrain, blocks, zone);
+    }
+
+    /// <summary>
+    /// Relê o mapa em memória com os componentes do servidor, sempre com o
+    /// caminho lógico <c>data/zones/&lt;id&gt;.tmj</c>, e confere o alcance e
+    /// os pontos. Devolve o mapa com a grade combinada.
+    /// </summary>
+    /// <exception cref="ZoneFormatException">O mapa não passa na releitura.</exception>
+    /// <exception cref="GenerationException">Alcance ou pontos com problema.</exception>
+    public static ZoneMap Verify(string json, string id, string root)
+    {
+        var logical = $"data/zones/{id}.tmj";
+        var map = TmjZoneReader.Read(json, logical);
+        var tilesets = ZoneTilesetLoader.LoadAll(map, logical, path => File.ReadAllText(Path.Combine(root, path)));
+        map = ZoneCollision.Apply(map, tilesets, logical);
+
+        foreach (var point in map.Points)
+        {
+            if (map.Grid.IsBlocked(point.X, point.Y))
+            {
+                throw new GenerationException($"o ponto '{point.Id ?? point.Type.ToString()}' no tile ({point.X}, {point.Y}) ficou bloqueado na releitura.");
+            }
+
+            if (map.Exits.Any(e => point.X >= e.X && point.X < e.X + e.Width && point.Y >= e.Y && point.Y < e.Y + e.Height))
+            {
+                throw new GenerationException($"o ponto '{point.Id ?? point.Type.ToString()}' no tile ({point.X}, {point.Y}) está dentro de uma saída.");
+            }
+        }
+
+        var blocked = new Mask(map.Grid.Width, map.Grid.Height);
+        for (var y = 0; y < map.Grid.Height; y++)
+        {
+            for (var x = 0; x < map.Grid.Width; x++)
+            {
+                blocked[x, y] = map.Grid.IsBlocked(x, y);
+            }
+        }
+
+        var entry = map.Points.FirstOrDefault(p => p.Type == ZonePointType.Entry);
+        IEnumerable<(int X, int Y)> origin = entry is not null
+            ? new[] { (entry.X, entry.Y) }
+            : CellsOf(map.Exits[0]);
+        var reached = Reachability.Flood(blocked, origin);
+
+        foreach (var exit in map.Exits)
+        {
+            if (!CellsOf(exit).Any(c => reached[c.X, c.Y]))
+            {
+                throw new GenerationException($"a saída para '{exit.DestinationZone}' em ({exit.X}, {exit.Y}) ficou inalcançável na releitura.");
+            }
+        }
+
+        foreach (var point in map.Points)
+        {
+            if (!reached[point.X, point.Y])
+            {
+                throw new GenerationException($"o ponto '{point.Id ?? point.Type.ToString()}' no tile ({point.X}, {point.Y}) ficou inalcançável na releitura.");
+            }
+        }
+
+        return map;
+    }
+
+    private static IEnumerable<(int X, int Y)> CellsOf(ZoneExit exit)
+    {
+        for (var y = exit.Y; y < exit.Y + exit.Height; y++)
+        {
+            for (var x = exit.X; x < exit.X + exit.Width; x++)
+            {
+                yield return (x, y);
+            }
+        }
+    }
+
+    private static string ReadText(string path)
+    {
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"Não foi possível ler '{path}': {ex.Message}", ex);
+        }
+    }
+
+    private static bool TryParseArgs(
+        string[] args,
+        out string root,
+        out string id,
+        out string? configPath,
+        out string? outputPath,
+        out string problem)
+    {
+        root = string.Empty;
+        id = string.Empty;
+        configPath = null;
+        outputPath = null;
+        problem = string.Empty;
+        var positional = new List<string>();
+        for (var i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (arg is "--config" or "--saida")
+            {
+                if (i + 1 >= args.Length || args[i + 1].Length == 0)
+                {
+                    problem = $"Falta o arquivo depois de '{arg}'.";
+                    return false;
+                }
+
+                if ((arg == "--config" ? configPath : outputPath) is not null)
+                {
+                    problem = $"A opção '{arg}' foi repetida.";
+                    return false;
+                }
+
+                if (arg == "--config")
+                {
+                    configPath = args[++i];
+                }
+                else
+                {
+                    outputPath = args[++i];
+                }
+            }
+            else if (arg.StartsWith("--", StringComparison.Ordinal))
+            {
+                problem = $"Opção desconhecida '{arg}'.";
+                return false;
+            }
+            else
+            {
+                positional.Add(arg);
+            }
+        }
+
+        if (positional.Count != 2)
+        {
+            problem = "Informe a raiz do repositório e o id da zona.";
+            return false;
+        }
+
+        root = positional[0];
+        id = positional[1];
+        if (!Directory.Exists(Path.Combine(root, "data")))
+        {
+            problem = $"A raiz '{root}' não tem a pasta 'data'.";
+            return false;
+        }
+
+        if (!ZoneAssets.IsValidZoneId(id))
+        {
+            problem = $"O id da zona '{id}' está fora do formato (minúsculas, algarismos e hífen).";
+            return false;
+        }
+
+        return true;
+    }
+}

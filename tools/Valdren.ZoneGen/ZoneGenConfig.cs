@@ -1,0 +1,692 @@
+using System.Globalization;
+using System.Text.Json;
+using Valdren.Shared.World;
+
+namespace Valdren.ZoneGen;
+
+/// <summary>
+/// Configuração inválida (do <c>terreno.json</c>, dos blocos ou da zona). A
+/// mensagem cita o arquivo e o campo. Vira o código de saída 2.
+/// </summary>
+public sealed class ConfigException : Exception
+{
+    /// <summary>Cria o erro citando o arquivo.</summary>
+    public ConfigException(string file, string problem)
+        : base($"Configuração inválida em '{file}': {problem}")
+    {
+        File = file;
+    }
+
+    /// <summary>Arquivo com o problema.</summary>
+    public string File { get; }
+}
+
+/// <summary>Mancha de terreno por ruído no <c>chao_2</c>.</summary>
+/// <param name="Block">Nome do bloco.</param>
+/// <param name="Scale">Tamanho das manchas, em tiles.</param>
+/// <param name="Coverage">Fração da zona coberta antes da limpeza (0 a 1).</param>
+public sealed record PatchSettings(string Block, double Scale, double Coverage);
+
+/// <summary>Larguras mínima e máxima de um curso de água, em tiles.</summary>
+public sealed record WidthRange(double Min, double Max);
+
+/// <summary>
+/// Parâmetros gerais do gerador, de <c>data/geracao/terreno.json</c>. Todos
+/// provisórios (ver <c>docs/design/2026-12-03-valores-provisorios-gerador-de-terreno.md</c>).
+/// </summary>
+public sealed record TerrainSettings(
+    int DefaultWidth,
+    int DefaultHeight,
+    int CollisionTile,
+    double GrassScale,
+    IReadOnlyList<PatchSettings> Patches,
+    string WaterBlock,
+    string SandBlock,
+    WidthRange River,
+    WidthRange Stream,
+    double RiverWidthScale,
+    double ShoreIrregularity,
+    double ShoreScale,
+    double LakeIrregularity,
+    int SandRing,
+    double SandCoverage,
+    double SandScale,
+    int CrossingWidth,
+    string PlateauBlock,
+    string RampBlock,
+    int RampWidth,
+    int PointProtection,
+    int ExitProtection,
+    int PassageWidth);
+
+/// <summary>Ponto (x, y) em tiles, com fração.</summary>
+public readonly record struct Vec(double X, double Y);
+
+/// <summary>Travessia de um rio: faixa de areia que interrompe a água.</summary>
+public sealed record CrossingConfig(Vec Point, int Width);
+
+/// <summary>Rio ou riacho: linha poligonal com largura variável.</summary>
+public sealed record RiverConfig(string Kind, IReadOnlyList<Vec> Points, WidthRange Width, IReadOnlyList<CrossingConfig> Crossings);
+
+/// <summary>Lago: centro e raio, com borda irregular.</summary>
+public sealed record LakeConfig(Vec Center, double Radius);
+
+/// <summary>Rampa de um platô: lado e posição ao longo do lado (coluna ou fileira); <c>null</c> é o meio.</summary>
+public sealed record RampConfig(string Side, int? Position);
+
+/// <summary>
+/// Platô: retângulo (<see cref="RectX"/>...) ou elipse (<see cref="Center"/> e
+/// raios), com as rampas (vazia = duas em lados opostos, pela semente).
+/// </summary>
+public sealed record PlateauConfig(
+    bool IsRect,
+    int RectX,
+    int RectY,
+    int RectWidth,
+    int RectHeight,
+    Vec Center,
+    double RadiusX,
+    double RadiusY,
+    IReadOnlyList<RampConfig> Ramps);
+
+/// <summary>Saída da zona, gravada na camada <c>saidas</c>.</summary>
+public sealed record ExitConfig(
+    string Name,
+    int X,
+    int Y,
+    int Width,
+    int Height,
+    string DestinationZone,
+    int DestinationX,
+    int DestinationY,
+    bool Reserved);
+
+/// <summary>Ponto da zona, gravado na camada <c>pontos</c>.</summary>
+public sealed record PointConfig(
+    string Name,
+    string Type,
+    string? Id,
+    int X,
+    int Y,
+    int? Quantity,
+    int? Radius,
+    int? Level,
+    int? Respawn);
+
+/// <summary>Configuração de uma zona (<c>data/geracao/zonas/&lt;id&gt;.json</c>).</summary>
+public sealed record ZoneConfig(
+    int Seed,
+    int Width,
+    int Height,
+    IReadOnlyList<PatchSettings> Patches,
+    IReadOnlyList<RiverConfig> Rivers,
+    IReadOnlyList<LakeConfig> Lakes,
+    IReadOnlyList<PlateauConfig> Plateaus,
+    IReadOnlyList<ExitConfig> Exits,
+    IReadOnlyList<PointConfig> Points);
+
+/// <summary>Leitura e validação de <c>terreno.json</c> e da configuração da zona.</summary>
+public static class ZoneGenConfig
+{
+    /// <summary>Tipos de ponto aceitos na configuração.</summary>
+    public static readonly IReadOnlyList<string> PointTypes = new[] { "entrada", "renascimento", "monstro", "npc", "local", "coleta" };
+
+    private static readonly string[] Sides = { "norte", "sul", "leste", "oeste" };
+
+    /// <summary>Lê <c>terreno.json</c> e confere os blocos citados.</summary>
+    public static TerrainSettings ParseTerrain(string json, string file, TerrainBlocks blocks)
+    {
+        using var document = Parse(json, file);
+        var root = document.RootElement;
+        var f = new JsonFields(file);
+        f.RequireObject(root, "o arquivo");
+
+        var river = ReadRange(f, f.RequireProperty(root, "rio", "rio"), "rio", 1);
+        var stream = ReadRange(f, f.RequireProperty(root, "riacho", "riacho"), "riacho", 1);
+        var sand = f.RequireProperty(root, "margemAreia", "margemAreia");
+        f.RequireObject(sand, "margemAreia");
+
+        var settings = new TerrainSettings(
+            DefaultWidth: f.RequireInt(root, "larguraPadrao", "larguraPadrao", 8),
+            DefaultHeight: f.RequireInt(root, "alturaPadrao", "alturaPadrao", 8),
+            CollisionTile: f.RequireInt(root, "tileColisao", "tileColisao", 0),
+            GrassScale: f.RequirePositive(root, "escalaGramaBase", "escalaGramaBase"),
+            Patches: ReadPatches(f, f.RequireArray(root, "manchas", "manchas"), "manchas", blocks),
+            WaterBlock: RequireBlock(f, root, "blocoAgua", blocks),
+            SandBlock: RequireBlock(f, root, "blocoMargem", blocks),
+            River: river,
+            Stream: stream,
+            RiverWidthScale: f.RequirePositive(root, "escalaLarguraRio", "escalaLarguraRio"),
+            ShoreIrregularity: f.RequireNumber(root, "irregularidadeMargem", "irregularidadeMargem", 0, 10),
+            ShoreScale: f.RequirePositive(root, "escalaIrregularidade", "escalaIrregularidade"),
+            LakeIrregularity: f.RequireNumber(root, "lagoIrregularidade", "lagoIrregularidade", 0, 0.9),
+            SandRing: f.RequireInt(sand, "largura", "margemAreia.largura", 1),
+            SandCoverage: f.RequireNumber(sand, "cobertura", "margemAreia.cobertura", 0, 1),
+            SandScale: f.RequirePositive(sand, "escala", "margemAreia.escala"),
+            CrossingWidth: f.RequireInt(root, "larguraTravessia", "larguraTravessia", 2),
+            PlateauBlock: RequireBlock(f, root, "blocoPlato", blocks),
+            RampBlock: RequireBlock(f, root, "blocoRampa", blocks),
+            RampWidth: f.RequireInt(root, "larguraRampa", "larguraRampa", 2),
+            PointProtection: f.RequireInt(root, "raioProtecaoPontos", "raioProtecaoPontos", 0),
+            ExitProtection: f.RequireInt(root, "margemProtecaoSaidas", "margemProtecaoSaidas", 0),
+            PassageWidth: f.RequireInt(root, "larguraPassagem", "larguraPassagem", 2));
+
+        if (blocks.Find(settings.WaterBlock)!.Opaque is false)
+        {
+            throw new ConfigException(file, $"o campo 'blocoAgua' cita o bloco '{settings.WaterBlock}', que não é opaco; a água vai no 'chao' e precisa desenhar a própria margem.");
+        }
+
+        foreach (var (field, name) in new[] { ("blocoMargem", settings.SandBlock), ("blocoPlato", settings.PlateauBlock), ("blocoRampa", settings.RampBlock) })
+        {
+            var block = blocks.Find(name)!;
+            if (block.Opaque || block.Collides)
+            {
+                throw new ConfigException(file, $"o campo '{field}' cita o bloco '{name}', que é opaco ou bloqueia; o bloco precisa ser transparente e andável.");
+            }
+        }
+
+        return settings;
+    }
+
+    /// <summary>Lê e valida a configuração de uma zona.</summary>
+    public static ZoneConfig ParseZone(string json, string file, TerrainSettings terrain, TerrainBlocks blocks)
+    {
+        using var document = Parse(json, file);
+        var root = document.RootElement;
+        var f = new JsonFields(file);
+        f.RequireObject(root, "o arquivo");
+
+        var seed = f.RequireInt(root, "semente", "semente", int.MinValue);
+        var width = f.OptionalInt(root, "largura", "largura", 8) ?? terrain.DefaultWidth;
+        var height = f.OptionalInt(root, "altura", "altura", 8) ?? terrain.DefaultHeight;
+        if (width > 1024 || height > 1024)
+        {
+            throw new ConfigException(file, $"os campos 'largura' e 'altura' ({width}×{height}) passam de 1024 tiles.");
+        }
+
+        var patches = root.TryGetProperty("manchas", out _)
+            ? ReadPatches(f, f.RequireArray(root, "manchas", "manchas"), "manchas", blocks)
+            : terrain.Patches;
+
+        var rivers = new List<RiverConfig>();
+        var i = 0;
+        foreach (var item in f.OptionalArray(root, "rios", "rios"))
+        {
+            rivers.Add(ReadRiver(f, item, $"rios[{i++}]", terrain, width, height));
+        }
+
+        var lakes = new List<LakeConfig>();
+        i = 0;
+        foreach (var item in f.OptionalArray(root, "lagos", "lagos"))
+        {
+            var where = $"lagos[{i++}]";
+            f.RequireObject(item, where);
+            var center = ReadVec(f, item, "centro", $"{where}.centro", width, height);
+            var radius = f.RequireNumber(item, "raio", $"{where}.raio", 1, 1000);
+            lakes.Add(new LakeConfig(center, radius));
+        }
+
+        var plateaus = new List<PlateauConfig>();
+        i = 0;
+        foreach (var item in f.OptionalArray(root, "platos", "platos"))
+        {
+            plateaus.Add(ReadPlateau(f, item, $"platos[{i++}]", width, height));
+        }
+
+        var exits = new List<ExitConfig>();
+        i = 0;
+        foreach (var item in f.RequireArray(root, "saidas", "saidas").EnumerateArray())
+        {
+            exits.Add(ReadExit(f, item, $"saidas[{i++}]", width, height));
+        }
+
+        var points = new List<PointConfig>();
+        i = 0;
+        foreach (var item in f.RequireArray(root, "pontos", "pontos").EnumerateArray())
+        {
+            var where = $"pontos[{i++}]";
+            var point = ReadPoint(f, item, where, width, height);
+            var inside = exits.Find(e => point.X >= e.X && point.X < e.X + e.Width && point.Y >= e.Y && point.Y < e.Y + e.Height);
+            if (inside is not null)
+            {
+                throw new ConfigException(file, $"o ponto '{point.Name}' ({where}) no tile ({point.X}, {point.Y}) fica dentro da saída '{inside.Name}'; ponto e saída não podem se sobrepor.");
+            }
+
+            points.Add(point);
+        }
+
+        if (exits.Count == 0 && !points.Exists(p => p.Type == "entrada"))
+        {
+            throw new ConfigException(file, "os campos 'saidas' e 'pontos' não têm nenhuma saída nem ponto 'entrada'; o alcance precisa de uma origem.");
+        }
+
+        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points);
+    }
+
+    private static JsonDocument Parse(string json, string file)
+    {
+        try
+        {
+            return JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            throw new ConfigException(file, $"JSON inválido: {ex.Message}");
+        }
+    }
+
+    private static string RequireBlock(JsonFields f, JsonElement obj, string field, TerrainBlocks blocks) =>
+        RequireBlockName(f, f.RequireString(obj, field, field), field, blocks);
+
+    private static string RequireBlockName(JsonFields f, string name, string field, TerrainBlocks blocks)
+    {
+        if (blocks.Find(name) is null)
+        {
+            throw new ConfigException(f.File, $"o campo '{field}' cita o bloco '{name}', que não existe em lpc-terreno-blocos.json.");
+        }
+
+        return name;
+    }
+
+    private static WidthRange ReadRange(JsonFields f, JsonElement obj, string where, double min)
+    {
+        f.RequireObject(obj, where);
+        var low = f.RequireNumber(obj, "larguraMin", $"{where}.larguraMin", min, 100);
+        var high = f.RequireNumber(obj, "larguraMax", $"{where}.larguraMax", min, 100);
+        if (high < low)
+        {
+            throw new ConfigException(f.File, $"o campo '{where}.larguraMax' ({Fmt(high)}) é menor que '{where}.larguraMin' ({Fmt(low)}).");
+        }
+
+        return new WidthRange(low, high);
+    }
+
+    private static List<PatchSettings> ReadPatches(JsonFields f, JsonElement list, string where, TerrainBlocks blocks)
+    {
+        var patches = new List<PatchSettings>();
+        var i = 0;
+        foreach (var item in list.EnumerateArray())
+        {
+            var w = $"{where}[{i++}]";
+            f.RequireObject(item, w);
+            var block = RequireBlockName(f, f.RequireString(item, "bloco", $"{w}.bloco"), $"{w}.bloco", blocks);
+            if (blocks.Find(block)!.Opaque || blocks.Find(block)!.Collides)
+            {
+                throw new ConfigException(f.File, $"o campo '{w}.bloco' cita o bloco '{block}', que é opaco ou bloqueia; manchas usam blocos transparentes e andáveis.");
+            }
+
+            patches.Add(new PatchSettings(
+                block,
+                f.RequirePositive(item, "escala", $"{w}.escala"),
+                f.RequireNumber(item, "cobertura", $"{w}.cobertura", 0, 1)));
+        }
+
+        return patches;
+    }
+
+    private static RiverConfig ReadRiver(JsonFields f, JsonElement item, string where, TerrainSettings terrain, int width, int height)
+    {
+        f.RequireObject(item, where);
+        var kind = f.OptionalString(item, "tipo", $"{where}.tipo") ?? "rio";
+        if (kind is not ("rio" or "riacho"))
+        {
+            throw new ConfigException(f.File, $"o campo '{where}.tipo' é '{kind}', mas o esperado é 'rio' ou 'riacho'.");
+        }
+
+        var list = f.RequireArray(item, "pontos", $"{where}.pontos");
+        var points = new List<Vec>();
+        var j = 0;
+        foreach (var p in list.EnumerateArray())
+        {
+            points.Add(ReadVecValue(f, p, $"{where}.pontos[{j++}]", -width, -height, 2 * width, 2 * height));
+        }
+
+        if (points.Count < 2)
+        {
+            throw new ConfigException(f.File, $"o campo '{where}.pontos' tem {points.Count} ponto(s), mas o rio precisa de pelo menos 2.");
+        }
+
+        var defaults = kind == "rio" ? terrain.River : terrain.Stream;
+        var low = f.OptionalNumber(item, "larguraMin", $"{where}.larguraMin", 1, 100) ?? defaults.Min;
+        var high = f.OptionalNumber(item, "larguraMax", $"{where}.larguraMax", 1, 100) ?? defaults.Max;
+        if (high < low)
+        {
+            throw new ConfigException(f.File, $"o campo '{where}.larguraMax' ({Fmt(high)}) é menor que a largura mínima ({Fmt(low)}).");
+        }
+
+        var crossings = new List<CrossingConfig>();
+        j = 0;
+        foreach (var c in f.OptionalArray(item, "travessias", $"{where}.travessias"))
+        {
+            var w = $"{where}.travessias[{j++}]";
+            f.RequireObject(c, w);
+            var point = ReadVec(f, c, "ponto", $"{w}.ponto", width, height);
+            var crossingWidth = f.OptionalInt(c, "largura", $"{w}.largura", 2) ?? terrain.CrossingWidth;
+            crossings.Add(new CrossingConfig(point, crossingWidth));
+        }
+
+        return new RiverConfig(kind, points, new WidthRange(low, high), crossings);
+    }
+
+    private static PlateauConfig ReadPlateau(JsonFields f, JsonElement item, string where, int width, int height)
+    {
+        f.RequireObject(item, where);
+        var ramps = new List<RampConfig>();
+        var j = 0;
+        foreach (var r in f.OptionalArray(item, "rampas", $"{where}.rampas"))
+        {
+            var w = $"{where}.rampas[{j++}]";
+            f.RequireObject(r, w);
+            var side = f.RequireString(r, "lado", $"{w}.lado");
+            if (Array.IndexOf(Sides, side) < 0)
+            {
+                throw new ConfigException(f.File, $"o campo '{w}.lado' é '{side}', mas o esperado é 'norte', 'sul', 'leste' ou 'oeste'.");
+            }
+
+            var limit = side is "norte" or "sul" ? width - 1 : height - 1;
+            ramps.Add(new RampConfig(side, f.OptionalInt(r, "posicao", $"{w}.posicao", 0, limit)));
+        }
+
+        if (item.TryGetProperty("retangulo", out var rect))
+        {
+            var w = $"{where}.retangulo";
+            f.RequireObject(rect, w);
+            var x = f.RequireInt(rect, "x", $"{w}.x", 0, width - 1);
+            var y = f.RequireInt(rect, "y", $"{w}.y", 0, height - 1);
+            var rw = f.RequireInt(rect, "largura", $"{w}.largura", 6, width - x);
+            var rh = f.RequireInt(rect, "altura", $"{w}.altura", 6, height - y);
+            return new PlateauConfig(true, x, y, rw, rh, default, 0, 0, ramps);
+        }
+
+        if (!item.TryGetProperty("centro", out _))
+        {
+            throw new ConfigException(f.File, $"o campo '{where}' precisa de 'retangulo' ou de 'centro' e 'raios'.");
+        }
+
+        var center = ReadVec(f, item, "centro", $"{where}.centro", width, height);
+        var radii = f.RequireArray(item, "raios", $"{where}.raios");
+        if (radii.GetArrayLength() != 2)
+        {
+            throw new ConfigException(f.File, $"o campo '{where}.raios' precisa ter 2 números (raio em x e em y).");
+        }
+
+        var rx = f.NumberValue(radii[0], $"{where}.raios[0]", 3, 1000);
+        var ry = f.NumberValue(radii[1], $"{where}.raios[1]", 3, 1000);
+        return new PlateauConfig(false, 0, 0, 0, 0, center, rx, ry, ramps);
+    }
+
+    private static ExitConfig ReadExit(JsonFields f, JsonElement item, string where, int width, int height)
+    {
+        f.RequireObject(item, where);
+        var x = f.RequireInt(item, "x", $"{where}.x", 0, width - 1);
+        var y = f.RequireInt(item, "y", $"{where}.y", 0, height - 1);
+        var w = f.RequireInt(item, "largura", $"{where}.largura", 1, width - x);
+        var h = f.RequireInt(item, "altura", $"{where}.altura", 1, height - y);
+        var zone = f.RequireString(item, "destino_zona", $"{where}.destino_zona");
+        if (!ZoneAssets.IsValidZoneId(zone))
+        {
+            throw new ConfigException(f.File, $"o campo '{where}.destino_zona' é '{zone}', fora do formato de id de zona (minúsculas, algarismos e hífen).");
+        }
+
+        var dx = f.RequireInt(item, "destino_x", $"{where}.destino_x", 0);
+        var dy = f.RequireInt(item, "destino_y", $"{where}.destino_y", 0);
+        var reserved = f.OptionalBool(item, "reservada", $"{where}.reservada") ?? false;
+        var name = f.OptionalString(item, "nome", $"{where}.nome") ?? $"saida_{zone}";
+        return new ExitConfig(name, x, y, w, h, zone, dx, dy, reserved);
+    }
+
+    private static PointConfig ReadPoint(JsonFields f, JsonElement item, string where, int width, int height)
+    {
+        f.RequireObject(item, where);
+        var type = f.RequireString(item, "tipo", $"{where}.tipo");
+        var name = f.OptionalString(item, "nome", $"{where}.nome");
+        if (type == TmjZoneReader.LightPointType)
+        {
+            throw new ConfigException(
+                f.File,
+                $"o ponto {(name is null ? string.Empty : $"'{name}' ")}({where}) tem 'tipo' igual a 'luz'; o gerador v2 não grava luzes nesta parte (iluminação é das issues de zona refeita).");
+        }
+
+        if (!PointTypes.Contains(type))
+        {
+            throw new ConfigException(f.File, $"o campo '{where}.tipo' é '{type}', mas o esperado é 'entrada', 'renascimento', 'monstro', 'npc', 'local' ou 'coleta'.");
+        }
+
+        var x = f.RequireInt(item, "x", $"{where}.x", 0, width - 1);
+        var y = f.RequireInt(item, "y", $"{where}.y", 0, height - 1);
+        var id = f.OptionalString(item, "id", $"{where}.id");
+        if (id is null && type is "monstro" or "npc" or "local" or "coleta")
+        {
+            throw new ConfigException(f.File, $"falta o campo '{where}.id' (obrigatório em pontos '{type}').");
+        }
+
+        var quantity = f.OptionalInt(item, "quantidade", $"{where}.quantidade", 1);
+        var radius = f.OptionalInt(item, "raio", $"{where}.raio", 0);
+        var level = f.OptionalInt(item, "nivel", $"{where}.nivel", 1);
+        var respawn = f.OptionalInt(item, "reaparecimento", $"{where}.reaparecimento", 1);
+        if (type == "coleta" && respawn is null)
+        {
+            throw new ConfigException(f.File, $"falta o campo '{where}.reaparecimento' (obrigatório em pontos 'coleta', em segundos).");
+        }
+
+        return new PointConfig(name ?? id ?? type, type, id, x, y, quantity, radius, level, respawn);
+    }
+
+    private static Vec ReadVec(JsonFields f, JsonElement obj, string field, string where, int width, int height) =>
+        ReadVecValue(f, f.RequireProperty(obj, field, where), where, 0, 0, width, height);
+
+    private static Vec ReadVecValue(JsonFields f, JsonElement value, string where, double minX, double minY, double maxX, double maxY)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() != 2)
+        {
+            throw new ConfigException(f.File, $"o campo '{where}' precisa ser uma lista [x, y] em tiles.");
+        }
+
+        var x = f.NumberValue(value[0], $"{where}[0]", minX, maxX);
+        var y = f.NumberValue(value[1], $"{where}[1]", minY, maxY);
+        return new Vec(x, y);
+    }
+
+    private static string Fmt(double value) => value.ToString(CultureInfo.InvariantCulture);
+}
+
+/// <summary>Leitura de campos JSON com erros que citam o arquivo e o campo.</summary>
+public sealed class JsonFields
+{
+    /// <summary>Cria o leitor para o arquivo.</summary>
+    public JsonFields(string file)
+    {
+        File = file;
+    }
+
+    /// <summary>Arquivo citado nas mensagens.</summary>
+    public string File { get; }
+
+    /// <summary>Exige que o valor seja objeto.</summary>
+    public void RequireObject(JsonElement value, string where)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            throw Error($"o campo '{where}' precisa ser um objeto JSON.");
+        }
+    }
+
+    /// <summary>Exige o campo.</summary>
+    public JsonElement RequireProperty(JsonElement obj, string field, string where)
+    {
+        if (!obj.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            throw Error($"falta o campo '{where}'.");
+        }
+
+        return value;
+    }
+
+    /// <summary>Exige uma lista.</summary>
+    public JsonElement RequireArray(JsonElement obj, string field, string where)
+    {
+        var value = RequireProperty(obj, field, where);
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            throw Error($"o campo '{where}' precisa ser uma lista.");
+        }
+
+        return value;
+    }
+
+    /// <summary>Lista opcional; ausente é vazia.</summary>
+    public IEnumerable<JsonElement> OptionalArray(JsonElement obj, string field, string where)
+    {
+        if (!obj.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return Array.Empty<JsonElement>();
+        }
+
+        if (value.ValueKind != JsonValueKind.Array)
+        {
+            throw Error($"o campo '{where}' precisa ser uma lista.");
+        }
+
+        return value.EnumerateArray().ToList();
+    }
+
+    /// <summary>Exige um texto não vazio.</summary>
+    public string RequireString(JsonElement obj, string field, string where) =>
+        OptionalString(obj, field, where) ?? throw Error($"falta o campo '{where}' (texto não vazio).");
+
+    /// <summary>Texto opcional; ausente ou vazio é <c>null</c>.</summary>
+    public string? OptionalString(JsonElement obj, string field, string where)
+    {
+        if (!obj.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (value.ValueKind != JsonValueKind.String)
+        {
+            throw Error($"o campo '{where}' precisa ser um texto.");
+        }
+
+        var text = value.GetString()!;
+        return text.Length == 0 ? null : text;
+    }
+
+    /// <summary>Exige um valor booleano.</summary>
+    public bool RequireBool(JsonElement obj, string field, string where) =>
+        OptionalBool(obj, field, where) ?? throw Error($"falta o campo '{where}' (true ou false).");
+
+    /// <summary>Booleano opcional.</summary>
+    public bool? OptionalBool(JsonElement obj, string field, string where)
+    {
+        if (!obj.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => throw Error($"o campo '{where}' precisa ser true ou false."),
+        };
+    }
+
+    /// <summary>Exige um inteiro dentro dos limites.</summary>
+    public int RequireInt(JsonElement obj, string field, string where, int min, int max = int.MaxValue) =>
+        OptionalInt(obj, field, where, min, max) ?? throw Error($"falta o campo '{where}' (número inteiro).");
+
+    /// <summary>Inteiro opcional dentro dos limites.</summary>
+    public int? OptionalInt(JsonElement obj, string field, string where, int min, int max = int.MaxValue)
+    {
+        if (!obj.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var number))
+        {
+            throw Error($"o campo '{where}' precisa ser um número inteiro.");
+        }
+
+        if (number < min || number > max)
+        {
+            throw Error($"o campo '{where}' é {number}, fora do intervalo aceito ({Range(min, max)}).");
+        }
+
+        return number;
+    }
+
+    /// <summary>Exige uma lista de inteiros não negativos, com pelo menos <paramref name="minCount"/> itens.</summary>
+    public IReadOnlyList<int> RequireIntList(JsonElement obj, string field, string where, int minCount)
+    {
+        var list = RequireArray(obj, field, where);
+        var result = new List<int>();
+        foreach (var item in list.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Number || !item.TryGetInt32(out var number) || number < 0)
+            {
+                throw Error($"o campo '{where}' precisa ser uma lista de inteiros não negativos.");
+            }
+
+            result.Add(number);
+        }
+
+        if (result.Count < minCount)
+        {
+            throw Error($"o campo '{where}' precisa ter pelo menos {minCount} item(ns).");
+        }
+
+        return result;
+    }
+
+    /// <summary>Exige um número maior que zero.</summary>
+    public double RequirePositive(JsonElement obj, string field, string where)
+    {
+        var value = RequireNumber(obj, field, where, 0, 1e6);
+        if (value <= 0)
+        {
+            throw Error($"o campo '{where}' precisa ser maior que zero.");
+        }
+
+        return value;
+    }
+
+    /// <summary>Exige um número dentro dos limites.</summary>
+    public double RequireNumber(JsonElement obj, string field, string where, double min, double max) =>
+        OptionalNumber(obj, field, where, min, max) ?? throw Error($"falta o campo '{where}' (número).");
+
+    /// <summary>Número opcional dentro dos limites.</summary>
+    public double? OptionalNumber(JsonElement obj, string field, string where, double min, double max)
+    {
+        if (!obj.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        return NumberValue(value, where, min, max);
+    }
+
+    /// <summary>Lê um valor numérico dentro dos limites.</summary>
+    public double NumberValue(JsonElement value, string where, double min, double max)
+    {
+        if (value.ValueKind != JsonValueKind.Number)
+        {
+            throw Error($"o campo '{where}' precisa ser um número.");
+        }
+
+        var number = value.GetDouble();
+        if (double.IsNaN(number) || number < min || number > max)
+        {
+            throw Error($"o campo '{where}' é {value.GetRawText()}, fora do intervalo aceito ({Range(min, max)}).");
+        }
+
+        return number;
+    }
+
+    private static string Range(double min, double max) =>
+        max >= int.MaxValue
+            ? $"a partir de {min.ToString(CultureInfo.InvariantCulture)}"
+            : $"de {min.ToString(CultureInfo.InvariantCulture)} a {max.ToString(CultureInfo.InvariantCulture)}";
+
+    private ConfigException Error(string problem) => new(File, problem);
+}
