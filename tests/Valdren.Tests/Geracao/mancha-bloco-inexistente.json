@@ -1,0 +1,14 @@
+{
+  "semente": 1,
+  "largura": 32,
+  "altura": 32,
+  "manchas": [
+    { "bloco": "neve", "escala": 8, "cobertura": 0.1 }
+  ],
+  "saidas": [
+    { "x": 12, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 80, "destino_y": 155 }
+  ],
+  "pontos": [
+    { "nome": "entrada", "tipo": "entrada", "x": 16, "y": 20 }
+  ]
+}

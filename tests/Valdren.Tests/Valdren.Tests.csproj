@@ -21,6 +21,9 @@
     <None Update="Zones\*.tmj" CopyToOutputDirectory="PreserveNewest" />
     <!-- Arquivos de dados inválidos usados pelos testes do carregador. -->
     <None Update="GameData\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Configurações e mapas usados pelos testes do gerador de zonas v2. -->
+    <None Update="Geracao\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Geracao\*.tmj" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,12 +35,16 @@
     <None Include="..\..\data\*.json" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Notícias padrão do launcher, lidas pelos testes do quadro de notícias. -->
     <None Include="..\..\data\launcher\noticias-padrao.json" Link="data\launcher\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Blocos de transição e parâmetros gerais do gerador de zonas v2. -->
+    <None Include="..\..\data\tilesets\lpc-terreno-blocos.json" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\geracao\terreno.json" Link="data\geracao\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Valdren.Shared\Valdren.Shared.csproj" />
     <ProjectReference Include="..\..\src\Valdren.Server\Valdren.Server.csproj" />
     <ProjectReference Include="..\..\src\Valdren.Launcher.Core\Valdren.Launcher.Core.csproj" />
+    <ProjectReference Include="..\..\tools\Valdren.ZoneGen\Valdren.ZoneGen.csproj" />
   </ItemGroup>
 
 </Project>
