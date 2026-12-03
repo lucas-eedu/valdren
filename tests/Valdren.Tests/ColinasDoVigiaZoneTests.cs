@@ -430,10 +430,14 @@ public class ColinasDoVigiaZoneTests
             exits);
         Assert.All(TharnDraftZonesTests.ReservedByDestination(Colinas), pair => Assert.False(pair.Value, pair.Key));
 
-        // As saídas chegam nas vizinhas nos mesmos tiles de antes da #149.
+        // As saídas chegam no Vau e nas Granjas nos mesmos tiles de antes da #149;
+        // a da Orla, na chegada da Orla do gerador v2 (#151), lida da configuração.
         var map = Load();
+        using var config = Config();
+        var toOrla = config.RootElement.GetProperty("saidas").EnumerateArray()
+            .Single(s => s.GetProperty("nome").GetString() == "saida_orla");
         Assert.Equal(
-            new[] { (Vau, 15, 4), (Granjas, 4, 80), (Orla, 40, 155) },
+            new[] { (Vau, 15, 4), (Granjas, 4, 80), (Orla, toOrla.GetProperty("destino_x").GetInt32(), toOrla.GetProperty("destino_y").GetInt32()) },
             map.Exits.Select(e => (e.DestinationZone, e.DestinationX, e.DestinationY)).ToArray());
 
         foreach (var exit in map.Exits)

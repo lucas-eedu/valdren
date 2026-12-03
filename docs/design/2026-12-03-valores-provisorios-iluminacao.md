@@ -18,6 +18,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores da issue #143 (l
 | Energia de cada luz | 1,0 | `ZoneLighting.LightEnergy` | Valor neutro do Godot |
 | Oscilação | energia × (1 + 0,08 × média de dois senos de 1,3 Hz e 2,9 Hz), fase pela posição; escala da textura ± 2% | `ZoneLights.Flicker`, `FlickerScale` | "Leve oscilação" da issue: perceptível, sem piscar; fase diferente evita todas as chamas em sincronia |
 | Limiar de zona escura | luminância da `luz_ambiente` abaixo de 0,5 | `ZoneLights.DarkLuminanceThreshold` | Abaixo da metade da luz de dia o jogador já perde o entorno |
+| Luz ambiente da Orla da Mata (#151) | `#ff5a6478` (RGB 90, 100, 120), luminância por volta de 0,39 | `luzAmbiente` em `data/geracao/zonas/orla-da-mata.json`, gravada como `luz_ambiente` em `data/zones/orla-da-mata.tmj` | Azul-acinzentado de mata fechada, abaixo do limiar: a zona é escura e o jogador ganha a luz fraca; os braseiros laranja do santuário se destacam. Uma cor só para a zona inteira (o sul, mais aberto, também fica escuro) |
 | Luz do jogador | raio 3 tiles, cor `#FFF0D2` (branco quente), energia 0,6, sem oscilação | `ZoneLighting.PlayerLight*` | "Luz fraca para nunca ficar sem ver": mostra o boneco e os tiles vizinhos sem apagar o clima |
 | Limite de luzes de zona ativas | 30 (mais a do jogador) | `ZoneLighting.MaxZoneLights` | Meta de desempenho da issue; mantém o total baixo para o renderizador de compatibilidade |
 | Margem da escolha das luzes visíveis | retângulo da câmera aumentado pelo raio de cada luz | `ZoneLights.SelectVisible` | Luz fora da tela mas cujo brilho entra nela continua acesa |
@@ -27,6 +28,6 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores da issue #143 (l
 ## O que fica de fora
 
 - Ciclo de dia e noite: a `luz_ambiente` é fixa por zona.
-- Aplicar `luz_ambiente` e pontos `luz` nas zonas do jogo (issues de zona refeita, como a #151, da Orla da Mata).
+- Aplicar `luz_ambiente` e pontos `luz` nas outras zonas do jogo (issues de zona refeita). A Orla da Mata já tem a dela desde a #151 (linha acima); os pontos `luz` continuam recusados pelo gerador v2.
 - Sombras projetadas.
 - Arte de fogueira (entra com `luz` no tile quando houver).

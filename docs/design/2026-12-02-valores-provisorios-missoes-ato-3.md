@@ -98,6 +98,8 @@ As coordenadas do plano serviram sem ajuste: todos em tile livre, fora de saída
 
 O `nextobjectid` subiu de 16 para 18 nas Colinas, de 26 para 27 nas Granjas e de 17 para 18 na Orla. A torre continua sem ponto de monstro no interior; o santuário só se alcança pelo corredor escondido, também até o ponto novo.
 
+> **Nota (2026-12-03, issue #151):** a Orla da Mata passou ao gerador v2 (96×96). As posições do `local_santuario`, dos acólitos, dos guardiões e do Arauto mudaram (o santuário agora é o carimbo `santuario-arauto`, numa clareira da mata do noroeste, sem muro nem corredor escondido); os ids, as quantidades, os raios e os níveis são os mesmos. Posições novas em `docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md`.
+
 ## Experiência e a conta da curva
 
 Regra: principal entre 50 % e 70 % do `experienceToNext` do nível mínimo (7 → 3 150, 8 → 4 000, 9 → 4 950), abaixo dos 80 % dos atos 1 e 2 porque os monstros dos níveis 7 a 10 dão bem mais por abate. Total do ato: **8 800** (1 500 + 2 000 + 2 300 + 3 000).

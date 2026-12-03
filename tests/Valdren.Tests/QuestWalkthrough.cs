@@ -151,8 +151,8 @@ internal sealed class QuestWalkthrough
     /// <summary>Vai às Granjas pela chegada da saída do Vau para as Granjas (no nordeste dele), no tile (40, 155).</summary>
     public void GoToGranjas() => MoveTo(ZoneOf(Granjas), 40, 155);
 
-    /// <summary>Vai à Orla pela chegada da saída norte das Colinas, no tile (40, 155).</summary>
-    public void GoToOrla() => MoveTo(ZoneOf(Orla), 40, 155);
+    /// <summary>Vai à Orla (gerador v2, 96×96, desde a #151) pela chegada da saída norte das Colinas, no tile (15, 91).</summary>
+    public void GoToOrla() => MoveTo(ZoneOf(Orla), 15, 91);
 
     public void GoToVila()
     {

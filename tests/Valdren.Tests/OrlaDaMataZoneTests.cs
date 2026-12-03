@@ -1,14 +1,19 @@
-using System.IO.Compression;
+using System.Globalization;
 using System.Text.Json;
 using Valdren.Shared.World;
+using Valdren.ZoneGen;
 
 namespace Valdren.Tests;
 
 /// <summary>
-/// Confere o rascunho provisório da Orla da Mata (gerado por
-/// <c>tools/gerar-zonas-rascunho.cs</c>, valores de
-/// <c>docs/design/2026-12-02-valores-provisorios-orla-da-mata.md</c>): mata que fecha
-/// de sul para norte, trilhas, santuário escondido, saídas e pontos de monstro.
+/// A Orla da Mata gerada pelo gerador v2 (issue #151), com a configuração de
+/// <c>data/geracao/zonas/orla-da-mata.json</c> e o carimbo
+/// <c>santuario-arauto</c> de <c>tools/carimbos/</c>: chão de mata escura,
+/// mata fechando de sul para norte, trilhas, santuário do Arauto numa clareira
+/// da mata do noroeste, luz ambiente escura e os braseiros acesos. As posições
+/// são provisórias (ver
+/// <c>docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md</c>); os
+/// testes conferem as regras e leem as posições da zona e da configuração.
 /// </summary>
 public class OrlaDaMataZoneTests
 {
@@ -16,474 +21,111 @@ public class OrlaDaMataZoneTests
     private const string Colinas = "colinas-do-vigia";
     private const string Granjas = "granjas-queimadas";
     private const string Bosque = "bosque-de-ysmer";
-    private const int ZoneSize = 160;
-    private const uint ArvoreGid = 7;
-    private const uint ParedeGid = 4;
+    private const string Shrine = "santuario-arauto";
+
+    /// <summary>Borda deixada de fora na conta da vegetação por faixa.</summary>
+    private const int Border = 6;
 
     private static readonly string DataDir = Path.Combine(AppContext.BaseDirectory, "data");
-    private static readonly string ZonesDir = Path.Combine(DataDir, "zones");
 
-    /// <summary>Chegadas na Orla: vinda das Colinas, das Granjas e a futura, do Bosque (tabela de passagens).</summary>
-    private static readonly (int X, int Y)[] Arrivals = [(40, 155), (120, 155), (80, 4)];
-
-    /// <summary>Retângulo de tiles, inclusivo.</summary>
-    private readonly record struct Box(int X0, int Y0, int X1, int Y1)
+    private static readonly Lazy<(GeneratedZone Zone, ZoneGenInputs Inputs)> Generated = new(() =>
     {
-        public bool Contains(int x, int y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
-    }
+        var repo = RepositoryRoot();
+        var inputs = ZoneGenCli.Load(repo, ConfigPath(), Path.Combine(repo, "tools", "carimbos"));
+        return (TerrainGenerator.Generate(inputs), inputs);
+    });
 
-    private static readonly Box[] Trails =
-    [
-        new(38, 58, 41, 159),
-        new(118, 58, 121, 159),
-        new(38, 118, 121, 121),
-        new(38, 58, 121, 61),
-        new(78, 0, 81, 61),
-    ];
+    private static ZoneMap Load() => VilaDeTharnZoneTests.LoadCombined(Orla);
 
-    private static readonly Box WestTrailInForest = new(38, 62, 41, 117);
-    private static readonly Box EastTrailInForest = new(118, 62, 121, 117);
+    private static string ConfigPath() => Path.Combine(RepositoryRoot(), "data", "geracao", "zonas", Orla + ".json");
 
-    private static readonly Box[] AcolyteClearings =
-    [
-        new(34, 94, 46, 106),
-        new(114, 94, 126, 106),
-        new(54, 54, 66, 66),
-        new(94, 54, 106, 66),
-        new(74, 36, 86, 48),
-        new(74, 118, 86, 130),
-    ];
+    private static JsonDocument Config() => JsonDocument.Parse(File.ReadAllText(ConfigPath()));
 
-    private static readonly Box ShrineClearing = new(54, 70, 106, 110);
-    private static readonly Box ShrineWall = new(62, 78, 98, 102);
-    private static readonly Box ShrineInterior = new(63, 79, 97, 101);
-    private static readonly Box ShrineEntrance = new(79, 78, 81, 78);
-    private static readonly Box HiddenCorridor = new(42, 88, 53, 90);
-    private static readonly (int X, int Y) ShrineCenter = (80, 90);
-    private static readonly (int X, int Y) EntranceTile = (80, 78);
+    private static JsonDocument OrlaJson() => JsonDocument.Parse(File.ReadAllText(Path.Combine(DataDir, "zones", Orla + ".tmj")));
 
-    private static ZoneMap Load(string name) => TmjZoneReader.ReadFile(Path.Combine(ZonesDir, name + ".tmj"));
-
-    private static IEnumerable<(int X, int Y)> OutlineOf(Box box)
+    /// <summary>Raiz do repositório: a primeira pasta acima da saída dos testes com <c>tools/carimbos</c>.</summary>
+    private static string RepositoryRoot()
     {
-        for (var x = box.X0; x <= box.X1; x++)
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "tools", "carimbos")))
         {
-            yield return (x, box.Y0);
-            yield return (x, box.Y1);
+            dir = dir.Parent;
         }
 
-        for (var y = box.Y0 + 1; y < box.Y1; y++)
-        {
-            yield return (box.X0, y);
-            yield return (box.X1, y);
-        }
+        return dir?.FullName ?? throw new DirectoryNotFoundException("Nenhuma pasta acima da saída dos testes tem 'tools/carimbos'.");
     }
 
-    [Fact]
-    public void Zone_DrawsOnlyGrassDirtStoneAndTrees()
+    private static string? Property(JsonElement obj, string name) =>
+        obj.GetProperty("properties").EnumerateArray()
+            .Where(p => p.GetProperty("name").GetString() == name)
+            .Select(p => p.GetProperty("value").ToString())
+            .SingleOrDefault();
+
+    private static string? PropertyType(JsonElement obj, string name) =>
+        obj.GetProperty("properties").EnumerateArray()
+            .Where(p => p.GetProperty("name").GetString() == name)
+            .Select(p => p.GetProperty("type").GetString())
+            .SingleOrDefault();
+
+    /// <summary>Retângulo do santuário (canto da configuração e tamanho lido do arquivo do carimbo).</summary>
+    private static (int X, int Y, int Width, int Height) ShrineRect()
     {
-        var map = Load(Orla);
-        var drawn = new HashSet<uint>();
-
-        for (var y = 0; y < ZoneSize; y++)
-        {
-            for (var x = 0; x < ZoneSize; x++)
-            {
-                drawn.Add(map.Ground.GetGid(x, y));
-                drawn.Add(map.Decoration.GetGid(x, y));
-            }
-        }
-
-        drawn.Remove(0u);
-        Assert.Equal(new uint[] { 1, 2, 4, 7 }, drawn.Order().ToArray());
+        using var config = Config();
+        var item = config.RootElement.GetProperty("carimbos").EnumerateArray()
+            .Single(c => c.GetProperty("arquivo").GetString() == Shrine);
+        using var stamp = JsonDocument.Parse(File.ReadAllText(Path.Combine(RepositoryRoot(), "tools", "carimbos", Shrine + ".tmj")));
+        return (
+            item.GetProperty("x").GetInt32(),
+            item.GetProperty("y").GetInt32(),
+            stamp.RootElement.GetProperty("width").GetInt32(),
+            stamp.RootElement.GetProperty("height").GetInt32());
     }
 
-    [Fact]
-    public void Tileset_HasSevenTiles_TheSeventhIsArvore_AndTheOthersKeepNamesAndColors()
+    private static bool InRect((int X, int Y, int Width, int Height) r, int x, int y, int margin = 0) =>
+        x >= r.X - margin && x < r.X + r.Width + margin && y >= r.Y - margin && y < r.Y + r.Height + margin;
+
+    private static int ChebyshevToRect(int x, int y, int rx, int ry, int rw, int rh)
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(DataDir, "tilesets", "provisorio.tsj")));
-        var root = document.RootElement;
-        Assert.Equal(7, root.GetProperty("tilecount").GetInt32());
-        Assert.Equal(224, root.GetProperty("imagewidth").GetInt32());
-
-        var names = root.GetProperty("tiles").EnumerateArray()
-            .Select(t => t.GetProperty("properties").EnumerateArray()
-                .Single(p => p.GetProperty("name").GetString() == "nome").GetProperty("value").GetString())
-            .ToArray();
-        Assert.Equal(new[] { "grama", "terra", "agua", "parede", "madeira", "agua-rasa", "arvore" }, names);
-
-        var row = FirstPngRow(File.ReadAllBytes(Path.Combine(DataDir, "tilesets", "provisorio.png")));
-        byte[][] colors =
-        [
-            [0x4A, 0x7A, 0x3A],
-            [0x8A, 0x6A, 0x40],
-            [0x3A, 0x6E, 0xA8],
-            [0x6E, 0x6E, 0x6E],
-            [0x7A, 0x4E, 0x2A],
-            [0x7A, 0xB4, 0xD8],
-            [0x2A, 0x4A, 0x2A],
-        ];
-        for (var i = 0; i < colors.Length; i++)
-        {
-            var offset = 1 + (i * 32 + 16) * 3;
-            Assert.Equal(colors[i], row[offset..(offset + 3)]);
-        }
-    }
-
-    [Fact]
-    public void Forest_ClosesFromSouthToNorth()
-    {
-        var gid = CollisionGids(Orla);
-
-        double TreeFraction(int y0, int y1)
-        {
-            var trees = 0;
-            for (var y = y0; y <= y1; y++)
-            {
-                for (var x = 0; x < ZoneSize; x++)
-                {
-                    if (gid[y, x] == ArvoreGid)
-                    {
-                        trees++;
-                    }
-                }
-            }
-
-            return (double)trees / ((y1 - y0 + 1) * ZoneSize);
-        }
-
-        var south = TreeFraction(140, 159);
-        var middle = TreeFraction(122, 139);
-        var north = TreeFraction(0, 57);
-
-        Assert.True(south > 0, "Sem árvores nas fileiras 140 a 159.");
-        Assert.True(south < middle, $"Fração de árvores no sul ({south:F3}) não é menor que no meio ({middle:F3}).");
-        Assert.True(middle < north, $"Fração de árvores no meio ({middle:F3}) não é menor que no norte ({north:F3}).");
-    }
-
-    [Fact]
-    public void Trails_AreFreeDirt()
-    {
-        var map = Load(Orla);
-
-        foreach (var trail in Trails)
-        {
-            for (var y = trail.Y0; y <= trail.Y1; y++)
-            {
-                for (var x = trail.X0; x <= trail.X1; x++)
-                {
-                    Assert.True(map.Ground.GetGid(x, y) == 2u, $"Tile ({x}, {y}) da trilha não é terra.");
-                    Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) da trilha está bloqueado.");
-                }
-            }
-        }
-    }
-
-    [Fact]
-    public void NorthExit_HasTwoWays_WestAndEastTrails()
-    {
-        var map = Load(Orla);
-        var north = Assert.Single(map.Exits, e => e.DestinationZone == Bosque);
-
-        Assert.True(
-            TouchesExit(Reachable(map.Grid, 40, 155, WestTrailInForest.Contains), north),
-            "Com a trilha oeste fechada, a saída norte fica fora de alcance.");
-        Assert.True(
-            TouchesExit(Reachable(map.Grid, 40, 155, EastTrailInForest.Contains), north),
-            "Com a trilha leste fechada, a saída norte fica fora de alcance.");
-        Assert.False(
-            TouchesExit(Reachable(map.Grid, 40, 155, (x, y) => WestTrailInForest.Contains(x, y) || EastTrailInForest.Contains(x, y)), north),
-            "Com as duas trilhas fechadas, a saída norte ainda é alcançável.");
-    }
-
-    [Fact]
-    public void Shrine_WallIsStoneExceptTheSingleEntrance_InteriorIsFreeAndReachable()
-    {
-        var map = Load(Orla);
-        var gid = CollisionGids(Orla);
-
-        foreach (var (x, y) in OutlineOf(ShrineWall))
-        {
-            if (ShrineEntrance.Contains(x, y))
-            {
-                Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) da entrada do santuário está bloqueado.");
-            }
-            else
-            {
-                Assert.True(gid[y, x] == ParedeGid, $"Tile ({x}, {y}) do muro do santuário com gid {gid[y, x]}.");
-                Assert.True(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) do muro do santuário está livre.");
-            }
-        }
-
-        Assert.Equal(35, ShrineInterior.X1 - ShrineInterior.X0 + 1);
-        Assert.Equal(23, ShrineInterior.Y1 - ShrineInterior.Y0 + 1);
-
-        foreach (var (sx, sy) in new[] { (40, 155), (120, 155) })
-        {
-            var reachable = Reachable(map.Grid, sx, sy, (_, _) => false);
-            for (var y = ShrineInterior.Y0; y <= ShrineInterior.Y1; y++)
-            {
-                for (var x = ShrineInterior.X0; x <= ShrineInterior.X1; x++)
-                {
-                    Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) do interior do santuário está bloqueado.");
-                    Assert.True(reachable[y, x], $"Tile ({x}, {y}) do interior do santuário não é alcançável de ({sx}, {sy}).");
-                }
-            }
-        }
-
-        var closed = Reachable(map.Grid, 40, 155, ShrineEntrance.Contains);
-        Assert.False(closed[ShrineCenter.Y, ShrineCenter.X], "Com a entrada fechada, o centro do santuário ainda é alcançável.");
-    }
-
-    [Fact]
-    public void Shrine_IsHidden_TheCorridorIsTheOnlyWayToItsClearing()
-    {
-        var map = Load(Orla);
-
-        foreach (var (sx, sy) in new[] { (40, 155), (120, 155) })
-        {
-            var open = Reachable(map.Grid, sx, sy, (_, _) => false);
-            Assert.True(open[84, 58], $"De ({sx}, {sy}), a clareira do santuário fica fora de alcance.");
-
-            var closed = Reachable(map.Grid, sx, sy, HiddenCorridor.Contains);
-            for (var y = ShrineClearing.Y0; y <= ShrineClearing.Y1; y++)
-            {
-                for (var x = ShrineClearing.X0; x <= ShrineClearing.X1; x++)
-                {
-                    Assert.False(closed[y, x], $"Com o corredor fechado, o tile ({x}, {y}) da clareira do santuário é alcançável de ({sx}, {sy}).");
-                }
-            }
-        }
-    }
-
-    [Fact]
-    public void HasTheThreeExitsOfThePassageTable()
-    {
-        var map = Load(Orla);
-        var reserved = TharnDraftZonesTests.ReservedByDestination(Orla);
-
-        Assert.Equal(
-            new[]
-            {
-                (36, 158, 8, 2, Colinas, 87, 4, false),
-                (116, 158, 8, 2, Granjas, 40, 4, false),
-                (76, 0, 8, 2, Bosque, 80, 155, true),
-            },
-            map.Exits.Select(e => (e.X, e.Y, e.Width, e.Height, e.DestinationZone, e.DestinationX, e.DestinationY, reserved[e.DestinationZone])).ToArray());
-
-        foreach (var exit in map.Exits)
-        {
-            Assert.True(
-                exit.X == 0 || exit.Y == 0 || exit.X + exit.Width == ZoneSize || exit.Y + exit.Height == ZoneSize,
-                $"Saída para '{exit.DestinationZone}' fora da borda.");
-            for (var y = exit.Y; y < exit.Y + exit.Height; y++)
-            {
-                for (var x = exit.X; x < exit.X + exit.Width; x++)
-                {
-                    Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) da saída para '{exit.DestinationZone}' bloqueado.");
-                }
-            }
-        }
-    }
-
-    [Theory]
-    [InlineData(40, 155)]
-    [InlineData(120, 155)]
-    public void Exits_AreReachableFromEachArrival(int startX, int startY)
-    {
-        var map = Load(Orla);
-        var reachable = Reachable(map.Grid, startX, startY, (_, _) => false);
-
-        foreach (var exit in map.Exits)
-        {
-            Assert.True(TouchesExit(reachable, exit), $"Da chegada ({startX}, {startY}), a saída para '{exit.DestinationZone}' fica fora de alcance.");
-        }
-    }
-
-    [Fact]
-    public void ArrivalsFromAndToNeighbours_AreFreeOutsideAndAwayFromExits()
-    {
-        var orla = Load(Orla);
-        // As Colinas vêm do gerador v2 desde a #149 (96×96).
-        var colinas = VilaDeTharnZoneTests.LoadCombined(Colinas);
-        var granjas = Load(Granjas);
-
-        var fromColinas = Assert.Single(colinas.Exits, e => e.DestinationZone == Orla);
-        Assert.Equal((84, 0, 8, 2, 40, 155), (fromColinas.X, fromColinas.Y, fromColinas.Width, fromColinas.Height, fromColinas.DestinationX, fromColinas.DestinationY));
-        Assert.False(TharnDraftZonesTests.ReservedByDestination(Colinas)[Orla]);
-
-        var fromGranjas = Assert.Single(granjas.Exits, e => e.DestinationZone == Orla);
-        Assert.Equal((36, 0, 8, 2, 120, 155), (fromGranjas.X, fromGranjas.Y, fromGranjas.Width, fromGranjas.Height, fromGranjas.DestinationX, fromGranjas.DestinationY));
-        Assert.False(TharnDraftZonesTests.ReservedByDestination(Granjas)[Orla]);
-
-        foreach (var (ax, ay) in Arrivals)
-        {
-            Assert.False(orla.Grid.IsBlocked(ax, ay), $"Chegada ({ax}, {ay}) bloqueada.");
-            Assert.All(orla.Exits, e => Assert.True(
-                ChebyshevToRect(ax, ay, e) >= 2,
-                $"Chegada ({ax}, {ay}) perto da saída para '{e.DestinationZone}'."));
-        }
-
-        foreach (var (target, x, y) in new[] { (colinas, 87, 4), (granjas, 40, 4) })
-        {
-            Assert.False(target.Grid.IsBlocked(x, y), $"Chegada ({x}, {y}) bloqueada.");
-            Assert.All(target.Exits, e => Assert.True(
-                ChebyshevToRect(x, y, e) >= 2,
-                $"Chegada ({x}, {y}) perto da saída para '{e.DestinationZone}'."));
-        }
-    }
-
-    [Fact]
-    public void HasTheThirteenMonsterPoints()
-    {
-        var points = Load(Orla).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
-
-        Assert.Equal(
-            new[]
-            {
-                new ZonePoint(40, 100, ZonePointType.Monster, "acolito-do-culto", 2, 1, 8),
-                new ZonePoint(120, 100, ZonePointType.Monster, "acolito-do-culto", 2, 1, 8),
-                new ZonePoint(80, 124, ZonePointType.Monster, "acolito-do-culto", 2, 1, 8),
-                new ZonePoint(60, 60, ZonePointType.Monster, "acolito-do-culto", 2, 1, 9),
-                new ZonePoint(100, 60, ZonePointType.Monster, "acolito-do-culto", 2, 1, 9),
-                new ZonePoint(80, 42, ZonePointType.Monster, "acolito-do-culto", 2, 1, 10),
-                new ZonePoint(76, 73, ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 10),
-                new ZonePoint(84, 73, ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 10),
-                new ZonePoint(58, 84, ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 9),
-                new ZonePoint(102, 90, ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 9),
-                new ZonePoint(70, 106, ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 8),
-                new ZonePoint(90, 106, ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 8),
-                new ZonePoint(80, 90, ZonePointType.Monster, "arauto-cinzento", 1, 0, 10),
-            },
-            points);
-    }
-
-    /// <summary>
-    /// Ponto das missões principais do ato 3 (tarefa 8.4c, valores de
-    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md</c>): o
-    /// <c>local</c> do santuário na clareira, fora do muro, em tile livre, fora de
-    /// saída e alcançável da chegada das Colinas só pelo corredor escondido. É o
-    /// único ponto que não é de monstro na Orla.
-    /// </summary>
-    [Fact]
-    public void HasTheAct3ShrineLocalInTheClearing()
-    {
-        var map = Load(Orla);
-        var local = Assert.Single(map.Points, p => p.Type != ZonePointType.Monster);
-
-        Assert.Equal(new ZonePoint(56, 92, ZonePointType.Local, "santuario-da-orla", Radius: 2), local);
-        Assert.False(map.Grid.IsBlocked(local.X, local.Y), "O local do santuário está bloqueado.");
-        Assert.True(ShrineClearing.Contains(local.X, local.Y), "O local fora da clareira do santuário.");
-        Assert.False(ShrineWall.Contains(local.X, local.Y), "O local dentro do muro do santuário.");
-        Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(local.X, local.Y, e) >= 1, "O local do santuário está dentro de saída."));
-
-        Assert.True(Reachable(map.Grid, 40, 155, (_, _) => false)[local.Y, local.X], "O local do santuário fica fora de alcance.");
-        Assert.False(Reachable(map.Grid, 40, 155, HiddenCorridor.Contains)[local.Y, local.X], "Sem o corredor, o local do santuário ainda é alcançável.");
-
-        // O percurso chega a raio + 1 tiles ao sul do ponto, ainda na clareira e fora do muro.
-        var (sx, sy) = (local.X, local.Y + local.Radius + 1);
-        Assert.True(ShrineClearing.Contains(sx, sy) && !ShrineWall.Contains(sx, sy), "A chegada do percurso fora da clareira.");
-        Assert.False(map.Grid.IsBlocked(sx, sy), "A chegada do percurso está bloqueada.");
-    }
-
-    [Fact]
-    public void MonsterPoints_FollowTheRegionLayout()
-    {
-        var map = Load(Orla);
-        var points = map.Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
-
-        Assert.All(points, p =>
-        {
-            Assert.True(TestGameData.Real.TryGetMonster(p.Id, out var monster), $"Id '{p.Id}' fora de data/monsters.json.");
-            Assert.NotNull(p.Level);
-            Assert.InRange(p.Level!.Value, 8, 10);
-            Assert.InRange(p.Level!.Value, monster.MinLevel, monster.MaxLevel);
-
-            switch (p.Id)
-            {
-                case "acolito-do-culto":
-                    var clearing = AcolyteClearings.Where(c => c.Contains(p.X, p.Y)).ToArray();
-                    Assert.True(clearing.Length == 1, $"Acólitos em ({p.X}, {p.Y}) fora das clareiras.");
-                    Assert.True(
-                        Trails.Any(t => Overlaps(t, clearing[0])),
-                        $"A clareira dos acólitos em ({p.X}, {p.Y}) não toca nenhuma trilha.");
-                    break;
-                case "guardiao-de-pedra":
-                    Assert.True(
-                        ShrineClearing.Contains(p.X, p.Y) && !ShrineWall.Contains(p.X, p.Y),
-                        $"Guardião em ({p.X}, {p.Y}) fora do anel do santuário.");
-                    break;
-                case "arauto-cinzento":
-                    Assert.Equal((1, 10), (p.Quantity, p.Level!.Value));
-                    Assert.Equal(ShrineCenter, (p.X, p.Y));
-                    break;
-                default:
-                    Assert.Fail($"Monstro '{p.Id}' fora dos monstros da Orla.");
-                    break;
-            }
-        });
-
-        var herald = Assert.Single(points, p => p.Id == "arauto-cinzento");
-        Assert.Equal(herald, Assert.Single(points, p => ShrineInterior.Contains(p.X, p.Y)));
-
-        var guardsAtEntrance = points.Count(p => p.Id == "guardiao-de-pedra"
-            && TileDistance.Chebyshev(p.X, p.Y, EntranceTile.X, EntranceTile.Y) <= 6);
-        Assert.True(guardsAtEntrance >= 2, $"Só {guardsAtEntrance} guardião(ões) perto da entrada do santuário.");
-    }
-
-    [Fact]
-    public void MonsterPoints_WanderAreaIsFreeOutsideExitsAndTheArrivalsInterest()
-    {
-        var map = Load(Orla);
-        var wanderExtra = new Valdren.Server.World.MonsterAiOptions().WanderExtraRadiusTiles;
-        var sectors = new Valdren.Server.World.SectorGrid(map.Grid.Width, map.Grid.Height, Valdren.Server.World.ZoneOptions.DefaultSectorSize);
-
-        foreach (var point in map.Points.Where(p => p.Type == ZonePointType.Monster))
-        {
-            var reach = point.Radius + wanderExtra;
-            for (var y = point.Y - reach; y <= point.Y + reach; y++)
-            {
-                for (var x = point.X - reach; x <= point.X + reach; x++)
-                {
-                    Assert.InRange(x, 0, map.Grid.Width - 1);
-                    Assert.InRange(y, 0, map.Grid.Height - 1);
-                    Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) do ponto de '{point.Id}' está bloqueado.");
-                    Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(x, y, e) == 0);
-                    foreach (var (ax, ay) in Arrivals)
-                    {
-                        Assert.False(
-                            sectors.IsInRange(ax, ay, x, y),
-                            $"Tile ({x}, {y}) do ponto de '{point.Id}' fica na área de interesse da chegada ({ax}, {ay}).");
-                    }
-                }
-            }
-        }
-    }
-
-    private static bool Overlaps(Box a, Box b) =>
-        a.X0 <= b.X1 && b.X0 <= a.X1 && a.Y0 <= b.Y1 && b.Y0 <= a.Y1;
-
-    private static int ChebyshevToBox(int x, int y, int x0, int y0, int x1, int y1)
-    {
-        var dx = Math.Max(Math.Max(x0 - x, 0), x - x1);
-        var dy = Math.Max(Math.Max(y0 - y, 0), y - y1);
+        var dx = Math.Max(Math.Max(rx - x, 0), x - (rx + rw - 1));
+        var dy = Math.Max(Math.Max(ry - y, 0), y - (ry + rh - 1));
         return Math.Max(dx, dy);
     }
 
-    private static int ChebyshevToRect(int x, int y, ZoneExit rect) =>
-        ChebyshevToBox(x, y, rect.X, rect.Y, rect.X + rect.Width - 1, rect.Y + rect.Height - 1);
+    private static int ChebyshevToRect(int x, int y, (int X, int Y, int Width, int Height) r) => ChebyshevToRect(x, y, r.X, r.Y, r.Width, r.Height);
+
+    private static int ChebyshevToExit(int x, int y, ZoneExit e) => ChebyshevToRect(x, y, e.X, e.Y, e.Width, e.Height);
+
+    /// <summary>As duas chegadas do sul na Orla: vinda das Colinas e das Granjas, lidas das saídas delas.</summary>
+    private static (int X, int Y)[] SouthArrivals() =>
+        new[] { Colinas, Granjas }
+            .Select(z => Assert.Single(VilaDeTharnZoneTests.LoadCombined(z).Exits, e => e.DestinationZone == Orla))
+            .Select(e => (e.DestinationX, e.DestinationY))
+            .ToArray();
+
+    /// <summary>
+    /// Chegada futura do Bosque: o tile 3 tiles para dentro, no meio da saída
+    /// para o Bosque (ainda reservada).
+    /// </summary>
+    private static (int X, int Y) BosqueArrival(ZoneMap map)
+    {
+        var exit = Assert.Single(map.Exits, e => e.DestinationZone == Bosque);
+        Assert.Equal(0, exit.Y);
+        return (exit.X + (exit.Width / 2) - 1, exit.Y + exit.Height + 2);
+    }
+
+    /// <summary>As três chegadas: das Colinas, das Granjas e a futura, do Bosque.</summary>
+    private static (int X, int Y)[] AllArrivals(ZoneMap map) => [.. SouthArrivals(), BosqueArrival(map)];
 
     /// <summary>
     /// Tiles alcançáveis a partir de um tile livre, andando em 8 direções com a
-    /// regra de canto do servidor (<see cref="TilePathfinder.CanStep"/>); os tiles
-    /// em que <paramref name="extraBlocked"/> é verdadeiro contam como bloqueados.
+    /// regra de canto do servidor (<see cref="TilePathfinder.CanStep"/>).
     /// </summary>
-    private static bool[,] Reachable(ZoneGrid grid, int startX, int startY, Func<int, int, bool> extraBlocked)
+    private static bool[,] Reachable(ZoneGrid grid, int startX, int startY)
     {
-        Assert.False(grid.IsBlocked(startX, startY));
+        Assert.False(grid.IsBlocked(startX, startY), $"Origem ({startX}, {startY}) bloqueada.");
 
         bool IsPassable(int x, int y) =>
-            x >= 0 && y >= 0 && x < grid.Width && y < grid.Height && !grid.IsBlocked(x, y) && !extraBlocked(x, y);
+            x >= 0 && y >= 0 && x < grid.Width && y < grid.Height && !grid.IsBlocked(x, y);
 
         var seen = new bool[grid.Height, grid.Width];
         var queue = new Queue<(int X, int Y)>();
@@ -524,57 +166,463 @@ public class OrlaDaMataZoneTests
         return false;
     }
 
-    /// <summary>GIDs da camada <c>colisao</c>, indexados por [fileira, coluna].</summary>
-    private static uint[,] CollisionGids(string name)
+    [Fact]
+    public void Orla_Has96x96Tiles_IsNotSafe_IsDark_AndComesFromGeneratorV2()
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(ZonesDir, name + ".tmj")));
-        var layer = document.RootElement.GetProperty("layers").EnumerateArray()
-            .Single(l => l.GetProperty("name").GetString() == TmjZoneReader.CollisionLayer);
+        var map = Load();
+        Assert.Equal((96, 96), (map.Grid.Width, map.Grid.Height));
+        Assert.False(map.IsSafe);
 
-        var result = new uint[ZoneSize, ZoneSize];
-        var i = 0;
-        foreach (var tile in layer.GetProperty("data").EnumerateArray())
+        using var document = OrlaJson();
+        using var config = Config();
+        var root = document.RootElement;
+        Assert.Equal("v2", Property(root, "gerador"));
+        Assert.Equal("True", Property(root, "provisorio"));
+        Assert.Equal(config.RootElement.GetProperty("semente").GetInt32().ToString(CultureInfo.InvariantCulture), Property(root, "semente"));
+        Assert.Null(Property(root, "segura"));
+        Assert.Null(Property(root, "ajustada_a_mao"));
+        Assert.Equal("color", PropertyType(root, "luz_ambiente"));
+        Assert.Equal(config.RootElement.GetProperty("luzAmbiente").GetString(), Property(root, "luz_ambiente"));
+        Assert.DoesNotContain("lpc-fazenda", root.GetProperty("tilesets").ToString(), StringComparison.Ordinal);
+
+        Assert.NotNull(map.AmbientLight);
+        Assert.True(ZoneLights.IsDark(map.AmbientLight), $"Luz ambiente {map.AmbientLight} não é escura.");
+    }
+
+    [Fact]
+    public void Config_IsProvisional_NotSafe_WithoutRiversOrPlateaus_WithDarkForestGround_AndCitesTheShrineStamp()
+    {
+        using var config = Config();
+        var root = config.RootElement;
+        Assert.True(root.GetProperty("provisorio").GetBoolean());
+        Assert.False(root.TryGetProperty("segura", out _));
+        Assert.False(root.TryGetProperty("rios", out _));
+        Assert.False(root.TryGetProperty("platos", out _));
+        Assert.True(root.TryGetProperty("luzAmbiente", out _));
+        Assert.Contains(
+            root.GetProperty("manchas").EnumerateArray(),
+            m => m.GetProperty("bloco").GetString() == "mata_escura");
+
+        var stamp = Assert.Single(root.GetProperty("carimbos").EnumerateArray());
+        Assert.Equal(Shrine, stamp.GetProperty("arquivo").GetString());
+        var file = Path.Combine(RepositoryRoot(), "tools", "carimbos", Shrine + ".tmj");
+        Assert.DoesNotContain("lpc-fazenda", File.ReadAllText(file), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Ground_HasDarkForestPatchesInChao2()
+    {
+        var (zone, inputs) = Generated.Value;
+        var block = inputs.Blocks.Find("mata_escura")!;
+        var tiles = block.Roles.Values.ToHashSet();
+        tiles.UnionWith(block.Variations);
+        var shrine = ShrineRect();
+
+        var total = 0;
+        var dark = 0;
+        for (var y = 0; y < zone.Height; y++)
         {
-            result[i / ZoneSize, i % ZoneSize] = tile.GetUInt32();
-            i++;
+            for (var x = 0; x < zone.Width; x++)
+            {
+                if (InRect(shrine, x, y))
+                {
+                    continue;
+                }
+
+                total++;
+                var gid = zone.Ground2[(y * zone.Width) + x];
+                if (gid != 0 && tiles.Contains((int)gid - 1))
+                {
+                    dark++;
+                }
+            }
         }
 
-        Assert.Equal(ZoneSize * ZoneSize, i);
-        return result;
+        var fraction = (double)dark / total;
+        Assert.True(fraction >= 0.15, $"Só {fraction:P1} das células fora do santuário têm mata escura no chao_2.");
+    }
+
+    [Fact]
+    public void Forest_ClosesFromSouthToNorth_WithStumpsAndBushes()
+    {
+        var map = Load();
+        var (zone, _) = Generated.Value;
+        var shrine = ShrineRect();
+
+        double BlockedFraction(int y0, int y1)
+        {
+            var cells = 0;
+            var blocked = 0;
+            for (var y = y0; y <= y1; y++)
+            {
+                for (var x = Border; x < map.Grid.Width - Border; x++)
+                {
+                    if (InRect(shrine, x, y) || map.Exits.Any(e => ChebyshevToExit(x, y, e) == 0))
+                    {
+                        continue;
+                    }
+
+                    cells++;
+                    if (map.Grid.IsBlocked(x, y))
+                    {
+                        blocked++;
+                    }
+                }
+            }
+
+            return (double)blocked / cells;
+        }
+
+        var south = BlockedFraction(64, 89);
+        var middle = BlockedFraction(32, 63);
+        var north = BlockedFraction(6, 31);
+
+        Assert.True(south > 0, "Sem vegetação nas fileiras 64 a 89.");
+        Assert.True(south < middle, $"Fração bloqueada no sul ({south:F3}) não é menor que no meio ({middle:F3}).");
+        Assert.True(middle < north, $"Fração bloqueada no meio ({middle:F3}) não é menor que no norte ({north:F3}).");
+
+        Assert.Contains(zone.PlacedObjects, o => o.Name == "tronco_cortado");
+        Assert.Contains(zone.PlacedObjects, o => o.Name == "arbusto_grande_2");
+    }
+
+    [Fact]
+    public void Shrine_IsHiddenInTheNorthernForest_AwayFromExits_WithBlockedBraziersAndAFreeReachableCourtyard()
+    {
+        var map = Load();
+        var shrine = ShrineRect();
+        Assert.Equal((12, 11), (shrine.Width, shrine.Height));
+        Assert.True(shrine.Y + shrine.Height - 1 <= 31, "O santuário fora do terço norte.");
+
+        using (var config = Config())
+        {
+            var forests = config.RootElement.GetProperty("florestas").EnumerateArray()
+                .Where(f => f.TryGetProperty("retangulo", out _))
+                .Select(f => f.GetProperty("retangulo"))
+                .Select(r => (X: r.GetProperty("x").GetInt32(), Y: r.GetProperty("y").GetInt32(), Width: r.GetProperty("largura").GetInt32(), Height: r.GetProperty("altura").GetInt32()))
+                .ToArray();
+            Assert.Contains(
+                forests,
+                f => InRect(f, shrine.X, shrine.Y) && InRect(f, shrine.X + shrine.Width - 1, shrine.Y + shrine.Height - 1));
+        }
+
+        foreach (var exit in map.Exits)
+        {
+            for (var y = shrine.Y; y < shrine.Y + shrine.Height; y++)
+            {
+                for (var x = shrine.X; x < shrine.X + shrine.Width; x++)
+                {
+                    Assert.True(ChebyshevToExit(x, y, exit) >= 10, $"Tile ({x}, {y}) do santuário a menos de 10 tiles da saída para '{exit.DestinationZone}'.");
+                }
+            }
+        }
+
+        // Braseiros nas células (3, 3) e (8, 3) do carimbo.
+        Assert.True(map.Grid.IsBlocked(shrine.X + 3, shrine.Y + 3), "Braseiro (3, 3) livre.");
+        Assert.True(map.Grid.IsBlocked(shrine.X + 8, shrine.Y + 3), "Braseiro (8, 3) livre.");
+
+        // Pátio: fileiras 6 e 7 do carimbo, livres e alcançáveis das duas chegadas do sul.
+        foreach (var (ax, ay) in SouthArrivals())
+        {
+            var reachable = Reachable(map.Grid, ax, ay);
+            for (var y = shrine.Y + 6; y <= shrine.Y + 7; y++)
+            {
+                for (var x = shrine.X; x < shrine.X + shrine.Width; x++)
+                {
+                    Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) do pátio bloqueado.");
+                    Assert.True(reachable[y, x], $"Tile ({x}, {y}) do pátio fora de alcance da chegada ({ax}, {ay}).");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Shrine_BraziersAreLights()
+    {
+        var shrine = ShrineRect();
+        var mapPath = ZoneAssets.ZoneResourcePath(Orla);
+        var raw = TmjZoneReader.ReadFile(Path.Combine(DataDir, "zones", Orla + ".tmj"));
+        var tilesets = ZoneTilesetLoader.LoadAll(
+            raw,
+            mapPath,
+            logical => File.ReadAllText(Path.Combine([DataDir, .. logical.Split('/').Skip(1)])));
+        var lights = ZoneLights.Collect(raw, tilesets, mapPath);
+        var inShrine = lights.Count(l => InRect(shrine, (int)(l.X / TmjZoneReader.TileSize), (int)(l.Y / TmjZoneReader.TileSize)));
+        Assert.True(inShrine >= 2, $"Só {inShrine} luz(es) dentro do santuário.");
+    }
+
+    [Fact]
+    public void Herald_IsTheOnlyMonsterInsideTheShrine_OnAFreeCourtyardTile()
+    {
+        var map = Load();
+        var shrine = ShrineRect();
+        var herald = Assert.Single(map.Points, p => p.Type == ZonePointType.Monster && p.Id == "arauto-cinzento");
+        Assert.Equal((1, 0, 10), (herald.Quantity, herald.Radius, herald.Level!.Value));
+        Assert.True(InRect(shrine, herald.X, herald.Y), "O Arauto fora do santuário.");
+        Assert.InRange(herald.Y - shrine.Y, 6, 7);
+        Assert.False(map.Grid.IsBlocked(herald.X, herald.Y));
+        Assert.Equal(herald, Assert.Single(map.Points, p => p.Type == ZonePointType.Monster && InRect(shrine, p.X, p.Y)));
     }
 
     /// <summary>
-    /// Primeira linha de pixels do PNG (byte de filtro seguido de RGB), lida dos
-    /// blocos IDAT descompactados.
+    /// O <c>local</c> do santuário fica logo ao sul do carimbo, fora da reserva,
+    /// com a coluna que o <c>QuestWalkthrough.WalkIntoLocal</c> percorre livre e
+    /// terra de caminho por perto.
     /// </summary>
-    private static byte[] FirstPngRow(byte[] png)
+    [Fact]
+    public void ShrineLocal_IsJustSouthOfTheStamp_OnAFreeColumn_NextToThePath()
     {
-        using var idat = new MemoryStream();
-        var offset = 8;
-        var width = 0;
-        while (offset < png.Length)
-        {
-            var length = ReadBigEndian(png, offset);
-            var type = System.Text.Encoding.ASCII.GetString(png, offset + 4, 4);
-            if (type == "IHDR")
-            {
-                width = ReadBigEndian(png, offset + 8);
-            }
-            else if (type == "IDAT")
-            {
-                idat.Write(png, offset + 8, length);
-            }
+        var map = Load();
+        var (zone, _) = Generated.Value;
+        var shrine = ShrineRect();
+        var local = Assert.Single(map.Points, p => p.Type == ZonePointType.Local);
+        Assert.Equal(("santuario-da-orla", 2), (local.Id, local.Radius));
 
-            offset += 12 + length;
+        Assert.False(InRect(shrine, local.X, local.Y, margin: 1), "O local dentro da reserva do santuário.");
+        Assert.InRange(ChebyshevToRect(local.X, local.Y, shrine.X - 1, shrine.Y - 1, shrine.Width + 2, shrine.Height + 2), 1, 4);
+        Assert.True(local.Y > shrine.Y + shrine.Height - 1, "O local não fica ao sul do santuário.");
+
+        for (var y = local.Y; y <= local.Y + local.Radius + 1; y++)
+        {
+            Assert.False(map.Grid.IsBlocked(local.X, y), $"Tile ({local.X}, {y}) da coluna do local bloqueado.");
         }
 
-        idat.Position = 0;
-        using var zlib = new ZLibStream(idat, CompressionMode.Decompress);
-        var row = new byte[1 + width * 3];
-        zlib.ReadExactly(row);
-        return row;
+        Assert.Contains(
+            Enumerable.Range(local.Y - 2, 5).SelectMany(y => Enumerable.Range(local.X - 2, 5).Select(x => (x, y))),
+            c => zone.PathMask[c.x, c.y]);
     }
 
-    private static int ReadBigEndian(byte[] bytes, int offset) =>
-        (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+    [Fact]
+    public void Guardians_SurroundTheShrine_TwoInFrontOfTheEntrance()
+    {
+        var map = Load();
+        var shrine = ShrineRect();
+        var local = Assert.Single(map.Points, p => p.Type == ZonePointType.Local);
+        var guardians = map.Points.Where(p => p.Type == ZonePointType.Monster && p.Id == "guardiao-de-pedra").ToArray();
+        Assert.Equal(6, guardians.Length);
+
+        Assert.All(guardians, g =>
+        {
+            Assert.False(InRect(shrine, g.X, g.Y), $"Guardião em ({g.X}, {g.Y}) dentro do santuário.");
+            Assert.True(ChebyshevToRect(g.X, g.Y, shrine) <= 8, $"Guardião em ({g.X}, {g.Y}) longe do santuário.");
+        });
+
+        var atEntrance = guardians.Count(g => TileDistance.Chebyshev(g.X, g.Y, local.X, local.Y) <= 6);
+        Assert.True(atEntrance >= 2, $"Só {atEntrance} guardião(ões) perto do local do santuário.");
+    }
+
+    [Fact]
+    public void Acolytes_LevelRisesFromSouthToNorth()
+    {
+        var acolytes = Load().Points.Where(p => p.Type == ZonePointType.Monster && p.Id == "acolito-do-culto").ToArray();
+        Assert.Equal(6, acolytes.Length);
+
+        var level8 = acolytes.Where(p => p.Level == 8).ToArray();
+        var level9 = acolytes.Where(p => p.Level == 9).ToArray();
+        var level10 = acolytes.Where(p => p.Level == 10).ToArray();
+        Assert.Equal((3, 2, 1), (level8.Length, level9.Length, level10.Length));
+        Assert.True(level8.Min(p => p.Y) > level9.Max(p => p.Y), "Acólitos de nível 8 não ficam ao sul dos de nível 9.");
+        Assert.True(level9.Min(p => p.Y) > level10.Max(p => p.Y), "Acólitos de nível 9 não ficam ao sul dos de nível 10.");
+    }
+
+    [Fact]
+    public void BosqueExit_IsReservedOnTheNorthEdge_WithAPathReachingIt()
+    {
+        var map = Load();
+        var (zone, _) = Generated.Value;
+        var exit = Assert.Single(map.Exits, e => e.DestinationZone == Bosque);
+        Assert.Equal(0, exit.Y);
+        Assert.True(TharnDraftZonesTests.ReservedByDestination(Orla)[Bosque]);
+
+        Assert.Contains(
+            Enumerable.Range(exit.Y, exit.Height + 2).SelectMany(y => Enumerable.Range(exit.X - 2, exit.Width + 4).Select(x => (x, y))),
+            c => c.x >= 0 && c.x < zone.Width && zone.PathMask[c.x, c.y]);
+
+        foreach (var (ax, ay) in SouthArrivals())
+        {
+            Assert.True(TouchesExit(Reachable(map.Grid, ax, ay), exit), $"Da chegada ({ax}, {ay}) não se chega à saída do Bosque.");
+        }
+    }
+
+    [Fact]
+    public void KeepsTheThreeExitsWithTheirNamesAndDestinations_OnlyTheBosqueReserved()
+    {
+        using var document = OrlaJson();
+        var exits = document.RootElement.GetProperty("layers").EnumerateArray()
+            .Single(l => l.GetProperty("name").GetString() == TmjZoneReader.ExitsLayer)
+            .GetProperty("objects").EnumerateArray()
+            .Select(o => (o.GetProperty("name").GetString(), Property(o, "destino_zona")))
+            .ToArray();
+
+        Assert.Equal(
+            new (string?, string?)[] { ("saida_colinas", Colinas), ("saida_granjas", Granjas), ("saida_bosque", Bosque) },
+            exits);
+
+        var reserved = TharnDraftZonesTests.ReservedByDestination(Orla);
+        Assert.Equal(
+            new[] { (Colinas, false), (Granjas, false), (Bosque, true) },
+            reserved.Select(p => (p.Key, p.Value)).ToArray());
+
+        // As saídas do sul chegam nas Colinas e nas Granjas nos mesmos tiles de antes.
+        var map = Load();
+        Assert.Equal(
+            new[] { (Colinas, 87, 4), (Granjas, 40, 4) },
+            map.Exits.Where(e => e.DestinationZone != Bosque).Select(e => (e.DestinationZone, e.DestinationX, e.DestinationY)).ToArray());
+
+        foreach (var exit in map.Exits)
+        {
+            Assert.True(
+                exit.X == 0 || exit.Y == 0 || exit.X + exit.Width == map.Grid.Width || exit.Y + exit.Height == map.Grid.Height,
+                $"Saída para '{exit.DestinationZone}' fora da borda.");
+        }
+    }
+
+    [Fact]
+    public void HasTheThirteenMonsterPoints_WithTheSameNamesIdsQuantitiesRadiiAndLevels()
+    {
+        using var document = OrlaJson();
+        var names = document.RootElement.GetProperty("layers").EnumerateArray()
+            .Single(l => l.GetProperty("name").GetString() == TmjZoneReader.PointsLayer)
+            .GetProperty("objects").EnumerateArray()
+            .Select(o => o.GetProperty("name").GetString())
+            .ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "acolitos_trilha_oeste", "acolitos_trilha_leste", "acolitos_travessa_sul", "acolitos_travessa_oeste",
+                "acolitos_travessa_leste", "acolitos_trilha_norte", "guardiao_entrada_oeste", "guardiao_entrada_leste",
+                "guardiao_anel_oeste", "guardiao_anel_leste", "guardiao_anel_sudoeste", "guardiao_anel_sudeste",
+                "arauto_cinzento", "local_santuario",
+            },
+            names);
+
+        var map = Load();
+        Assert.Equal(
+            new (ZonePointType, string?, int, int, int?)[]
+            {
+                (ZonePointType.Monster, "acolito-do-culto", 2, 1, 8),
+                (ZonePointType.Monster, "acolito-do-culto", 2, 1, 8),
+                (ZonePointType.Monster, "acolito-do-culto", 2, 1, 8),
+                (ZonePointType.Monster, "acolito-do-culto", 2, 1, 9),
+                (ZonePointType.Monster, "acolito-do-culto", 2, 1, 9),
+                (ZonePointType.Monster, "acolito-do-culto", 2, 1, 10),
+                (ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 10),
+                (ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 10),
+                (ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 9),
+                (ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 9),
+                (ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 8),
+                (ZonePointType.Monster, "guardiao-de-pedra", 1, 0, 8),
+                (ZonePointType.Monster, "arauto-cinzento", 1, 0, 10),
+                (ZonePointType.Local, "santuario-da-orla", 1, 2, null),
+            },
+            map.Points.Select(p => (p.Type, p.Id, p.Quantity, p.Radius, p.Level)).ToArray());
+        Assert.DoesNotContain(map.Points, p => p.Type is ZonePointType.Entry or ZonePointType.Respawn or ZonePointType.Npc or ZonePointType.Gather);
+    }
+
+    [Fact]
+    public void Points_AreFreeOutsideExits_AndReachableFromBothSouthArrivals()
+    {
+        var map = Load();
+        var arrivals = SouthArrivals();
+        var reachables = arrivals.Select(a => Reachable(map.Grid, a.X, a.Y)).ToArray();
+
+        foreach (var p in map.Points)
+        {
+            Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto '{p.Id}' em ({p.X}, {p.Y}) bloqueado.");
+            Assert.All(map.Exits, e => Assert.True(ChebyshevToExit(p.X, p.Y, e) >= 1, $"Ponto '{p.Id}' em ({p.X}, {p.Y}) dentro de saída."));
+            for (var i = 0; i < arrivals.Length; i++)
+            {
+                Assert.True(reachables[i][p.Y, p.X], $"Ponto '{p.Id}' em ({p.X}, {p.Y}) fora de alcance da chegada {arrivals[i]}.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Surgimento livre; vagar dentro da grade, fora das saídas e da área de
+    /// interesse das três chegadas, e livre fora do santuário (dentro dele o
+    /// Arauto vaga entre as estátuas e a pedra do carimbo).
+    /// </summary>
+    [Fact]
+    public void MonsterPoints_SpawnAreaIsFree_WanderAreaStaysInsideOutsideExitsAndTheArrivalsInterest()
+    {
+        var map = Load();
+        var shrine = ShrineRect();
+        var wanderExtra = new Valdren.Server.World.MonsterAiOptions().WanderExtraRadiusTiles;
+        var sectors = new Valdren.Server.World.SectorGrid(map.Grid.Width, map.Grid.Height, Valdren.Server.World.ZoneOptions.DefaultSectorSize);
+        var arrivals = AllArrivals(map);
+
+        foreach (var point in map.Points.Where(p => p.Type == ZonePointType.Monster))
+        {
+            for (var y = point.Y - point.Radius; y <= point.Y + point.Radius; y++)
+            {
+                for (var x = point.X - point.Radius; x <= point.X + point.Radius; x++)
+                {
+                    Assert.InRange(x, 0, map.Grid.Width - 1);
+                    Assert.InRange(y, 0, map.Grid.Height - 1);
+                    Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) do surgimento de '{point.Id}' em ({point.X}, {point.Y}) bloqueado.");
+                }
+            }
+
+            var inShrine = InRect(shrine, point.X, point.Y);
+            var reach = point.Radius + wanderExtra;
+            for (var y = point.Y - reach; y <= point.Y + reach; y++)
+            {
+                for (var x = point.X - reach; x <= point.X + reach; x++)
+                {
+                    Assert.InRange(x, 0, map.Grid.Width - 1);
+                    Assert.InRange(y, 0, map.Grid.Height - 1);
+                    if (!inShrine)
+                    {
+                        Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) do vagar de '{point.Id}' em ({point.X}, {point.Y}) bloqueado.");
+                    }
+
+                    Assert.DoesNotContain(map.Exits, e => ChebyshevToExit(x, y, e) == 0);
+                    foreach (var (ax, ay) in arrivals)
+                    {
+                        Assert.False(
+                            sectors.IsInRange(ax, ay, x, y),
+                            $"Tile ({x}, {y}) do ponto de '{point.Id}' fica na área de interesse da chegada ({ax}, {ay}).");
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void MonsterPoints_LevelsAreWithinTheZoneAndTheMonsterRange()
+    {
+        Assert.All(Load().Points.Where(p => p.Type == ZonePointType.Monster), p =>
+        {
+            Assert.True(TestGameData.Real.TryGetMonster(p.Id, out var monster), $"Id '{p.Id}' fora de data/monsters.json.");
+            Assert.NotNull(p.Level);
+            Assert.InRange(p.Level!.Value, 8, 10);
+            Assert.InRange(p.Level!.Value, monster.MinLevel, monster.MaxLevel);
+            Assert.Contains(p.Id, new[] { "acolito-do-culto", "guardiao-de-pedra", "arauto-cinzento" });
+        });
+    }
+
+    [Fact]
+    public void Arrivals_AreFreeTilesAtLeastTwoTilesFromEveryExit_InFrontOfTheWayBack()
+    {
+        var map = Load();
+        var backs = new[] { Colinas, Granjas };
+        var arrivals = SouthArrivals();
+
+        for (var i = 0; i < arrivals.Length; i++)
+        {
+            var (x, y) = arrivals[i];
+            Assert.False(map.Grid.IsBlocked(x, y), $"Chegada ({x}, {y}) bloqueada.");
+            Assert.All(map.Exits, e => Assert.True(ChebyshevToExit(x, y, e) >= 2, $"Chegada ({x}, {y}) perto da saída para '{e.DestinationZone}'."));
+
+            var back = Assert.Single(map.Exits, e => e.DestinationZone == backs[i]);
+            Assert.InRange(ChebyshevToExit(x, y, back), 2, 4);
+            var reachable = Reachable(map.Grid, x, y);
+            foreach (var exit in map.Exits)
+            {
+                Assert.True(TouchesExit(reachable, exit), $"Da chegada ({x}, {y}) não se chega à saída para '{exit.DestinationZone}'.");
+            }
+        }
+
+        var (bx, by) = BosqueArrival(map);
+        Assert.False(map.Grid.IsBlocked(bx, by), $"Chegada futura do Bosque ({bx}, {by}) bloqueada.");
+    }
 }

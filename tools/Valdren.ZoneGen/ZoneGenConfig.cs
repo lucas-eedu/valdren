@@ -207,7 +207,8 @@ public sealed record ZoneConfig(
     IReadOnlyList<StampPlacement> Stamps,
     VegetationSettings Vegetation,
     IReadOnlyList<BridgeConfig> Bridges,
-    bool Safe = false);
+    bool Safe = false,
+    string? AmbientLight = null);
 
 /// <summary>Leitura e validação de <c>terreno.json</c> e da configuração da zona.</summary>
 public static class ZoneGenConfig
@@ -290,6 +291,12 @@ public static class ZoneGenConfig
 
         var seed = f.RequireInt(root, "semente", "semente", int.MinValue);
         var safe = f.OptionalBool(root, "segura", "segura") ?? false;
+        var ambientLight = f.OptionalString(root, "luzAmbiente", "luzAmbiente");
+        if (ambientLight is not null && !ZoneColor.TryParseTiled(ambientLight, out _))
+        {
+            throw new ConfigException(file, $"o campo 'luzAmbiente' é '{ambientLight}', fora do formato de cor do Tiled ('#RRGGBB' ou '#AARRGGBB').");
+        }
+
         var width = f.OptionalInt(root, "largura", "largura", 8) ?? terrain.DefaultWidth;
         var height = f.OptionalInt(root, "altura", "altura", 8) ?? terrain.DefaultHeight;
         if (width > 1024 || height > 1024)
@@ -378,7 +385,7 @@ public static class ZoneGenConfig
             ? ReadBridges(f, f.RequireArray(root, "pontes", "pontes"), "pontes")
             : terrain.Bridges;
 
-        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges, safe);
+        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges, safe, ambientLight);
     }
 
     /// <summary>
