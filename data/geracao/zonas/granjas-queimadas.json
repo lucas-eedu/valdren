@@ -1,0 +1,99 @@
+{
+  "provisorio": true,
+  "nota": "Granjas Queimadas refeitas pelo gerador v2 (issue #150). Semente, luz ambiente, manchas, vegetação, bosquetes, clareiras, carimbos e posições são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-granjas-queimadas-v2.md.",
+  "semente": 150,
+  "luzAmbiente": "#ffa09888",
+  "manchas": [
+    { "bloco": "terra_vermelha", "escala": 10, "cobertura": 0.14 },
+    { "bloco": "cascalho_escuro", "escala": 8, "cobertura": 0.10 },
+    { "bloco": "terra_escura", "escala": 12, "cobertura": 0.06 }
+  ],
+  "vegetacao": {
+    "bordaFloresta": 6,
+    "densidadeFloresta": 0.25,
+    "densidadeCampo": 0.02,
+    "objetosFloresta": [
+      { "objeto": "arvore_seca", "peso": 4 },
+      { "objeto": "tronco_cortado", "peso": 2 },
+      { "objeto": "arvore_pequena", "peso": 1 }
+    ],
+    "objetosCampo": [
+      { "objeto": "arvore_seca", "peso": 4 },
+      { "objeto": "tronco_cortado", "peso": 2 },
+      { "objeto": "arbusto_grande_2", "peso": 1 }
+    ]
+  },
+  "florestas": [
+    { "centro": [52, 80], "raios": [6, 5] },
+    { "centro": [60, 14], "raios": [5, 4] }
+  ],
+  "saidas": [
+    { "nome": "saida_sul", "x": 36, "y": 94, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 79, "destino_y": 4 },
+    { "nome": "saida_colinas", "x": 0, "y": 76, "largura": 2, "altura": 8, "destino_zona": "colinas-do-vigia", "destino_x": 91, "destino_y": 47 },
+    { "nome": "saida_orla", "x": 36, "y": 0, "largura": 8, "altura": 2, "destino_zona": "orla-da-mata", "destino_x": 79, "destino_y": 91 }
+  ],
+  "pontos": [
+    { "nome": "mortos_campo_sul", "tipo": "monstro", "id": "morto-das-granjas", "x": 70, "y": 70, "quantidade": 3, "raio": 3, "nivel": 6 },
+    { "nome": "mortos_campo_sul_fundo", "tipo": "monstro", "id": "morto-das-granjas", "x": 78, "y": 89, "quantidade": 3, "raio": 3, "nivel": 6 },
+    { "nome": "mortos_campo_norte", "tipo": "monstro", "id": "morto-das-granjas", "x": 30, "y": 40, "quantidade": 3, "raio": 3, "nivel": 7 },
+    { "nome": "mortos_campo_norte_sul", "tipo": "monstro", "id": "morto-das-granjas", "x": 30, "y": 54, "quantidade": 3, "raio": 3, "nivel": 7 },
+    { "nome": "mortos_campo_leste", "tipo": "monstro", "id": "morto-das-granjas", "x": 74, "y": 52, "quantidade": 3, "raio": 3, "nivel": 7 },
+    { "nome": "mortos_cemiterio_oeste", "tipo": "monstro", "id": "morto-das-granjas", "x": 80, "y": 18, "quantidade": 2, "raio": 1, "nivel": 8 },
+    { "nome": "mortos_cemiterio_leste", "tipo": "monstro", "id": "morto-das-granjas", "x": 90, "y": 18, "quantidade": 2, "raio": 1, "nivel": 8 },
+    { "nome": "saqueadores_estrada_sul", "tipo": "monstro", "id": "saqueador", "x": 48, "y": 58, "quantidade": 2, "raio": 2, "nivel": 6 },
+    { "nome": "saqueadores_casa_sul", "tipo": "monstro", "id": "saqueador", "x": 70, "y": 80, "quantidade": 3, "raio": 2, "nivel": 6 },
+    { "nome": "saqueadores_granja_norte", "tipo": "monstro", "id": "saqueador", "x": 8, "y": 24, "quantidade": 3, "raio": 2, "nivel": 7 },
+    { "nome": "saqueadores_casa_leste", "tipo": "monstro", "id": "saqueador", "x": 74, "y": 33, "quantidade": 2, "raio": 2, "nivel": 7 },
+    { "nome": "saqueadores_celeiro_leste", "tipo": "monstro", "id": "saqueador", "x": 86, "y": 60, "quantidade": 3, "raio": 2, "nivel": 7 },
+    { "nome": "arqueiro_casa_norte", "tipo": "monstro", "id": "saqueador-arqueiro", "x": 8, "y": 10, "quantidade": 1, "raio": 0, "nivel": 7 },
+    { "nome": "arqueiro_casa_leste", "tipo": "monstro", "id": "saqueador-arqueiro", "x": 88, "y": 34, "quantidade": 1, "raio": 0, "nivel": 7 },
+    { "nome": "arqueiro_casa_sul", "tipo": "monstro", "id": "saqueador-arqueiro", "x": 82, "y": 74, "quantidade": 1, "raio": 0, "nivel": 6 },
+    { "nome": "arqueiros_celeiro_leste", "tipo": "monstro", "id": "saqueador-arqueiro", "x": 86, "y": 49, "quantidade": 2, "raio": 1, "nivel": 7 },
+    { "nome": "local_granja_norte", "tipo": "local", "id": "casa-da-granja-norte", "x": 8, "y": 16, "raio": 3 },
+    { "nome": "caixa_granja_norte", "tipo": "coleta", "id": "caixa-de-cartas", "x": 6, "y": 10, "reaparecimento": 30 },
+    { "nome": "espiga_campo_sul_1", "tipo": "coleta", "id": "espiga-das-granjas", "x": 57, "y": 66, "reaparecimento": 30 },
+    { "nome": "espiga_campo_sul_2", "tipo": "coleta", "id": "espiga-das-granjas", "x": 57, "y": 70, "reaparecimento": 30 },
+    { "nome": "espiga_campo_sul_3", "tipo": "coleta", "id": "espiga-das-granjas", "x": 59, "y": 73, "reaparecimento": 30 },
+    { "nome": "espiga_campo_sul_4", "tipo": "coleta", "id": "espiga-das-granjas", "x": 62, "y": 73, "reaparecimento": 30 },
+    { "nome": "local_cemiterio", "tipo": "local", "id": "cemiterio-das-granjas", "x": 85, "y": 15, "raio": 3 }
+  ],
+  "carimbos": [
+    { "arquivo": "cemiterio", "x": 80, "y": 4 },
+    { "arquivo": "granja-queimada", "x": 4, "y": 6 },
+    { "arquivo": "celeiro-queimado", "x": 18, "y": 6 },
+    { "arquivo": "granja-queimada", "x": 84, "y": 30 },
+    { "arquivo": "celeiro-queimado", "x": 82, "y": 46 },
+    { "arquivo": "granja-queimada", "x": 78, "y": 70 },
+    { "arquivo": "celeiro-queimado", "x": 86, "y": 80 },
+    { "arquivo": "espantalho-lavoura", "x": 20, "y": 20 },
+    { "arquivo": "espantalho-lavoura", "x": 64, "y": 40 },
+    { "arquivo": "espantalho-lavoura", "x": 60, "y": 66 },
+    { "arquivo": "cerca-caida", "x": 12, "y": 50 },
+    { "arquivo": "cerca-caida", "x": 64, "y": 60 },
+    { "arquivo": "cerca-caida", "x": 24, "y": 78 }
+  ],
+  "clareiras": [
+    { "retangulo": { "x": 63, "y": 63, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 71, "y": 82, "largura": 15, "altura": 14 } },
+    { "retangulo": { "x": 23, "y": 33, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 23, "y": 47, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 67, "y": 45, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 75, "y": 13, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 85, "y": 13, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 42, "y": 52, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 64, "y": 74, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 2, "y": 18, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 68, "y": 27, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 80, "y": 54, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 4, "y": 6, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 84, "y": 30, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 78, "y": 70, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 81, "y": 44, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 5, "y": 14, "largura": 7, "altura": 8 } },
+    { "retangulo": { "x": 82, "y": 14, "largura": 7, "altura": 8 } },
+    { "retangulo": { "x": 55, "y": 64, "largura": 12, "altura": 11 } },
+    { "retangulo": { "x": 36, "y": 88, "largura": 8, "altura": 6 } },
+    { "retangulo": { "x": 2, "y": 76, "largura": 6, "altura": 8 } },
+    { "retangulo": { "x": 36, "y": 2, "largura": 8, "altura": 6 } }
+  ]
+}

@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Traçado substituído (issue #150, 2026-12-03).** As Granjas Queimadas vêm do gerador v2, em 96×96 tiles; o traçado e as posições deste documento foram substituídos pelos de `docs/design/2026-12-03-valores-provisorios-granjas-queimadas-v2.md`. Os ids, as quantidades, os raios, os níveis e os reaparecimentos daqui continuam valendo. O script `tools/gerar-zonas-rascunho.cs` não grava mais as Granjas.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.1c (issue #74). Tudo aqui é disposição de mapa (posições, tamanhos e quantidades) e arte de cor sólida, gravada por `tools/gerar-zonas-rascunho.cs` em `data/zones/granjas-queimadas.tmj`. O mapa leva a propriedade `provisorio`; trocar qualquer valor é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Retângulos em tiles, inclusivos, (coluna, fileira).
 
 ## O que é decidido e não muda aqui

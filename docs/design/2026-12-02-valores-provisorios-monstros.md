@@ -108,6 +108,8 @@ Ordem no Acólito: `["marca-da-fraqueza", "lanca-de-cinza"]` (abre com o debuff)
 
 Esta tabela foi substituída pela distribuição da tarefa 8.1e, em `docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md`; fica aqui como histórico. Desde a #147 as posições nos Pastos mudaram de novo, com a zona do gerador v2 (96×96, mesmos ids, quantidades, raios e níveis): ver `docs/design/2026-12-03-valores-provisorios-pastos-do-moinho-v2.md`. Os monstros novos da 8.3 ainda não têm ponto em mapa: Colinas, Granjas, Vau e Orla são das tarefas 8.1.
 
+> **Nota (2026-12-03, issue #150):** os pontos dos Mortos das Granjas, dos saqueadores e dos arqueiros nas Granjas Queimadas mudaram de posição com a zona do gerador v2 (96×96); os ids, as quantidades, os raios e os níveis são os mesmos. Ver `docs/design/2026-12-03-valores-provisorios-granjas-queimadas-v2.md`.
+
 A distribuição final é da tarefa 8.1e; esta é só para o marco ser jogável. A chegada da Vila fica no tile (79, 155) (rascunho anterior); todos os pontos ficam fora dos setores vizinhos desse tile (colunas 48 a 95 com fileiras 128 a 159), mesmo somando o raio de vagar, para quem chega não ver um monstro de cara. Todos os tiles no raio de vagar são livres no rascunho atual (longe das cercas, do moinho e das saídas). Conferido por `TharnDraftZonesTests`.
 
 | Ponto (tile) | `id` | `quantidade` | `raio` | `nivel` | Motivo |

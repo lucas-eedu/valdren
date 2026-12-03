@@ -148,8 +148,16 @@ internal sealed class QuestWalkthrough
     /// <summary>Vai às Colinas (gerador v2, 96×96, desde a #149) pela chegada da saída do Vau para as Colinas (no noroeste dele), no tile (87, 91).</summary>
     public void GoToColinas() => MoveTo(ZoneOf(Colinas), 87, 91);
 
-    /// <summary>Vai às Granjas pela chegada da saída do Vau para as Granjas (no nordeste dele), no tile (40, 155).</summary>
-    public void GoToGranjas() => MoveTo(ZoneOf(Granjas), 40, 155);
+    /// <summary>
+    /// Vai às Granjas (gerador v2, 96×96, desde a #150) pela chegada da saída do
+    /// Vau para as Granjas (no nordeste dele), lida do destino dessa saída no
+    /// <c>.tmj</c> do Vau.
+    /// </summary>
+    public void GoToGranjas()
+    {
+        var exit = Assert.Single(Map(Vau).Exits, e => e.DestinationZone == Granjas);
+        MoveTo(ZoneOf(Granjas), exit.DestinationX, exit.DestinationY);
+    }
 
     /// <summary>Vai à Orla (gerador v2, 96×96, desde a #151) pela chegada da saída norte das Colinas, no tile (15, 91).</summary>
     public void GoToOrla() => MoveTo(ZoneOf(Orla), 15, 91);
