@@ -2117,6 +2117,51 @@ public sealed class ZoneGenTests
         Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
     }
 
+    // ------------------------------------------------------------ Granjas Queimadas (issue #150)
+
+    [Fact]
+    public void Granjas_Queimadas_regeradas_dao_exatamente_os_bytes_versionados()
+    {
+        var repo = RepositoryRoot();
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, "granjas-queimadas.tmj");
+
+            var run = RunCli(
+                repo,
+                "granjas-queimadas",
+                "--config",
+                Path.Combine(repo, "data", "geracao", "zonas", "granjas-queimadas.json"),
+                "--carimbos",
+                Path.Combine(repo, "tools", "carimbos"),
+                "--saida",
+                target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(repo, "data", "zones", "granjas-queimadas.tmj")), File.ReadAllBytes(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Granjas_Queimadas_nao_tem_janela_so_de_grama_lisa()
+    {
+        var repo = RepositoryRoot();
+        var inputs = ZoneGenCli.Load(
+            repo,
+            Path.Combine(repo, "data", "geracao", "zonas", "granjas-queimadas.json"),
+            Path.Combine(repo, "tools", "carimbos"));
+        var zone = TerrainGenerator.Generate(inputs);
+
+        var failing = Density.FailingWindows(zone, inputs.Blocks);
+
+        Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+    }
+
     /// <summary>Raiz do repositório: a primeira pasta acima da saída dos testes com <c>tools/carimbos</c>.</summary>
     private static string RepositoryRoot()
     {

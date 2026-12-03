@@ -98,6 +98,8 @@ As coordenadas do plano serviram sem ajuste: todos em tile livre, fora de saída
 
 O `nextobjectid` subiu de 16 para 18 nas Colinas, de 26 para 27 nas Granjas e de 17 para 18 na Orla. A torre continua sem ponto de monstro no interior; o santuário só se alcança pelo corredor escondido, também até o ponto novo.
 
+> **Nota (issue #150, 2026-12-03):** as Granjas Queimadas passaram ao gerador v2 (96×96) e as posições nelas mudaram; os ids, os raios e os níveis são os mesmos. O `local_cemiterio` fica agora em (85, 15), logo ao sul do portão do cemitério, fora dele, entre os dois grupos de mortos. Posições atuais em `docs/design/2026-12-03-valores-provisorios-granjas-queimadas-v2.md`.
+
 > **Nota (2026-12-03, issue #151):** a Orla da Mata passou ao gerador v2 (96×96). As posições do `local_santuario`, dos acólitos, dos guardiões e do Arauto mudaram (o santuário agora é o carimbo `santuario-arauto`, numa clareira da mata do noroeste, sem muro nem corredor escondido); os ids, as quantidades, os raios e os níveis são os mesmos. Posições novas em `docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md`.
 
 ## Experiência e a conta da curva

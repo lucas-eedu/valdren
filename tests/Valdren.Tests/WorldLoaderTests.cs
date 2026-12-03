@@ -68,8 +68,9 @@ public sealed class WorldLoaderTests : IDisposable
 
     /// <summary>
     /// Pasta temporária dos tilesets (<c>&lt;raiz&gt;/data/tilesets/</c>), com os
-    /// <c>.tsj</c> das zonas reais: o <c>provisorio.tsj</c> do rascunho e os
-    /// LPC da Vila, que vem do gerador v2 desde a #146.
+    /// <c>.tsj</c> de <c>data/tilesets/</c>. As zonas reais usam só os tilesets
+    /// LPC: todas vêm do gerador v2 (a última, as Granjas Queimadas, desde a
+    /// #150); o <c>provisorio.tsj</c> é copiado junto, mas nenhuma zona o usa.
     /// </summary>
     private readonly string _tilesetsDir;
 

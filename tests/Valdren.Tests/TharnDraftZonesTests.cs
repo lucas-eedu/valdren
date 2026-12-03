@@ -5,14 +5,14 @@ using Valdren.Shared.World;
 namespace Valdren.Tests;
 
 /// <summary>
-/// Confere as zonas dos Campos de Tharn entre si e o rascunho provisório que
-/// sobrou (Granjas Queimadas, gerado por <c>tools/gerar-zonas-rascunho.cs</c>,
-/// com o tileset provisório), copiados de <c>data/</c> para a saída dos testes.
-/// A Vila de Tharn (desde a #146), os Pastos do Moinho (desde a #147), o Vau
-/// do Tharn (desde a #148), as Colinas do Vigia (desde a #149) e a Orla da Mata
-/// (desde a #151) vêm do gerador v2 e entram aqui só nos testes entre zonas
-/// (saídas casadas, chegada livre, saídas livres, colisão desenhada e zona
-/// segura); os testes
+/// Confere as zonas dos Campos de Tharn entre si e o tileset provisório que
+/// <c>tools/gerar-zonas-rascunho.cs</c> ainda grava, copiados de <c>data/</c>
+/// para a saída dos testes. Nenhuma zona vem mais do rascunho: a Vila de Tharn
+/// (desde a #146), os Pastos do Moinho (desde a #147), o Vau do Tharn (desde a
+/// #148), as Colinas do Vigia (desde a #149), as Granjas Queimadas (desde a
+/// #150) e a Orla da Mata (desde a #151) vêm do gerador v2 e entram aqui só nos
+/// testes entre zonas (saídas casadas, chegada livre, saídas livres, colisão
+/// desenhada e zona segura); os testes
 /// específicos da Vila ficam em
 /// <see cref="VilaDeTharnZoneTests"/>, e os dos Pastos, do Vau, das Colinas, das
 /// Granjas e da Orla em <see cref="PastosDoMoinhoZoneTests"/>,
@@ -27,7 +27,6 @@ public class TharnDraftZonesTests
     private const string Colinas = "colinas-do-vigia";
     private const string Granjas = "granjas-queimadas";
     private const string Orla = "orla-da-mata";
-    private const int ZoneSize = 160;
 
     private static readonly string ZonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 
@@ -35,23 +34,13 @@ public class TharnDraftZonesTests
 
     /// <summary>
     /// Zona com a colisão da camada <c>colisao</c> somada à dos tiles com
-    /// <c>colide</c>, como o servidor carrega (no rascunho, o tileset provisório
-    /// não tem <c>colide</c> e a grade não muda).
+    /// <c>colide</c>, como o servidor carrega (todas as zonas usam os tilesets
+    /// LPC do gerador v2).
     /// </summary>
     private static ZoneMap Load(string name) => VilaDeTharnZoneTests.LoadCombined(name);
 
     private static ZoneExit ExitTo(ZoneMap map, string zone) =>
         Assert.Single(map.Exits, e => e.DestinationZone == zone);
-
-    [Theory]
-    [InlineData(Granjas)]
-    public void Zone_LoadsWith160x160Grid(string name)
-    {
-        var map = Load(name);
-
-        Assert.Equal(ZoneSize, map.Grid.Width);
-        Assert.Equal(ZoneSize, map.Grid.Height);
-    }
 
     [Theory]
     [InlineData(Vila, true)]
@@ -63,60 +52,6 @@ public class TharnDraftZonesTests
     public void OnlyVila_IsSafeZone(string name, bool expected)
     {
         Assert.Equal(expected, Load(name).IsSafe);
-    }
-
-    [Theory]
-    [InlineData(Granjas)]
-    public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)
-    {
-        using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(name)));
-        var root = document.RootElement;
-
-        var tileset = Assert.Single(root.GetProperty("tilesets").EnumerateArray());
-        Assert.Equal(1, tileset.GetProperty("firstgid").GetInt32());
-        Assert.Equal("../tilesets/provisorio.tsj", tileset.GetProperty("source").GetString());
-
-        var provisional = Assert.Single(
-            root.GetProperty("properties").EnumerateArray(),
-            p => p.GetProperty("name").GetString() == "provisorio");
-        Assert.Equal("bool", provisional.GetProperty("type").GetString());
-        Assert.True(provisional.GetProperty("value").GetBoolean());
-
-        foreach (var layer in root.GetProperty("layers").EnumerateArray())
-        {
-            Assert.False(layer.TryGetProperty("encoding", out _));
-            Assert.False(layer.TryGetProperty("compression", out _));
-        }
-    }
-
-    [Theory]
-    [InlineData(Granjas)]
-    public void DrawnGids_AllExistInProvisionalTileset(string name)
-    {
-        var mapPath = $"data/zones/{name}.tmj";
-        var map = Load(name);
-        var tileset = Assert.Single(map.Tilesets);
-        var tilesetPath = ZoneAssets.ResolveRelativePath(mapPath, tileset.Source);
-        Assert.Equal("data/tilesets/provisorio.tsj", tilesetPath);
-        var provisional = TsjTilesetReader.ReadFile(Path.Combine(AppContext.BaseDirectory, tilesetPath));
-        Assert.Equal("data/tilesets/provisorio.png", ZoneAssets.ResolveRelativePath(tilesetPath, provisional.Image));
-
-        foreach (var layer in new[] { map.Ground, map.Decoration })
-        {
-            for (var y = 0; y < layer.Height; y++)
-            {
-                for (var x = 0; x < layer.Width; x++)
-                {
-                    var tile = ZoneAssets.SplitGid(layer.GetGid(x, y), map.Tilesets, mapPath);
-                    if (tile is { } found)
-                    {
-                        Assert.True(
-                            provisional.Contains(found.LocalId),
-                            $"Tile ({x}, {y}) de '{name}' usa o id local {found.LocalId}, fora do tileset provisório.");
-                    }
-                }
-            }
-        }
     }
 
     [Theory]
@@ -157,9 +92,10 @@ public class TharnDraftZonesTests
     }
 
     /// <summary>
-    /// O tileset provisório (usado pelas Granjas) continua com os
-    /// sete tiles, o de árvore no fim, e os nomes e cores de antes. Veio de
-    /// <c>OrlaDaMataZoneTests</c> quando a Orla passou ao gerador v2 (#151).
+    /// O tileset provisório continua com os sete tiles, o de árvore no fim, e
+    /// os nomes e cores de antes. Desde a #150 nenhuma zona o usa; ele fica só
+    /// para os testes. Veio de <c>OrlaDaMataZoneTests</c> quando a Orla passou
+    /// ao gerador v2 (#151).
     /// </summary>
     [Fact]
     public void Tileset_HasSevenTiles_TheSeventhIsArvore_AndTheOthersKeepNamesAndColors()

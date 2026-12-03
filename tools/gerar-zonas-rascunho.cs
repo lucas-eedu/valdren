@@ -1,24 +1,24 @@
-// Gera o rascunho PROVISÓRIO de uma zona dos Campos de Tharn (Granjas
-// Queimadas) e o tileset provisório de cor sólida, com o tile de árvore.
+// Gera o tileset PROVISÓRIO de cor sólida, com o tile de árvore. Não grava mais
+// nenhuma zona.
 //
+// As seis zonas dos Campos de Tharn vêm do gerador v2 (tools/Valdren.ZoneGen):
 // Desde a issue #146 a Vila de Tharn não sai mais daqui: ela vem do gerador v2
-// (tools/Valdren.ZoneGen, configuração em data/geracao/zonas/vila-de-tharn.json).
+// (configuração em data/geracao/zonas/vila-de-tharn.json).
 // Desde a issue #147 os Pastos do Moinho também não saem mais daqui: eles vêm do
 // gerador v2 (configuração em data/geracao/zonas/pastos-do-moinho.json).
 // Desde a issue #148 o Vau do Tharn também não sai mais daqui: ele vem do gerador
 // v2 (configuração em data/geracao/zonas/vau-do-tharn.json).
 // Desde a issue #149 as Colinas do Vigia também não saem mais daqui: elas vêm do
 // gerador v2 (configuração em data/geracao/zonas/colinas-do-vigia.json).
+// Desde a issue #150 as Granjas Queimadas também não saem mais daqui: elas vêm do
+// gerador v2 (configuração em data/geracao/zonas/granjas-queimadas.json).
 // Desde a issue #151 a Orla da Mata também não sai mais daqui: ela vem do gerador
 // v2 (configuração em data/geracao/zonas/orla-da-mata.json).
 //
-// O traçado das Granjas é o da tarefa 8.1c (três granjas em ruína, campos queimados com cercas
-// caídas, cemitério, mortos e saqueadores).
-// As posições são provisórias; a arte continua provisória, de cor sólida, trocada
-// pela arte final mais adiante.
-// Resumo da disposição:
-//     docs/design/2026-12-02-valores-provisorios-granjas-queimadas.md
-// Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
+// Nenhuma zona usa mais o tileset provisório; ele continua aqui porque os testes
+// o usam (TsjTilesetReaderTests, ZoneAssetsTests, TharnDraftZonesTests e
+// tests/Valdren.Tests/Zones/v2-camadas.tmj) e docs/arte/licencas.md o registra.
+// Nada é baixado: o PNG e o tileset são montados aqui mesmo.
 //
 // Como rodar (SDK do .NET 10 ou mais novo, app de arquivo único), da pasta que quiser:
 //
@@ -28,9 +28,6 @@
 //
 //     data/tilesets/provisorio.png
 //     data/tilesets/provisorio.tsj
-//     data/zones/granjas-queimadas.tmj
-//
-// Os .tmj continuam editáveis no Tiled; rodar o script de novo desfaz as edições.
 
 using System.Globalization;
 using System.IO.Compression;
@@ -50,11 +47,9 @@ if (!Directory.Exists(root))
 }
 
 var tilesetDir = Path.Combine(root, "data", "tilesets");
-var zonesDir = Path.Combine(root, "data", "zones");
 try
 {
     Directory.CreateDirectory(tilesetDir);
-    Directory.CreateDirectory(zonesDir);
 }
 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 {
@@ -64,30 +59,19 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 
 File.WriteAllBytes(Path.Combine(tilesetDir, "provisorio.png"), Draft.TilesetPng());
 Draft.WriteText(Path.Combine(tilesetDir, "provisorio.tsj"), Json.Write(Draft.Tileset()));
-Draft.WriteText(Path.Combine(zonesDir, "granjas-queimadas.tmj"), Json.Write(Draft.GranjasQueimadas()));
 
-Console.WriteLine($"Rascunhos gravados em {Path.Combine(root, "data")}.");
+Console.WriteLine($"Tileset provisório gravado em {tilesetDir}.");
 return 0;
 
-/// <summary>Conteúdo provisório: tileset de cor sólida e os mapas.</summary>
+/// <summary>Conteúdo provisório: tileset de cor sólida.</summary>
 static class Draft
 {
-    public const int Size = 160;
     public const int Tile = 32;
 
-    // GIDs com firstgid 1; 0 é vazio.
-    public const int Grama = 1;
-    public const int Terra = 2;
-    public const int Agua = 3;
-    public const int Parede = 4;
-    public const int Madeira = 5;
-    public const int AguaRasa = 6;
-    public const int Arvore = 7;
-
-    // Tiles novos entram no fim, para os GIDs já usados não mudarem.
+    // Tiles novos entram no fim, para os ids já usados não mudarem.
     private static readonly string[] Names = { "grama", "terra", "agua", "parede", "madeira", "agua-rasa", "arvore" };
 
-    // Cores provisórias, na ordem dos GIDs.
+    // Cores provisórias, na ordem dos ids.
     private static readonly byte[][] Colors =
     {
         new byte[] { 0x4A, 0x7A, 0x3A },
@@ -134,290 +118,12 @@ static class Draft
         };
     }
 
-    public static Obj GranjasQueimadas()
-    {
-        var map = new DraftMap();
-        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
-
-        // Estradas de terra (PROVISÓRIO), em anel com uma travessa: E1 a oeste, da
-        // passagem sul à passagem norte; E2 da passagem oeste até a E4; E3 ao norte;
-        // E4 a leste; E5 ao sul.
-        map.Fill(map.Ground, 38, 0, 41, Size - 1, Terra);
-        map.Fill(map.Ground, 0, 78, 121, 81, Terra);
-        map.Fill(map.Ground, 41, 28, 121, 31, Terra);
-        map.Fill(map.Ground, 118, 28, 121, 131, Terra);
-        map.Fill(map.Ground, 41, 128, 121, 131, Terra);
-
-        // Campos de terra queimada: norte, sul e leste.
-        map.Fill(map.Ground, 88, 36, 114, 74, Terra);
-        map.Fill(map.Ground, 64, 86, 80, 124, Terra);
-        map.Fill(map.Ground, 126, 66, 156, 90, Terra);
-
-        // Granja do Norte: casa 1 com porta ao sul, celeiro 1 desabado e a cerca caída
-        // do campo norte, aberta nos quatro lados.
-        map.Fill(map.Ground, 53, 39, 63, 47, Terra);
-        map.Outline(52, 38, 64, 48, Madeira);
-        map.Clear(57, 48, 59, 48);
-        map.Block(72, 36, 82, 44, Madeira);
-        map.Outline(86, 34, 116, 76, Madeira);
-        map.Clear(100, 34, 103, 34);
-        map.Clear(86, 44, 86, 47);
-        map.Clear(116, 54, 116, 57);
-        map.Clear(98, 76, 101, 76);
-
-        // Granja do Sul: casa 3 com porta ao norte, celeiro 3 desabado e a cerca caída
-        // do campo sul, aberta nos quatro lados.
-        map.Fill(map.Ground, 85, 101, 95, 109, Terra);
-        map.Outline(84, 100, 96, 110, Madeira);
-        map.Clear(89, 100, 91, 100);
-        map.Block(100, 112, 108, 120, Madeira);
-        map.Outline(62, 84, 82, 126, Madeira);
-        map.Clear(70, 84, 73, 84);
-        map.Clear(62, 100, 62, 103);
-        map.Clear(82, 112, 82, 115);
-        map.Clear(70, 126, 73, 126);
-
-        // Granja do Leste: casa 2 com porta a oeste; celeiro 2 com interior, porta ao
-        // norte e parede queimada caída a leste; trechos de cerca caída em volta do
-        // campo leste, sem fechar área.
-        map.Fill(map.Ground, 133, 51, 143, 59, Terra);
-        map.Outline(132, 50, 144, 60, Madeira);
-        map.Clear(132, 54, 132, 56);
-        map.Fill(map.Ground, 131, 97, 147, 109, Terra);
-        map.Outline(130, 96, 148, 110, Madeira);
-        map.Clear(138, 96, 140, 96);
-        map.Clear(148, 102, 148, 104);
-        map.Block(124, 64, 158, 64, Madeira);
-        map.Clear(130, 64, 133, 64);
-        map.Clear(148, 64, 151, 64);
-        map.Block(124, 92, 158, 92, Madeira);
-        map.Clear(138, 92, 141, 92);
-        map.Clear(152, 92, 155, 92);
-
-        // Cemitério no canto nordeste: muro de pedra com portão ao sul e uma brecha a
-        // oeste, e 12 lápides; o interior fica de grama.
-        map.Outline(128, 8, 152, 26, Parede);
-        map.Clear(138, 26, 141, 26);
-        map.Clear(128, 15, 128, 18);
-        foreach (var column in new[] { 131, 134, 137, 143, 146, 149 })
-        {
-            map.Block(column, 10, column, 10, Parede);
-            map.Block(column, 24, column, 24, Parede);
-        }
-
-        // Passagens da tabela da tarefa 8.1: a do sul volta ao Vau do gerador v2
-        // (96×96, issue #148), chegando no tile (79, 4), 3 tiles ao sul da saída das
-        // Granjas (PROVISÓRIO), e a do oeste, às Colinas do Vigia do gerador v2 (96×96,
-        // issue #149), chegando no tile (91, 47), 3 tiles a oeste da saída leste delas
-        // (PROVISÓRIO); a do norte, à Orla da Mata do gerador v2 (96×96, issue #151),
-        // chegando no tile (79, 91), 3 tiles ao norte da saída das Granjas nela
-        // (PROVISÓRIO).
-        var exits = new List<object>
-        {
-            Exit(1, "saida_sul", 36, Size - 2, 8, 2, "vau-do-tharn", 79, 4, reserved: false),
-            Exit(2, "saida_colinas", 0, 76, 2, 8, "colinas-do-vigia", 91, 47, reserved: false),
-            Exit(3, "saida_orla", 36, 0, 8, 2, "orla-da-mata", 79, 91, reserved: false),
-        };
-
-        // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1c, níveis 6 a 8):
-        // Mortos das Granjas nos campos queimados e no cemitério, saqueadores em grupos
-        // de 2 ou 3 em volta das granjas e arqueiros saqueando as casas e o celeiro 2.
-        // Todos ficam fora dos setores vizinhos das chegadas (40, 155), (4, 80) e (40, 4)
-        // nas Granjas.
-        var points = new List<object>
-        {
-            MonsterPoint(4, "mortos_campo_sul", 70, 104, "morto-das-granjas", quantity: 3, radius: 3, level: 6),
-            MonsterPoint(5, "mortos_campo_sul_fundo", 72, 118, "morto-das-granjas", quantity: 3, radius: 3, level: 6),
-            MonsterPoint(6, "mortos_campo_norte", 96, 46, "morto-das-granjas", quantity: 3, radius: 3, level: 7),
-            MonsterPoint(7, "mortos_campo_norte_sul", 106, 66, "morto-das-granjas", quantity: 3, radius: 3, level: 7),
-            MonsterPoint(8, "mortos_campo_leste", 140, 78, "morto-das-granjas", quantity: 3, radius: 3, level: 7),
-            MonsterPoint(9, "mortos_cemiterio_oeste", 135, 17, "morto-das-granjas", quantity: 2, radius: 1, level: 8),
-            MonsterPoint(10, "mortos_cemiterio_leste", 145, 17, "morto-das-granjas", quantity: 2, radius: 1, level: 8),
-            MonsterPoint(11, "saqueadores_estrada_sul", 100, 140, "saqueador", quantity: 2, radius: 2, level: 6),
-            MonsterPoint(12, "saqueadores_casa_sul", 90, 116, "saqueador", quantity: 3, radius: 2, level: 6),
-            MonsterPoint(13, "saqueadores_granja_norte", 58, 60, "saqueador", quantity: 3, radius: 2, level: 7),
-            MonsterPoint(14, "saqueadores_casa_leste", 126, 55, "saqueador", quantity: 2, radius: 2, level: 7),
-            MonsterPoint(15, "saqueadores_celeiro_leste", 139, 116, "saqueador", quantity: 3, radius: 2, level: 7),
-            MonsterPoint(16, "arqueiro_casa_norte", 58, 43, "saqueador-arqueiro", quantity: 1, radius: 0, level: 7),
-            MonsterPoint(17, "arqueiro_casa_leste", 138, 55, "saqueador-arqueiro", quantity: 1, radius: 0, level: 7),
-            MonsterPoint(18, "arqueiro_casa_sul", 90, 105, "saqueador-arqueiro", quantity: 1, radius: 0, level: 6),
-            MonsterPoint(19, "arqueiros_celeiro_leste", 139, 103, "saqueador-arqueiro", quantity: 2, radius: 1, level: 7),
-
-            // Pontos das missões da região (PROVISÓRIO, tarefa 8.5): o local e a caixa de
-            // cartas no interior da casa 1 (Granja do Norte) e as espigas no campo sul.
-            LocalPoint(20, "local_granja_norte", 58, 45, "casa-da-granja-norte", radius: 3),
-            GatherPoint(21, "caixa_granja_norte", 54, 40, "caixa-de-cartas", respawnSeconds: 30),
-            GatherPoint(22, "espiga_campo_sul_1", 66, 90, "espiga-das-granjas", respawnSeconds: 30),
-            GatherPoint(23, "espiga_campo_sul_2", 78, 92, "espiga-das-granjas", respawnSeconds: 30),
-            GatherPoint(24, "espiga_campo_sul_3", 66, 120, "espiga-das-granjas", respawnSeconds: 30),
-            GatherPoint(25, "espiga_campo_sul_4", 78, 122, "espiga-das-granjas", respawnSeconds: 30),
-
-            // Ponto das missões principais do ato 3 (PROVISÓRIO, tarefa 8.4c): o local do
-            // cemitério no interior, entre os dois grupos de mortos e ao norte do portão.
-            LocalPoint(26, "local_cemiterio", 140, 20, "cemiterio-das-granjas", radius: 3),
-        };
-
-        // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 27);
-    }
-
     public static Obj Property(string name, string type, object value) => new()
     {
         ["name"] = name,
         ["type"] = type,
         ["value"] = value,
     };
-
-    private static Obj Exit(int id, string name, int x, int y, int width, int height, string zone, int destX, int destY, bool reserved)
-    {
-        var properties = new List<object>
-        {
-            Property("destino_x", "int", destX),
-            Property("destino_y", "int", destY),
-            Property("destino_zona", "string", zone),
-        };
-        if (reserved)
-        {
-            properties.Add(Property("reservada", "bool", true));
-        }
-
-        return new Obj
-        {
-            ["height"] = height * Tile,
-            ["id"] = id,
-            ["name"] = name,
-            ["properties"] = properties,
-            ["rotation"] = 0,
-            ["type"] = "",
-            ["visible"] = true,
-            ["width"] = width * Tile,
-            ["x"] = x * Tile,
-            ["y"] = y * Tile,
-        };
-    }
-
-    private static Obj Point(int id, string name, int tileX, int tileY, string type) => new()
-    {
-        ["height"] = 0,
-        ["id"] = id,
-        ["name"] = name,
-        ["point"] = true,
-        ["properties"] = new List<object> { Property("tipo", "string", type) },
-        ["rotation"] = 0,
-        ["type"] = "",
-        ["visible"] = true,
-        ["width"] = 0,
-        ["x"] = tileX * Tile + Tile / 2,
-        ["y"] = tileY * Tile + Tile / 2,
-    };
-
-    /// <summary>
-    /// Ponto <c>monstro</c> com o id do monstro e as propriedades <c>nivel</c>,
-    /// <c>quantidade</c> (omitida quando é 1) e <c>raio</c> (omitido quando é 0),
-    /// em ordem alfabética, como o Tiled grava.
-    /// </summary>
-    private static Obj MonsterPoint(int id, string name, int tileX, int tileY, string monsterId, int quantity, int radius, int level)
-    {
-        var point = Point(id, name, tileX, tileY, "monstro");
-        var properties = new List<object>
-        {
-            Property("id", "string", monsterId),
-            Property("nivel", "int", level),
-        };
-        if (quantity != 1)
-        {
-            properties.Add(Property("quantidade", "int", quantity));
-        }
-
-        if (radius != 0)
-        {
-            properties.Add(Property("raio", "int", radius));
-        }
-
-        properties.Add(Property("tipo", "string", "monstro"));
-
-        var result = new Obj();
-        foreach (var pair in point)
-        {
-            result[pair.Key] = pair.Key == "properties" ? properties : pair.Value;
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Ponto <c>npc</c> com o id do NPC (de <c>data/npcs.json</c>); as
-    /// propriedades em ordem alfabética, como o Tiled grava.
-    /// </summary>
-    private static Obj NpcPoint(int id, string name, int tileX, int tileY, string npcId)
-    {
-        var point = Point(id, name, tileX, tileY, "npc");
-        var properties = new List<object>
-        {
-            Property("id", "string", npcId),
-            Property("tipo", "string", "npc"),
-        };
-
-        var result = new Obj();
-        foreach (var pair in point)
-        {
-            result[pair.Key] = pair.Key == "properties" ? properties : pair.Value;
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Ponto <c>local</c> com o id do local (dos objetivos <c>ir_ate</c> de
-    /// <c>data/quests.json</c>) e o raio de chegada (omitido quando é 0); as
-    /// propriedades em ordem alfabética, como o Tiled grava.
-    /// </summary>
-    private static Obj LocalPoint(int id, string name, int tileX, int tileY, string localId, int radius)
-    {
-        var point = Point(id, name, tileX, tileY, "local");
-        var properties = new List<object>
-        {
-            Property("id", "string", localId),
-        };
-        if (radius != 0)
-        {
-            properties.Add(Property("raio", "int", radius));
-        }
-
-        properties.Add(Property("tipo", "string", "local"));
-
-        var result = new Obj();
-        foreach (var pair in point)
-        {
-            result[pair.Key] = pair.Key == "properties" ? properties : pair.Value;
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Ponto <c>coleta</c> com o id do item (do tipo <c>missao</c>, de
-    /// <c>data/items.json</c>) e o reaparecimento em segundos; as propriedades
-    /// em ordem alfabética, como o Tiled grava.
-    /// </summary>
-    private static Obj GatherPoint(int id, string name, int tileX, int tileY, string itemId, int respawnSeconds)
-    {
-        var point = Point(id, name, tileX, tileY, "coleta");
-        var properties = new List<object>
-        {
-            Property("id", "string", itemId),
-            Property("reaparecimento", "int", respawnSeconds),
-            Property("tipo", "string", "coleta"),
-        };
-
-        var result = new Obj();
-        foreach (var pair in point)
-        {
-            result[pair.Key] = pair.Key == "properties" ? properties : pair.Value;
-        }
-
-        return result;
-    }
 
     /// <summary>PNG RGB 8 bits com os tiles de cor sólida lado a lado.</summary>
     public static byte[] TilesetPng()
@@ -527,104 +233,6 @@ static class Crc32
     }
 }
 
-/// <summary>As três camadas de tiles de um rascunho de 160×160.</summary>
-sealed class DraftMap
-{
-    public int[,] Ground { get; } = new int[Draft.Size, Draft.Size];
-    public int[,] Decoration { get; } = new int[Draft.Size, Draft.Size];
-    public int[,] Collision { get; } = new int[Draft.Size, Draft.Size];
-
-    public void Fill(int[,] layer, int x0, int y0, int x1, int y1, int gid)
-    {
-        for (var y = y0; y <= y1; y++)
-        {
-            for (var x = x0; x <= x1; x++)
-            {
-                layer[y, x] = gid;
-            }
-        }
-    }
-
-    /// <summary>Obstáculo na decoração, com o mesmo GID na colisão.</summary>
-    public void Block(int x0, int y0, int x1, int y1, int gid)
-    {
-        Fill(Decoration, x0, y0, x1, y1, gid);
-        Fill(Collision, x0, y0, x1, y1, gid);
-    }
-
-    /// <summary>Contorno de 1 tile de obstáculo.</summary>
-    public void Outline(int x0, int y0, int x1, int y1, int gid)
-    {
-        Block(x0, y0, x1, y0, gid);
-        Block(x0, y1, x1, y1, gid);
-        Block(x0, y0, x0, y1, gid);
-        Block(x1, y0, x1, y1, gid);
-    }
-
-    /// <summary>Tira obstáculo da decoração e da colisão (falhas e portões).</summary>
-    public void Clear(int x0, int y0, int x1, int y1) => Block(x0, y0, x1, y1, 0);
-
-    /// <summary>Mapa completo; <paramref name="safe"/> grava a propriedade <c>segura</c> = true.</summary>
-    public Obj ToJson(List<object> exits, List<object> points, int nextObjectId, bool safe = false) => new()
-    {
-        ["compressionlevel"] = -1,
-        ["height"] = Draft.Size,
-        ["infinite"] = false,
-        ["layers"] = new List<object>
-        {
-            TileLayer(1, "chao", Ground, visible: true, opacity: "1"),
-            TileLayer(2, "decoracao", Decoration, visible: true, opacity: "1"),
-            TileLayer(3, "colisao", Collision, visible: false, opacity: "0.5"),
-            ObjectLayer(4, "saidas", exits),
-            ObjectLayer(5, "pontos", points),
-        },
-        ["nextlayerid"] = 6,
-        ["nextobjectid"] = nextObjectId,
-        ["orientation"] = "orthogonal",
-        ["properties"] = safe
-            ? new List<object> { Draft.Property("provisorio", "bool", true), Draft.Property("segura", "bool", true) }
-            : new List<object> { Draft.Property("provisorio", "bool", true) },
-        ["renderorder"] = "right-down",
-        ["tiledversion"] = "1.10.2",
-        ["tileheight"] = Draft.Tile,
-        ["tilesets"] = new List<object>
-        {
-            new Obj { ["firstgid"] = 1, ["source"] = "../tilesets/provisorio.tsj" },
-        },
-        ["tilewidth"] = Draft.Tile,
-        ["type"] = "map",
-        ["version"] = "1.10",
-        ["width"] = Draft.Size,
-    };
-
-    private static Obj TileLayer(int id, string name, int[,] tiles, bool visible, string opacity) => new()
-    {
-        ["data"] = new Rows(tiles),
-        ["height"] = Draft.Size,
-        ["id"] = id,
-        ["name"] = name,
-        ["opacity"] = new RawNumber(opacity),
-        ["type"] = "tilelayer",
-        ["visible"] = visible,
-        ["width"] = Draft.Size,
-        ["x"] = 0,
-        ["y"] = 0,
-    };
-
-    private static Obj ObjectLayer(int id, string name, List<object> objects) => new()
-    {
-        ["draworder"] = "topdown",
-        ["id"] = id,
-        ["name"] = name,
-        ["objects"] = objects,
-        ["opacity"] = 1,
-        ["type"] = "objectgroup",
-        ["visible"] = true,
-        ["x"] = 0,
-        ["y"] = 0,
-    };
-}
-
 /// <summary>Objeto JSON com as chaves na ordem de inserção.</summary>
 sealed class Obj : List<KeyValuePair<string, object>>
 {
@@ -633,12 +241,6 @@ sealed class Obj : List<KeyValuePair<string, object>>
         set => Add(new KeyValuePair<string, object>(key, value));
     }
 }
-
-/// <summary>Grade de tiles escrita com uma linha do mapa por linha do arquivo.</summary>
-sealed record Rows(int[,] Tiles);
-
-/// <summary>Número já formatado (por exemplo, 0.5).</summary>
-sealed record RawNumber(string Text);
 
 /// <summary>Escritor de JSON indentado, determinístico, com quebra de linha LF.</summary>
 static class Json
@@ -658,9 +260,6 @@ static class Json
             case Obj obj:
                 WriteObject(sb, obj, depth);
                 break;
-            case Rows rows:
-                WriteRows(sb, rows.Tiles, depth);
-                break;
             case List<object> list:
                 WriteList(sb, list, depth);
                 break;
@@ -672,9 +271,6 @@ static class Json
                 break;
             case int number:
                 sb.Append(number.ToString(CultureInfo.InvariantCulture));
-                break;
-            case RawNumber raw:
-                sb.Append(raw.Text);
                 break;
             default:
                 throw new InvalidOperationException($"Tipo sem escrita em JSON: {value.GetType()}");
@@ -717,30 +313,6 @@ static class Json
             Indent(sb, depth + 1);
             WriteValue(sb, list[i], depth + 1);
             sb.Append(i < list.Count - 1 ? ",\n" : "\n");
-        }
-
-        Indent(sb, depth);
-        sb.Append(']');
-    }
-
-    private static void WriteRows(StringBuilder sb, int[,] tiles, int depth)
-    {
-        var height = tiles.GetLength(0);
-        var width = tiles.GetLength(1);
-        sb.Append("[\n");
-        for (var y = 0; y < height; y++)
-        {
-            Indent(sb, depth + 1);
-            for (var x = 0; x < width; x++)
-            {
-                sb.Append(tiles[y, x].ToString(CultureInfo.InvariantCulture));
-                if (x < width - 1)
-                {
-                    sb.Append(", ");
-                }
-            }
-
-            sb.Append(y < height - 1 ? ",\n" : "\n");
         }
 
         Indent(sb, depth);
