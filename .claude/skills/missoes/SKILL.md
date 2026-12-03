@@ -198,7 +198,7 @@ Executa em sequência as issues prontas, sem perguntar qual, até N missões (pa
 1. Diga, numa linha, que está em modo automático e o limite (N ou "até a fila esvaziar"). Contadores da rodada: missões = 0; bloqueios seguidos = 0; listas de concluídas, bloqueadas e puladas vazias.
 2. **Escolher** (repita a cada missão, sempre com consulta nova ao board, porque a missão anterior pode ter liberado dependências):
    1. `missao-state.mjs status`. Missão ativa → pare a rodada (passo 4), motivo "missão ativa; rode `/missoes encerrar` ou retome".
-   2. Consulta 1 de `references/board.md` (prontas em A fazer, sem dependência aberta, com o filtro de labels). **Não** use a consulta 2: issues com label `bloqueado` esperam o Lucas e só voltam por `/missoes <n>`.
+   2. Consulta 1 de `references/board.md` (prontas em A fazer, sem dependência aberta, com o filtro de labels). Some a ela as issues da consulta 2 (label `bloqueado`) **já destravadas**: as que têm, depois do último comentário `Missão: bloqueada`, um comentário do Lucas ou um `Missão: decisão` respondendo ao bloqueio (decidido pelo Lucas em 2026-12-03). Bloqueada sem resposta continua esperando e só volta por `/missoes <n>`. Uma issue destravada entra pela retomada (seção 16), não pela seção 5.4.
    3. Tire da lista as issues já tentadas nesta rodada.
    4. Lista vazia → pare a rodada (passo 4), motivo "fila vazia", citando as da consulta 3 (aguardando dependência), se houver.
    5. Escolha a de **menor milestone** ("Marco 0" antes de "Marco 1"; sem milestone por último) e, dentro dele, a de **menor número**. Diga numa linha qual vai fazer e por quê.
