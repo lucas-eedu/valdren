@@ -16,7 +16,7 @@ public static class Program
 /// <param name="Blocks">Blocos de transição.</param>
 /// <param name="Zone">Configuração da zona.</param>
 /// <param name="Objects">Catálogo de objetos do mundo.</param>
-/// <param name="Tilesets">Os três tilesets LPC, na ordem de <see cref="GeneratedTilesets.Files"/>.</param>
+/// <param name="Tilesets">Os tilesets do gerador, na ordem de <see cref="GeneratedTilesets.Files"/>.</param>
 /// <param name="Stamps">Carimbos citados pela zona e pelas pontes, por nome.</param>
 public sealed record ZoneGenInputs(
     TerrainSettings Terrain,
@@ -146,7 +146,7 @@ public static class ZoneGenCli
 
     /// <summary>
     /// Lê <c>data/tilesets/lpc-terreno-blocos.json</c>, <c>data/tilesets/lpc-objetos.json</c>,
-    /// os três <c>.tsj</c> LPC, <c>data/geracao/terreno.json</c>, a configuração
+    /// os <c>.tsj</c> do gerador, <c>data/geracao/terreno.json</c>, a configuração
     /// da zona e os carimbos citados (da pasta <paramref name="stampsFolder"/>,
     /// padrão <c>&lt;raiz&gt;/tools/carimbos</c>).
     /// </summary>
@@ -193,13 +193,18 @@ public static class ZoneGenCli
         return new ZoneGenInputs(terrain, blocks, zone, objects, tilesets, stamps);
     }
 
-    /// <summary>Lê os três <c>.tsj</c> LPC de <c>data/tilesets/</c>.</summary>
+    /// <summary>
+    /// Lê os <c>.tsj</c> do gerador (<see cref="GeneratedTilesets.Files"/>) de
+    /// <c>data/tilesets/</c> e confere as colunas e que cada um cabe antes do
+    /// <c>firstgid</c> do seguinte.
+    /// </summary>
     /// <exception cref="ConfigException">Tileset fora do formato.</exception>
     public static IReadOnlyList<ZoneTileset> LoadTilesets(string root)
     {
         var list = new List<ZoneTileset>();
-        foreach (var file in GeneratedTilesets.Files)
+        for (var i = 0; i < GeneratedTilesets.Files.Count; i++)
         {
+            var file = GeneratedTilesets.Files[i];
             var path = Path.Combine(root, "data", "tilesets", file);
             ZoneTileset tileset;
             try
@@ -211,9 +216,16 @@ public static class ZoneGenCli
                 throw new ConfigException(path, ex.Message);
             }
 
-            if (tileset.Columns != GeneratedTilesets.AtlasColumns)
+            if (tileset.Columns != GeneratedTilesets.Columns[i])
             {
-                throw new ConfigException(path, $"o tileset tem {tileset.Columns} colunas, mas o gerador espera {GeneratedTilesets.AtlasColumns}.");
+                throw new ConfigException(path, $"o tileset '{file}' tem {tileset.Columns} colunas, mas o gerador espera {GeneratedTilesets.Columns[i]}.");
+            }
+
+            // Um .tsj que cresça não pode invadir os GIDs do tileset seguinte.
+            if (i + 1 < GeneratedTilesets.FirstGids.Count
+                && GeneratedTilesets.FirstGids[i] + tileset.TileCount > GeneratedTilesets.FirstGids[i + 1])
+            {
+                throw new ConfigException(path, $"o tileset '{file}' tem tilecount {tileset.TileCount}, que a partir do firstgid {GeneratedTilesets.FirstGids[i]} invade o firstgid {GeneratedTilesets.FirstGids[i + 1]} do tileset seguinte ('{GeneratedTilesets.Files[i + 1]}').");
             }
 
             list.Add(tileset);

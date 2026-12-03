@@ -4,22 +4,31 @@ using Valdren.Shared.World;
 namespace Valdren.ZoneGen;
 
 /// <summary>
-/// Os três tilesets LPC do mapa gerado, sempre nesta ordem, com os
-/// <c>firstgid</c> fixos, e a conversão entre GID e tile.
+/// Os tilesets do gerador, sempre nesta ordem, com os <c>firstgid</c> fixos,
+/// e a conversão entre GID e tile. Os três primeiros (LPC de 32 colunas)
+/// entram em todo mapa gerado; os três da vila de madeira (16 colunas) só
+/// entram quando algum tile deles é usado, sempre com o mesmo <c>firstgid</c>.
 /// </summary>
 public static class GeneratedTilesets
 {
-    /// <summary>Colunas do atlas de cada tileset (imagens de 1024 px).</summary>
-    public const int AtlasColumns = 32;
-
     /// <summary>Tamanho do tile, em pixels.</summary>
     public const int TileSize = 32;
 
+    /// <summary>Quantos tilesets, a partir do primeiro, entram em todo mapa gerado.</summary>
+    public const int AlwaysListed = 3;
+
     /// <summary>Arquivos dos tilesets, em <c>data/tilesets/</c>.</summary>
-    public static readonly IReadOnlyList<string> Files = new[] { "lpc-terreno.tsj", "lpc-construcoes.tsj", "lpc-objetos-diversos.tsj" };
+    public static readonly IReadOnlyList<string> Files = new[]
+    {
+        "lpc-terreno.tsj", "lpc-construcoes.tsj", "lpc-objetos-diversos.tsj",
+        "lpc-vila-cercas.tsj", "lpc-vila-decoracoes.tsj", "lpc-casas.tsj",
+    };
 
     /// <summary><c>firstgid</c> de cada tileset no mapa gerado.</summary>
-    public static readonly IReadOnlyList<int> FirstGids = new[] { 1, 1025, 2049 };
+    public static readonly IReadOnlyList<int> FirstGids = new[] { 1, 1025, 2049, 3073, 3585, 4609 };
+
+    /// <summary>Colunas do atlas de cada tileset, conferidas ao carregar os <c>.tsj</c>.</summary>
+    public static readonly IReadOnlyList<int> Columns = new[] { 32, 32, 32, 16, 16, 16 };
 
     /// <summary>GID do tile <paramref name="localId"/> do tileset <paramref name="index"/>.</summary>
     public static uint Gid(int index, int localId) => (uint)(FirstGids[index] + localId);
@@ -251,7 +260,7 @@ public sealed class WorldObjectCatalog
 
                 var above = !isBase && aboveRect is { } a
                     && cx >= a.X && cx + Tile <= a.X + a.W && cy >= a.Y && cy + Tile <= a.Y + a.H;
-                var local = (((y / Tile) + row) * GeneratedTilesets.AtlasColumns) + (x / Tile) + col;
+                var local = (((y / Tile) + row) * GeneratedTilesets.Columns[index]) + (x / Tile) + col;
                 cells.Add(new ObjectCell(col, row, local, GeneratedTilesets.Gid(index, local), isBase, above));
             }
         }
