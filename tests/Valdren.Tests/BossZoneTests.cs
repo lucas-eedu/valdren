@@ -470,13 +470,105 @@ public class BossZoneTests
         var herald = Assert.Single(zone.MonsterIds);
         var bia = zone.JoinAt(1, "Bia", 29, 20, Player("dk", 10));
         var ana = zone.JoinAt(2, "Ana", 31, 20, Player("dk", 30));
+
+        // Sem golpes: os dois estão a 1 tile, e o Arauto vê primeiro Bia, a primeira na ordem.
+        Advance(zone);
+        Assert.Equal((MonsterState.Chase, (int?)bia), (Info(zone, herald).State, Info(zone, herald).TargetId));
+
+        // Os dois batem; Ana tira mais e vira o alvo.
         zone.SetTarget(1, herald);
         zone.SetTarget(2, herald);
-
         Advance(zone);
 
         Assert.Equal((MonsterState.Chase, (int?)ana), (Info(zone, herald).State, Info(zone, herald).TargetId));
-        Assert.NotEqual(bia, ana);
+    }
+
+    [Fact]
+    public void Herald_HelpersTargetDies_HelpersVanishWithoutKills_WhileHeKeepsFighting()
+    {
+        var zone = Create(Herald);
+        var herald = Assert.Single(zone.MonsterIds);
+        var bia = zone.JoinAt(1, "Bia", 29, 20, Player("dk", 10));
+        var anaCombat = Player("dk", 30);
+        var ana = zone.JoinAt(2, "Ana", 31, 20, anaCombat);
+
+        AdvanceUntil(
+            zone,
+            () => AtOrBelow(zone, herald, 66),
+            beforeEachStep: () =>
+            {
+                zone.SetTarget(1, herald);
+                zone.SetTarget(2, herald);
+            });
+        var helpers = zone.GetBossHelpers(herald).ToArray();
+        Assert.Equal(2, helpers.Length);
+        Assert.All(helpers, id => Assert.Equal((MonsterState.Chase, (int?)ana), (Info(zone, id).State, Info(zone, id).TargetId)));
+        Assert.Equal(ana, Info(zone, herald).TargetId);
+
+        // Ana fica com 1 de vida e para de bater; o próximo golpe a derruba.
+        zone.ClearTarget(1);
+        zone.ClearTarget(2);
+        Assert.True(anaCombat.Vitals.TakeDamage(anaCombat.Vitals.CurrentHp - 1));
+        _sessions.Sends.Clear();
+        AdvanceUntil(zone, () => zone.Deaths.Contains(2L), 10000);
+
+        // No mesmo passo da morte, os ajudantes somem, sem abate; o Arauto segue lutando, agora contra Bia.
+        Assert.DoesNotContain(1L, zone.Deaths);
+        Assert.All(helpers, id =>
+        {
+            Assert.False(zone.TryGetMonster(id, out _));
+            Assert.Contains(new EntityDespawned(id), _sessions.SentTo(1));
+        });
+        Assert.Empty(zone.GetBossHelpers(herald));
+        Assert.Equal([herald], zone.MonsterIds);
+        Assert.Empty(_kills);
+        var boss = Info(zone, herald);
+        Assert.Equal((MonsterState.Chase, (int?)bia), (boss.State, boss.TargetId));
+        Assert.True(zone.IsBossPhaseTriggered(herald, 0));
+
+        // Os ajudantes não reaparecem.
+        AdvanceFor(zone, 60000);
+        Assert.Empty(MonstersOf(zone, "morto-das-granjas"));
+        Assert.Empty(zone.SpawnPoints.SelectMany(p => p.PendingRespawns));
+        Assert.Empty(_kills);
+    }
+
+    [Fact]
+    public void Herald_HelperOutOfItsChaseRadius_VanishesInsteadOfReturning_WhileHeKeepsFighting()
+    {
+        // O Morto das Granjas com perseguição 0: fora do tile do ponto, o ajudante desiste no primeiro passo da IA.
+        var data = DataWith(m => m.Id == "morto-das-granjas" ? m with { ChaseRadiusTiles = 0 } : m);
+        var zone = Create(Herald, data);
+        var herald = Assert.Single(zone.MonsterIds);
+        var ana = zone.JoinAt(1, "Ana", 31, 20, Player("dk", 30));
+
+        AdvanceUntil(
+            zone,
+            () => zone.GetBossHelpers(herald).Count == 2,
+            beforeEachStep: () => zone.SetTarget(1, herald));
+        var helpers = zone.GetBossHelpers(herald).ToArray();
+        Assert.All(helpers, id => Assert.NotEqual((BossX, BossY), (Info(zone, id).X, Info(zone, id).Y)));
+        zone.ClearTarget(1);
+        _sessions.Sends.Clear();
+
+        Advance(zone);
+
+        Assert.All(helpers, id =>
+        {
+            Assert.False(zone.TryGetMonster(id, out _));
+            Assert.Contains(new EntityDespawned(id), _sessions.SentTo(1));
+        });
+        Assert.Empty(zone.GetBossHelpers(herald));
+        Assert.Equal([herald], zone.MonsterIds);
+        Assert.Empty(_kills);
+        var boss = Info(zone, herald);
+        Assert.Equal((MonsterState.Chase, (int?)ana), (boss.State, boss.TargetId));
+        Assert.True(zone.IsBossPhaseTriggered(herald, 0));
+
+        // Os ajudantes não reaparecem.
+        AdvanceFor(zone, 60000);
+        Assert.Empty(MonstersOf(zone, "morto-das-granjas"));
+        Assert.Empty(zone.SpawnPoints.SelectMany(p => p.PendingRespawns));
     }
 
     [Fact]
