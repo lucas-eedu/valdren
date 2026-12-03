@@ -1,0 +1,27 @@
+{
+  "columns": 32,
+  "image": "lpc-fazenda.png",
+  "imageheight": 1664,
+  "imagewidth": 1024,
+  "margin": 0,
+  "name": "lpc-fazenda",
+  "properties": [
+    {
+      "name": "origem",
+      "type": "string",
+      "value": "Montagem do Valdren: barn.png de [LPC] Farm (bluecarrot16, TheraHedwig, Ivan Voirol), OpenGameArt, com o primeiro quadro de blade.png (pás de moinho paradas) nas fileiras 48 a 51"
+    },
+    {
+      "name": "licenca",
+      "type": "string",
+      "value": "CC-BY 4.0; ver data/tilesets/CREDITS.csv e lpc-fazenda-CREDITS.txt"
+    }
+  ],
+  "spacing": 0,
+  "tilecount": 1664,
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tilewidth": 32,
+  "type": "tileset",
+  "version": "1.10"
+}
