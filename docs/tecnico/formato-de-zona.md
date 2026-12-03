@@ -88,7 +88,6 @@ Lido pelo `TsjTilesetReader` (`src/Valdren.Shared/World/TsjTilesetReader.cs`); f
 | `imagewidth`, `imageheight` | inteiros maiores que zero |
 | `columns`, `tilecount` | inteiros maiores que zero (obrigatórios) |
 | `margin`, `spacing` | inteiros maiores ou iguais a zero; ausentes valem 0 |
-
 | `tiles` | lista opcional (ausente ou `null` vale vazia); ver abaixo |
 
 Os tiles, nas colunas e fileiras declaradas, com margem e espaçamento, precisam caber na imagem. O id local `n` fica na coluna `n % columns` e na fileira `n / columns` do atlas. Outros campos (`name`, `properties` do tileset, `wangsets`) são ignorados.
