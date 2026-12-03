@@ -14,7 +14,7 @@ Status: regras da tarefa 7.2 (issue #70), marco 7 de `docs/tecnico/2026-12-01-pl
 | Consulta de membros (zona) e diretório dos jogadores (gerenciador) | `src/Valdren.Server/Parties/IPartyLookup.cs` |
 | Índice por nome dos personagens em jogo | `src/Valdren.Server/Characters/OnlineCharacters.cs` (`TryGetByName`) |
 | Elegíveis no abate e um `MonsterKill` por elegível | `src/Valdren.Server/World/Zone.Monsters.cs`, `MonsterKill.cs` (`PartySize`) |
-| `derrotar`, `chefe` e quedas para cada elegível (o `chefe` de chefe vai também para a tabela de dano dele, ver `docs/tecnico/chefes.md`) | `src/Valdren.Server/World/Zone.Quests.cs`, `Zone.Bosses.cs` |
+| `derrotar`, `chefe` e quedas para cada elegível (o `chefe` de chefe e a queda de item de missão dele vão também para a tabela de dano, ver `docs/tecnico/chefes.md`) | `src/Valdren.Server/World/Zone.Quests.cs`, `Zone.Bosses.cs` |
 | Consulta de grupos nas zonas, jogador por entidade | `src/Valdren.Server/World/Zone.cs`, `World.cs` |
 | Comandos, desconexão, expiração e estado periódico | `src/Valdren.Server/GameStep.cs` |
 
@@ -97,9 +97,9 @@ A zona recebe a consulta de grupos por `Zone.SetParties(IPartyLookup?)`; nulo (o
 `Zone.OnMonsterKilled` roda para cada elegível, na mesma ordem:
 
 - `derrotar` avança para quem tem a missão ativa (inclusive a repetível `javalis-nas-cercas`, que enquanto ativa é uma missão como as outras); o `chefe` de monstro que não é chefe avança junto;
-- cada um sorteia as **próprias** quedas de item de missão (só objetivo `coletar` incompleto de missão ativa), pelo sorteio injetável da zona, na ordem dos elegíveis.
+- em monstro que não é chefe, cada um sorteia as **próprias** quedas de item de missão (só objetivo `coletar` incompleto de missão ativa), pelo sorteio injetável da zona, na ordem dos elegíveis.
 
-O `chefe` de um chefe (tarefa 8.7, **provisório**) vem antes e por outro caminho (`Zone.OnBossCredited`): avança, uma vez por jogador, para cada jogador da **tabela de dano** do chefe ainda na zona (vivo ou morto), mesmo sem grupo com quem recebeu, e para os elegíveis do grupo que não bateram. Ver `docs/tecnico/chefes.md`.
+O `chefe` de um chefe (tarefa 8.7, **provisório**) vem antes e por outro caminho (`Zone.OnBossCredited`): avança, uma vez por jogador, para cada jogador da **tabela de dano** do chefe ainda na zona (vivo ou morto), mesmo sem grupo com quem recebeu, e para os elegíveis do grupo que não bateram. Logo depois do `chefe` de cada um, sai para ele a queda de item de missão do chefe, uma vez só (**decidido** pelo dono, #132); os elegíveis não a sorteiam de novo no `OnMonsterKilled`. Ver `docs/tecnico/chefes.md`.
 
 `falar`, `ir_ate`, `coletar` no chão e a entrega (com a recompensa) não mudam: cada um entrega a própria missão. Ver `docs/tecnico/missoes.md`.
 

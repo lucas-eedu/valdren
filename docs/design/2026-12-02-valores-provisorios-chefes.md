@@ -23,7 +23,7 @@ O que é **decidido** e não muda aqui: os dois chefes dos Campos de Tharn, Bras
 ## Os dois
 
 - Ao chegar de volta ao ponto: vida cheia, sem efeitos, fases de novo disponíveis, Chuva pronta e os ajudantes chamados somem.
-- Na morte: **todo jogador que causou dano** recebe o crédito do objetivo `chefe` (mundo aberto), mais os membros do grupo de quem recebe o abate, uma vez cada.
+- Na morte: **todo jogador que causou dano** recebe o crédito do objetivo `chefe` (mundo aberto), mais os membros do grupo de quem recebe o abate, uma vez cada. O item de missão do chefe (a `carta-de-brask` e o `fragmento-de-metal-escuro`) vai junto com o crédito, para os mesmos jogadores, uma vez cada (**decidido** pelo dono em 2026-12-02, #132).
 
 ## Números
 
@@ -45,8 +45,8 @@ O que é **decidido** e não muda aqui: os dois chefes dos Campos de Tharn, Bras
 | Chuva fora da vez do ataque | A Chuva tem relógio próprio (a recarga) e não ocupa a vez do básico; a primeira sai logo no começo da luta | O "a cada alguns segundos" fica previsível, independente do intervalo de ataque. |
 | Alvo por dano só no Arauto | Brask segue a IA comum | A issue pede o alvo por dano só no Arauto; o Brask é feito para 1 jogador. |
 | Ajudantes | Não reaparecem; sem experiência, queda e progresso de missão; somem no reinício, na morte do chefe e quando perderiam o alvo (em vez de voltar) | Evita farmar ajudantes reiniciando o chefe e evita sobras no acampamento e no santuário. |
-| Crédito do `chefe` | Todo jogador com dano > 0 e ainda na zona (vivo ou morto), mais os elegíveis do grupo de quem recebe, uma vez cada; vale mesmo sem quem receba a experiência | Pedido da issue (mundo aberto); quem morreu na luta ainda conta. Experiência, `derrotar` e quedas seguem a regra atual. |
-| Queda do item de missão do chefe | Segue a regra atual (quem recebe o abate e o grupo dele) | A issue pede só o crédito do `chefe` (ver Pendências). |
+| Crédito do `chefe` | Todo jogador com dano > 0 e ainda na zona (vivo ou morto), mais os elegíveis do grupo de quem recebe, uma vez cada; vale mesmo sem quem receba a experiência | Pedido da issue (mundo aberto); quem morreu na luta ainda conta. Experiência e `derrotar` seguem a regra atual; o item de missão vai junto com o crédito. |
+| Queda do item de missão do chefe | Vai para todos do crédito do `chefe`, uma vez cada (decisão do dono em 2026-12-02, #132) | Quem recebe o crédito do `chefe` não fica com a missão travada esperando o item. |
 
 ## O que revisar
 
@@ -57,6 +57,5 @@ O que é **decidido** e não muda aqui: os dois chefes dos Campos de Tharn, Bras
 
 ## Pendências
 
-- **Queda do item de missão do chefe** (item 9 do plano). Nas missões `o-meio-nome` e `o-arauto-cinzento`, o `chefe` vem antes do `coletar` da queda do próprio chefe (a `carta-de-brask` e o `fragmento-de-metal-escuro`, a 100 %). Um jogador de fora do grupo que bateu mas não recebeu o abate completa o `chefe` e fica sem o item; para fechar a missão, precisa receber um abate depois (ser quem mais bateu, ou estar no grupo de quem recebe). Alternativa: estender a queda à tabela de dano, como o crédito. Nesta tarefa fica como está, porque a issue pede só o crédito do `chefe`.
 - **Percurso do ato 2** (`MainQuestsAct2Tests`): passou sem ajuste com o comportamento do Brask, no mesmo nível 15 e sem a cura do Irmão Doran antes do Brask.
 - **Percurso do ato 3** (`MainQuestsAct3Tests`): ajuste do item 10.2 do plano. Classe: mago. Nível antigo 20, nível novo 25 (o menor de 5 em 5 que passa nas 4 classes). O que matava: no nível 20, o mago morreu lutando contra o Arauto Cinzento (`O personagem morreu lutando contra 'arauto-cinzento'.`), com os 4 Mortos das Granjas chamados e a Chuva de Cinzas; DK, arqueiro e healer passavam no 20. Só o teste mudou (o nível do construtor e o comentário do motivo); dados, comportamento e asserções ficaram como estavam. Pergunta: o Arauto ficou forte demais para um jogador sozinho no nível do ato (7–10), ou isso é esperado de um chefe "para grupo de 2 a 4"?

@@ -309,7 +309,7 @@ public class BossZoneTests
     }
 
     [Fact]
-    public void Brask_Death_CreditsTheBossToEveryoneWhoHitHim_TheLetterOnlyToTheRecipient()
+    public void Brask_Death_CreditsTheBossAndTheLetterToEveryoneWhoHitHim_TheKillOnlyToTheRecipient()
     {
         var biaLog = new QuestLog([new QuestProgressEntry("o-meio-nome", [0, 0])]);
         var anaLog = new QuestLog([new QuestProgressEntry("o-meio-nome", [0, 0])]);
@@ -334,11 +334,111 @@ public class BossZoneTests
         Assert.True(anaLog.TryGetProgress("o-meio-nome", out var anaProgress));
         Assert.Equal([1, 1], anaProgress);
         Assert.Equal(1, ana.Inventory!.CountOf("carta-de-brask"));
+        // Bia não recebe o abate, mas recebe o chefe e, logo depois, a carta (#132).
         Assert.True(biaLog.TryGetProgress("o-meio-nome", out var biaProgress));
-        Assert.Equal([1, 0], biaProgress);
-        Assert.Equal(0, bia.Inventory!.CountOf("carta-de-brask"));
-        Assert.Equal([new QuestProgress("o-meio-nome", 0, 1)], _sessions.SentTo(1).OfType<QuestProgress>());
+        Assert.Equal([1, 1], biaProgress);
+        Assert.Equal(1, bia.Inventory!.CountOf("carta-de-brask"));
+        Assert.Equal(
+            [new QuestProgress("o-meio-nome", 0, 1), new QuestProgress("o-meio-nome", 1, 1)],
+            _sessions.SentTo(1).OfType<QuestProgress>());
         Assert.Single(_sessions.SentTo(2).OfType<QuestProgress>(), p => p == new QuestProgress("o-meio-nome", 0, 1));
+        Assert.Single(_sessions.SentTo(2).OfType<QuestProgress>(), p => p == new QuestProgress("o-meio-nome", 1, 1));
+    }
+
+    [Fact]
+    public void Brask_Death_PlayerWithoutTheQuest_GetsNoLetter()
+    {
+        var anaLog = new QuestLog([new QuestProgressEntry("o-meio-nome", [0, 0])]);
+        var bia = Player("dk", 10);
+        var ana = Player("dk", 30, anaLog);
+        var zone = Create(Brask);
+        var brask = Assert.Single(zone.MonsterIds);
+
+        // Bia bate no Brask sem ter a missão ativa.
+        zone.JoinAt(1, "Bia", 29, 20, bia);
+        zone.JoinAt(2, "Ana", 31, 20, ana);
+        AdvanceUntil(
+            zone,
+            () => !zone.TryGetMonster(brask, out _),
+            beforeEachStep: () =>
+            {
+                zone.SetTarget(1, brask);
+                zone.SetTarget(2, brask);
+            });
+
+        Assert.Equal([(2L, Brask)], _kills.Select(k => (k.SessionId, k.MonsterId)));
+        Assert.Equal(0, bia.Inventory!.CountOf("carta-de-brask"));
+        Assert.Empty(_sessions.SentTo(1).OfType<QuestProgress>());
+        Assert.Equal(1, ana.Inventory!.CountOf("carta-de-brask"));
+    }
+
+    [Fact]
+    public void Brask_Death_PlayerWithTheLetterAlreadyAtTheMaximum_GetsNoOther()
+    {
+        var biaLog = new QuestLog([new QuestProgressEntry("o-meio-nome", [0, 1])]);
+        var bia = Player("dk", 10, biaLog);
+        Assert.True(bia.Inventory!.TryAdd("carta-de-brask", 1).Success);
+        var ana = Player("dk", 30, new QuestLog([new QuestProgressEntry("o-meio-nome", [0, 0])]));
+        var zone = Create(Brask);
+        var brask = Assert.Single(zone.MonsterIds);
+
+        zone.JoinAt(1, "Bia", 29, 20, bia);
+        zone.JoinAt(2, "Ana", 31, 20, ana);
+        AdvanceUntil(
+            zone,
+            () => !zone.TryGetMonster(brask, out _),
+            beforeEachStep: () =>
+            {
+                zone.SetTarget(1, brask);
+                zone.SetTarget(2, brask);
+            });
+
+        Assert.True(biaLog.TryGetProgress("o-meio-nome", out var biaProgress));
+        Assert.Equal([1, 1], biaProgress);
+        Assert.Equal(1, bia.Inventory.CountOf("carta-de-brask"));
+        Assert.Equal([new QuestProgress("o-meio-nome", 0, 1)], _sessions.SentTo(1).OfType<QuestProgress>());
+        Assert.Equal(1, ana.Inventory!.CountOf("carta-de-brask"));
+    }
+
+    [Fact]
+    public void Brask_Death_EveryoneInTheDamageTableDead_AllGetTheBossAndTheLetter_WithoutKills()
+    {
+        // O Brask cai com um golpe e meio do DK nível 30: Bia bate primeiro e deixa meio golpe, Ana o derruba.
+        Assert.True(TestGameData.Real.TryGetClass("dk", out var dk));
+        Assert.True(TestGameData.Real.TryGetMonster(Brask, out var real));
+        var hit = DamageCalculator.Compute(dk.BasicAttack, StatCalculator.Compute(dk, 30), real.StatsAt(real.MinLevel), new FixedCombatRandom(10));
+        var data = DataWith(m => m.Id == Brask ? m with { Level1 = m.Level1! with { MaxHp = hit + (hit / 2) } } : m);
+
+        // Um Morto das Granjas (agressivo) ao lado de cada um: no mesmo passo, os dois atacam e derrubam Bia e Ana (vida 1).
+        var zone = Create(
+            Brask,
+            data,
+            MonsterTestWorld.Point(28, 20, "morto-das-granjas", level: 6),
+            MonsterTestWorld.Point(32, 20, "morto-das-granjas", level: 6));
+        var brask = MonstersOf(zone, Brask).Single();
+        Assert.Equal(hit + (hit / 2), Info(zone, brask).MaxHp);
+        var biaLog = new QuestLog([new QuestProgressEntry("o-meio-nome", [0, 0])]);
+        var anaLog = new QuestLog([new QuestProgressEntry("o-meio-nome", [0, 0])]);
+        var bia = Player("dk", 30, biaLog, hp: 1);
+        var ana = Player("dk", 30, anaLog, hp: 1);
+        zone.JoinAt(1, "Bia", 29, 20, bia);
+        zone.JoinAt(2, "Ana", 31, 20, ana);
+        zone.SetTarget(1, brask);
+        zone.SetTarget(2, brask);
+
+        Advance(zone);
+
+        Assert.False(zone.TryGetMonster(brask, out _));
+        Assert.Equal([1L, 2L], zone.Deaths.Order());
+        Assert.True(bia.Vitals.IsDead);
+        Assert.True(ana.Vitals.IsDead);
+        Assert.Empty(_kills);
+        Assert.True(biaLog.TryGetProgress("o-meio-nome", out var biaProgress));
+        Assert.Equal([1, 1], biaProgress);
+        Assert.Equal(1, bia.Inventory!.CountOf("carta-de-brask"));
+        Assert.True(anaLog.TryGetProgress("o-meio-nome", out var anaProgress));
+        Assert.Equal([1, 1], anaProgress);
+        Assert.Equal(1, ana.Inventory!.CountOf("carta-de-brask"));
     }
 
     [Theory]

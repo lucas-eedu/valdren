@@ -69,10 +69,11 @@ No `ArriveHome` do chefe (e no `TeleportHome`, que o chama), além do que a 3.4 
 Na morte de um chefe (`RemoveDeadMonsters`), o objetivo `chefe` é separado de `derrotar` e das quedas (ver `docs/tecnico/missoes.md`):
 
 - avança, **uma vez por jogador**, para a união de (a) cada jogador da tabela de dano do chefe com dano > 0 que ainda está na zona (**vivo ou morto**), na ordem da tabela, e (b) os elegíveis do abate que não estão na tabela (membros do grupo de quem recebe que não bateram, ver `docs/tecnico/grupo.md`), na ordem deles. O crédito de (a) vale mesmo sem quem receba a experiência;
-- vem antes de `derrotar` e das quedas, que seguem a regra de antes: experiência, `Kills`, `derrotar` e as quedas de item de missão (a `carta-de-brask` e o `fragmento-de-metal-escuro`) só para quem recebe e os elegíveis do grupo dele, cada um com o próprio sorteio;
-- monstro que não é chefe: nada muda (`chefe` e `derrotar` avançam juntos para os elegíveis, como antes).
+- logo depois do `chefe` de cada jogador do crédito, na mesma ordem, saem para ele as quedas de item de missão do chefe (a `carta-de-brask` e o `fragmento-de-metal-escuro`): **uma vez cada**, cada um com o próprio sorteio, pelos objetivos `coletar` incompletos das missões ativas dele (estado de antes do sorteio). Quem está morto, mas continua na zona, recebe como quem está vivo; quem não tem a missão ativa, ou já tem o item no máximo do objetivo, não recebe nada. **Decidido** pelo dono em 2026-12-02 (#132): quem recebe o crédito do `chefe` também recebe o item da missão;
+- vem antes de `derrotar`, que segue a regra de antes: experiência, `Kills`, `derrotar` e as quedas comuns só para quem recebe e os elegíveis do grupo dele. Em chefe, os elegíveis não sorteiam de novo a queda de item de missão no `OnMonsterKilled`: ninguém a recebe duas vezes no mesmo abate;
+- monstro que não é chefe: nada muda (`chefe`, `derrotar` e as quedas de item de missão saem juntos para os elegíveis, como antes).
 
-Consequência nas missões `o-meio-nome` e `o-arauto-cinzento` (o `chefe` vem antes do `coletar` da queda do próprio chefe): quem bateu sem receber o abate e sem estar no grupo de quem recebeu completa o `chefe` e fica sem o item; para fechar a missão, precisa receber um abate depois. Ponto a revisar pelo Lucas (ver as Pendências do documento dos chefes).
+Assim, nas missões `o-meio-nome` e `o-arauto-cinzento` (o `chefe` vem antes do `coletar` da queda do próprio chefe), quem bateu sem receber o abate completa o `chefe` e o `coletar` na mesma morte.
 
 ## Brask, o Meio-Nome
 
@@ -93,7 +94,7 @@ Consequência nas missões `o-meio-nome` e `o-arauto-cinzento` (o `chefe` vem an
 - `Zone.IsBossPhaseTriggered(id, índice)`: se a fase (na ordem dos dados) já disparou na luta atual.
 - `Zone.TryGetMonster(id, out MonsterInfo)`: `IsSummon` e `SummonerId` nos ajudantes.
 
-Os testes estão em `tests/Valdren.Tests/BossFightTests.cs` (estado e decisões puras) e `BossZoneTests.cs` (os chefes reais na zona), além de `GameDataLoaderTests.cs` (fases), `SkillDataLoaderTests.cs`, `MonsterSkillTests.cs` e `QuestTests.cs` (crédito); usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket. Os percursos `MainQuestsAct2Tests` e `MainQuestsAct3Tests` jogam os atos com o comportamento novo.
+Os testes estão em `tests/Valdren.Tests/BossFightTests.cs` (estado e decisões puras) e `BossZoneTests.cs` (os chefes reais na zona), além de `GameDataLoaderTests.cs` (fases), `SkillDataLoaderTests.cs`, `MonsterSkillTests.cs` e `QuestTests.cs` (crédito). O crédito com a queda de item de missão (#132) está em `BossZoneTests`: `Brask_Death_CreditsTheBossAndTheLetterToEveryoneWhoHitHim_TheKillOnlyToTheRecipient`, `Brask_Death_PlayerWithoutTheQuest_GetsNoLetter`, `Brask_Death_PlayerWithTheLetterAlreadyAtTheMaximum_GetsNoOther` e `Brask_Death_EveryoneInTheDamageTableDead_AllGetTheBossAndTheLetter_WithoutKills`. Os testes usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket. Os percursos `MainQuestsAct2Tests` e `MainQuestsAct3Tests` jogam os atos com o comportamento novo.
 
 ## O que fica fora
 
