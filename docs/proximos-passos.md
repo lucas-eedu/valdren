@@ -1,6 +1,6 @@
 # Valdren — próximos passos e questões em aberto
 
-Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa sobre o projeto.
+Atualizado em 2026-12-02. Este é o ponto de partida de qualquer nova conversa sobre o projeto.
 
 ## Onde estamos
 
@@ -35,6 +35,7 @@ Atualizado em 2026-12-01. Este é o ponto de partida de qualquer nova conversa s
 | Plano técnico do primeiro entregável | Movimento por tile em 8 direções; TCP com `System.IO.Pipelines`; MemoryPack; EF Core com Npgsql; mapas no Tiled (`.tmj`); dados do jogo em JSON tipado em `data/` (data-driven); arte provisória com licença registrada; launcher depois do primeiro entregável. Marcos 0 a 9. Decidido em 2026-12-01: `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md` |
 | Monetização | Compra única do jogo, com loja de cosméticos; nada que dê vantagem em combate ou progressão (sem *pay-to-win*). Decidido em 2026-12-01 |
 | Distribuição | Launcher próprio nos testes fechados; Steam no lançamento. Decidido em 2026-12-01 |
+| Arte | Mundo e bonecos com pacotes LPC (OpenGameArt, CC-BY-SA 3.0, de preferência sem as peças só em GPL), interface com kits CC0 e fontes OFL; tiles de 32×32; crédito e licença em `CREDITS.csv`. Decidido em 2026-12-02 depois da amostra da Vila: `docs/design/2026-12-02-direcao-de-arte.md` |
 | Convenção de código | Identificadores em inglês; comentários, textos, commits e PRs em português (decidido em 2026-12-01) |
 | Valores e textos provisórios | A esteira define números de balanceamento (experiência, atributos, dano, skills, itens, monstros) e textos de jogo (diálogos, missões, nomes de skills e itens) como **provisórios**, seguindo os documentos de design, marcados em `data/` e resumidos em `docs/design/*-valores-provisorios-*.md` para o Lucas revisar. Mecânica nova e o que contradiz o decidido continuam com o Lucas. Decidido em 2026-12-01 |
 | Testes de banco | PostgreSQL real com Testcontainers nos testes; Docker Desktop na máquina de desenvolvimento; banco local por Docker Compose. Decidido em 2026-12-01 |
@@ -64,7 +65,7 @@ Por ordem de impacto:
 2. ~~**Distribuição.**~~ Decidido em 2026-12-01: launcher próprio nos testes fechados, Steam no lançamento (ver tabela acima).
 3. ~~**Mundo e história.**~~ Decidido em 2026-12-01 (ver tabela acima).
 4. **Números de balanceamento:** curva de experiência, atributos por classe e nível, dano das skills, quantidade de missões por região.
-5. **Arte:** pacotes com licença comercial ou artista para a arte final. Decidido em 2026-12-01: tile de 32×32 e arte provisória com licença registrada até o marco 8 do plano técnico, então a escolha da arte final não trava o código.
+5. ~~**Arte.**~~ Decidido em 2026-12-02 (#134): LPC no mundo e nos bonecos, kits CC0 na interface e fontes OFL, com crédito e licença registrados (ver tabela acima e `docs/design/2026-12-02-direcao-de-arte.md`).
 6. **Contas:** decidido em 2026-12-01 para a base: login próprio com usuário e senha. Em aberto: e-mail, e o login pela Steam no lançamento.
 7. **Meta de escala inicial:** quantos jogadores simultâneos por mundo (proposta: 50–100 na base).
 8. **Nomes finais das classes:** "DK" e "SK" são nomes de trabalho.
