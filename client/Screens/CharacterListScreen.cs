@@ -171,16 +171,10 @@ public partial class CharacterListScreen : Control
         _confirmDeleteButton.Pressed += SubmitDelete;
         _cancelDeleteButton.Pressed += CancelDeleteDialog;
 
+        // O palco avisa depois de ter o tamanho novo; a raiz avisaria antes.
+        _stage.Resized += Relayout;
         Relayout();
         UpdateButtons();
-    }
-
-    public override void _Notification(int what)
-    {
-        if (what == NotificationResized && _stage is not null)
-        {
-            Relayout();
-        }
     }
 
     public override void _Process(double delta)
@@ -216,7 +210,8 @@ public partial class CharacterListScreen : Control
         }
 
         // Enter entra no mundo antes do ui_accept do cartão em foco (que só o reselecionaria).
-        if (key.Keycode is Key.Enter or Key.KpEnter && !_busy && SelectedName() is not null)
+        // Com o foco em outro botão (Voltar, Apagar, Criar, vaga livre), o ui_accept dele segue.
+        if (key.Keycode is Key.Enter or Key.KpEnter && !_busy && SelectedName() is not null && EnterOwnsFocus())
         {
             SubmitEnter();
             GetViewport().SetInputAsHandled();
@@ -417,6 +412,13 @@ public partial class CharacterListScreen : Control
         Relayout();
         ScreenFade.FadeIn(_character, SwapFadeSeconds);
         UpdateButtons();
+    }
+
+    /// <summary>Enter é da tela quando nada tem foco, ou o foco está num cartão de personagem ou no Entrar.</summary>
+    private bool EnterOwnsFocus()
+    {
+        var owner = GetViewport().GuiGetFocusOwner();
+        return owner is null || owner == _enterButton || (owner is Button button && _cards.Contains(button));
     }
 
     private void MarkSelectedCard()

@@ -199,7 +199,9 @@ public partial class EntryBackground : Control
 
         var textureSize = _current.GetSize();
         scale = BackdropScale.Compute(width, height, (int)textureSize.X, (int)textureSize.Y);
-        offset = (Size - textureSize * scale) / 2f;
+        // Mesma conta das brasas e do boneco (canto 0,0 da imagem), para não sobrar diferença de arredondamento.
+        var (x, y) = BackdropScale.MapPoint(width, height, (int)textureSize.X, (int)textureSize.Y, 0f, 0f);
+        offset = new Vector2(x, y);
         return true;
     }
 
