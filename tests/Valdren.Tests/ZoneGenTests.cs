@@ -1099,6 +1099,153 @@ public sealed class ZoneGenTests
         }
     }
 
+    // ------------------------------------------------------------ tilesets da vila de madeira (issue #202)
+
+    [Fact]
+    public void Gerador_conhece_os_seis_tilesets_com_firstgid_e_colunas_fixos()
+    {
+        Assert.Equal(
+            new[] { "lpc-terreno.tsj", "lpc-construcoes.tsj", "lpc-objetos-diversos.tsj", "lpc-vila-cercas.tsj", "lpc-vila-decoracoes.tsj", "lpc-casas.tsj" },
+            GeneratedTilesets.Files);
+        Assert.Equal(new[] { 1, 1025, 2049, 3073, 3585, 4609 }, GeneratedTilesets.FirstGids);
+
+        var tilesets = ZoneGenCli.LoadTilesets(Root);
+        Assert.Equal(6, tilesets.Count);
+        Assert.Equal(new[] { 32, 32, 32, 16, 16, 16 }, tilesets.Select(t => t.Columns));
+    }
+
+    [Theory]
+    [InlineData("colunas", "lpc-casas.tsj")]
+    [InlineData("tilecount", "lpc-vila-cercas.tsj")]
+    public void Tileset_com_colunas_ou_tilecount_fora_do_esperado_e_recusado(string label, string file)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var tilesetsDir = Path.Combine(dir, "data", "tilesets");
+            Directory.CreateDirectory(tilesetsDir);
+            foreach (var name in GeneratedTilesets.Files)
+            {
+                var text = File.ReadAllText(Path.Combine(Root, "data", "tilesets", name));
+                if (name == file && label == "colunas")
+                {
+                    // 8 colunas e imagem mais alta: o leitor aceita, o gerador recusa.
+                    text = text.Replace("\"columns\": 16", "\"columns\": 8", StringComparison.Ordinal)
+                        .Replace("\"imageheight\": 1088", "\"imageheight\": 2176", StringComparison.Ordinal);
+                }
+                else if (name == file)
+                {
+                    // 600 tiles a partir de 3073 invadem o firstgid 3585 das decorações.
+                    text = text.Replace("\"tilecount\": 512", "\"tilecount\": 600", StringComparison.Ordinal)
+                        .Replace("\"imageheight\": 1024", "\"imageheight\": 4096", StringComparison.Ordinal);
+                }
+
+                File.WriteAllText(Path.Combine(tilesetsDir, name), text);
+            }
+
+            var ex = Assert.Throws<ConfigException>(() => ZoneGenCli.LoadTilesets(dir));
+            Assert.Contains(file, ex.Message, StringComparison.Ordinal);
+            Assert.Contains(label == "colunas" ? "colunas" : "tilecount", ex.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Carimbo_com_tilesets_da_vila_cola_os_gids_remapeados_e_lista_os_tilesets_usados()
+    {
+        var inputs = LoadCase("carimbo-vila.json");
+        var zone = Generate(inputs);
+        var json = TmjWriter.Write(zone);
+        Reread(json, "carimbo-vila");
+
+        // No carimbo: casas firstgid 1, terreno 545, cercas 1569, decorações 2081.
+        // Ids locais: grama 181, cercas 5, decorações 100, casas 543 (último tile).
+        Assert.Equal(1u + 181, zone.Ground[Index(zone, 10, 20)]);
+        Assert.Equal(3073u + 5, zone.Objects[Index(zone, 10, 21)]);
+        Assert.Equal(3585u + 100, zone.Objects[Index(zone, 11, 21)]);
+        Assert.Equal(4609u + 543, zone.Objects[Index(zone, 12, 21)]);
+
+        using var document = JsonDocument.Parse(json);
+        var tilesets = document.RootElement.GetProperty("tilesets");
+        Assert.Equal(
+            new[]
+            {
+                (1, "../tilesets/lpc-terreno.tsj"),
+                (1025, "../tilesets/lpc-construcoes.tsj"),
+                (2049, "../tilesets/lpc-objetos-diversos.tsj"),
+                (3073, "../tilesets/lpc-vila-cercas.tsj"),
+                (3585, "../tilesets/lpc-vila-decoracoes.tsj"),
+                (4609, "../tilesets/lpc-casas.tsj"),
+            },
+            tilesets.EnumerateArray().Select(t => (t.GetProperty("firstgid").GetInt32(), t.GetProperty("source").GetString()!)));
+    }
+
+    [Fact]
+    public void Carimbo_so_com_lpc_casas_lista_quatro_tilesets_com_intervalo_de_firstgid()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var stampsDir = Path.Combine(dir, "carimbos");
+            Directory.CreateDirectory(stampsDir);
+            var vila = File.ReadAllText(Path.Combine(StampsDir, "teste-vila.tmj"));
+            File.WriteAllText(Path.Combine(stampsDir, "teste-vila.tmj"), vila.Replace("1574, 2181, 544, 0", "0, 0, 544, 0", StringComparison.Ordinal));
+            var target = Path.Combine(dir, "saida.tmj");
+
+            var run = RunCli(Root, "teste", "--config", Path.Combine(CasesDir, "carimbo-vila.json"), "--saida", target, "--carimbos", stampsDir);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            var json = File.ReadAllText(target);
+            Reread(json, "teste");
+            using var document = JsonDocument.Parse(json);
+            var tilesets = document.RootElement.GetProperty("tilesets");
+            Assert.Equal(new[] { 1, 1025, 2049, 4609 }, tilesets.EnumerateArray().Select(t => t.GetProperty("firstgid").GetInt32()));
+            Assert.Equal("../tilesets/lpc-casas.tsj", tilesets[3].GetProperty("source").GetString());
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Rascunho_casa_madeira_1_e_colado_pela_linha_de_comando()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, "casa.tmj");
+            var stamps = Path.Combine(RepositoryRoot(), "tools", "carimbos");
+
+            var run = RunCli(Root, "teste", "--config", Path.Combine(CasesDir, "carimbo-casa-madeira.json"), "--saida", target, "--carimbos", stamps);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            var json = File.ReadAllText(target);
+            Assert.Contains("\"firstgid\": 4609", json, StringComparison.Ordinal);
+            Assert.Contains("lpc-casas.tsj", json, StringComparison.Ordinal);
+            Reread(json, "teste");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    /// <summary>Raiz do repositório: a primeira pasta acima da saída dos testes com <c>tools/carimbos</c>.</summary>
+    private static string RepositoryRoot()
+    {
+        var dir = new DirectoryInfo(Root);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "tools", "carimbos")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new DirectoryNotFoundException($"Nenhuma pasta acima de '{Root}' tem 'tools/carimbos'.");
+    }
+
     // ------------------------------------------------------------ colisão dos objetos
 
     [Fact]

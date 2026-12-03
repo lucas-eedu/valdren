@@ -27,8 +27,8 @@ public static class Stamps
 {
     /// <summary>
     /// Lê o carimbo <paramref name="name"/> da pasta. Recusa (código 2) arquivo
-    /// ausente, mapa fora do formato, tileset que não é um dos três LPC e GID
-    /// com espelhamento.
+    /// ausente, mapa fora do formato, tileset que não é um dos tilesets do
+    /// gerador (<see cref="GeneratedTilesets.Files"/>) e GID com espelhamento.
     /// </summary>
     /// <exception cref="ConfigException">Carimbo ausente ou inválido (cita o arquivo do carimbo).</exception>
     public static Stamp Load(string folder, string name, IReadOnlyList<ZoneTileset> tilesets)
@@ -90,7 +90,7 @@ public static class Stamps
                 f.RequireObject(item, where);
                 var firstGid = f.RequireInt(item, "firstgid", $"{where}.firstgid", 1);
                 var source = f.OptionalString(item, "source", $"{where}.source")
-                    ?? throw new ConfigException(path, $"o campo '{where}' é um tileset embutido; use um dos tilesets externos LPC de data/tilesets/ ({string.Join(", ", GeneratedTilesets.Files)}).");
+                    ?? throw new ConfigException(path, $"o campo '{where}' é um tileset embutido; use um dos tilesets externos do gerador em data/tilesets/ ({string.Join(", ", GeneratedTilesets.Files)}).");
                 var fileName = source[(Math.Max(source.LastIndexOf('/'), source.LastIndexOf('\\')) + 1)..];
                 var index = -1;
                 for (var k = 0; k < GeneratedTilesets.Files.Count; k++)
@@ -103,7 +103,7 @@ public static class Stamps
 
                 if (index < 0)
                 {
-                    throw new ConfigException(path, $"o campo '{where}.source' é '{source}', que não é um dos tilesets LPC de data/tilesets/ ({string.Join(", ", GeneratedTilesets.Files)}).");
+                    throw new ConfigException(path, $"o campo '{where}.source' é '{source}', que não é um dos tilesets do gerador em data/tilesets/ ({string.Join(", ", GeneratedTilesets.Files)}).");
                 }
 
                 refs.Add((firstGid, index));

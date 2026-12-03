@@ -64,7 +64,7 @@ public static class TmjWriter
             ["renderorder"] = "right-down",
             ["tiledversion"] = "1.10.2",
             ["tileheight"] = Tile,
-            ["tilesets"] = Tilesets(),
+            ["tilesets"] = Tilesets(zone),
             ["tilewidth"] = Tile,
             ["type"] = "map",
             ["version"] = "1.10",
@@ -106,12 +106,33 @@ public static class TmjWriter
         return false;
     }
 
-    /// <summary>Os três tilesets LPC, na ordem e com os <c>firstgid</c> fixos.</summary>
-    private static List<object> Tilesets()
+    /// <summary>
+    /// Os tilesets do mapa, com os <c>firstgid</c> fixos, em ordem crescente:
+    /// os <see cref="GeneratedTilesets.AlwaysListed"/> primeiros sempre, e cada
+    /// um dos outros só se algum tile dele aparece numa camada de tiles.
+    /// </summary>
+    private static List<object> Tilesets(GeneratedZone zone)
     {
+        var used = new bool[GeneratedTilesets.Files.Count];
+        foreach (var layer in new[] { zone.Ground, zone.Ground2, zone.Decoration, zone.Objects, zone.Above, zone.Collision })
+        {
+            foreach (var gid in layer)
+            {
+                if (gid != 0)
+                {
+                    used[GeneratedTilesets.Split(gid).Index] = true;
+                }
+            }
+        }
+
         var list = new List<object>();
         for (var i = 0; i < GeneratedTilesets.Files.Count; i++)
         {
+            if (i >= GeneratedTilesets.AlwaysListed && !used[i])
+            {
+                continue;
+            }
+
             list.Add(new Obj { ["firstgid"] = GeneratedTilesets.FirstGids[i], ["source"] = "../tilesets/" + GeneratedTilesets.Files[i] });
         }
 

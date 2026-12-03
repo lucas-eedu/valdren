@@ -13,7 +13,7 @@ dotnet run --project tools/Valdren.ZoneGen -- <raiz do repositório> <id da zona
 ```
 
 - Sem opções, lê `data/geracao/zonas/<id>.json` e grava `data/zones/<id>.tmj`.
-- Os parâmetros gerais vêm de `data/geracao/terreno.json`; os blocos, de `data/tilesets/lpc-terreno-blocos.json`; os objetos, de `data/tilesets/lpc-objetos.json`; a propriedade `colide`, dos três `.tsj` LPC.
+- Os parâmetros gerais vêm de `data/geracao/terreno.json`; os blocos, de `data/tilesets/lpc-terreno-blocos.json`; os objetos, de `data/tilesets/lpc-objetos.json`; a propriedade `colide`, dos seis `.tsj` do gerador (ver "Camadas do mapa gerado").
 - `--carimbos` troca a pasta dos carimbos (padrão `<raiz>/tools/carimbos`). A pasta só é lida quando a configuração cita carimbos ou pontes.
 - O id segue `^[a-z0-9-]+$`, como o das zonas.
 - Avisos (por exemplo, vau aberto no lugar de ponte) saem na saída padrão, antes da linha `Zona '<id>' gerada em ...`; não mudam o código de saída.
@@ -67,13 +67,18 @@ Na parte 2 entram em `terreno.json` os campos `caminho` (`bloco`, `larguraMin`, 
 
 ## Camadas do mapa gerado
 
-Sempre os três tilesets LPC, nesta ordem fixa:
+O gerador conhece seis tilesets, nesta ordem fixa, cada um sempre com o mesmo `firstgid`:
 
-| Tileset | `firstgid` | Nome em `lpc-objetos.json` |
-| --- | --- | --- |
-| `../tilesets/lpc-terreno.tsj` | 1 | `terreno` |
-| `../tilesets/lpc-construcoes.tsj` | 1025 | `construcoes` |
-| `../tilesets/lpc-objetos-diversos.tsj` | 2049 | `diversos` |
+| Tileset | `firstgid` | Colunas | Nome em `lpc-objetos.json` | No mapa gerado |
+| --- | --- | --- | --- | --- |
+| `../tilesets/lpc-terreno.tsj` | 1 | 32 | `terreno` | sempre |
+| `../tilesets/lpc-construcoes.tsj` | 1025 | 32 | `construcoes` | sempre |
+| `../tilesets/lpc-objetos-diversos.tsj` | 2049 | 32 | `diversos` | sempre |
+| `../tilesets/lpc-vila-cercas.tsj` | 3073 | 16 | (não citado) | só se usado |
+| `../tilesets/lpc-vila-decoracoes.tsj` | 3585 | 16 | (não citado) | só se usado |
+| `../tilesets/lpc-casas.tsj` | 4609 | 16 | (não citado) | só se usado |
+
+**Regra de listagem:** os três primeiros entram em todo mapa gerado; cada um dos três da vila de madeira só entra se algum tile dele aparece numa camada de tiles (em geral, colado por um carimbo), sempre com o `firstgid` da tabela e em ordem crescente de `firstgid`. Assim uma zona que não usa a vila sai igual ao que saía antes, e o GID de um tile é o mesmo em toda zona gerada; o intervalo de `firstgid` (por exemplo 1, 1025, 2049, 4609, quando só `lpc-casas` é usado) é aceito pelo leitor do servidor, pelo cliente e pelo Tiled. Ao carregar, o gerador confere as colunas de cada `.tsj` e que o `tilecount` de cada um cabe antes do `firstgid` do seguinte; senão recusa com código 2 citando o `.tsj`.
 
 Camadas em CSV, sem compressão, uma linha do mapa por linha do arquivo: `chao`, `chao_2`, `decoracao`, `objetos`, `acima`, `colisao` (invisível no Tiled), `saidas` e `pontos`.
 
@@ -146,26 +151,26 @@ Uma célula é de **grama lisa** quando tem no `chao` um dos tiles de `gramaBase
 Um carimbo é um trecho de mapa montado à mão no Tiled (casa, praça, acampamento, santuário, ponte) e colado pelo gerador numa posição definida na configuração da zona.
 
 - **Formato**: `.tmj` do Tiled, ortogonal, tiles 32×32, finito, camadas de tiles em CSV e tilesets externos. Camadas lidas pelo nome: `chao` (obrigatória), `chao_2`, `decoracao`, `objetos`, `acima` e `colisao` (opcionais); outras camadas são ignoradas.
-- **Tilesets**: o `source` de cada tileset é aceito se o nome do arquivo (o último trecho do caminho) é um dos três `.tsj` LPC de `data/tilesets/`. Os GIDs do carimbo são remapeados para os `firstgid` da zona, então a ordem dos tilesets no carimbo não importa. GID com bits de espelhamento ou rotação é recusado (o cliente não desenha tile espelhado).
+- **Tilesets**: o `source` de cada tileset é aceito se o nome do arquivo (o último trecho do caminho) é um dos seis `.tsj` do gerador em `data/tilesets/` (`lpc-terreno`, `lpc-construcoes`, `lpc-objetos-diversos`, `lpc-vila-cercas`, `lpc-vila-decoracoes` e `lpc-casas`). Os GIDs do carimbo são remapeados para os `firstgid` da zona, então a ordem dos tilesets no carimbo não importa. GID com bits de espelhamento ou rotação é recusado (o cliente não desenha tile espelhado).
 - **Reserva**: o retângulo do carimbo mais 1 tile fica reservado antes de água, platôs, manchas, caminhos e vegetação; nada disso entra nele, e os terrenos do `chao_2` fecham o contorno fora dele.
 - **Colagem**: cada célula não vazia de cada camada do carimbo substitui a célula da zona na mesma camada. A `colisao` do carimbo é copiada: é a única colisão pintada permitida, porque vem do carimbo feito à mão. Pontos podem ficar dentro do carimbo; a releitura confere que não ficaram bloqueados.
-- **Recusas** (código 2, citando o arquivo do carimbo): arquivo ausente, mapa fora do formato, tileset que não é um dos três LPC, GID espelhado, retângulo que sai do mapa, que cruza outro carimbo ou o retângulo de uma saída.
+- **Recusas** (código 2, citando o arquivo do carimbo): arquivo ausente, mapa fora do formato, tileset que não é um dos seis do gerador, GID espelhado, retângulo que sai do mapa, que cruza outro carimbo ou o retângulo de uma saída.
 
 ### Como criar um carimbo no Tiled
 
 1. **Novo mapa**: no Tiled, *Arquivo > Novo > Novo mapa*, orientação **ortogonal**, formato de camada **CSV**, ordem de desenho *right-down*, tamanho **fixo** (não infinito) do tamanho do carimbo em tiles (por exemplo, 10×8 para uma casa com quintal) e tiles de **32×32**.
-2. **Tilesets externos**: *Mapa > Adicionar tileset externo* e escolha os `.tsj` de `data/tilesets/` que for usar (`lpc-terreno.tsj`, `lpc-construcoes.tsj`, `lpc-objetos-diversos.tsj`). Não use "Embutir no mapa". Salvando o carimbo em `tools/carimbos/`, o Tiled grava o caminho relativo `../../data/tilesets/<arquivo>.tsj`, que é o certo.
+2. **Tilesets externos**: *Mapa > Adicionar tileset externo* e escolha os `.tsj` de `data/tilesets/` que for usar (`lpc-terreno.tsj`, `lpc-construcoes.tsj`, `lpc-objetos-diversos.tsj`, `lpc-vila-cercas.tsj`, `lpc-vila-decoracoes.tsj`, `lpc-casas.tsj`). Não use "Embutir no mapa". Salvando o carimbo em `tools/carimbos/`, o Tiled grava o caminho relativo `../../data/tilesets/<arquivo>.tsj`, que é o certo.
 3. **Camadas**: crie camadas de tiles com os nomes exatos `chao` (obrigatória), `chao_2`, `decoracao`, `objetos`, `acima` e, se precisar, `colisao`. Pinte o chão completo no `chao` (grama base embaixo de tudo) e os terrenos com contorno no `chao_2`, para o carimbo não deixar buraco. Objetos altos vão em `objetos`, com a base sobre um tile que tem `colide`; copas e telhados vão em `acima`. A `colisao` só é necessária para bloquear o que não tem `colide` no tileset (por exemplo, um muro feito com tiles de chão).
 4. **Sem espelhar**: não use os botões de espelhar ou girar tile; o gerador recusa.
 5. **Salvar**: *Arquivo > Salvar como*, em JSON (`.tmj`), em `tools/carimbos/<nome>.tmj`, com o nome em minúsculas, algarismos e hífen (por exemplo, `casa-pedra-1.tmj`). Confira em *Mapa > Propriedades do mapa* que o formato da camada é CSV.
 6. **Citar na zona**: na configuração da zona, `"carimbos": [{ "arquivo": "casa-pedra-1", "x": 40, "y": 30 }]`, com (x, y) o canto superior esquerdo em tiles. O retângulo precisa caber no mapa e não pode cruzar uma saída nem outro carimbo; deixe espaço para o caminho chegar até a porta, porque o caminho não entra na área reservada. Posicione o carimbo com a porta (ou a abertura da praça) voltada para o lado por onde o caminho vai passar: o gerador não gira carimbos e o caminho só encosta no contorno da reserva, então uma porta virada para o outro lado fica sem chegada.
 7. **Carimbo de ponte**: monte o tabuleiro (e as cabeceiras em terra firme) num mapa do tamanho da ponte, com o tabuleiro inteiro em `chao` e `chao_2` (as células da ponte deixam de ser água). Para cruzar um rio que corre de norte a sul, a ponte é **horizontal** (o caminho atravessa na horizontal); a largura do carimbo precisa cobrir o vão de água e a altura, a largura do caminho (3 tiles ou mais). Cite em `pontes` (em `terreno.json` ou na zona): `{ "arquivo": "ponte-madeira-horizontal", "orientacao": "horizontal", "vao": 6 }`, com `vao` o maior trecho de água, em tiles, que a ponte cobre. Faça uma vertical do mesmo jeito para os rios que correm de leste a oeste. O gerador usa o primeiro carimbo da lista com a orientação certa e vão suficiente; liste os menores primeiro.
 
-Os carimbos de teste mínimos ficam em `tests/Valdren.Tests/Geracao/carimbos/` (`teste-praca`, `teste-ponte-horizontal`, `teste-ponte-vertical`) e só servem para os testes do mecanismo.
+Os carimbos de teste mínimos ficam em `tests/Valdren.Tests/Geracao/carimbos/` (`teste-praca`, `teste-vila`, `teste-ponte-horizontal`, `teste-ponte-vertical`) e só servem para os testes do mecanismo.
 
 ## Releitura antes de gravar
 
-O texto gerado é relido em memória com os mesmos componentes do servidor: `TmjZoneReader.Read(json, "data/zones/<id>.tmj")`, `ZoneTilesetLoader.LoadAll` e `ZoneCollision.Apply`. O caminho lógico é **sempre** `data/zones/<id>.tmj`, mesmo quando `--saida` aponta para outro lugar, para os `../tilesets/*.tsj` serem resolvidos dentro de `data/` (`ZoneAssets.ResolveRelativePath`); os arquivos dos tilesets são lidos sob a raiz informada. A grade combinada vê as bases dos objetos pelos `colide` dos três tilesets. Depois o gerador confere de novo o alcance (sobre `ZoneMap.Points`) e que nenhum ponto está bloqueado ou dentro de uma saída. Só então grava o arquivo (UTF-8 sem BOM, quebra de linha LF).
+O texto gerado é relido em memória com os mesmos componentes do servidor: `TmjZoneReader.Read(json, "data/zones/<id>.tmj")`, `ZoneTilesetLoader.LoadAll` e `ZoneCollision.Apply`. O caminho lógico é **sempre** `data/zones/<id>.tmj`, mesmo quando `--saida` aponta para outro lugar, para os `../tilesets/*.tsj` serem resolvidos dentro de `data/` (`ZoneAssets.ResolveRelativePath`); os arquivos dos tilesets são lidos sob a raiz informada. A grade combinada vê as bases dos objetos pelos `colide` dos tilesets listados no mapa. Depois o gerador confere de novo o alcance (sobre `ZoneMap.Points`) e que nenhum ponto está bloqueado ou dentro de uma saída. Só então grava o arquivo (UTF-8 sem BOM, quebra de linha LF).
 
 ## Determinismo
 
@@ -180,7 +185,7 @@ Mesma configuração e mesma semente geram exatamente os mesmos bytes, em Window
 
 - O penhasco usa arte provisória (o `cascalho_escuro`): o atlas não tem bloco de penhasco catalogado.
 - Sem iluminação: o gerador não grava `luz_ambiente` nem pontos `luz`.
-- **Carimbos reais: só rascunhos (2026-12-03).** `tools/carimbos/` tem cinco rascunhos gerados por script, com a propriedade `rascunho` = `true`, para o dono ajustar no Tiled: `palicada-portao` (14×3), `praca` (12×10), `casa-madeira-1` (6×8), `ponte-madeira-horizontal` (8×5, vão 6) e `ponte-madeira-vertical` (4×8, vão 6). Prévias, com a colisão em vermelho, em `docs/arte/imagens/carimbos/`. Eles usam os tilesets da vila de madeira (`lpc-vila-cercas`, `lpc-vila-decoracoes` e `lpc-casas`), que o gerador só aceita depois da #202; até lá, citá-los numa zona é recusado. Acampamento, santuário, moinho, torre e as casas especiais (templo, forja, posto) continuam com o dono.
+- **Carimbos reais: só rascunhos (2026-12-03).** `tools/carimbos/` tem cinco rascunhos gerados por script, com a propriedade `rascunho` = `true`, para o dono ajustar no Tiled: `palicada-portao` (14×3), `praca` (12×10), `casa-madeira-1` (6×8), `ponte-madeira-horizontal` (8×5, vão 6) e `ponte-madeira-vertical` (4×8, vão 6). Prévias, com a colisão em vermelho, em `docs/arte/imagens/carimbos/`. Eles usam os tilesets da vila de madeira (`lpc-vila-cercas`, `lpc-vila-decoracoes` e `lpc-casas`), que o gerador aceita desde a #202 (`firstgid` 3073, 3585 e 4609 no mapa gerado); por isso eles já podem ser citados numa zona. Acampamento, santuário, moinho, torre e as casas especiais (templo, forja, posto) continuam com o dono.
 - **Pontes.** O `ponte_madeira` do catálogo (arco, em `y = 528`) não está na grade de 32 px e não vira tiles. Os rascunhos de ponte usam as tábuas de cais do `lpc-terreno.png` (tabuleiro 589/621/653 e 656-658, guarda-corpos 590/622/654 e 624-626), que estão na grade. Ainda sem citá-los em `pontes`, o gerador abre um vau de `areia` e avisa na saída padrão.
 - **Objetos fora da grade de 32 px não são usados**: `pinheiro_tronco`, `arbusto_grande`, `pedra_grande`, `porta_madeira`, `ponte_madeira` e `parede_tijolo` (região em `y = 528`). Nem os com `licencaConferida: false`. Para o gerador usá-los, é preciso recortar ou recatalogar na grade (tarefa de arte, ver `docs/arte/objetos-do-mundo.md`).
 - As zonas do jogo continuam as do rascunho até as #146 a #151.
