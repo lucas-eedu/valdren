@@ -111,6 +111,14 @@ public sealed class ClientUpdater
         {
             return UpdateResult.Failed(ex is UpdateException ? ex.Message : $"erro ao atualizar ({ex.Message})");
         }
+#pragma warning disable CA1031 // O contrato é nunca lançar: qualquer outro erro vira falha com o cliente anterior mantido.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            // A troca já desfez o que fez (Apply restaura em qualquer exceção);
+            // antes dela nada na pasta do jogo foi tocado.
+            return UpdateResult.Failed($"erro inesperado ao atualizar ({ex.Message})");
+        }
         finally
         {
             TryDeleteStaging();
@@ -330,6 +338,10 @@ public sealed class ClientUpdater
             Rollback(journal);
             throw;
         }
+
+        // Troca concluída: a cópia sai logo, para uma queda daqui em diante não
+        // devolver arquivos antigos na próxima execução.
+        TryDeleteFolder(backupRoot);
     }
 
     private static string? MoveToBackup(string target, string backupRoot, string manifestPath)
@@ -391,13 +403,15 @@ public sealed class ClientUpdater
         TryDeleteStaging();
     }
 
-    private void TryDeleteStaging()
+    private void TryDeleteStaging() => TryDeleteFolder(StagingFolder);
+
+    private static void TryDeleteFolder(string folder)
     {
         try
         {
-            if (Directory.Exists(StagingFolder))
+            if (Directory.Exists(folder))
             {
-                Directory.Delete(StagingFolder, recursive: true);
+                Directory.Delete(folder, recursive: true);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

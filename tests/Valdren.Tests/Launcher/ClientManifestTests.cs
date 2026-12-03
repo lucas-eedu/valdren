@@ -73,6 +73,19 @@ public class ClientManifestTests
     [InlineData("data/")]
     [InlineData(".valdren-update/x.txt")]
     [InlineData("valdren-manifesto-local.json")]
+    [InlineData("data/x.txt.")]
+    [InlineData("data./x.txt")]
+    [InlineData("data/x.txt ")]
+    [InlineData("data /x.txt")]
+    [InlineData("CON")]
+    [InlineData("con.txt")]
+    [InlineData("data/PRN.log")]
+    [InlineData("aux/x.txt")]
+    [InlineData("NUL")]
+    [InlineData("COM1")]
+    [InlineData("data/com9.dll")]
+    [InlineData("LPT1.txt")]
+    [InlineData("lpt9")]
     public void DangerousPath_RejectsWholeManifest(string path)
     {
         var json = Manifest(File("Valdren.exe") + "," + File(path));
@@ -80,6 +93,18 @@ public class ClientManifestTests
         Assert.False(ClientManifest.TryParse(json, out var manifest, out var error));
         Assert.Null(manifest);
         Assert.False(string.IsNullOrEmpty(error));
+    }
+
+    [Theory]
+    [InlineData("console.txt")]
+    [InlineData("COM0")]
+    [InlineData("COM10.txt")]
+    [InlineData("LPT.txt")]
+    [InlineData("data/nula.txt")]
+    [InlineData(".config/x.txt")]
+    public void NamesSimilarToReserved_AreAccepted(string path)
+    {
+        Assert.True(ClientManifest.IsSafeRelativePath(path));
     }
 
     [Fact]

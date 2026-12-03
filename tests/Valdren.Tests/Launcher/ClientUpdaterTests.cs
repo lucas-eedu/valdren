@@ -328,6 +328,31 @@ public sealed class ClientUpdaterTests : IDisposable
     }
 
     [Fact]
+    public async Task FailureDuringSwap_RollsBackAndKeepsGameFolderByteForByte()
+    {
+        await InstallVersionOneAsync();
+
+        // A v2 muda data/a.txt e acrescenta novo/arq.txt; na pasta do jogo já
+        // existe uma pasta com esse nome, então mover o arquivo para lá falha
+        // depois de data/a.txt já ter sido trocado.
+        Write(_release.Path, "data/a.txt", "AAAA");
+        Write(_release.Path, "novo/arq.txt", "arquivo novo");
+        Publish("2.0.0");
+        Write(_game.Path, "novo/arq.txt/dentro.txt", "do jogador");
+        var localManifest = File.ReadAllBytes(Path.Combine(_game.Path, ClientManifest.LocalFileName));
+        var before = Snapshot(_game.Path);
+
+        var result = await Updater().UpdateAsync();
+
+        Assert.Equal(UpdateOutcome.Failed, result.Outcome);
+        Assert.True(result.PreviousClientKept);
+        AssertSameBytes(before, Snapshot(_game.Path));
+        Assert.Equal("aaaa", File.ReadAllText(Path.Combine(_game.Path, "data", "a.txt")));
+        Assert.Equal(localManifest, File.ReadAllBytes(Path.Combine(_game.Path, ClientManifest.LocalFileName)));
+        Assert.False(Directory.Exists(Path.Combine(_game.Path, ClientManifest.StagingFolderName)));
+    }
+
+    [Fact]
     public async Task InterruptedPreviousSwap_IsRecovered()
     {
         await InstallVersionOneAsync();

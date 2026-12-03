@@ -56,9 +56,23 @@ public static class UpdatePlanner
         return new UpdatePlan(toDownload, toDelete);
     }
 
-    /// <summary>Caminho completo de um caminho do manifesto dentro da pasta do jogo.</summary>
-    public static string FullPath(string gameFolder, string manifestPath) =>
-        Path.Combine(gameFolder, manifestPath.Replace('/', Path.DirectorySeparatorChar));
+    /// <summary>
+    /// Caminho completo de um caminho do manifesto dentro da pasta do jogo.
+    /// Por defesa extra, recusa (com <see cref="IOException"/>) o caminho que,
+    /// depois de resolvido, ficaria fora da pasta.
+    /// </summary>
+    public static string FullPath(string gameFolder, string manifestPath)
+    {
+        var root = Path.GetFullPath(gameFolder);
+        var full = Path.GetFullPath(Path.Combine(root, manifestPath.Replace('/', Path.DirectorySeparatorChar)));
+        var prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || full.Length == prefix.Length)
+        {
+            throw new IOException($"caminho fora da pasta do jogo: {manifestPath}");
+        }
+
+        return full;
+    }
 
     private static bool Matches(ManifestFile file, string fullPath)
     {

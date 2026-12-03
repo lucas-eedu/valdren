@@ -152,8 +152,9 @@ public sealed class ClientManifest
     }
 
     /// <summary>
-    /// Diz se o caminho é relativo, usa só <c>/</c>, não sai da pasta do jogo
-    /// e não aponta para a pasta de preparo nem para o manifesto local.
+    /// Diz se o caminho é relativo, usa só <c>/</c>, não sai da pasta do jogo,
+    /// não tem trecho terminado em ponto ou espaço nem nome reservado do
+    /// Windows e não aponta para a pasta de preparo nem para o manifesto local.
     /// </summary>
     public static bool IsSafeRelativePath(string? path)
     {
@@ -170,7 +171,13 @@ public sealed class ClientManifest
         var segments = path.Split('/');
         foreach (var segment in segments)
         {
-            if (segment.Length == 0 || segment == "." || segment == ".." || segment.Trim().Length == 0)
+            if (segment.Length == 0
+                || segment == "."
+                || segment == ".."
+                || segment.Trim().Length == 0
+                || segment.EndsWith('.')
+                || segment.EndsWith(' ')
+                || IsReservedWindowsName(segment))
             {
                 return false;
             }
@@ -182,6 +189,27 @@ public sealed class ClientManifest
         }
 
         return !(segments.Length == 1 && PathComparer.Equals(segments[0], LocalFileName));
+    }
+
+    /// <summary>
+    /// Nome reservado do Windows (<c>CON</c>, <c>PRN</c>, <c>AUX</c>, <c>NUL</c>,
+    /// <c>COM1</c>–<c>COM9</c>, <c>LPT1</c>–<c>LPT9</c>), com ou sem extensão.
+    /// </summary>
+    private static bool IsReservedWindowsName(string segment)
+    {
+        var dot = segment.IndexOf('.', StringComparison.Ordinal);
+        var name = (dot >= 0 ? segment[..dot] : segment).TrimEnd(' ');
+        if (name.Length == 3)
+        {
+            return name.Equals("CON", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("PRN", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("AUX", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("NUL", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return name.Length == 4
+            && (name.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || name.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
+            && name[3] is >= '1' and <= '9';
     }
 
     /// <summary>Diz se o texto é um SHA-256 em hexadecimal minúsculo (64 caracteres).</summary>
