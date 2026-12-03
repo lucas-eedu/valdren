@@ -6,10 +6,18 @@ namespace Valdren.Shared.World;
 /// Leitor próprio de tilesets externos salvos pelo Tiled no formato <c>.tsj</c>
 /// (JSON). Aceita só tileset de uma imagem em grade com tiles de 32×32 px e
 /// recusa o resto com <see cref="ZoneFormatException"/>, cuja mensagem cita o
-/// arquivo (ver <c>docs/tecnico/formato-de-zona.md</c>).
+/// arquivo (ver <c>docs/tecnico/formato-de-zona.md</c>). Da lista opcional
+/// <c>tiles</c>, lê a propriedade <c>colide</c> e a animação de cada tile.
 /// </summary>
 public static class TsjTilesetReader
 {
+    /// <summary>
+    /// Propriedade dos tiles (lista <c>tiles</c>) que faz o tile bloquear a
+    /// passagem em qualquer camada de desenho (tipo <c>bool</c> no Tiled;
+    /// ausente é <c>false</c>).
+    /// </summary>
+    public const string CollidesProperty = "colide";
+
     /// <summary>Lê o arquivo <c>.tsj</c> do caminho informado.</summary>
     /// <param name="path">Caminho do arquivo; também vai nas mensagens de erro.</param>
     /// <returns>O tileset lido.</returns>
@@ -97,7 +105,180 @@ public static class TsjTilesetReader
                 $"{tileCount} tiles em {columns} colunas precisam de uma imagem de pelo menos {neededWidth}×{neededHeight} px, mas 'imagewidth'×'imageheight' é {imageWidth}×{imageHeight}.");
         }
 
-        return new ZoneTileset(image, imageWidth, imageHeight, columns, tileCount, tileWidth, tileHeight, margin, spacing);
+        var (colliding, animations) = ReadTiles(root, tileCount, source);
+
+        return new ZoneTileset(image, imageWidth, imageHeight, columns, tileCount, tileWidth, tileHeight, margin, spacing)
+        {
+            CollidingTiles = colliding,
+            Animations = animations,
+        };
+    }
+
+    /// <summary>
+    /// Lê a lista opcional <c>tiles</c>: a propriedade <c>colide</c> (tipo
+    /// <c>bool</c>) e a animação de cada tile. As outras propriedades e campos
+    /// dos tiles são ignorados.
+    /// </summary>
+    private static (HashSet<int> Colliding, Dictionary<int, IReadOnlyList<ZoneTileFrame>> Animations) ReadTiles(
+        JsonElement root, int tileCount, string source)
+    {
+        ZoneFormatException Error(string problem) => new(source, problem);
+
+        var colliding = new HashSet<int>();
+        var animations = new Dictionary<int, IReadOnlyList<ZoneTileFrame>>();
+        if (!root.TryGetProperty("tiles", out var tiles) || tiles.ValueKind == JsonValueKind.Null)
+        {
+            return (colliding, animations);
+        }
+
+        if (tiles.ValueKind != JsonValueKind.Array)
+        {
+            throw Error($"o campo 'tiles' é {Describe(tiles)}, mas o esperado é uma lista.");
+        }
+
+        var seen = new HashSet<int>();
+        var index = 0;
+        foreach (var tile in tiles.EnumerateArray())
+        {
+            if (tile.ValueKind != JsonValueKind.Object)
+            {
+                throw Error($"o item {index} da lista 'tiles' é {Describe(tile)}, mas o esperado é um objeto.");
+            }
+
+            if (!tile.TryGetProperty("id", out var idElement)
+                || idElement.ValueKind != JsonValueKind.Number
+                || !idElement.TryGetInt32(out var id)
+                || id < 0
+                || id >= tileCount)
+            {
+                var actual = tile.TryGetProperty("id", out var i) ? Describe(i) : "(ausente)";
+                throw Error(
+                    $"o item {index} da lista 'tiles' tem 'id' igual a {actual}, mas o esperado é um inteiro de 0 a {tileCount - 1}.");
+            }
+
+            if (!seen.Add(id))
+            {
+                throw Error($"o tile de id {id} aparece mais de uma vez na lista 'tiles'.");
+            }
+
+            var label = $"o tile de id {id}";
+            if (ReadCollides(tile, label, source))
+            {
+                colliding.Add(id);
+            }
+
+            if (ReadAnimation(tile, id, tileCount, source) is { } frames)
+            {
+                animations[id] = frames;
+            }
+
+            index++;
+        }
+
+        return (colliding, animations);
+    }
+
+    /// <summary>Propriedade <c>colide</c> do tile (tipo <c>bool</c>); ausente é <c>false</c>.</summary>
+    private static bool ReadCollides(JsonElement tile, string label, string source)
+    {
+        ZoneFormatException Error(string problem) => new(source, problem);
+
+        if (!tile.TryGetProperty("properties", out var properties) || properties.ValueKind == JsonValueKind.Null)
+        {
+            return false;
+        }
+
+        if (properties.ValueKind != JsonValueKind.Array)
+        {
+            throw Error($"{label} tem 'properties' que não é uma lista de propriedades.");
+        }
+
+        foreach (var property in properties.EnumerateArray())
+        {
+            if (property.ValueKind != JsonValueKind.Object
+                || !property.TryGetProperty("name", out var name)
+                || name.ValueKind != JsonValueKind.String)
+            {
+                throw Error($"{label} tem uma propriedade sem nome.");
+            }
+
+            if (name.GetString() != CollidesProperty)
+            {
+                continue;
+            }
+
+            if (!property.TryGetProperty("type", out var type)
+                || type.ValueKind != JsonValueKind.String
+                || type.GetString() != "bool")
+            {
+                var actual = property.TryGetProperty("type", out var t) ? Describe(t) : "(sem tipo)";
+                throw Error($"{label} tem a propriedade '{CollidesProperty}' do tipo {actual}, mas o esperado é 'bool'.");
+            }
+
+            if (!property.TryGetProperty("value", out var value)
+                || value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                var actual = property.TryGetProperty("value", out var v) ? Describe(v) : "(sem valor)";
+                throw Error($"{label} tem a propriedade '{CollidesProperty}' igual a {actual}, mas o esperado é true ou false.");
+            }
+
+            return value.ValueKind == JsonValueKind.True;
+        }
+
+        return false;
+    }
+
+    /// <summary>Lista opcional <c>animation</c> do tile; ausente ou <c>null</c> é <c>null</c>.</summary>
+    private static List<ZoneTileFrame>? ReadAnimation(JsonElement tile, int id, int tileCount, string source)
+    {
+        ZoneFormatException Error(string problem) => new(source, problem);
+        var label = $"o tile de id {id}";
+
+        if (!tile.TryGetProperty("animation", out var animation) || animation.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        if (animation.ValueKind != JsonValueKind.Array || animation.GetArrayLength() == 0)
+        {
+            throw Error($"{label} tem 'animation' igual a {Describe(animation)}, mas o esperado é uma lista não vazia de quadros.");
+        }
+
+        var frames = new List<ZoneTileFrame>();
+        var index = 0;
+        foreach (var frame in animation.EnumerateArray())
+        {
+            var frameLabel = $"o quadro {index} da animação do tile de id {id}";
+            if (frame.ValueKind != JsonValueKind.Object)
+            {
+                throw Error($"{frameLabel} é {Describe(frame)}, mas o esperado é um objeto com 'tileid' e 'duration'.");
+            }
+
+            if (!frame.TryGetProperty("tileid", out var tileIdElement)
+                || tileIdElement.ValueKind != JsonValueKind.Number
+                || !tileIdElement.TryGetInt32(out var tileId)
+                || tileId < 0
+                || tileId >= tileCount)
+            {
+                var actual = frame.TryGetProperty("tileid", out var t) ? Describe(t) : "(ausente)";
+                throw Error($"{frameLabel} tem 'tileid' igual a {actual}, mas o esperado é um inteiro de 0 a {tileCount - 1}.");
+            }
+
+            if (!frame.TryGetProperty("duration", out var durationElement)
+                || durationElement.ValueKind != JsonValueKind.Number
+                || !durationElement.TryGetInt32(out var duration)
+                || duration <= 0)
+            {
+                var actual = frame.TryGetProperty("duration", out var d) ? Describe(d) : "(ausente)";
+                throw Error(
+                    $"{frameLabel} tem 'duration' igual a {actual}, mas o esperado é um inteiro maior que zero (milissegundos).");
+            }
+
+            frames.Add(new ZoneTileFrame(tileId, duration));
+            index++;
+        }
+
+        return frames;
     }
 
     private static int RequireInt(JsonElement root, string field, string source)

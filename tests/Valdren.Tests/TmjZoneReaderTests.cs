@@ -648,4 +648,134 @@ public class TmjZoneReaderTests
     {
         Rejects(json);
     }
+
+    /// <summary>Camada de tiles 2×2 em texto, para acrescentar ao mapa de <see cref="Map"/>.</summary>
+    private static string TileLayer(string name, string data = "[0, 0, 0, 0]", string extra = "") =>
+        $$""", { "name": "{{name}}", "type": "tilelayer", "width": 2, "height": 2, {{extra}} "data": {{data}} }""";
+
+    [Fact]
+    public void ReadFile_V2Map_ReadsTheNewLayers()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("v2-camadas.tmj"));
+
+        Assert.NotNull(map.Ground2);
+        Assert.NotNull(map.Objects);
+        Assert.NotNull(map.Above);
+        Assert.Equal((4, 3), (map.Ground2!.Width, map.Ground2.Height));
+        Assert.Equal(2u, map.Ground2.GetGid(1, 0));
+        Assert.Equal(2147483650u, map.Ground2.GetGid(3, 2));
+        Assert.Equal(0u, map.Ground2.GetGid(0, 0));
+        Assert.Equal(4u, map.Objects!.GetGid(2, 1));
+        Assert.Equal(1073741828u, map.Objects.GetGid(0, 2));
+        Assert.Equal(5u, map.Above!.GetGid(3, 0));
+        Assert.Equal(3u, map.Decoration.GetGid(1, 1));
+        Assert.Equal(new ZoneTilesetRef(1, "../tilesets/provisorio.tsj"), Assert.Single(map.Tilesets));
+    }
+
+    [Fact]
+    public void ReadFile_V2Map_GridComesOnlyFromCollisionLayer()
+    {
+        var grid = TmjZoneReader.ReadFile(ZonePath("v2-camadas.tmj")).Grid;
+
+        for (var y = 0; y < 3; y++)
+        {
+            for (var x = 0; x < 4; x++)
+            {
+                Assert.Equal((x, y) == (0, 0), grid.IsBlocked(x, y));
+            }
+        }
+    }
+
+    [Fact]
+    public void ReadFile_V2Map_DrawLayersFollowNameOrder()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("v2-camadas.tmj"));
+
+        Assert.Equal(
+            ["chao", "chao_2", "decoracao", "objetos", "acima"],
+            map.DrawLayers().Select(l => l.Name));
+    }
+
+    [Fact]
+    public void ReadFile_MapWithoutNewLayers_HasNullNewLayers()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("valida.tmj"));
+
+        Assert.Null(map.Ground2);
+        Assert.Null(map.Objects);
+        Assert.Null(map.Above);
+        Assert.Equal(["chao", "decoracao"], map.DrawLayers().Select(l => l.Name));
+    }
+
+    [Theory]
+    [InlineData("chao_2")]
+    [InlineData("objetos")]
+    [InlineData("acima")]
+    public void Read_EachNewLayer_IsReadWithFlipBits(string name)
+    {
+        var map = TmjZoneReader.Read(Map(extraLayers: TileLayer(name, "[0, 7, 2147483656, 0]")), Source);
+
+        var layer = name switch
+        {
+            "chao_2" => map.Ground2,
+            "objetos" => map.Objects,
+            _ => map.Above,
+        };
+        Assert.NotNull(layer);
+        Assert.Equal(7u, layer!.GetGid(1, 0));
+        Assert.Equal(2147483656u, layer.GetGid(0, 1));
+        Assert.Equal(0u, layer.GetGid(1, 1));
+        Assert.True(map.Grid.IsBlocked(1, 0));
+        Assert.False(map.Grid.IsBlocked(0, 1));
+    }
+
+    [Theory]
+    [InlineData("chao_2")]
+    [InlineData("objetos")]
+    [InlineData("acima")]
+    public void Read_NewLayerRepeated_IsRejected(string name)
+    {
+        var ex = Rejects(Map(extraLayers: TileLayer(name) + TileLayer(name)));
+
+        Assert.Contains($"'{name}'", ex.Message);
+        Assert.Contains("aparece mais de uma vez", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("chao_2")]
+    [InlineData("objetos")]
+    [InlineData("acima")]
+    public void Read_NewLayerAsObjectGroup_IsRejected(string name)
+    {
+        var ex = Rejects(Map(extraLayers: $$""", { "name": "{{name}}", "type": "objectgroup", "objects": [] }"""));
+
+        Assert.Contains($"'{name}'", ex.Message);
+        Assert.Contains("'tilelayer'", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("chao_2")]
+    [InlineData("objetos")]
+    [InlineData("acima")]
+    public void Read_NewLayerWithOtherSize_IsRejected(string name)
+    {
+        var layer = $$""", { "name": "{{name}}", "type": "tilelayer", "width": 3, "height": 2, "data": [0, 0, 0, 0, 0, 0] }""";
+
+        var ex = Rejects(Map(extraLayers: layer));
+
+        Assert.Contains($"'{name}'", ex.Message);
+        Assert.Contains("3×2", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("chao_2")]
+    [InlineData("objetos")]
+    [InlineData("acima")]
+    public void Read_NewLayerInBase64_IsRejected(string name)
+    {
+        var ex = Rejects(Map(extraLayers: TileLayer(name, "\"AAAAAAEAAAAAAAAAAAAAAA==\"", "\"encoding\": \"base64\",")));
+
+        Assert.Contains($"'{name}'", ex.Message);
+        Assert.Contains("CSV", ex.Message);
+    }
 }

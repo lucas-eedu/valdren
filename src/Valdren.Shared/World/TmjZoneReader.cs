@@ -8,8 +8,11 @@ namespace Valdren.Shared.World;
 /// Leitor próprio de zonas salvas pelo Tiled no formato <c>.tmj</c> (JSON), usado
 /// pelo servidor e pelo cliente. Transforma o mapa na grade da zona, na lista de
 /// saídas, na lista de pontos, nas camadas desenháveis (<c>chao</c> e
-/// <c>decoracao</c>) e na lista de tilesets externos, e recusa com <see cref="ZoneFormatException"/>
+/// <c>decoracao</c>, mais as opcionais <c>chao_2</c>, <c>objetos</c> e
+/// <c>acima</c>) e na lista de tilesets externos, e recusa com <see cref="ZoneFormatException"/>
 /// qualquer mapa fora do formato aceito (ver <c>docs/tecnico/formato-de-zona.md</c>).
+/// Não lê os tilesets: a colisão pela propriedade <c>colide</c> dos tiles é
+/// somada depois por <see cref="ZoneCollision"/>.
 /// </summary>
 public static class TmjZoneReader
 {
@@ -21,6 +24,15 @@ public static class TmjZoneReader
 
     /// <summary>Nome da camada de tiles de decoração.</summary>
     public const string DecorationLayer = "decoracao";
+
+    /// <summary>Nome da camada opcional de tiles do segundo chão (transições), desenhada sobre <c>chao</c>.</summary>
+    public const string Ground2Layer = "chao_2";
+
+    /// <summary>Nome da camada opcional de tiles de objetos, desenhada com ordenação por profundidade.</summary>
+    public const string ObjectsLayer = "objetos";
+
+    /// <summary>Nome da camada opcional de tiles desenhada acima dos personagens.</summary>
+    public const string AboveLayer = "acima";
 
     /// <summary>Nome da camada de tiles de colisão: tile diferente de zero bloqueia.</summary>
     public const string CollisionLayer = "colisao";
@@ -67,6 +79,7 @@ public static class TmjZoneReader
     private const string CsvHint = "compressão/codificação não aceita; salve a camada como CSV no Tiled";
 
     private static readonly string[] TileLayers = { GroundLayer, DecorationLayer, CollisionLayer };
+    private static readonly string[] OptionalTileLayers = { Ground2Layer, ObjectsLayer, AboveLayer };
     private static readonly string[] ObjectLayers = { ExitsLayer, PointsLayer };
 
     /// <summary>Lê o arquivo <c>.tmj</c> do caminho informado.</summary>
@@ -162,6 +175,9 @@ public static class TmjZoneReader
             var ground = ZoneTileLayer.FromGids(_width, _height, ReadTiles(layers[GroundLayer], GroundLayer));
             var decoration = ZoneTileLayer.FromGids(_width, _height, ReadTiles(layers[DecorationLayer], DecorationLayer));
             var collision = ReadTiles(layers[CollisionLayer], CollisionLayer);
+            var ground2 = OptionalTileLayer(layers, Ground2Layer);
+            var objects = OptionalTileLayer(layers, ObjectsLayer);
+            var above = OptionalTileLayer(layers, AboveLayer);
 
             var blocked = new bool[collision.Length];
             for (var i = 0; i < collision.Length; i++)
@@ -175,7 +191,22 @@ public static class TmjZoneReader
             var tilesets = ReadTilesets(root);
             var isSafe = OptionalBoolProperty(PropertiesOf(root, "o mapa"), SafeProperty, "o mapa") ?? false;
 
-            return new ZoneMap(grid, exits, points, ground, decoration, tilesets, isSafe);
+            return new ZoneMap(grid, exits, points, ground, decoration, tilesets, isSafe, ground2, objects, above);
+        }
+
+        /// <summary>
+        /// Camada de tiles opcional: <c>null</c> se não existir; se existir,
+        /// segue as regras das obrigatórias (tipo, tamanho e CSV).
+        /// </summary>
+        private ZoneTileLayer? OptionalTileLayer(Dictionary<string, JsonElement> layers, string name)
+        {
+            if (!layers.ContainsKey(name))
+            {
+                return null;
+            }
+
+            RequireType(layers, name, TileLayerType, "camada de tiles");
+            return ZoneTileLayer.FromGids(_width, _height, ReadTiles(layers[name], name));
         }
 
         private bool? OptionalBoolProperty(Dictionary<string, JsonElement> properties, string name, string label)
@@ -284,7 +315,9 @@ public static class TmjZoneReader
                 }
 
                 var name = nameElement.GetString()!;
-                if (Array.IndexOf(TileLayers, name) < 0 && Array.IndexOf(ObjectLayers, name) < 0)
+                if (Array.IndexOf(TileLayers, name) < 0
+                    && Array.IndexOf(OptionalTileLayers, name) < 0
+                    && Array.IndexOf(ObjectLayers, name) < 0)
                 {
                     continue;
                 }

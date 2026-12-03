@@ -46,8 +46,168 @@ public class TsjTilesetReaderTests
     {
         var tileset = TsjTilesetReader.ReadFile(ProvisionalPath);
 
+        // A igualdade do ZoneTileset compara também 'CollidingTiles' e 'Animations' pelo conteúdo.
         Assert.Equal(new ZoneTileset("provisorio.png", 224, 32, 7, 7, 32, 32, 0, 0), tileset);
+        Assert.Empty(tileset.CollidingTiles);
+        Assert.Empty(tileset.Animations);
         Assert.Equal(1, tileset.Rows);
+    }
+
+    [Fact]
+    public void Equality_ComparesCollidingTilesAndAnimationsByContent()
+    {
+        var plain = new ZoneTileset("a.png", 64, 64, 2, 4, 32, 32, 0, 0);
+        var colliding = plain with { CollidingTiles = new HashSet<int> { 1, 3 } };
+        var sameColliding = plain with { CollidingTiles = new HashSet<int> { 3, 1 } };
+        var animated = plain with
+        {
+            Animations = new Dictionary<int, IReadOnlyList<ZoneTileFrame>> { [0] = [new(0, 100), new(1, 200)] },
+        };
+        var sameAnimated = plain with
+        {
+            Animations = new Dictionary<int, IReadOnlyList<ZoneTileFrame>> { [0] = [new(0, 100), new(1, 200)] },
+        };
+        var otherAnimated = plain with
+        {
+            Animations = new Dictionary<int, IReadOnlyList<ZoneTileFrame>> { [0] = [new(1, 200), new(0, 100)] },
+        };
+
+        Assert.Equal(colliding, sameColliding);
+        Assert.Equal(colliding.GetHashCode(), sameColliding.GetHashCode());
+        Assert.NotEqual(plain, colliding);
+        Assert.Equal(animated, sameAnimated);
+        Assert.NotEqual(plain, animated);
+        Assert.NotEqual(animated, otherAnimated);
+    }
+
+    /// <summary>Tileset válido 2×2 (4 tiles) com a lista <c>tiles</c> informada.</summary>
+    private static string WithTiles(string tiles) => Tileset(extra: $"\"tiles\": {tiles},");
+
+    /// <summary>Item da lista <c>tiles</c> com a propriedade <c>colide</c> informada (corpo depois do nome).</summary>
+    private static string CollidesTile(int id, string body) =>
+        $$"""{ "id": {{id}}, "properties": [ { "name": "colide", {{body}} } ] }""";
+
+    [Fact]
+    public void Read_CollidesTrueAndFalse_AreRead()
+    {
+        var json = WithTiles($$"""
+            [
+              {{CollidesTile(1, "\"type\": \"bool\", \"value\": true")}},
+              {{CollidesTile(2, "\"type\": \"bool\", \"value\": false")}},
+              { "id": 3, "properties": [ { "name": "nome", "type": "string", "value": "pedra" } ] }
+            ]
+            """);
+
+        var tileset = TsjTilesetReader.Read(json, Source);
+
+        Assert.Equal([1], tileset.CollidingTiles.Order());
+        Assert.True(tileset.Collides(1));
+        Assert.False(tileset.Collides(0));
+        Assert.False(tileset.Collides(2));
+        Assert.False(tileset.Collides(3));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    public void Read_TilesNullOrEmpty_HasNoCollidingTilesNorAnimations(string tiles)
+    {
+        var tileset = TsjTilesetReader.Read(WithTiles(tiles), Source);
+
+        Assert.Empty(tileset.CollidingTiles);
+        Assert.Empty(tileset.Animations);
+    }
+
+    [Fact]
+    public void Read_TilesNotAList_IsRejected()
+    {
+        var ex = Rejects(WithTiles("{}"));
+
+        Assert.Contains("'tiles'", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("\"type\": \"string\", \"value\": \"true\"", "do tipo \"string\"")]
+    [InlineData("\"value\": true", "do tipo (sem tipo)")]
+    [InlineData("\"type\": \"bool\", \"value\": \"sim\"", "igual a \"sim\"")]
+    [InlineData("\"type\": \"bool\", \"value\": 1", "igual a 1")]
+    [InlineData("\"type\": \"bool\"", "igual a (sem valor)")]
+    public void Read_CollidesWithWrongTypeOrValue_IsRejected(string body, string expected)
+    {
+        var ex = Rejects(WithTiles($"[ {CollidesTile(2, body)} ]"));
+
+        Assert.Contains("'colide'", ex.Message);
+        Assert.Contains("tile de id 2", ex.Message);
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("""[ { "id": 4 } ]""", "'id'")]
+    [InlineData("""[ { "id": -1 } ]""", "'id'")]
+    [InlineData("""[ { "id": "1" } ]""", "'id'")]
+    [InlineData("""[ { "properties": [] } ]""", "'id'")]
+    [InlineData("""[ { "id": 1 }, { "id": 1 } ]""", "mais de uma vez")]
+    public void Read_TileIdOutOfRangeOrRepeated_IsRejected(string tiles, string expected)
+    {
+        var ex = Rejects(WithTiles(tiles));
+
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Fact]
+    public void Read_Animation_IsReadInOrder()
+    {
+        var json = WithTiles("""
+            [ { "id": 0, "animation": [
+                { "tileid": 0, "duration": 150 },
+                { "tileid": 3, "duration": 100 },
+                { "tileid": 1, "duration": 250 } ] } ]
+            """);
+
+        var tileset = TsjTilesetReader.Read(json, Source);
+
+        var (id, frames) = Assert.Single(tileset.Animations);
+        Assert.Equal(0, id);
+        Assert.Equal([new ZoneTileFrame(0, 150), new ZoneTileFrame(3, 100), new ZoneTileFrame(1, 250)], frames);
+        Assert.Empty(tileset.CollidingTiles);
+    }
+
+    [Theory]
+    [InlineData("[]", "lista não vazia")]
+    [InlineData("{}", "lista não vazia")]
+    [InlineData("""[ { "tileid": 4, "duration": 100 } ]""", "'tileid'")]
+    [InlineData("""[ { "tileid": -1, "duration": 100 } ]""", "'tileid'")]
+    [InlineData("""[ { "duration": 100 } ]""", "'tileid'")]
+    [InlineData("""[ { "tileid": 1, "duration": 0 } ]""", "'duration'")]
+    [InlineData("""[ { "tileid": 1, "duration": -50 } ]""", "'duration'")]
+    [InlineData("""[ { "tileid": 1 } ]""", "'duration'")]
+    public void Read_InvalidAnimation_IsRejected(string animation, string expected)
+    {
+        var ex = Rejects(WithTiles($$"""[ { "id": 2, "animation": {{animation}} } ]"""));
+
+        Assert.Contains("tile de id 2", ex.Message);
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("provisorio.tsj")]
+    [InlineData("lpc-terreno.tsj")]
+    [InlineData("lpc-construcoes.tsj")]
+    [InlineData("lpc-objetos-diversos.tsj")]
+    public void ReadFile_RealTilesets_AreAccepted(string fileName)
+    {
+        var tileset = TsjTilesetReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "data", "tilesets", fileName));
+
+        Assert.True(tileset.TileCount > 0);
+    }
+
+    [Fact]
+    public void ReadFile_LpcTerrain_HasCollidingTiles()
+    {
+        var tileset = TsjTilesetReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "data", "tilesets", "lpc-terreno.tsj"));
+
+        Assert.NotEmpty(tileset.CollidingTiles);
+        Assert.All(tileset.CollidingTiles, id => Assert.True(tileset.Contains(id)));
     }
 
     [Fact]

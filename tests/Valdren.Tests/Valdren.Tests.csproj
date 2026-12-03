@@ -27,7 +27,7 @@
     <!-- Zonas do jogo e tileset provisório, conferidos pelos testes das zonas de Tharn. -->
     <None Include="..\..\data\zones\*.tmj" Link="data\zones\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\data\tilesets\provisorio.png" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\data\tilesets\provisorio.tsj" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\tilesets\*.tsj" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Dados do jogo (classes, monstros), conferidos pelos testes de dados. -->
     <None Include="..\..\data\*.json" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
