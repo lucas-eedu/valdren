@@ -49,7 +49,7 @@ Todas com quem dá igual a quem recebe, sem pré-requisito de missão (`required
 
 Quem dá: Velho Tobias 5, Irmão Doran 5 e Olna 2. Os quatro tipos de objetivo aparecem: `falar` (1, 2), `derrotar` (7, 9), `coletar` (3, 6, 8, 10, 11, 12) e `ir_ate` (4, 5, 10).
 
-As histórias de família do Tobias (o pai moleiro, o irmão vigia na torre, a irmã na granja do norte) são texto provisório: não mudam o fio da história decidido, e o Lucas pode trocá-las editando só `data/quests.json`. Os textos de oferta, andamento e conclusão estão em `data/quests.json`.
+As histórias de família do Tobias seguem a decisão da #133 (ele nasceu depois da Noite das Cinzas) e foram ajustadas na #161: o pai foi o último moleiro de Tharn, já depois da queda, e o moinho parou quando ele morreu; quem viveu a queda foram os antepassados (um no vigia da torre das colinas, uma na granja do norte), sem nome; a ponte do Tharn e a dobradiça de antes da queda são memória da família; o Irmão Doran diz que Tobias sabe os nomes do altar pela família. São texto provisório: não mudam o fio da história decidido, e o Lucas pode trocá-las editando só `data/quests.json`. Os textos de oferta, andamento e conclusão estão em `data/quests.json`.
 
 ## As 5 repetíveis (quadro de avisos)
 

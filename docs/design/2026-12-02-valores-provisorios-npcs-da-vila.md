@@ -66,20 +66,20 @@ Motivo: Olna entrega os sets de recompensa (região, seções 3 e 5); a entrega 
 
 ## Velho Tobias
 
-Textos escritos de forma **neutra** quanto à idade dele: não dizem se ele viu a Noite das Cinzas nem há quanto tempo ela foi.
+Os textos seguem a decisão da #133 (2026-12-02): a Noite das Cinzas foi há duzentos anos, e Tobias nasceu depois dela. A família dele ficou em Tharn depois da queda; ele é o mais velho dos nascidos ali e guarda as histórias que a família contava. Ajuste feito na #161. Os textos continuam **proposta provisória, a revisar pelo Lucas**.
 
 | Nó | Texto | Escolhas |
 | --- | --- | --- |
-| `tobias-inicio` | "Senta, se quiser. Sou Tobias. Nasci nesta vila, quando ainda havia gente de Tharn nela. Sou o último que sobrou." | "Conte sobre a Noite das Cinzas." (`tobias-noite`), "Até logo." (`fechar`) |
+| `tobias-inicio` | "Senta, se quiser. Sou Tobias. Nasci nesta vila, quando ainda havia gente de Tharn nela. Dos que nasceram aqui, sou o mais velho que resta." | "Conte sobre a Noite das Cinzas." (`tobias-noite`), "Até logo." (`fechar`) |
 | `tobias-noite` | "Em Tharn se conta assim: o céu do norte ficou vermelho, para os lados da capital. Depois veio a cinza, fina como farinha, por três dias. Os guardas da torre nas colinas acenderam o alarme, e ninguém respondeu." | "E o rei?" (`tobias-rei`), "E a vila, depois?" (`tobias-vila`), "Voltar." (`tobias-inicio`), "Até logo." (`fechar`) |
 | `tobias-rei` | "Ninguém sabe. Uns dizem que morreu no trono, outros que fugiu. A coroa sumiu com ele. Quem diz que sabe mais está querendo vender alguma coisa." | "Voltar." (`tobias-noite`), "Até logo." (`fechar`) |
-| `tobias-vila` | "As granjas queimaram, e ninguém voltou a elas. A vila foi esvaziando: quem tinha para onde ir, foi para o sul. Fui dos últimos a sair. Voltei com a primeira leva da Regência, para morrer onde nasci." | "Voltar." (`tobias-noite`), "Até logo." (`fechar`) |
+| `tobias-vila` | "As granjas queimaram, e ninguém voltou a elas. Quem tinha para onde ir, foi para o sul. A minha família ficou: os antigos diziam que terra largada não espera ninguém. Depois, a vila foi esvaziando aos poucos, geração após geração. Nasci quando ainda havia fumaça em algumas chaminés, e fiquei até a Regência chegar. Tudo o que sei daquela noite, ouvi deles." | "Voltar." (`tobias-noite`), "Até logo." (`fechar`) |
 
 Motivo: conta a Noite das Cinzas (região, seção 3); planta a torre de vigia e o alarme (ato 2) e as Granjas Queimadas sem antecipar as marcas, o culto nem os mortos; sobre o rei fica só o que a premissa já diz (sumiu). As missões secundárias do Tobias vêm em tarefa própria.
 
-## Pendência em aberto, com o Lucas
+## Idade do Velho Tobias (resolvida)
 
-**Idade do Velho Tobias.** **Decidido em 2026-12-02 (#133):** a queda foi há duzentos anos e Tobias nasceu depois dela; ele guarda as histórias da família. A fala "Fui dos últimos a sair" do nó `tobias-vila` precisa ser ajustada em `data/dialogs.json` (issue de conteúdo à parte). Texto anterior: O documento do mundo põe a Noite das Cinzas há duzentos anos, e o da região diz que Tobias "nasceu em Tharn antes da queda". As duas leituras não cabem juntas sem uma explicação. Esta tarefa **não escolhe** uma leitura: os textos acima evitam fixar a idade dele e se ele viu a queda. Quando o Lucas decidir, ajusta-se só editando `data/dialogs.json` (e, se for o caso, o documento da área).
+**Decidido em 2026-12-02 (#133):** a queda foi há duzentos anos e Tobias nasceu depois dela; ele guarda as histórias da família. **Ajuste feito na #161:** o nó `tobias-inicio` diz que ele é o mais velho dos nascidos em Tharn, e o `tobias-vila` não diz mais que ele saiu da vila depois da queda: a família dele ficou, e ele ouviu deles o que sabe daquela noite. As missões secundárias dele e a conclusão da `o-meio-nome` foram ajustadas na mesma issue (ver `docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md` e `docs/design/2026-12-02-valores-provisorios-missoes-ato-2.md`). A leitura adotada é "a família ficou"; para usar "a família voltou", basta editar o `tobias-vila` em `data/dialogs.json`. Texto anterior da pendência: o documento do mundo punha a Noite das Cinzas há duzentos anos, e o da região dizia que Tobias "nasceu em Tharn antes da queda"; a primeira versão destes textos evitava fixar a idade dele.
 
 ## Fora desta tarefa
 
