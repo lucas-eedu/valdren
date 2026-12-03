@@ -44,6 +44,14 @@ public sealed class MonsterSpawnPoint
         Skills = skills ?? [];
     }
 
+    /// <summary>
+    /// Ponto de chamado de chefe (ver <c>docs/tecnico/chefes.md</c>): os
+    /// monstros dele são ajudantes, surgem perto do chefe e nunca reaparecem
+    /// (<see cref="MemberDied"/> não marca reaparecimento). O tile do ponto é
+    /// o do ponto do chefe. Fica fora de <see cref="Zone.SpawnPoints"/>.
+    /// </summary>
+    public bool IsSummon { get; init; }
+
     /// <summary>Skills que a IA dos monstros do ponto usa, na ordem de preferência.</summary>
     public IReadOnlyList<SkillData> Skills { get; }
 
@@ -74,12 +82,19 @@ public sealed class MonsterSpawnPoint
     /// <summary>Registra um membro vivo.</summary>
     public void AddMember(int entityId) => _members.Add(entityId);
 
-    /// <summary>Tira um membro (morto) e marca o reaparecimento.</summary>
+    /// <summary>Tira um membro que sumiu sem morrer (ajudante de chefe), sem marcar reaparecimento.</summary>
+    /// <returns><c>false</c> se ele não era membro.</returns>
+    public bool RemoveMember(int entityId) => _members.Remove(entityId);
+
+    /// <summary>
+    /// Tira um membro (morto) e marca o reaparecimento; em ponto de chamado
+    /// (<see cref="IsSummon"/>), só tira.
+    /// </summary>
     /// <param name="entityId">Id do membro.</param>
     /// <param name="respawnAt">Instante do reaparecimento.</param>
     public void MemberDied(int entityId, TimeSpan respawnAt)
     {
-        if (_members.Remove(entityId))
+        if (_members.Remove(entityId) && !IsSummon)
         {
             _respawns.Add(respawnAt);
         }

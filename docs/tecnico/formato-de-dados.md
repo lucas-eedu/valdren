@@ -102,20 +102,44 @@ Os monstros. Faixas e comportamentos da tabela de monstros **decidida** de `docs
 | `respawnMs` | inteiro | Tempo entre a morte e o reaparecimento, em milissegundos (pelo menos 1000). |
 | `experience` / `experiencePerLevel` | inteiro | Experiência dada no nível 1 / a mais por nível (pelo menos 0); é a base do abate, antes da redução por diferença de nível (ver `docs/tecnico/progressao.md`). |
 | `boss` | booleano | **Opcional** (tarefa 6.2); ausente é `false` (`MonsterData.Boss`). Marca o chefe: só monstro com `boss: true` serve de alvo de objetivo `chefe` em `data/quests.json`. Valor que não é booleano: `monsters.json: saqueador: boss: esperado booleano (true ou false), veio texto`. |
-| `skills` | lista de referências | **Opcional** (tarefa 8.3); ausente é nenhuma (`MonsterData.Skills` nulo, `SkillIds` vazia). Ids de `skills.json` que a IA usa, na ordem de preferência (ver `docs/tecnico/monstros.md`); cada um precisa ser **skill de monstro** (sem `classId`). |
+| `skills` | lista de referências | **Opcional** (tarefa 8.3); ausente é nenhuma (`MonsterData.Skills` nulo, `SkillIds` vazia). Ids de `skills.json` que a IA usa, na ordem de preferência (ver `docs/tecnico/monstros.md`); cada um precisa ser **skill de monstro** (sem `classId`). Monstro que não é chefe só lista skill de alvo `inimigo`; os alvos `area_no_chao` e `proprio` são só de chefe (tarefa 8.7, ver `docs/tecnico/chefes.md`). |
 | `minGroupSize` / `maxGroupSize` | inteiro | **Opcionais** (tarefa 8.3), os dois ou nenhum; ausentes, o monstro não tem tamanho de grupo. `minGroupSize` pelo menos 2; `maxGroupSize` pelo menos `minGroupSize`. É a faixa aceita para a `quantidade` dos pontos `monstro` deste monstro, conferida na montagem da zona (ver `docs/tecnico/formato-de-zona.md`). |
+| `phases` | lista de objetos | **Opcional** (tarefa 8.7), só em monstro com `boss: true`; ausente é nenhuma (`MonsterData.Phases` nulo, `PhaseList` vazia). As fases do chefe (`BossPhaseData`), em ordem decrescente de vida (ver a tabela abaixo e `docs/tecnico/chefes.md`). |
 
-Validações dos campos opcionais da tarefa 8.3, uma mensagem por caso:
+Cada fase de `phases` é um objeto com estes campos (nenhum outro):
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `hpPercent` | inteiro | Obrigatório, de 1 a 99, **estritamente decrescente** na lista. A fase dispara quando a vida chega a `hpPercent`% da máxima ou menos, uma vez por luta. |
+| `summonMonsterId` | texto | Id de `monsters.json` de um monstro que **não** é chefe: o ajudante chamado. |
+| `summonCount` | inteiro | De 1 a 4: quantos ajudantes. |
+| `summonLevel` | inteiro | Nível dos ajudantes, dentro da faixa (`minLevel`–`maxLevel`) do monstro chamado. |
+| `selfSkillId` | texto | Opcional. Skill da lista `skills` do próprio chefe, de alvo `proprio`, usada nele ao entrar na fase. |
+
+`summonMonsterId`, `summonCount` e `summonLevel` vêm os três juntos ou nenhum; fase sem chamado e sem `selfSkillId` é recusada. O `selfSkillId` só tem o alvo conferido quando `skills.json` carregou.
+
+Validações dos campos opcionais das tarefas 8.3 e 8.7, uma mensagem por caso:
 
 - skill inexistente: `monsters.json: acolito-do-culto: skills[0]: id 'voo' não existe em skills.json` (lista vazia e id repetido como em toda lista de referências);
 - skill de classe (validação extra, só quando `monsters.json` e `skills.json` não tiveram outros erros): `monsters.json: acolito-do-culto: skills[0]: a skill 'talho-firme' é da classe dk; monstro só usa skill sem classId`;
+- skill de área ou de alvo próprio em monstro que não é chefe (mesma condição): `monsters.json: acolito-do-culto: skills[0]: a skill 'chuva-de-cinzas' tem alvo area_no_chao; só chefe usa skill de área ou de alvo proprio`;
 - `minGroupSize` abaixo de 2: `monsters.json: lobo-das-colinas: minGroupSize: 1 é menor que o mínimo 2`;
 - `maxGroupSize` menor que o mínimo: `monsters.json: lobo-das-colinas: maxGroupSize: 2 é menor que minGroupSize (3)`;
-- só um dos dois: `monsters.json: lobo-das-colinas: minGroupSize: minGroupSize e maxGroupSize vêm juntos` (o campo da mensagem é o que veio).
+- só um dos dois: `monsters.json: lobo-das-colinas: minGroupSize: minGroupSize e maxGroupSize vêm juntos` (o campo da mensagem é o que veio);
+- `phases` em monstro sem `boss: true`: `monsters.json: saqueador: phases: só monstro com boss true tem fases`;
+- `phases` vazia ou que não é lista de objetos: `monsters.json: brask-o-meio-nome: phases: lista vazia` (como em toda lista de objetos);
+- `hpPercent` fora de 1–99: `monsters.json: brask-o-meio-nome: phases[0].hpPercent: 0 é menor que o mínimo 1` e `… 100 é maior que o máximo 99`;
+- fora de ordem: `monsters.json: brask-o-meio-nome: phases[1].hpPercent: 60 não é menor que o da fase anterior (50)`;
+- chamado incompleto: `monsters.json: brask-o-meio-nome: phases[0]: summonMonsterId, summonCount e summonLevel vêm juntos`;
+- ajudante inexistente ou chefe: `monsters.json: brask-o-meio-nome: phases[0].summonMonsterId: id 'lobo' não existe em monsters.json` e `… o monstro 'arauto-cinzento' é chefe; chefe não chama chefe`;
+- `summonCount` fora de 1–4: `monsters.json: brask-o-meio-nome: phases[0].summonCount: 5 é maior que o máximo 4`;
+- nível do ajudante fora da faixa: `monsters.json: brask-o-meio-nome: phases[0].summonLevel: nível 8 fora da faixa do monstro 'saqueador' (2 a 7)`;
+- `selfSkillId` fora da lista ou sem alvo `proprio`: `monsters.json: brask-o-meio-nome: phases[0].selfSkillId: a skill 'chuva-de-cinzas' não está na lista skills do chefe` e `… a skill 'x' tem alvo inimigo; selfSkillId precisa de alvo proprio`;
+- fase vazia: `monsters.json: brask-o-meio-nome: phases[0]: fase sem chamado nem selfSkillId`; campo a mais: `monsters.json: brask-o-meio-nome: phases[0].cor: campo desconhecido`.
 
-Todos os campos são obrigatórios, menos `boss`, `skills`, `minGroupSize` e `maxGroupSize`. Hoje os chefes são `brask-o-meio-nome` (nível 5) e `arauto-cinzento` (nível 10), com `minLevel = maxLevel` e ganho por nível 0. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
+Todos os campos são obrigatórios, menos `boss`, `skills`, `minGroupSize`, `maxGroupSize` e `phases`. Hoje os chefes são `brask-o-meio-nome` (nível 5) e `arauto-cinzento` (nível 10), com `minLevel = maxLevel` e ganho por nível 0. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
 
-Hoje, os 8 monstros e os 2 chefes dos Campos de Tharn, nesta ordem: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`), `saqueador` (2–7, `agressivo`, grupo de 2 a 3), `saqueador-arqueiro` (4–7, alcance 5), `lobo-das-colinas` (5–7, grupo de 3 a 4), `morto-das-granjas` (6–8, passo 500), `acolito-do-culto` (7–10, ataque básico `magico`, skills `marca-da-fraqueza` e `lanca-de-cinza`), `guardiao-de-pedra` (8–10, passo 550, perseguição 6), `brask-o-meio-nome` (chefe, 5) e `arauto-cinzento` (chefe, 10). "Foge" e "anda em grupo" são comportamento do código (`docs/tecnico/monstros.md`), não campos deste arquivo; o grupo vem da `quantidade` do ponto no mapa, dentro de `minGroupSize`–`maxGroupSize` quando o monstro os tem. As outras diferenças de comportamento (atacar de longe, lento, resistente, perto do santuário) vêm só dos números.
+Hoje, os 8 monstros e os 2 chefes dos Campos de Tharn, nesta ordem: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`), `saqueador` (2–7, `agressivo`, grupo de 2 a 3), `saqueador-arqueiro` (4–7, alcance 5), `lobo-das-colinas` (5–7, grupo de 3 a 4), `morto-das-granjas` (6–8, passo 500), `acolito-do-culto` (7–10, ataque básico `magico`, skills `marca-da-fraqueza` e `lanca-de-cinza`), `guardiao-de-pedra` (8–10, passo 550, perseguição 6), `brask-o-meio-nome` (chefe, 5, perseguição 8, skill `furia-do-meio-nome`, fase de 50 %) e `arauto-cinzento` (chefe, 10, skill `chuva-de-cinzas`, fases de 66 % e 33 %). "Foge" e "anda em grupo" são comportamento do código (`docs/tecnico/monstros.md`), não campos deste arquivo; o grupo vem da `quantidade` do ponto no mapa, dentro de `minGroupSize`–`maxGroupSize` quando o monstro os tem. As outras diferenças de comportamento (atacar de longe, lento, resistente, perto do santuário) vêm só dos números.
 
 ## `data/levels.json`
 
@@ -143,13 +167,13 @@ O `GameData` guarda a curva em `Levels` (ordem do arquivo) e responde `Experienc
 
 ## `data/skills.json`
 
-As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje: 14 skills, as 12 da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`) e, no fim do arquivo, as 2 skills de monstro da tarefa 8.3 (`marca-da-fraqueza` e `lanca-de-cinza`, do Acólito do culto; valores em `docs/design/2026-12-02-valores-provisorios-monstros.md`). As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
+As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje: 16 skills, as 12 da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`) e, no fim do arquivo, as 4 skills de monstro: as 2 da tarefa 8.3 (`marca-da-fraqueza` e `lanca-de-cinza`, do Acólito do culto; valores em `docs/design/2026-12-02-valores-provisorios-monstros.md`) e as 2 dos chefes da tarefa 8.7 (`furia-do-meio-nome`, do Brask, e `chuva-de-cinzas`, do Arauto Cinzento; valores em `docs/design/2026-12-02-valores-provisorios-chefes.md`). As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
 | `id` | texto | Convenção de id; é o que o cliente manda no `UseSkill`. |
 | `name` / `description` | texto | Não vazios. |
-| `classId` | referência | **Opcional** desde a tarefa 8.3. Presente, id de `classes.json` (campo do tipo referência). Ausente, é **skill de monstro** (`SkillData.ClassId` nulo, `IsMonsterSkill`): nunca é liberada nem ensinada a jogador e só serve à lista `skills` de `monsters.json`. |
+| `classId` | referência | **Opcional** desde a tarefa 8.3. Presente, id de `classes.json` (campo do tipo referência). Ausente, é **skill de monstro** (`SkillData.ClassId` nulo, `IsMonsterSkill`): nunca é liberada nem ensinada a jogador e só serve à lista `skills` de `monsters.json`; alvo `inimigo`, `area_no_chao` ou `proprio` (nunca `aliado`) e `manaCost` 0. |
 | `requiredLevel` | inteiro | De 1 a 30 (`StatCalculator.MaxLevel`). Obrigatório também na skill de monstro, que não o lê (use 1). |
 | `manaCost` | inteiro | Pelo menos 0. Mana gasta por uso. |
 | `cooldownMs` | inteiro | Pelo menos 0. Recarga em milissegundos, contada a partir do uso. |
@@ -181,7 +205,7 @@ O campo `effects` usa o tipo de campo `DataFieldKind.ObjectList` (lista não vaz
 - `durationMs` abaixo de 100: `skills.json: golpe: effects[0].durationMs: 99 é menor que o mínimo 100`;
 - cura sem quantidade: `skills.json: golpe: effects[0]: power + attackPercent precisa ser pelo menos 1, veio 0`;
 - efeito incompatível com o alvo: `skills.json: cura-teste: effects[0].type: efeito 'dano' não serve para o alvo aliado`;
-- skill de monstro (sem `classId`) com outro alvo: `skills.json: x: targetType: skill de monstro (sem classId) só aceita o alvo inimigo, veio aliado`;
+- skill de monstro (sem `classId`) com o alvo `aliado` (aceita `inimigo`, `area_no_chao` e `proprio` desde a tarefa 8.7; área e próprio só servem a chefe, conferido em `monsters.json`): `skills.json: x: targetType: skill de monstro (sem classId) só aceita os alvos inimigo, area_no_chao e proprio, veio aliado`;
 - skill de monstro com mana (monstro não tem mana): `skills.json: x: manaCost: skill de monstro (sem classId) precisa de manaCost 0, veio 5`.
 
 O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetSkill(id)`, `UnlockedSkills(classe, nível)` (as skills da classe com `requiredLevel` até o nível, na ordem do arquivo, nunca as de monstro, nem para classe nula: **liberadas**, não conhecidas; desde a tarefa 4.3 o personagem só usa a que aprendeu com o mestre, ver `docs/tecnico/mestres-e-barra-de-skills.md`) e `InBarOrder(ids)` (a ordem da barra: `requiredLevel`, empate pela ordem do arquivo). Quem monta o `GameData` à mão (testes) pode deixar as skills vazias (parâmetro opcional).

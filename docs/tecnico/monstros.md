@@ -2,7 +2,7 @@
 
 Data: 2026-12-02
 
-Status: regras técnicas da tarefa 3.4 (issue #54), com as skills de monstro e o tamanho de grupo da tarefa 8.3 (issue #78). Aplica o que está **decidido**: números de conteúdo em `data/`, comportamento em código, ligados pelo id (item 9 do plano técnico); faixas e comportamentos da tabela de monstros da região (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); servidor decide tudo e as regras ficam testáveis sem rede. Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-monstros.md`.
+Status: regras técnicas da tarefa 3.4 (issue #54), com as skills de monstro e o tamanho de grupo da tarefa 8.3 (issue #78) e a fase dos chefes da tarefa 8.7 (issue #84, regras em `docs/tecnico/chefes.md`). Aplica o que está **decidido**: números de conteúdo em `data/`, comportamento em código, ligados pelo id (item 9 do plano técnico); faixas e comportamentos da tabela de monstros da região (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); servidor decide tudo e as regras ficam testáveis sem rede. Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-monstros.md`.
 
 Sem mudança de protocolo (versão 7 na 3.4; a 8.3 também não muda o protocolo, que segue na 18) e sem migração de banco: nada de monstro é gravado.
 
@@ -20,6 +20,7 @@ Sem mudança de protocolo (versão 7 na 3.4; a 8.3 também não muda o protocolo
 | Decisões puras: passo de vagar, de fuga, pausa, reação (`MonsterAi`) | `src/Valdren.Server/World/MonsterAi.cs` |
 | Surgimento, IA no ciclo, ataque, morte, reaparecimento | `src/Valdren.Server/World/Zone.Monsters.cs` (parte `partial` da `Zone`) |
 | Uso de skill pela IA (`TryMonsterSkill`) e efeitos de skill em jogador | `src/Valdren.Server/World/Zone.Skills.cs` |
+| Comportamento de chefe (fases, ajudantes, alvo por dano, skill de área) | `src/Valdren.Server/World/Bosses/`, `src/Valdren.Server/World/Zone.Bosses.cs` (ver `docs/tecnico/chefes.md`) |
 
 ## Surgimento
 
@@ -34,9 +35,11 @@ Sem mudança de protocolo (versão 7 na 3.4; a 8.3 também não muda o protocolo
 1. Movimento dos jogadores (e pedidos de troca de zona).
 2. Reaparecimentos vencidos.
 3. IA e movimento dos monstros **ativos**.
-4. Ataques dos jogadores.
-5. Ataques dos monstros.
-6. Mortes dos monstros.
+4. Pedidos de skill dos jogadores (ver `docs/tecnico/skills.md`).
+5. Ataques dos jogadores.
+6. Fase dos chefes (tarefa 8.7): cada chefe vivo em `Chase` confere as fases da vida, chama ajudantes, usa a skill própria da fase, troca de alvo e lança a skill de área (ver `docs/tecnico/chefes.md`).
+7. Ataques dos monstros.
+8. Mortes dos monstros.
 
 Dentro de cada fase, a ordem estável das entidades da zona.
 
@@ -98,9 +101,9 @@ Jogador que chega a vida 0 por dano de monstro **morre** no mesmo passo (tarefa 
 
 ## Skills de monstro (tarefa 8.3)
 
-Um monstro pode ter uma lista de skills (`skills` em `data/monsters.json`), todas **skills de monstro**: skills de `data/skills.json` sem `classId`, só com o alvo `inimigo` e sem mana (ver `docs/tecnico/formato-de-dados.md`). Hoje só o Acólito do culto tem: `marca-da-fraqueza` (debuff de −20 % nos ataques físico e mágico) e `lanca-de-cinza` (dano mágico).
+Um monstro pode ter uma lista de skills (`skills` em `data/monsters.json`), todas **skills de monstro**: skills de `data/skills.json` sem `classId` e sem mana (ver `docs/tecnico/formato-de-dados.md`). Monstro comum só lista skill de alvo `inimigo`; os alvos `area_no_chao` e `proprio` são de chefe (tarefa 8.7) e só o comportamento de chefe os usa (ver `docs/tecnico/chefes.md`). Hoje o Acólito do culto tem `marca-da-fraqueza` (debuff de −20 % nos ataques físico e mágico) e `lanca-de-cinza` (dano mágico); o Brask tem `furia-do-meio-nome` (próprio) e o Arauto Cinzento, `chuva-de-cinzas` (área).
 
-Na fase dos ataques dos monstros, com as mesmas condições de hoje para a vez de atacar (zona não segura, monstro vivo em `Chase`, alvo jogador vivo com perfil, `agora ≥ próximo ataque`), **antes** do ataque básico o monstro percorre as skills **na ordem da lista** e usa a primeira que vale, pelas regras da tarefa 4.1:
+Na fase dos ataques dos monstros, com as mesmas condições de hoje para a vez de atacar (zona não segura, monstro vivo em `Chase`, alvo jogador vivo com perfil, `agora ≥ próximo ataque`), **antes** do ataque básico o monstro percorre as skills **na ordem da lista** e usa a primeira que vale, pelas regras da tarefa 4.1 (skills que não são de alvo `inimigo` são puladas aqui):
 
 1. recarga vencida (as recargas ficam na entidade do monstro e somem com ela na morte: o monstro reaparecido é entidade nova);
 2. alvo (o jogador perseguido) a no máximo `rangeTiles` da skill (Chebyshev);
@@ -112,7 +115,8 @@ O uso reaproveita o caminho das skills do jogador (`Apply`, ver `docs/tecnico/sk
 
 - **Dano em jogador:** `EntityDamaged` como no ataque básico; o jogador entra em `Zone.DamagedSessions` (o `PlayerStatus` sai no mesmo passo) e, se chega a vida 0, morre pelo mesmo `KillPlayer` do ataque básico (`EntityDied`, `Zone.Deaths`). Os efeitos seguintes da mesma skill não se aplicam (o laço para em alvo morto), e a morte limpa os efeitos do jogador.
 - **Debuff em jogador:** `EffectApplied` a quem vê o jogador (e a ele); os atributos efetivos são recalculados e a sessão entra em `Zone.StatusChangedSessions`.
-- Monstro em `Return` não usa skill (não está em `Chase`). Skill do jogador continua sem atingir jogador (sem PvP): só a skill de monstro, usada pela IA, tem jogador como alvo.
+- Monstro em `Return` não usa skill (não está em `Chase`). Skill do jogador continua sem atingir jogador (sem PvP): só a skill de monstro, usada pela IA ou pelo comportamento de chefe, tem jogador como alvo.
+- **Área lançada por monstro** (chefe): atinge os jogadores vivos com perfil no raio e com linha de visão a partir do centro, nunca monstros; **próprio** (chefe): o efeito entra no próprio monstro (`EffectApplied`, atributos recalculados) e sai ao voltar ao ponto e na morte. Ver `docs/tecnico/chefes.md`.
 
 ## Tabela de dano e abate
 
@@ -126,18 +130,19 @@ Cada monstro de ponto guarda, por jogador (id da entidade), o **dano efetivo** q
 ## Leitura para testes
 
 - `Zone.MonsterIds`: ids dos monstros de ponto vivos, na ordem das entidades.
-- `Zone.TryGetMonster(id, out MonsterInfo)`: id do monstro nos dados, nível, estado, ponto de origem, tile, alvo, vida e se está ativo.
+- `Zone.TryGetMonster(id, out MonsterInfo)`: id do monstro nos dados, nível, estado, ponto de origem, tile, alvo, vida, se está ativo e, nos ajudantes de chefe, a marca de chamado e o id do chefe.
+- `Zone.GetBossHelpers` e `Zone.IsBossPhaseTriggered`: ajudantes vivos e fases disparadas de um chefe (ver `docs/tecnico/chefes.md`).
 - `Zone.SpawnPoints`: os pontos resolvidos, com os membros vivos e os reaparecimentos marcados.
 - `Zone.DamagedSessions` e `GameWorld.DamagedSessions`.
 - `Zone.Kills`, `Zone.Deaths`, `GameWorld.Kills` e `GameWorld.Deaths` (refeitas a cada passo).
 
-Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSkillTests.cs` (skills de monstro), `MonsterSpawnTests.cs`, `ProgressionTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
+Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSkillTests.cs` (skills de monstro), `BossFightTests.cs` e `BossZoneTests.cs` (chefes), `MonsterSpawnTests.cs`, `ProgressionTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
 
 ## O que fica fora
 
 - Saque (itens) e experiência dividida em grupo (tarefa 7.2).
 - Ataque à distância com projétil, monstros que usam saídas.
-- Skill de monstro com buff próprio ou em área, e comportamento único de chefe (fases, golpes próprios): tarefa 8.7.
-- Ameaça ("aggro") por dano: o monstro persegue quem o provocou primeiro, sem trocar pelo que bate mais.
+- Skill de monstro com buff próprio ou em área e comportamento único de chefe: entraram na tarefa 8.7, só para chefe (ver `docs/tecnico/chefes.md`).
+- Ameaça ("aggro") por dano nos monstros comuns: o monstro persegue quem o provocou primeiro, sem trocar pelo que bate mais (só o Arauto Cinzento troca de alvo pelo dano, ver `docs/tecnico/chefes.md`).
 - Monstros das outras zonas.
 - Mostrar no cliente a IA (animações, barra de vida do monstro).

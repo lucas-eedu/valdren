@@ -27,11 +27,11 @@ Formato: valor no nível 1 / ganho por nível; `—` é 0.
 | `morto-das-granjas` Morto das Granjas | 6–8, agressivo | 80 / 12 | 14 / 3 | — | 6 / 2 | 5 / 1 | físico, 2200, 1 | **500** | 4 / 10 | 50 s | 30 / 7 | — |
 | `acolito-do-culto` Acólito do culto | 7–10, agressivo | 45 / 7 | — | 14 / 3 | 4 / 1 | 8 / 2 | **mágico**, 2000, 3 | 300 | 5 / 12 | 50 s | 28 / 7 | — |
 | `guardiao-de-pedra` Guardião de pedra | 8–10, agressivo | 120 / 16 | 20 / 4 | — | 8 / 2 | 6 / 2 | físico, 2400, 1 | **550** | 4 / **6** | 60 s | 40 / 9 | — |
-| `brask-o-meio-nome` Brask, o Meio-Nome (chefe) | 5–5, agressivo | 260 / — | 22 / — | — | 12 / — | 6 / — | físico, 1600, 1 | 300 | 5 / 10 | 120 s | 150 / — | — |
+| `brask-o-meio-nome` Brask, o Meio-Nome (chefe) | 5–5, agressivo | 260 / — | 22 / — | — | 12 / — | 6 / — | físico, 1600, 1 | 300 | 5 / 8 | 120 s | 150 / — | — |
 | `arauto-cinzento` Arauto Cinzento (chefe) | 10–10, agressivo | 1200 / — | — | 50 / — | 22 / — | 26 / — | mágico, 2000, 3 | 350 | 6 / 10 | 300 s | 600 / — | — |
 
 - Skills: só o Acólito, com `skills: ["marca-da-fraqueza", "lanca-de-cinza"]` (ver abaixo).
-- Chefes: `boss: true` em Brask e no Arauto Cinzento; são os únicos alvos possíveis de objetivo `chefe` nas missões. Ficam sem skills e sem comportamento único (fases e golpes próprios são da tarefa 8.7).
+- Chefes: `boss: true` em Brask e no Arauto Cinzento; são os únicos alvos possíveis de objetivo `chefe` nas missões. O comportamento único deles (fases, ajudantes, skills próprias e a perseguição de 8 do Brask, antes 10) entrou na tarefa 8.7: ver `docs/design/2026-12-02-valores-provisorios-chefes.md`.
 - Grupo: `minGroupSize` e `maxGroupSize` no Saqueador (2 e 3) e no Lobo (3 e 4).
 
 Monstros não têm mana nem regeneração: a mana máxima é 1 só porque o `Vitals` exige, e a vida só volta quando o monstro volta ao ponto ou reaparece.
@@ -101,7 +101,7 @@ Ordem no Acólito: `["marca-da-fraqueza", "lanca-de-cinza"]` (abre com o debuff)
 | Regra | Escolha | Motivo |
 | --- | --- | --- |
 | Quando a IA usa skill | Na vez do ataque (agora ≥ próximo ataque), a primeira skill da lista com recarga vencida, alvo no alcance dela e com visão; **a skill ocupa a vez do ataque básico** (o próximo ataque fica para agora + `attackIntervalMs`). Nenhuma serve: ataque básico como antes. | Reusa o ritmo do monstro e as regras da 4.1; troca-se a preferência reordenando a lista nos dados. |
-| Skill de monstro | Só alvo `inimigo` (o jogador perseguido), sem mana | É o que a issue pede (dano e enfraquecer); buff próprio e área ficam para a 8.7, se precisar. |
+| Skill de monstro | Na IA comum, só alvo `inimigo` (o jogador perseguido), sem mana | É o que a issue pede (dano e enfraquecer). Buff próprio e área entraram na 8.7, só para chefe: ver `docs/design/2026-12-02-valores-provisorios-chefes.md`. |
 | Tamanho de grupo | Faixa da `quantidade` do ponto, conferida na montagem da zona e em `ZoneContentTests` | Põe "em grupo" nos dados sem mexer na distribuição (tarefas 8.1a a 8.1e). "Em grupo" continua sendo o comportamento que já existe: os membros do mesmo ponto entram juntos no combate. |
 
 ## Pontos de monstro nos Pastos do Moinho
@@ -150,4 +150,4 @@ São 14 monstros na zona.
 - Se Brask (nível 5, 260 de vida) fica no ponto certo de "feito para 1 jogador" para o Mago e o Healer.
 - Se o Arauto (1200 de vida, mágico 50) precisa mesmo de 3 jogadores do nível 10, ou se 2 já bastam como a tabela decidida pede ("grupo de 2 a 4").
 - Os reaparecimentos de 2 e 5 min dos chefes.
-- O Arauto sai sem skills: fases e comportamento único são da tarefa 8.7, que pode reaproveitar as skills de monstro desta tarefa.
+- Fases e comportamento único dos chefes entraram na tarefa 8.7: ver `docs/design/2026-12-02-valores-provisorios-chefes.md`.

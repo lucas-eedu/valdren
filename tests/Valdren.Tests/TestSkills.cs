@@ -34,7 +34,8 @@ public static class TestSkills
     /// <c>npcs.json</c> e <c>quests.json</c>, com o <c>skills.json</c> dado. Os nós com a ação
     /// <c>ensinar-skill</c> (os dos mestres) e os NPCs que começam neles saem,
     /// porque o <c>skillId</c> deles aponta para as skills reais. Pelo mesmo
-    /// motivo, o campo <c>skills</c> sai dos monstros reais.
+    /// motivo, o campo <c>skills</c> sai dos monstros reais, e o
+    /// <c>selfSkillId</c> sai das fases dos chefes (as fases ficam com o chamado).
     /// </summary>
     public static Dictionary<string, string> Files(string skillsJson)
     {
@@ -54,13 +55,23 @@ public static class TestSkills
         };
     }
 
-    /// <summary>Tira o campo <c>skills</c> dos monstros (ele aponta para as skills reais).</summary>
+    /// <summary>
+    /// Tira o campo <c>skills</c> dos monstros e o <c>selfSkillId</c> das
+    /// fases dos chefes (os dois apontam para as skills reais).
+    /// </summary>
     private static string WithoutMonsterSkills(string monstersJson)
     {
         var root = System.Text.Json.Nodes.JsonNode.Parse(monstersJson)!.AsObject();
         foreach (var monster in root["monsters"]!.AsArray())
         {
             monster!.AsObject().Remove("skills");
+            if (monster["phases"] is System.Text.Json.Nodes.JsonArray phases)
+            {
+                foreach (var phase in phases)
+                {
+                    phase!.AsObject().Remove("selfSkillId");
+                }
+            }
         }
 
         return root.ToJsonString();

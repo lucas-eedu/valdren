@@ -235,11 +235,21 @@
       "attackRangeTiles": 1,
       "stepDurationMs": 300,
       "perceptionRadiusTiles": 5,
-      "chaseRadiusTiles": 10,
+      "chaseRadiusTiles": 8,
       "respawnMs": 120000,
       "experience": 150,
       "experiencePerLevel": 0,
-      "boss": true
+      "boss": true,
+      "skills": ["furia-do-meio-nome"],
+      "phases": [
+        {
+          "hpPercent": 50,
+          "summonMonsterId": "saqueador",
+          "summonCount": 2,
+          "summonLevel": 5,
+          "selfSkillId": "furia-do-meio-nome"
+        }
+      ]
     },
     {
       "id": "arauto-cinzento",
@@ -266,7 +276,22 @@
       "respawnMs": 300000,
       "experience": 600,
       "experiencePerLevel": 0,
-      "boss": true
+      "boss": true,
+      "skills": ["chuva-de-cinzas"],
+      "phases": [
+        {
+          "hpPercent": 66,
+          "summonMonsterId": "morto-das-granjas",
+          "summonCount": 2,
+          "summonLevel": 8
+        },
+        {
+          "hpPercent": 33,
+          "summonMonsterId": "morto-das-granjas",
+          "summonCount": 2,
+          "summonLevel": 8
+        }
+      ]
     }
   ]
 }

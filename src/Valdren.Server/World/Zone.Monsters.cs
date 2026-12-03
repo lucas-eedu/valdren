@@ -22,6 +22,8 @@ namespace Valdren.Server.World;
 /// <param name="CurrentHp">Vida atual.</param>
 /// <param name="MaxHp">Vida máxima.</param>
 /// <param name="IsActive">Se algum jogador da zona vê o tile (só assim a IA roda).</param>
+/// <param name="IsSummon">Se é ajudante chamado por um chefe (ver <c>docs/tecnico/chefes.md</c>).</param>
+/// <param name="SummonerId">Id da entidade do chefe que chamou o ajudante; <c>null</c> fora de ajudante.</param>
 public readonly record struct MonsterInfo(
     int EntityId,
     string MonsterId,
@@ -34,7 +36,9 @@ public readonly record struct MonsterInfo(
     int? TargetId,
     int CurrentHp,
     int MaxHp,
-    bool IsActive);
+    bool IsActive,
+    bool IsSummon = false,
+    int? SummonerId = null);
 
 /// <summary>
 /// Monstros de ponto da zona: surgimento, IA (vagar, perceber, perseguir,
@@ -90,7 +94,9 @@ public sealed partial class Zone
                 entity.TargetId,
                 vitals.CurrentHp,
                 vitals.MaxHp,
-                IsActive(entity));
+                IsActive(entity),
+                brain.IsSummon,
+                brain.SummonerId);
             return true;
         }
 
@@ -231,6 +237,8 @@ public sealed partial class Zone
     /// <summary>
     /// Um monstro novo (id novo do alocador) num tile sorteado do ponto, com
     /// vida cheia, vagando; quem vê o tile recebe o <see cref="EntitySpawned"/>.
+    /// Chefe (<c>boss</c>) ganha a luta (<see cref="Bosses.BossFight"/>) com as
+    /// fases dos dados e o comportamento registrado, se houver.
     /// </summary>
     private void SpawnMonster(MonsterSpawnPoint point, TimeSpan now)
     {
@@ -241,13 +249,20 @@ public sealed partial class Zone
         }
 
         var stats = point.Monster.StatsAt(point.Level);
+        var brain = new MonsterBrain(point) { NextWanderAt = now + MonsterAi.WanderPause(_aiOptions, _behaviorRandom) };
+        if (point.Monster.Boss)
+        {
+            brain.Boss = new Bosses.BossFight(point.Monster.Phases);
+            brain.Behavior = Bosses.BossBehaviors.TryGet(point.Monster.Id, out var behavior) ? behavior : null;
+        }
+
         var entity = new Entity(_ids.Next(), sessionId: 0, hasSession: false, point.Monster.Name, EntityKind.Monster, point.Level, tile.X, tile.Y)
         {
             BaseStats = stats,
             Stats = stats,
             Vitals = Vitals.FromStats(stats),
             Attack = point.Monster.BasicAttack,
-            Brain = new MonsterBrain(point) { NextWanderAt = now + MonsterAi.WanderPause(_aiOptions, _behaviorRandom) },
+            Brain = brain,
         };
         Register(entity);
         point.AddMember(entity.Id);
@@ -313,6 +328,8 @@ public sealed partial class Zone
                     break;
             }
         }
+
+        FlushSummonDespawns();
     }
 
     private void WanderTick(Entity monster, MonsterBrain brain, TimeSpan now)
@@ -477,6 +494,13 @@ public sealed partial class Zone
 
     private void ReturnTick(Entity monster, MonsterBrain brain, TimeSpan now)
     {
+        if (brain.IsSummon)
+        {
+            // PROVISÓRIO: ajudante de chefe não volta, some (docs/design/2026-12-02-valores-provisorios-chefes.md).
+            SendSummonAway(monster);
+            return;
+        }
+
         var point = brain.Point;
         if (monster.X == point.X && monster.Y == point.Y)
         {
@@ -498,9 +522,12 @@ public sealed partial class Zone
     /// <summary>
     /// Chegou ao ponto (ou foi teleportado a ele): sem efeitos de skill, vida
     /// cheia, sem alvo, fora de combate, tabela de dano zerada, volta a vagar.
+    /// Chefe: a luta reinicia (fases de novo disponíveis, skill de área pronta)
+    /// e os ajudantes chamados vivos somem (ver <see cref="ResetBossFight"/>).
     /// </summary>
     private void ArriveHome(Entity monster, MonsterBrain brain, TimeSpan now)
     {
+        ResetBossFight(brain);
         ClearEffects(monster, notify: true);
         monster.Vitals?.RestoreFull();
         monster.TargetId = null;
@@ -647,7 +674,10 @@ public sealed partial class Zone
     /// fecha (com <see cref="DialogClosed"/>), todo monstro de ponto
     /// que o perseguia ou fugia dele passa a voltar ao ponto sem alvo (sem se
     /// mover neste passo), quem vê o tile recebe o <see cref="EntityDied"/>
-    /// (inclusive ele) e a sessão entra em <see cref="Deaths"/>.
+    /// (inclusive ele) e a sessão entra em <see cref="Deaths"/>. Exceções dos
+    /// chefes (ver <c>docs/tecnico/chefes.md</c>): chefe cujo comportamento
+    /// escolhe outro alvo (o Arauto, pelo dano) segue perseguindo o novo
+    /// alvo; ajudante chamado não volta, some.
     /// </summary>
     private void KillPlayer(Entity player)
     {
@@ -660,6 +690,19 @@ public sealed partial class Zone
         {
             if (other.Brain is { State: MonsterState.Chase or MonsterState.Flee } brain && other.TargetId == player.Id)
             {
+                if (brain.IsSummon)
+                {
+                    SendSummonAway(other);
+                    continue;
+                }
+
+                if (brain is { State: MonsterState.Chase, Behavior: { } behavior }
+                    && behavior.ChooseTargetAfterDeath(brain.Damage, IsLivingPlayerId) is { } next)
+                {
+                    other.TargetId = next;
+                    continue;
+                }
+
                 brain.State = MonsterState.Return;
                 brain.LastAttackerId = null;
                 other.TargetId = null;
@@ -728,8 +771,14 @@ public sealed partial class Zone
     /// <see cref="FindKillRecipient"/>); sem ninguém que sirva, não entra. Em
     /// grupo, entra um abate por elegível (ver <see cref="FindKillSharers"/>),
     /// cada um com a parte de <see cref="PartyRules.ShareBaseExperience"/>.
-    /// Cada elegível, na mesma ordem, também avança as missões (<c>derrotar</c>,
-    /// <c>chefe</c> e as quedas de item, ver <c>docs/tecnico/missoes.md</c>).
+    /// Cada elegível, na mesma ordem, também avança as missões (<c>derrotar</c>
+    /// e as quedas de item, ver <c>docs/tecnico/missoes.md</c>). O
+    /// <c>chefe</c> de um chefe avança antes, uma vez por jogador, para todos
+    /// da tabela de dano dele ainda na zona e para os elegíveis (ver
+    /// <see cref="BossCreditOf"/>); de monstro que não é chefe, avança junto
+    /// com o <c>derrotar</c>. Ajudante chamado por chefe sai sem abate, sem
+    /// missão e sem reaparecimento; chefe que morre leva junto os ajudantes
+    /// vivos (somem, ver <c>docs/tecnico/chefes.md</c>).
     /// </summary>
     private void RemoveDeadMonsters(TimeSpan now)
     {
@@ -737,9 +786,11 @@ public sealed partial class Zone
         foreach (var monster in dead)
         {
             var data = monster.Brain!.Point.Monster;
-            if (FindKillRecipient(monster.Brain) is { } recipient)
+            var eligible = !monster.Brain.IsSummon && FindKillRecipient(monster.Brain) is { } recipient
+                ? FindKillSharers(recipient, monster)
+                : [];
+            if (eligible.Count > 0)
             {
-                var eligible = FindKillSharers(recipient, monster);
                 var share = PartyRules.ShareBaseExperience(data.ExperienceAt(monster.Level), eligible.Count);
                 foreach (var member in eligible)
                 {
@@ -752,12 +803,21 @@ public sealed partial class Zone
                         share,
                         eligible.Count));
                 }
+            }
 
-                // Missões: derrotar, chefe e queda de item, para cada elegível, na mesma ordem.
-                foreach (var member in eligible)
+            // Missões: o chefe de chefe primeiro (todos da tabela e os elegíveis, uma vez cada).
+            if (data.Boss && !monster.Brain.IsSummon)
+            {
+                foreach (var player in BossCreditOf(monster.Brain, eligible))
                 {
-                    OnMonsterKilled(member, data);
+                    OnBossCredited(player, data);
                 }
+            }
+
+            // Depois derrotar e queda de item, para cada elegível, na mesma ordem.
+            foreach (var member in eligible)
+            {
+                OnMonsterKilled(member, data);
             }
 
             // Sai da zona: os efeitos somem sem mensagem (quem o via recebe o EntityDespawned).
@@ -769,6 +829,7 @@ public sealed partial class Zone
             var brain = monster.Brain!;
             brain.State = MonsterState.Dead;
             brain.Point.MemberDied(monster.Id, now + TimeSpan.FromMilliseconds(brain.Point.Monster.RespawnMs));
+            OnBossOrHelperDied(monster, brain);
 
             var despawned = new EntityDespawned(monster.Id);
             foreach (var other in _entities)
@@ -784,6 +845,8 @@ public sealed partial class Zone
                 }
             }
         }
+
+        FlushSummonDespawns();
     }
 
     /// <summary>Estado da IA de um monstro de ponto.</summary>
@@ -793,6 +856,18 @@ public sealed partial class Zone
         public MonsterSpawnPoint Point { get; } = point;
 
         public MonsterState State { get; set; } = MonsterState.Wander;
+
+        /// <summary>Luta de chefe; só monstro com <c>boss</c> tem.</summary>
+        public Bosses.BossFight? Boss { get; set; }
+
+        /// <summary>Comportamento de chefe registrado para o monstro; nulo usa só as fases dos dados.</summary>
+        public Bosses.IBossBehavior? Behavior { get; set; }
+
+        /// <summary>Se é ajudante chamado por um chefe.</summary>
+        public bool IsSummon { get; init; }
+
+        /// <summary>Id da entidade do chefe que chamou o ajudante.</summary>
+        public int? SummonerId { get; init; }
 
         /// <summary>Instante do próximo passo de vagar.</summary>
         public TimeSpan NextWanderAt { get; set; }

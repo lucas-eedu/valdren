@@ -906,7 +906,8 @@ public sealed partial class Zone
     /// fechamento dos diálogos com NPC longe demais, reaparecimentos vencidos, IA e movimento dos monstros ativos, pedidos de
     /// skill na ordem de chegada (também em zona segura, ver
     /// <c>docs/tecnico/skills.md</c>), ataques dos jogadores (com a tabela de dano de cada
-    /// monstro), ataques dos monstros (com as mortes de jogadores, em
+    /// monstro), a fase dos chefes (fases, ajudantes, alvo e skill de área,
+    /// ver <c>docs/tecnico/chefes.md</c>), ataques dos monstros (com as mortes de jogadores, em
     /// <see cref="Deaths"/>) e mortes dos monstros (com os abates, em
     /// <see cref="Kills"/>); ver <c>docs/tecnico/monstros.md</c> e
     /// <c>docs/tecnico/progressao.md</c>.
@@ -989,6 +990,8 @@ public sealed partial class Zone
             {
                 TryAttack(entity, now);
             }
+
+            ProcessBosses(now);
 
             foreach (var entity in _entities)
             {

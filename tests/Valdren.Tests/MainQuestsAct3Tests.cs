@@ -285,12 +285,14 @@ public class MainQuestsAct3Tests
     [InlineData("healer")]
     public void Act3_Walkthrough_EndsWithTheLevel10SetAndWeaponOfTheClass(string classId)
     {
-        // Nível 20, com a cura do Irmão Doran antes de cada missão de combate:
+        // Nível 25, com a cura do Irmão Doran antes de cada missão de combate:
         // sem regeneração entre os abates, no nível 15 (o do ato 2), mesmo com a
         // cura, o mago morre nos mortos das Granjas e o DK e o arqueiro morrem
-        // no Arauto Cinzento (1 200 de vida, feito para grupo de 2 a 4). O 20 é
-        // o menor nível, de 5 em 5, que passa nas 4 classes.
-        var run = new QuestWalkthrough(classId, [Vila, Colinas, Granjas, Orla], new QuestLog(completed: Acts1And2), level: 20);
+        // no Arauto Cinzento (1 200 de vida, feito para grupo de 2 a 4). Com o
+        // comportamento de chefe (tarefa 8.7: 4 Mortos das Granjas chamados e a
+        // Chuva de Cinzas), no nível 20 o mago morre no Arauto. O 25 é o menor
+        // nível, de 5 em 5, que passa nas 4 classes.
+        var run = new QuestWalkthrough(classId, [Vila, Colinas, Granjas, Orla], new QuestLog(completed: Acts1And2), level: 25);
 
         // 9. O Sinal nas Colinas: a torre de vigia e o sinal do culto lá dentro.
         run.Choose(Mareth, "O Tobias reconheceu as marcas.");

@@ -15,7 +15,8 @@ public readonly record struct QuestLocal(string Id, int X, int Y, int Radius);
 /// <summary>
 /// Missões na zona (ver <c>docs/tecnico/missoes.md</c>): aceitar, entregar e
 /// abandonar, o avanço dos objetivos (<c>falar</c> ao conversar,
-/// <c>derrotar</c> e <c>chefe</c> no abate, <c>coletar</c> pelo inventário,
+/// <c>derrotar</c> no abate, <c>chefe</c> na morte do chefe para todos da
+/// tabela de dano dele, <c>coletar</c> pelo inventário,
 /// <c>ir_ate</c> pela posição), a queda de item de missão, os pontos de
 /// coleta e os marcadores dos NPCs. As regras são de <see cref="QuestRules"/>;
 /// aqui elas só são aplicadas. O estado das missões e o inventário são as
@@ -269,10 +270,13 @@ public sealed partial class Zone
     /// <summary>
     /// Abate de monstro de ponto, para quem recebe a experiência e, em grupo,
     /// para cada membro elegível (chamado na ordem dos elegíveis, ver
-    /// <c>docs/tecnico/grupo.md</c>): avança <c>derrotar</c> e <c>chefe</c> do
-    /// monstro das missões ativas do jogador e sorteia as quedas de item de
-    /// missão dos objetivos <c>coletar</c> incompletos dele, cada um com o
-    /// próprio sorteio.
+    /// <c>docs/tecnico/grupo.md</c>): avança <c>derrotar</c> do monstro das
+    /// missões ativas do jogador e sorteia as quedas de item de missão dos
+    /// objetivos <c>coletar</c> incompletos dele, cada um com o próprio
+    /// sorteio. O <c>chefe</c> de um monstro chefe não avança aqui: vem de
+    /// <see cref="OnBossCredited"/>, para todos da tabela de dano (ver
+    /// <c>docs/tecnico/chefes.md</c>); de monstro que não é chefe, avança
+    /// junto, como antes.
     /// </summary>
     private void OnMonsterKilled(Entity player, MonsterData monster)
     {
@@ -284,9 +288,10 @@ public sealed partial class Zone
         // As chances valem pelo estado antes do abate: só objetivo incompleto sorteia.
         var drops = QuestRules.DropChances(_npcData, log, monster.Id);
 
+        var withBoss = !monster.Boss;
         Advance(
             player,
-            o => o.Type is QuestObjectiveType.Defeat or QuestObjectiveType.Boss
+            o => (o.Type == QuestObjectiveType.Defeat || (withBoss && o.Type == QuestObjectiveType.Boss))
                 && string.Equals(o.MonsterId, monster.Id, StringComparison.Ordinal));
 
         foreach (var (itemId, chance) in drops)
@@ -300,6 +305,17 @@ public sealed partial class Zone
             GiveItem(player, itemId);
         }
     }
+
+    /// <summary>
+    /// Crédito do <c>chefe</c> na morte de um monstro chefe, uma vez por
+    /// jogador do crédito (ver <see cref="BossCreditOf"/>): avança os
+    /// objetivos <c>chefe</c> do monstro nas missões ativas do jogador.
+    /// PROVISÓRIO (docs/design/2026-12-02-valores-provisorios-chefes.md).
+    /// </summary>
+    private void OnBossCredited(Entity player, MonsterData monster) =>
+        Advance(
+            player,
+            o => o.Type == QuestObjectiveType.Boss && string.Equals(o.MonsterId, monster.Id, StringComparison.Ordinal));
 
     /// <summary>Avança os objetivos que casam e envia o progresso; recalcula os marcadores se algum completou.</summary>
     private void Advance(Entity player, Func<QuestObjectiveData, bool> matches)
