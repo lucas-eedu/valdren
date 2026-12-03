@@ -89,15 +89,14 @@ Todos em tile livre, fora de saída e alcançáveis da chegada da zona (conferid
 | --- | --- | --- | --- | --- | --- |
 | Pastos do Moinho | coleta | `erva-de-cicatriz` | (90, 50), (115, 50), (90, 75), (115, 75) | 45 s | em volta do cercado do moinho, por fora |
 | Pastos do Moinho | local | `moinho-abandonado` | (102, 68) | raio 3 | dentro do cercado, ao sul do moinho |
-
-> **Nota (2026-12-03, issue #147):** as posições dos Pastos acima são do rascunho de 160×160. Os Pastos agora saem do gerador v2 (96×96), com o carimbo `moinho-abandonado` e sem cercado; as ervas e o local do moinho mudaram de lugar (mesmos ids, raio e reaparecimento). Ver `docs/design/2026-12-03-valores-provisorios-pastos-do-moinho-v2.md`.
-
 | Vau do Tharn | local | `ponte-do-tharn` | (80, 86) | raio 2 | tabuleiro sul da ponte quebrada |
 | Vau do Tharn | coleta | `junco-do-vau` | (34, 72), (45, 76), (34, 84), (45, 88) | 30 s | no vau raso |
 | Colinas do Vigia | coleta | `insignia-do-vigia` | (40, 100) | 30 s | na trilha, ao pé da rampa sul da elevação, fora da torre |
 | Granjas Queimadas | local | `casa-da-granja-norte` | (58, 45) | raio 3 | interior da casa 1 (Granja do Norte) |
 | Granjas Queimadas | coleta | `caixa-de-cartas` | (54, 40) | 30 s | canto noroeste do interior da casa 1 |
 | Granjas Queimadas | coleta | `espiga-das-granjas` | (66, 90), (78, 92), (66, 120), (78, 122) | 30 s | campo sul queimado |
+
+> **Nota (2026-12-03, issue #147):** as posições dos Pastos na tabela acima são do rascunho de 160×160. Os Pastos agora saem do gerador v2 (96×96), com o carimbo `moinho-abandonado` e sem cercado; as ervas e o local do moinho mudaram de lugar (mesmos ids, raio e reaparecimento). Ver `docs/design/2026-12-03-valores-provisorios-pastos-do-moinho-v2.md`.
 
 A Vila de Tharn e a Orla da Mata não ganham ponto: as missões delas são de `falar`, abate e quedas.
 
