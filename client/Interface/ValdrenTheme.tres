@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=30 format=3]
+[gd_resource type="Theme" load_steps=33 format=3]
 
 ; Tema do Valdren (#152), escrito à mão. Kit UI Pack: RPG Extension do Kenney
 ; (CC0), Pixelify Sans no texto e Cinzel nos títulos (OFL). PROVISÓRIO: margens,
@@ -19,6 +19,7 @@
 [ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonSquare_brown.png" id="12_sq_brown"]
 [ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonSquare_beige.png" id="13_sq_beige"]
 [ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonSquare_brown_pressed.png" id="14_sq_brown_pressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/panel_beige.png" id="15_panel_beige"]
 
 [sub_resource type="StyleBoxTexture" id="Panel_brown"]
 content_margin_left = 10.0
@@ -175,6 +176,31 @@ texture_margin_top = 4.0
 texture_margin_right = 4.0
 texture_margin_bottom = 4.0
 
+; Cartões da seleção de personagem (#156): bege normal, afundado quando
+; escolhido. PROVISÓRIO, resumido em
+; docs/design/2026-12-03-valores-provisorios-selecao-de-personagem.md.
+[sub_resource type="StyleBoxTexture" id="Card_normal"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+texture = ExtResource("15_panel_beige")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="Card_pressed"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+texture = ExtResource("4_inset_beige")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
+
 ; CheckBox e CheckButton herdariam as molduras de Button deste tema (o Godot
 ; procura os tipos-base no tema do projeto antes do tema padrão). Ficam sem
 ; moldura, só com as cores de fonte.
@@ -199,6 +225,21 @@ Button/styles/hover = SubResource("Button_hover")
 Button/styles/hover_pressed = SubResource("Button_pressed")
 Button/styles/normal = SubResource("Button_normal")
 Button/styles/pressed = SubResource("Button_pressed")
+CharacterCard/base_type = &"Button"
+CharacterCard/colors/font_color = Color(0.231373, 0.164706, 0.101961, 1)
+CharacterCard/colors/font_disabled_color = Color(0.603922, 0.603922, 0.603922, 1)
+CharacterCard/colors/font_focus_color = Color(0.231373, 0.164706, 0.101961, 1)
+CharacterCard/colors/font_hover_color = Color(0.231373, 0.164706, 0.101961, 1)
+CharacterCard/colors/font_hover_pressed_color = Color(0.231373, 0.164706, 0.101961, 1)
+CharacterCard/colors/font_pressed_color = Color(0.231373, 0.164706, 0.101961, 1)
+CharacterCard/styles/disabled = SubResource("Button_disabled")
+CharacterCard/styles/focus = SubResource("Button_focus")
+CharacterCard/styles/hover = SubResource("Card_normal")
+CharacterCard/styles/hover_pressed = SubResource("Card_pressed")
+CharacterCard/styles/normal = SubResource("Card_normal")
+CharacterCard/styles/pressed = SubResource("Card_pressed")
+CharacterCardLabel/base_type = &"Label"
+CharacterCardLabel/colors/font_color = Color(0.231373, 0.164706, 0.101961, 1)
 CheckBox/colors/font_color = Color(0.94902, 0.901961, 0.788235, 1)
 CheckBox/colors/font_disabled_color = Color(0.603922, 0.603922, 0.603922, 1)
 CheckBox/colors/font_focus_color = Color(0.94902, 0.901961, 0.788235, 1)

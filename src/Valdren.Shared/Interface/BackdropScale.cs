@@ -58,4 +58,20 @@ public static class BackdropScale
 
         return scale;
     }
+
+    /// <summary>
+    /// Leva o ponto (<paramref name="x"/>, <paramref name="y"/>), em pixels da
+    /// imagem de fundo, para a área de <paramref name="areaWidth"/>×<paramref name="areaHeight"/>,
+    /// com a escala de <see cref="Compute"/> e a imagem centralizada
+    /// (deslocamento <c>(área − imagem × escala) / 2</c>), como o fundo é desenhado.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Algum tamanho menor ou igual a zero.</exception>
+    public static (float X, float Y) MapPoint(
+        int areaWidth, int areaHeight, int textureWidth, int textureHeight, float x, float y)
+    {
+        var scale = Compute(areaWidth, areaHeight, textureWidth, textureHeight);
+        var offsetX = (areaWidth - textureWidth * scale) / 2f;
+        var offsetY = (areaHeight - textureHeight * scale) / 2f;
+        return (offsetX + x * scale, offsetY + y * scale);
+    }
 }

@@ -71,15 +71,18 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 
-[node name="CharacterListScreen" parent="EntryLayer/EntryCenter/EntryColumn/EntryPanel" instance=ExtResource("4_list")]
-visible = false
-custom_minimum_size = Vector2(480, 0)
-layout_mode = 2
-
 [node name="CharacterCreateScreen" parent="EntryLayer/EntryCenter/EntryColumn/EntryPanel" instance=ExtResource("5_create")]
 visible = false
 custom_minimum_size = Vector2(480, 0)
 layout_mode = 2
+
+[node name="CharacterListScreen" parent="EntryLayer" instance=ExtResource("4_list")]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 
 [node name="Footer" type="Label" parent="EntryLayer"]
 anchors_preset = 3

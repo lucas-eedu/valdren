@@ -169,14 +169,19 @@ public partial class EntryBackground : Control
     {
         QueueRedraw();
         _mistMaterial?.SetShaderParameter("rect_size", Size);
-        if (!TryGetPlacement(out var offset, out var scale))
+        var width = (int)Size.X;
+        var height = (int)Size.Y;
+        if (_current is null || width <= 0 || height <= 0)
         {
             return;
         }
 
+        var textureSize = _current.GetSize();
         for (var i = 0; i < _embers.Count; i++)
         {
-            _embers[i].Position = offset + TorchPoints[i] * scale;
+            var (x, y) = BackdropScale.MapPoint(
+                width, height, (int)textureSize.X, (int)textureSize.Y, TorchPoints[i].X, TorchPoints[i].Y);
+            _embers[i].Position = new Vector2(x, y);
         }
     }
 
@@ -194,7 +199,9 @@ public partial class EntryBackground : Control
 
         var textureSize = _current.GetSize();
         scale = BackdropScale.Compute(width, height, (int)textureSize.X, (int)textureSize.Y);
-        offset = (Size - textureSize * scale) / 2f;
+        // Mesma conta das brasas e do boneco (canto 0,0 da imagem), para não sobrar diferença de arredondamento.
+        var (x, y) = BackdropScale.MapPoint(width, height, (int)textureSize.X, (int)textureSize.Y, 0f, 0f);
+        offset = new Vector2(x, y);
         return true;
     }
 

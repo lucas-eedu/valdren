@@ -7,7 +7,8 @@ namespace Valdren.Client.Interface;
 /// (<see cref="FilePath"/>), fora do repositório: o usuário lembrado, a marca
 /// "Lembrar usuário" e o servidor e a porta de Opções. A senha nunca passa por
 /// aqui: nenhum membro, chave ou parâmetro a recebe. Arquivo ausente ou
-/// inválido usa os padrões, sem exceção.
+/// inválido usa os padrões, sem exceção. Outras seções do arquivo (como a
+/// <c>selecao</c>, do último personagem) são preservadas ao gravar.
 /// PROVISÓRIO: caminho, seções, chaves e padrões (ver
 /// <c>docs/design/2026-12-03-valores-provisorios-login-e-conta.md</c>).
 /// </summary>
@@ -83,9 +84,20 @@ public sealed class LoginPreferences
         Save();
     }
 
+    /// <summary>
+    /// Lê o arquivo e sobrescreve só as chaves das seções <c>login</c> e
+    /// <c>servidor</c>: as outras seções (como a <c>selecao</c> de
+    /// <see cref="SelectionPreferences"/>) são preservadas. Falha de leitura
+    /// começa de um arquivo vazio.
+    /// </summary>
     private void Save()
     {
         var file = new ConfigFile();
+        if (file.Load(FilePath) != Error.Ok)
+        {
+            file = new ConfigFile();
+        }
+
         file.SetValue(LoginSection, UsernameKey, RememberedUsername);
         file.SetValue(LoginSection, RememberKey, Remember);
         file.SetValue(ServerSection, HostKey, Host);

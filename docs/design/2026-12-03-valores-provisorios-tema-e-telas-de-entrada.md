@@ -23,7 +23,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores de interface da 
 | Botão principal | azul (`PrimaryButton`) em "Entrar" (login e seleção) e "Criar" (criação) | telas de entrada | O doc da #140 dá o azul ao botão principal |
 | Caixas de marcar | sem moldura (só as cores de fonte) | `ValdrenTheme.tres` | Sem isto, herdariam a moldura do botão longo |
 | Logo | 480×128 (0,4×), filtro linear | `client/Main.tscn` | O original tem 1200×320; é texto em alta resolução, não pixel art |
-| Largura do painel | login 360 px; seleção e criação 480 px | `client/Main.tscn` | As larguras de antes |
+| Largura do painel | login 360 px; seleção e criação 480 px. Desde a #156, a seleção ocupa a tela cheia e o painel de 480 px fica só para a criação (ver `2026-12-03-valores-provisorios-selecao-de-personagem.md`) | `client/Main.tscn` | As larguras de antes |
 | Corte máximo do fundo em escala inteira | 10% por eixo | `BackdropScale.MaxCrop` | Acima disso, a escala inteira esconde muito da cena |
 | Névoa | alfa máximo 0,18, só no terço de baixo, 6 px/s, cinza azulado `#BFC7D9`, ruído com célula de 96 px | `EntryBackground` | Leve, sem tirar a leitura do painel |
 | Brasas | por tocha: 6 partículas, vida de 1,6 s, subida de 18 a 30 px/s (espalhamento de 15°), 1 a 2 px, de `#FFB347` a `#FF6A00` com fade, nascendo num retângulo de 6×4 px | `EntryBackground` | Movimento discreto, nítido em pixel |
