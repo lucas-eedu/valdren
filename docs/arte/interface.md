@@ -17,7 +17,7 @@ As cenas têm 960×540, metade de 1920×1080: em telas Full HD, a escala 2× dei
 
 ## Molduras 9-slice (proposta)
 
-Para o `Theme` do Godot (`StyleBoxTexture`), margens em pixels:
+Para o `Theme` do Godot (`StyleBoxTexture`), margens em pixels. Desde a #152, estas margens estão em uso no `client/Interface/ValdrenTheme.tres`, ainda **provisórias** (resumo em `docs/design/2026-12-03-valores-provisorios-tema-e-telas-de-entrada.md`):
 
 | Peça | Tamanho | Margem | Uso |
 | --- | --- | --- | --- |
@@ -33,4 +33,4 @@ Para o `Theme` do Godot (`StyleBoxTexture`), margens em pixels:
 
 - **Ícones das quatro classes:** o kit não tem. Até haver arte, a tela de criação usa a arma de cada classe (já existe em `client/assets/provisorio/icones`) ou o próprio boneco.
 - **Logo definitivo:** este é provisório, feito com fonte. Um artista pode redesenhar depois.
-- **Parallax e animação do fundo:** as cenas são uma imagem só. Fogo e névoa animados ficam para a #152 (partículas do Godot por cima).
+- **Parallax e animação do fundo:** as cenas são uma imagem só. A #152 pôs por cima brasas subindo das tochas (`CPUParticles2D`) e névoa deslizando no terço de baixo (shader), em `client/Interface/EntryBackground.cs`. Parallax de verdade espera arte em camadas.

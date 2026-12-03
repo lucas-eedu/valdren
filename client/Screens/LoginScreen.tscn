@@ -42,6 +42,7 @@ secret = true
 
 [node name="EnterButton" type="Button" parent="."]
 layout_mode = 2
+theme_type_variation = &"PrimaryButton"
 text = "Entrar"
 
 [node name="CreateAccountButton" type="Button" parent="."]

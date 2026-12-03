@@ -9,6 +9,7 @@ script = ExtResource("1_list")
 
 [node name="TitleLabel" type="Label" parent="."]
 layout_mode = 2
+theme_type_variation = &"TitleLabel"
 text = "Personagens"
 
 [node name="CharacterList" type="ItemList" parent="."]
@@ -24,6 +25,7 @@ layout_mode = 2
 
 [node name="EnterButton" type="Button" parent="Buttons"]
 layout_mode = 2
+theme_type_variation = &"PrimaryButton"
 text = "Entrar"
 
 [node name="CreateButton" type="Button" parent="Buttons"]

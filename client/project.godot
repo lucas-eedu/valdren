@@ -8,6 +8,8 @@ config_version=5
 config/name="Valdren"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#")
+; PROVISÓRIO: primeira versão do cliente; o launcher (#159, #162) pode virar a fonte.
+config/version="0.1.0"
 
 [display]
 
@@ -21,6 +23,11 @@ window/stretch/scale_mode="integer"
 [dotnet]
 
 project/assembly_name="Valdren.Client"
+
+[gui]
+
+; Tema do Valdren (#152): vale por padrão em todo Control do projeto.
+theme/custom="res://Interface/ValdrenTheme.tres"
 
 [rendering]
 
