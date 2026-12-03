@@ -1,0 +1,257 @@
+[gd_resource type="Theme" load_steps=30 format=3]
+
+; Tema do Valdren (#152), escrito à mão. Kit UI Pack: RPG Extension do Kenney
+; (CC0), Pixelify Sans no texto e Cinzel nos títulos (OFL). PROVISÓRIO: margens,
+; tamanhos e cores estão resumidos em
+; docs/design/2026-12-03-valores-provisorios-tema-e-telas-de-entrada.md.
+
+[ext_resource type="FontFile" path="res://assets/fontes/PixelifySans.ttf" id="1_pixel"]
+[ext_resource type="FontFile" path="res://assets/fontes/Cinzel.ttf" id="2_cinzel"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/panel_brown.png" id="3_panel"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/panelInset_beige.png" id="4_inset_beige"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/panelInset_brown.png" id="5_inset_brown"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonLong_brown.png" id="6_btn_brown"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonLong_brown_pressed.png" id="7_btn_brown_pressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonLong_beige.png" id="8_btn_beige"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonLong_grey.png" id="9_btn_grey"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonLong_blue.png" id="10_btn_blue"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonLong_blue_pressed.png" id="11_btn_blue_pressed"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonSquare_brown.png" id="12_sq_brown"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonSquare_beige.png" id="13_sq_beige"]
+[ext_resource type="Texture2D" path="res://assets/interface/kenney-rpg/buttonSquare_brown_pressed.png" id="14_sq_brown_pressed"]
+
+[sub_resource type="StyleBoxTexture" id="Panel_brown"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+texture = ExtResource("3_panel")
+texture_margin_left = 16.0
+texture_margin_top = 16.0
+texture_margin_right = 16.0
+texture_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxTexture" id="Button_normal"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+texture = ExtResource("6_btn_brown")
+texture_margin_left = 12.0
+texture_margin_top = 10.0
+texture_margin_right = 12.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="Button_hover"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+texture = ExtResource("8_btn_beige")
+texture_margin_left = 12.0
+texture_margin_top = 10.0
+texture_margin_right = 12.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="Button_pressed"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+texture = ExtResource("7_btn_brown_pressed")
+texture_margin_left = 12.0
+texture_margin_top = 10.0
+texture_margin_right = 12.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="Button_disabled"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+texture = ExtResource("9_btn_grey")
+texture_margin_left = 12.0
+texture_margin_top = 10.0
+texture_margin_right = 12.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="Button_focus"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+texture = ExtResource("8_btn_beige")
+texture_margin_left = 12.0
+texture_margin_top = 10.0
+texture_margin_right = 12.0
+texture_margin_bottom = 10.0
+draw_center = false
+
+[sub_resource type="StyleBoxTexture" id="Primary_normal"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+texture = ExtResource("10_btn_blue")
+texture_margin_left = 12.0
+texture_margin_top = 10.0
+texture_margin_right = 12.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="Primary_pressed"]
+content_margin_left = 12.0
+content_margin_top = 6.0
+content_margin_right = 12.0
+content_margin_bottom = 6.0
+texture = ExtResource("11_btn_blue_pressed")
+texture_margin_left = 12.0
+texture_margin_top = 10.0
+texture_margin_right = 12.0
+texture_margin_bottom = 10.0
+
+[sub_resource type="StyleBoxTexture" id="LineEdit_inset"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+texture = ExtResource("4_inset_beige")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="ItemList_inset"]
+content_margin_left = 8.0
+content_margin_top = 6.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+texture = ExtResource("5_inset_brown")
+texture_margin_left = 12.0
+texture_margin_top = 12.0
+texture_margin_right = 12.0
+texture_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxTexture" id="Scroll_track"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("5_inset_brown")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxTexture" id="Scroll_grabber"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("12_sq_brown")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxTexture" id="Scroll_grabber_highlight"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("13_sq_beige")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxTexture" id="Scroll_grabber_pressed"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+texture = ExtResource("14_sq_brown_pressed")
+texture_margin_left = 4.0
+texture_margin_top = 4.0
+texture_margin_right = 4.0
+texture_margin_bottom = 4.0
+
+; CheckBox e CheckButton herdariam as molduras de Button deste tema (o Godot
+; procura os tipos-base no tema do projeto antes do tema padrão). Ficam sem
+; moldura, só com as cores de fonte.
+[sub_resource type="StyleBoxEmpty" id="Check_empty"]
+content_margin_left = 4.0
+content_margin_top = 4.0
+content_margin_right = 4.0
+content_margin_bottom = 4.0
+
+[resource]
+default_font = ExtResource("1_pixel")
+default_font_size = 16
+Button/colors/font_color = Color(1, 0.972549, 0.909804, 1)
+Button/colors/font_disabled_color = Color(0.603922, 0.603922, 0.603922, 1)
+Button/colors/font_focus_color = Color(1, 0.972549, 0.909804, 1)
+Button/colors/font_hover_color = Color(0.231373, 0.164706, 0.101961, 1)
+Button/colors/font_hover_pressed_color = Color(1, 0.972549, 0.909804, 1)
+Button/colors/font_pressed_color = Color(1, 0.972549, 0.909804, 1)
+Button/styles/disabled = SubResource("Button_disabled")
+Button/styles/focus = SubResource("Button_focus")
+Button/styles/hover = SubResource("Button_hover")
+Button/styles/hover_pressed = SubResource("Button_pressed")
+Button/styles/normal = SubResource("Button_normal")
+Button/styles/pressed = SubResource("Button_pressed")
+CheckBox/colors/font_color = Color(0.94902, 0.901961, 0.788235, 1)
+CheckBox/colors/font_disabled_color = Color(0.603922, 0.603922, 0.603922, 1)
+CheckBox/colors/font_focus_color = Color(0.94902, 0.901961, 0.788235, 1)
+CheckBox/colors/font_hover_color = Color(1, 0.972549, 0.909804, 1)
+CheckBox/colors/font_hover_pressed_color = Color(1, 0.972549, 0.909804, 1)
+CheckBox/colors/font_pressed_color = Color(1, 0.972549, 0.909804, 1)
+CheckBox/styles/disabled = SubResource("Check_empty")
+CheckBox/styles/hover = SubResource("Check_empty")
+CheckBox/styles/hover_pressed = SubResource("Check_empty")
+CheckBox/styles/normal = SubResource("Check_empty")
+CheckBox/styles/pressed = SubResource("Check_empty")
+CheckButton/colors/font_color = Color(0.94902, 0.901961, 0.788235, 1)
+CheckButton/colors/font_disabled_color = Color(0.603922, 0.603922, 0.603922, 1)
+CheckButton/colors/font_focus_color = Color(0.94902, 0.901961, 0.788235, 1)
+CheckButton/colors/font_hover_color = Color(1, 0.972549, 0.909804, 1)
+CheckButton/colors/font_hover_pressed_color = Color(1, 0.972549, 0.909804, 1)
+CheckButton/colors/font_pressed_color = Color(1, 0.972549, 0.909804, 1)
+CheckButton/styles/disabled = SubResource("Check_empty")
+CheckButton/styles/hover = SubResource("Check_empty")
+CheckButton/styles/hover_pressed = SubResource("Check_empty")
+CheckButton/styles/normal = SubResource("Check_empty")
+CheckButton/styles/pressed = SubResource("Check_empty")
+HScrollBar/styles/grabber = SubResource("Scroll_grabber")
+HScrollBar/styles/grabber_highlight = SubResource("Scroll_grabber_highlight")
+HScrollBar/styles/grabber_pressed = SubResource("Scroll_grabber_pressed")
+HScrollBar/styles/scroll = SubResource("Scroll_track")
+ItemList/colors/font_color = Color(0.94902, 0.901961, 0.788235, 1)
+ItemList/colors/font_hovered_color = Color(1, 0.972549, 0.909804, 1)
+ItemList/colors/font_selected_color = Color(1, 0.972549, 0.909804, 1)
+ItemList/styles/panel = SubResource("ItemList_inset")
+Label/colors/font_color = Color(0.94902, 0.901961, 0.788235, 1)
+LineEdit/colors/caret_color = Color(0.231373, 0.164706, 0.101961, 1)
+LineEdit/colors/font_color = Color(0.231373, 0.164706, 0.101961, 1)
+LineEdit/colors/font_placeholder_color = Color(0.231373, 0.164706, 0.101961, 0.55)
+LineEdit/colors/font_selected_color = Color(0.231373, 0.164706, 0.101961, 1)
+LineEdit/colors/font_uneditable_color = Color(0.231373, 0.164706, 0.101961, 0.7)
+LineEdit/colors/selection_color = Color(0.784314, 0.635294, 0.376471, 0.501961)
+LineEdit/styles/focus = SubResource("LineEdit_inset")
+LineEdit/styles/normal = SubResource("LineEdit_inset")
+LineEdit/styles/read_only = SubResource("LineEdit_inset")
+Panel/styles/panel = SubResource("Panel_brown")
+PanelContainer/styles/panel = SubResource("Panel_brown")
+PopupMenu/styles/panel = SubResource("Panel_brown")
+PrimaryButton/base_type = &"Button"
+PrimaryButton/styles/hover = SubResource("Button_hover")
+PrimaryButton/styles/normal = SubResource("Primary_normal")
+PrimaryButton/styles/pressed = SubResource("Primary_pressed")
+RichTextLabel/colors/default_color = Color(0.94902, 0.901961, 0.788235, 1)
+TitleLabel/base_type = &"Label"
+TitleLabel/font_sizes/font_size = 28
+TitleLabel/fonts/font = ExtResource("2_cinzel")
+TooltipPanel/styles/panel = SubResource("Panel_brown")
+VScrollBar/styles/grabber = SubResource("Scroll_grabber")
+VScrollBar/styles/grabber_highlight = SubResource("Scroll_grabber_highlight")
+VScrollBar/styles/scroll = SubResource("Scroll_track")
+VScrollBar/styles/grabber_pressed = SubResource("Scroll_grabber_pressed")

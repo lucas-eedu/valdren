@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Valdren.Client.Interface;
 using Valdren.Client.Network;
 using Valdren.Client.Screens;
 using Valdren.Shared;
 using Valdren.Shared.Chat;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
+using Valdren.Shared.Interface;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Parties;
@@ -20,9 +22,15 @@ namespace Valdren.Client;
 /// <summary>
 /// Cena principal do cliente. Conduz o fluxo entre as três telas
 /// (<see cref="LoginScreen"/>, <see cref="CharacterListScreen"/> e
-/// <see cref="CharacterCreateScreen"/>, que não conhecem a rede) e o jogo (a
-/// zona indicada pelo servidor, com os bonecos, a câmera que segue o próprio
-/// boneco dentro das bordas da zona e o minimapa, alternado pela tecla M).
+/// <see cref="CharacterCreateScreen"/>, que não conhecem a rede) e o jogo. As
+/// três telas ficam na camada de entrada (<c>EntryLayer</c>, presa à janela e
+/// abaixo do HUD), num painel do tema centralizado sobre o fundo animado
+/// (<see cref="EntryBackground"/>), com o logo só no login, o fade de entrada
+/// (<see cref="ScreenFade"/>) a cada troca e o rodapé com a versão do cliente e
+/// do protocolo (<see cref="ClientVersionText"/>); em jogo, a camada some. O
+/// jogo mostra a zona indicada pelo servidor, com os bonecos, a câmera que
+/// segue o próprio boneco dentro das bordas da zona e o minimapa, alternado
+/// pela tecla M.
 /// Depois do login, a sessão fica selecionando personagem: a lista pede
 /// <see cref="ListCharactersRequest"/>, a criação envia
 /// <see cref="CreateCharacterRequest"/> e Entrar envia
@@ -136,6 +144,18 @@ public partial class Main : Control
     // Personagens da última lista, para achar a classe de quem entrou.
     private readonly List<CharacterSummary> _lastCharacters = new();
 
+    // Caminhos da camada de entrada na cena.
+    private const string EntryColumnPath = "EntryLayer/EntryCenter/EntryColumn";
+    private const string EntryPanelPath = EntryColumnPath + "/EntryPanel";
+
+    private CanvasLayer _entryLayer = null!;
+    private EntryBackground _entryBackground = null!;
+    private Control _entryColumn = null!;
+    private Control _logo = null!;
+
+    // Tela de entrada visível agora; nula em jogo (para saber quando fazer o fade).
+    private Control? _shownScreen;
+
     private Node2D _world = null!;
     private Node2D _avatarLayer = null!;
     private ZoneView _zoneView = null!;
@@ -199,14 +219,20 @@ public partial class Main : Control
         // O Main cobre a tela inteira: sem isto, ele pegaria o clique no mundo.
         MouseFilter = MouseFilterEnum.Ignore;
 
-        GetNode<Label>("VersionLabel").Text = $"Versão do protocolo: {Protocol.Version}";
-
         _world = GetNode<Node2D>("World");
         _avatarLayer = GetNode<Node2D>("World/Avatars");
         _zoneView = GetNode<ZoneView>("World/ZoneView");
-        _loginScreen = GetNode<LoginScreen>("LoginScreen");
-        _listScreen = GetNode<CharacterListScreen>("CharacterListScreen");
-        _createScreen = GetNode<CharacterCreateScreen>("CharacterCreateScreen");
+
+        // Camada de entrada: fundo animado, logo, painel com as três telas e rodapé.
+        _entryLayer = GetNode<CanvasLayer>("EntryLayer");
+        _entryBackground = GetNode<EntryBackground>("EntryLayer/EntryBackground");
+        _entryColumn = GetNode<Control>(EntryColumnPath);
+        _logo = GetNode<Control>(EntryColumnPath + "/Logo");
+        _loginScreen = GetNode<LoginScreen>(EntryPanelPath + "/LoginScreen");
+        _listScreen = GetNode<CharacterListScreen>(EntryPanelPath + "/CharacterListScreen");
+        _createScreen = GetNode<CharacterCreateScreen>(EntryPanelPath + "/CharacterCreateScreen");
+        GetNode<Label>("EntryLayer/Footer").Text = ClientVersionText.Format(
+            ProjectSettings.GetSetting("application/config/version").AsString(), Protocol.Version);
 
         _loginScreen.LoginRequested += StartSession;
         _listScreen.EnterRequested += RequestEnter;
@@ -1371,12 +1397,35 @@ public partial class Main : Control
         }
     }
 
-    /// <summary>Deixa visível só a tela indicada (ou nenhuma, com <c>null</c>).</summary>
+    /// <summary>
+    /// Deixa visível só a tela indicada (ou nenhuma, com <c>null</c>, e então
+    /// a camada de entrada some). O logo aparece só no login; o fundo é o da
+    /// entrada no login e o da seleção na lista e na criação. A tela que
+    /// acabou de aparecer entra com fade; quando a camada inteira volta (no
+    /// início ou ao sair do jogo), a coluna com o logo e o painel também.
+    /// </summary>
     private void ShowOnly(Control? screen)
     {
+        var layerWasVisible = _entryLayer.Visible && _shownScreen is not null;
+
         _loginScreen.Visible = screen == _loginScreen;
         _listScreen.Visible = screen == _listScreen;
         _createScreen.Visible = screen == _createScreen;
+
+        _entryLayer.Visible = screen is not null;
+        _logo.Visible = screen == _loginScreen;
+        _entryBackground.SetScene(screen == _loginScreen ? EntryScene.Entrance : EntryScene.Selection);
+
+        if (screen is not null && screen != _shownScreen)
+        {
+            ScreenFade.FadeIn(screen, ScreenFade.FadeSeconds);
+            if (!layerWasVisible)
+            {
+                ScreenFade.FadeIn(_entryColumn, ScreenFade.FadeSeconds);
+            }
+        }
+
+        _shownScreen = screen;
     }
 
     private void HandleEvent(ConnectionEvent networkEvent)

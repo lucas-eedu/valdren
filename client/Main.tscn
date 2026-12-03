@@ -1,10 +1,12 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://Main.cs" id="1_main"]
 [ext_resource type="Script" path="res://ZoneView.cs" id="2_zone"]
 [ext_resource type="PackedScene" path="res://Screens/LoginScreen.tscn" id="3_login"]
 [ext_resource type="PackedScene" path="res://Screens/CharacterListScreen.tscn" id="4_list"]
 [ext_resource type="PackedScene" path="res://Screens/CharacterCreateScreen.tscn" id="5_create"]
+[ext_resource type="Script" path="res://Interface/EntryBackground.cs" id="6_background"]
+[ext_resource type="Texture2D" path="res://assets/interface/logo.png" id="7_logo"]
 
 [node name="Main" type="Control"]
 layout_mode = 3
@@ -24,30 +26,69 @@ script = ExtResource("2_zone")
 [node name="Avatars" type="Node2D" parent="World"]
 y_sort_enabled = true
 
-[node name="LoginScreen" parent="." instance=ExtResource("3_login")]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 56.0
-offset_right = 376.0
-offset_bottom = 440.0
+[node name="EntryLayer" type="CanvasLayer" parent="."]
+layer = 1
 
-[node name="CharacterListScreen" parent="." instance=ExtResource("4_list")]
+[node name="EntryBackground" type="Control" parent="EntryLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("6_background")
+
+[node name="EntryCenter" type="CenterContainer" parent="EntryLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="EntryColumn" type="VBoxContainer" parent="EntryLayer/EntryCenter"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Logo" type="TextureRect" parent="EntryLayer/EntryCenter/EntryColumn"]
+texture_filter = 2
+custom_minimum_size = Vector2(480, 128)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("7_logo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="EntryPanel" type="PanelContainer" parent="EntryLayer/EntryCenter/EntryColumn"]
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="LoginScreen" parent="EntryLayer/EntryCenter/EntryColumn/EntryPanel" instance=ExtResource("3_login")]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="CharacterListScreen" parent="EntryLayer/EntryCenter/EntryColumn/EntryPanel" instance=ExtResource("4_list")]
 visible = false
-layout_mode = 0
-offset_left = 16.0
-offset_top = 56.0
-offset_right = 496.0
-offset_bottom = 440.0
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
 
-[node name="CharacterCreateScreen" parent="." instance=ExtResource("5_create")]
+[node name="CharacterCreateScreen" parent="EntryLayer/EntryCenter/EntryColumn/EntryPanel" instance=ExtResource("5_create")]
 visible = false
-layout_mode = 0
-offset_left = 16.0
-offset_top = 56.0
-offset_right = 496.0
-offset_bottom = 440.0
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
 
-[node name="VersionLabel" type="Label" parent="."]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 16.0
+[node name="Footer" type="Label" parent="EntryLayer"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -8.0
+offset_top = -8.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+horizontal_alignment = 2
