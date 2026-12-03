@@ -6,6 +6,7 @@
       "name": "DK",
       "role": "Tanque e dano corpo a corpo",
       "weapon": "Espada e escudo",
+      "description": "Guerreiro de armadura que segura a linha de frente. Aguenta o golpe que cairia nos companheiros e responde com a espada.",
       "basicAttack": "fisico",
       "startingEquipment": [
         "espada-de-desbravador",
@@ -43,6 +44,7 @@
       "name": "Arqueiro",
       "role": "Dano físico à distância",
       "weapon": "Arco (duas mãos)",
+      "description": "Atirador paciente que derruba o inimigo antes que ele chegue perto. Frágil de perto, certeiro de longe.",
       "basicAttack": "fisico",
       "startingEquipment": [
         "arco-de-freixo",
@@ -79,6 +81,7 @@
       "name": "Mago",
       "role": "Dano mágico em área",
       "weapon": "Cajado (duas mãos)",
+      "description": "Estudioso das artes arcanas que queima grupos inteiros de inimigos. Pouca vida, muita mana.",
       "basicAttack": "magico",
       "startingEquipment": [
         "cajado-de-aprendiz",
@@ -115,6 +118,7 @@
       "name": "Healer",
       "role": "Cura e buffs",
       "weapon": "Cetro e escudo",
+      "description": "Mantém o grupo de pé com curas e proteções. No norte sem lei, é quem decide se a expedição volta.",
       "basicAttack": "magico",
       "startingEquipment": [
         "cetro-do-templo",

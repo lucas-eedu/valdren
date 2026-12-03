@@ -773,6 +773,57 @@ public class GameDataLoaderTests
     }
 
     [Fact]
+    public void Load_ClassDescription_IsRead()
+    {
+        var result = Load(classes: $$"""
+            { "provisorio": true, "classes": [
+              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", "description": "Segura a linha.", {{S}} } ] }
+            """);
+
+        Assert.True(result.Success);
+        Assert.Equal("Segura a linha.", Assert.Single(result.Data.Classes).Description);
+    }
+
+    [Fact]
+    public void Load_ClassWithoutDescription_HasNullDescription()
+    {
+        var result = Load();
+
+        Assert.True(result.Success);
+        Assert.All(result.Data.Classes, c => Assert.Null(c.Description));
+    }
+
+    [Theory]
+    [InlineData("\"\"", "texto vazio")]
+    [InlineData("\"   \"", "texto vazio")]
+    [InlineData("7", "esperado texto, veio número")]
+    [InlineData("null", "esperado texto, veio null")]
+    public void Load_ClassDescriptionEmptyOrNotText_IsRefused(string value, string problem)
+    {
+        var result = Load(classes: $$"""
+            { "provisorio": true, "classes": [
+              { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", "description": {{value}}, {{S}} } ] }
+            """);
+
+        Assert.Equal($"classes.json: dk: description: {problem}", SingleError(result));
+    }
+
+    [Fact]
+    public void ClassData_Equality_ConsidersDescription()
+    {
+        var stats = new CharacterStats(1, 1, 0, 0, 0, 0, 100, 1, 0, 0);
+        var a = new ClassData("dk", "DK", "Tanque", "Espada", stats, stats, Description: "Texto");
+        var same = new ClassData("dk", "DK", "Tanque", "Espada", stats, stats, Description: "Texto");
+        var other = new ClassData("dk", "DK", "Tanque", "Espada", stats, stats, Description: "Outro");
+        var none = new ClassData("dk", "DK", "Tanque", "Espada", stats, stats);
+
+        Assert.Equal(a, same);
+        Assert.Equal(a.GetHashCode(), same.GetHashCode());
+        Assert.NotEqual(a, other);
+        Assert.NotEqual(a, none);
+    }
+
+    [Fact]
     public void Load_BehaviorOutsideAllowedValues_IsRefused()
     {
         var result = Load(monsters: $$"""

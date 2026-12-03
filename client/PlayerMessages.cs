@@ -17,7 +17,11 @@ namespace Valdren.Client;
 /// <c>docs/design/2026-12-03-valores-provisorios-login-e-conta.md</c>; as dicas
 /// ao vivo da criação ficam em <c>Valdren.Shared.AccountFormTexts</c>. Os textos
 /// da seleção de personagem estão resumidos em
-/// <c>docs/design/2026-12-03-valores-provisorios-selecao-de-personagem.md</c>.
+/// <c>docs/design/2026-12-03-valores-provisorios-selecao-de-personagem.md</c>, e
+/// os da criação de personagem, em
+/// <c>docs/design/2026-12-03-valores-provisorios-criacao-de-personagem.md</c>
+/// (os rótulos dos atributos e o retorno do nome ficam em
+/// <c>Valdren.Shared.Interface.ClassOverview</c> e <c>CharacterNameFeedback</c>).
 /// </summary>
 public static class PlayerMessages
 {
@@ -76,10 +80,6 @@ public static class PlayerMessages
     public static readonly string CharacterLimitInList =
         $"Limite de {CharacterNameRules.MaxCharactersPerAccount} personagens por conta atingido.";
 
-    /// <summary>Nome de personagem que não passa nas regras, detectado antes de enviar.</summary>
-    public static readonly string InvalidCharacterName =
-        $"Nome inválido. Use de {CharacterNameRules.MinLength} a {CharacterNameRules.MaxLength} letras ou números.";
-
     /// <summary>PROVISÓRIO: título da coluna de cartões da seleção.</summary>
     public const string CharactersTitle = "Personagens";
 
@@ -120,9 +120,44 @@ public static class PlayerMessages
     /// <summary>PROVISÓRIO: aviso depois de apagar o personagem.</summary>
     public static string CharacterDeleted(string name) => $"{name} foi apagado.";
 
-    /// <summary>Texto do botão de cada classe na criação: "Classe — Papel — Arma".</summary>
-    public static string ClassOption(string className, string role, string weapon) =>
-        $"{className} — {role} — {weapon}";
+    /// <summary>PROVISÓRIO: título da tela de criação de personagem.</summary>
+    public const string CreateTitle = "Criar personagem";
+
+    /// <summary>PROVISÓRIO: rótulo do campo do nome na criação.</summary>
+    public const string NameLabel = "Nome";
+
+    /// <summary>PROVISÓRIO: botão de voltar da criação à seleção.</summary>
+    public const string BackButton = "Voltar";
+
+    /// <summary>PROVISÓRIO: título dos atributos no painel da classe.</summary>
+    public const string ClassStatsTitle = "Atributos no nível 1";
+
+    /// <summary>PROVISÓRIO: título das skills iniciais no painel da classe.</summary>
+    public const string StartingSkillsTitle = "Skill inicial (aprendida com o mestre da classe)";
+
+    /// <summary>PROVISÓRIO: linha da arma no painel da classe.</summary>
+    public static string WeaponLine(string weapon) => $"Arma: {weapon}";
+
+    /// <summary>PROVISÓRIO: rótulo da opção de gênero na criação.</summary>
+    public const string GenderLabel = "Gênero";
+
+    /// <summary>PROVISÓRIO: rótulo da opção de tom de pele na criação.</summary>
+    public const string SkinToneLabel = "Tom de pele";
+
+    /// <summary>PROVISÓRIO: rótulo da opção de penteado na criação.</summary>
+    public const string HairstyleLabel = "Penteado";
+
+    /// <summary>PROVISÓRIO: rótulo da opção de cor do cabelo na criação.</summary>
+    public const string HairColorLabel = "Cor do cabelo";
+
+    /// <summary>PROVISÓRIO: botão que sorteia a aparência.</summary>
+    public const string RandomLookButton = "Aleatório";
+
+    /// <summary>PROVISÓRIO: seta para a opção ou a direção anterior.</summary>
+    public const string PreviousArrow = "‹";
+
+    /// <summary>PROVISÓRIO: seta para a opção ou a direção seguinte.</summary>
+    public const string NextArrow = "›";
 
     /// <summary>PROVISÓRIO: título da tela de morte.</summary>
     public const string DeathTitle = "Você morreu.";

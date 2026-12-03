@@ -35,7 +35,7 @@ Motivos: os ids têm o prefixo da opção para serem únicos na coleção e leg�
 
 | Valor | Proposta | Onde | Motivo |
 | --- | --- | --- | --- |
-| Aparência padrão (personagens criados antes da #155, cliente até a tela de criação nova da #157, id que sumiu de `data/`) | `masculino`, `pele-clara`, `penteado-liso`, `cabelo-castanho` | `CharacterLookDefaults` e o valor padrão das colunas de `Characters` | Repete o boneco de hoje (corpo `male`, pele `light`, cabelo `plain` de `LpcPieces`); a cor `chestnut` é a mais próxima de um castanho neutro, já que a cor do cabelo padrão atual não está entre as 6 |
+| Aparência padrão (personagens criados antes da #155, id que sumiu de `data/`; desde a #157, também a aparência com que a tela de criação abre) | `masculino`, `pele-clara`, `penteado-liso`, `cabelo-castanho` | `CharacterLookDefaults` e o valor padrão das colunas de `Characters` | Repete o boneco de hoje (corpo `male`, pele `light`, cabelo `plain` de `LpcPieces`); a cor `chestnut` é a mais próxima de um castanho neutro, já que a cor do cabelo padrão atual não está entre as 6 |
 | Texto de `InvalidAppearance` | "Aparência inválida." | `RejectReasonTexts` | Mesmo tom de "Classe inválida." |
 | Tamanho das colunas de aparência | 64 | `ValdrenDbContext.AppearanceIdMaxLength` | Igual às outras colunas de id |
 | Ordem da conferência na criação | nome, classe, aparência, limite, nome em uso | `CharacterService.CreateAsync` | Tudo o que não precisa do banco vem antes |

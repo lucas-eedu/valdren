@@ -5,8 +5,8 @@ namespace Valdren.Shared.Appearance;
 
 /// <summary>
 /// Aparência padrão: a dos personagens criados antes da escolha de aparência
-/// (valor padrão das colunas do banco), a que o cliente manda até a tela de
-/// criação nova e a que substitui um id salvo que sumiu de
+/// (valor padrão das colunas do banco), a com que a tela de criação abre e
+/// a que substitui um id salvo que sumiu de
 /// <c>data/appearance.json</c>. PROVISÓRIO: repete o boneco de antes
 /// (corpo <c>male</c>, pele <c>light</c>, cabelo <c>plain</c>), com a cor
 /// <c>chestnut</c> (ver <c>docs/design/2026-12-03-valores-provisorios-aparencia.md</c>).

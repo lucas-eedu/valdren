@@ -822,7 +822,8 @@ public class GameDataContentTests
     [Fact]
     public void Classes_AreTheFourOfTheBaseInDesignOrderWithTheirStats()
     {
-        Assert.Equal(ExpectedClasses, TestGameData.Real.Classes);
+        // O texto curto (description) é conferido em CharacterCreationTests.
+        Assert.Equal(ExpectedClasses, TestGameData.Real.Classes.Select(c => c with { Description = null }));
     }
 
     [Theory]

@@ -49,6 +49,7 @@ As classes jogáveis, na ordem em que aparecem na tela de criação (a primeira 
 | `role` | texto | Não vazio. Papel no grupo. |
 | `weapon` | texto | Não vazio. Arma da classe. |
 | `basicAttack` | texto | `fisico` ou `magico` (`AttackType.Physical`, `Magic`). Tipo do ataque básico: qual ataque da classe e qual defesa do alvo entram no dano (ver `docs/tecnico/combate.md`). |
+| `description` | texto | Opcional; não vazio se presente (ausente é `null` em `ClassData.Description`). Texto curto da classe no painel da tela de criação de personagem (#157). Provisório: ver `docs/design/2026-12-03-valores-provisorios-criacao-de-personagem.md`. Vazio é recusado, por exemplo `classes.json: dk: description: texto vazio`. |
 | `startingEquipment` | lista de referências | Opcional. Ids de `items.json` que o personagem novo já nasce vestindo, cada um no espaço do próprio `slot` (`ClassData.StartingEquipment`; ausente é nenhum). Lista não vazia e sem repetição. |
 | `maxHp` / `maxHpPerLevel` | inteiro | Vida máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `maxMp` / `maxMpPerLevel` | inteiro | Mana máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
