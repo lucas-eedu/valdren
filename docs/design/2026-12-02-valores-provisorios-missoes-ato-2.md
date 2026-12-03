@@ -12,7 +12,7 @@ Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.
 - Os papéis dos NPCs: a Capitã dá as principais; o Velho Tobias é a memória da vila.
 - As zonas e as faixas: Vila de Tharn (segura) e Vau do Tharn (3–5); Brask é o chefe do Vau, nível 5; os cinco tipos de objetivo; o tom sério do mundo.
 
-Nada abaixo contradiz isso. Nenhuma mecânica, campo de dados, mensagem ou migração entrou com esta tarefa nem com a #131, e nenhuma das duas mudou o protocolo. O comportamento de chefe do Brask (tarefa 8.7: fase de 50 % com 2 Saqueadores e a Fúria do Meio-Nome, perseguição 8) está em `docs/design/2026-12-02-valores-provisorios-chefes.md`.
+Nada abaixo contradiz isso. Nenhuma mecânica, campo de dados, mensagem ou migração entrou com esta tarefa, e ela não mudou o protocolo. A #131 também não trouxe mensagem nova, migração nem mudança de protocolo, mas mudou regras: a carga passou a aceitar item do tipo `missao` como recompensa e a permitir o mesmo item de `coletar` em duas missões pela exceção do encadeamento, e a entrega passou a recontar o `coletar` das outras missões ativas pelos itens que saíram e entraram. Os detalhes estão em `docs/tecnico/missoes.md` (Recompensas e Missões principais do ato 2) e em `docs/tecnico/formato-de-dados.md`. O comportamento de chefe do Brask (tarefa 8.7: fase de 50 % com 2 Saqueadores e a Fúria do Meio-Nome, perseguição 8) está em `docs/design/2026-12-02-valores-provisorios-chefes.md`.
 
 ## As 4 missões
 
