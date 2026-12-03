@@ -21,6 +21,98 @@
   "tilecount": 1024,
   "tiledversion": "1.10.2",
   "tileheight": 32,
+  "tiles": [
+    {
+      "id": 81,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 852,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 853,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 854,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 855,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 884,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 885,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 886,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 887,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    }
+  ],
   "tilewidth": 32,
   "type": "tileset",
   "version": "1.10"

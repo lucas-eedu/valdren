@@ -1,20 +1,22 @@
-# Gerador de zonas v2, parte 1: terreno base
+# Gerador de zonas v2: terreno, caminhos, vegetação e carimbos
 
 Data: 2026-12-03
 
-Status: implementado na issue #144. O formato das zonas v2 (96×96 tiles, modo misto) é **decidido** na #137; as escolhas técnicas abaixo (projeto de console, nomes de propriedades, regra de limpeza) são **proposta** do especialista, trocáveis depois sem mudar o jogo. Os números são **provisórios** e estão resumidos em `docs/design/2026-12-03-valores-provisorios-gerador-de-terreno.md`.
+Status: parte 1 (terreno base) implementada na issue #144; parte 2 (caminhos, pontes, vegetação, densidade mínima e carimbos) na #145. O formato das zonas v2 (96×96 tiles, modo misto) é **decidido** na #137; as escolhas técnicas abaixo (projeto de console, nomes de propriedades, regra de limpeza, regras de caminho e vegetação) são **proposta** do especialista, trocáveis depois sem mudar o jogo. Os números são **provisórios** e estão resumidos em `docs/design/2026-12-03-valores-provisorios-gerador-de-terreno.md` (parte 1) e `docs/design/2026-12-03-valores-provisorios-gerador-de-caminhos-e-vegetacao.md` (parte 2).
 
-O gerador monta o terreno base de uma zona com o tileset LPC (`data/tilesets/lpc-terreno.tsj`): grama com variações, manchas de terra, pedra e flores, água (rios, riachos e lagos) com margem irregular e areia, platôs com borda bloqueada e rampas, transições automáticas pelos blocos de `data/tilesets/lpc-terreno-blocos.json` e proteção das saídas e dos pontos, com teste de alcance. Caminhos, vegetação e carimbos são da #145. Esta parte **não refaz nenhuma zona do jogo**: os seis `.tmj` de `data/zones/` continuam saindo do `tools/gerar-zonas-rascunho.cs` até as #146 a #151.
+O gerador monta uma zona com os tilesets LPC: grama com variações, manchas de terra, pedra e flores, água (rios, riachos e lagos) com margem irregular e areia, platôs com borda bloqueada e rampas, transições automáticas pelos blocos de `data/tilesets/lpc-terreno-blocos.json`, proteção das saídas e dos pontos com teste de alcance, caminhos de terra entre as saídas e os pontos, pontes ou vaus onde o caminho cruza água, florestas e objetos soltos do catálogo `data/tilesets/lpc-objetos.json`, densidade mínima e carimbos feitos à mão no Tiled. O gerador **ainda não refez nenhuma zona do jogo**: os seis `.tmj` de `data/zones/` continuam saindo do `tools/gerar-zonas-rascunho.cs` até as #146 a #151.
 
 ## Uso
 
 ```
-dotnet run --project tools/Valdren.ZoneGen -- <raiz do repositório> <id da zona> [--config <arquivo .json>] [--saida <arquivo .tmj>]
+dotnet run --project tools/Valdren.ZoneGen -- <raiz do repositório> <id da zona> [--config <arquivo .json>] [--saida <arquivo .tmj>] [--carimbos <pasta>]
 ```
 
 - Sem opções, lê `data/geracao/zonas/<id>.json` e grava `data/zones/<id>.tmj`.
-- Os parâmetros gerais vêm de `data/geracao/terreno.json`; os blocos, de `data/tilesets/lpc-terreno-blocos.json`.
+- Os parâmetros gerais vêm de `data/geracao/terreno.json`; os blocos, de `data/tilesets/lpc-terreno-blocos.json`; os objetos, de `data/tilesets/lpc-objetos.json`; a propriedade `colide`, dos três `.tsj` LPC.
+- `--carimbos` troca a pasta dos carimbos (padrão `<raiz>/tools/carimbos`). A pasta só é lida quando a configuração cita carimbos ou pontes.
 - O id segue `^[a-z0-9-]+$`, como o das zonas.
+- Avisos (por exemplo, vau aberto no lugar de ponte) saem na saída padrão, antes da linha `Zona '<id>' gerada em ...`; não mudam o código de saída.
 
 | Código | Quando |
 | --- | --- |
@@ -47,8 +49,13 @@ Arquivo JSON, por padrão em `data/geracao/zonas/<id>.json`. Exemplo completo em
 | `platos` | não | lista de `{ "retangulo": { "x", "y", "largura", "altura" } }` ou `{ "centro": [x, y], "raios": [rx, ry] }`, com `"rampas": [{ "lado": "norte"/"sul"/"leste"/"oeste", "posicao": coluna ou fileira }]` opcional (sem `posicao`, o meio do lado) |
 | `saidas` | sim | lista de `{ "nome", "x", "y", "largura", "altura", "destino_zona", "destino_x", "destino_y", "reservada" }`; `nome` e `reservada` são opcionais; o retângulo precisa caber no mapa |
 | `pontos` | sim | lista de `{ "nome", "tipo", "id", "x", "y", "quantidade", "raio", "nivel", "reaparecimento" }`; tipos `entrada`, `renascimento`, `monstro`, `npc`, `local`, `coleta`; `id` obrigatório em `monstro`, `npc`, `local` e `coleta`; `reaparecimento` obrigatório em `coleta` |
+| `florestas` | não | áreas de floresta além da faixa da borda, no formato dos platôs: `{ "retangulo": { "x", "y", "largura", "altura" } }` ou `{ "centro": [x, y], "raios": [rx, ry] }` (sem rampas nem irregularidade) |
+| `clareiras` | não | áreas sem vegetação, no mesmo formato; também contam como "não é só grama lisa" no teste de densidade |
+| `carimbos` | não | lista de `{ "arquivo": "<nome sem extensão>", "x", "y" }`, com (x, y) o canto superior esquerdo; o nome segue `^[a-z0-9-]+$` e o arquivo é `<pasta de carimbos>/<nome>.tmj` |
+| `vegetacao` | não | troca o `vegetacao` de `terreno.json` inteiro (mesmo formato), por exemplo para as Granjas usarem `arvore_seca` |
+| `pontes` | não | troca a lista `pontes` de `terreno.json` (mesmo formato; lista vazia desliga as pontes) |
 
-Recusas com código 2: campo obrigatório faltando, número fora do intervalo, ponto ou saída fora do mapa, ponto dentro de uma saída, rio com menos de 2 pontos, bloco que não existe em `lpc-terreno-blocos.json`, zona sem saída e sem ponto `entrada` (o alcance precisa de origem) e ponto `tipo` = `luz`. O tipo `luz` (#143) é recusado nesta parte citando o arquivo e o ponto: luzes entram nas issues de zona refeita.
+Recusas com código 2: campo obrigatório faltando, número fora do intervalo, ponto ou saída fora do mapa, ponto dentro de uma saída, rio com menos de 2 pontos, bloco que não existe em `lpc-terreno-blocos.json`, zona sem saída e sem ponto `entrada` (o alcance precisa de origem) e ponto `tipo` = `luz`. O tipo `luz` (#143) é recusado citando o arquivo e o ponto: luzes entram nas issues de zona refeita. Da parte 2: objeto de vegetação que não existe no catálogo, que tem `licencaConferida: false`, cuja região não está na grade de 32 px ou que não tem `base` (a mensagem cita o arquivo, o campo, como `vegetacao.objetosCampo[0].objeto`, e o motivo); célula da base de objeto usado sem `colide` no `.tsj` (cita o `.tsj`, o objeto e o tile); e os problemas de carimbo da seção "Carimbos".
 
 Os ids de conteúdo (`id` dos pontos) não são conferidos contra `data/` pelo gerador; quem confere é o servidor, ao carregar a zona.
 
@@ -56,14 +63,28 @@ Os ids de conteúdo (`id` dos pontos) não são conferidos contra `data/` pelo g
 
 Parâmetros gerais, todos provisórios (`"provisorio": true`): tamanho padrão, escala da grama, manchas (`bloco`, `escala`, `cobertura`), bloco da água (`blocoAgua`, precisa ser opaco), bloco da margem (`blocoMargem`), larguras de rio e riacho, escala da variação de largura, irregularidade e escala das margens, irregularidade dos lagos, margem de areia (`largura`, `cobertura`, `escala`), largura das travessias, blocos do platô e da rampa (`blocoPlato`, `blocoRampa`), largura das rampas, tile da camada `colisao` (`tileColisao`), proteção dos pontos e das saídas e largura das passagens. Os blocos citados precisam existir; margem, platô, rampa e manchas precisam ser transparentes e sem `colide`.
 
+Na parte 2 entram em `terreno.json` os campos `caminho` (`bloco`, `larguraMin`, `larguraMax`, `escalaLargura`, `pesoCurva`, `escalaCurva`, `custoAgua`), `vegetacao` (`bordaFloresta`, `densidadeFloresta`, `densidadeCampo`, `objetosFloresta` e `objetosCampo`, listas de `{ "objeto", "peso" }`), `pontes` (lista de `{ "arquivo", "orientacao": "horizontal" ou "vertical", "vao" }`) e `densidade` (`janela`, `blocoCorrecao`). O bloco do caminho e o de correção precisam ser transparentes e sem `colide`.
+
 ## Camadas do mapa gerado
 
-Um tileset só, `../tilesets/lpc-terreno.tsj`, com `firstgid` 1 (GID = id local + 1). Camadas em CSV, sem compressão, uma linha do mapa por linha do arquivo: `chao`, `chao_2`, `decoracao`, `colisao` (invisível no Tiled), `saidas` e `pontos`. `objetos` e `acima` ficam para a #145.
+Sempre os três tilesets LPC, nesta ordem fixa:
+
+| Tileset | `firstgid` | Nome em `lpc-objetos.json` |
+| --- | --- | --- |
+| `../tilesets/lpc-terreno.tsj` | 1 | `terreno` |
+| `../tilesets/lpc-construcoes.tsj` | 1025 | `construcoes` |
+| `../tilesets/lpc-objetos-diversos.tsj` | 2049 | `diversos` |
+
+Camadas em CSV, sem compressão, uma linha do mapa por linha do arquivo: `chao`, `chao_2`, `decoracao`, `objetos`, `acima`, `colisao` (invisível no Tiled), `saidas` e `pontos`.
 
 1. **`chao`**: grama em toda a zona, entre os três tiles de `gramaBase` (181, 182 e 183) por ruído de baixa frequência, cortado em terços iguais. A água também vai aqui, com o bloco `agua_na_grama` (opaco, já desenha a margem de grama), só com o miolo (391) no interior.
-2. **`chao_2`**: um terreno por célula, por prioridade: `areia` (margem e travessias) > platô (`blocoPlato`) > manchas de `terra` > `cascalho_escuro` > `grama_florida` (a ordem das manchas é a da lista). Terrenos diferentes ficam separados por pelo menos 1 tile (vizinhança de 8), para cada bloco fechar o próprio contorno sobre a grama.
+2. **`chao_2`**: um terreno por célula, por prioridade: `areia` (margem, travessias e vaus) > platô (`blocoPlato`) > caminhos (`caminho.bloco`, junto com as manchas do mesmo bloco) > as outras manchas na ordem da lista (`cascalho_escuro`, `grama_florida`). Terrenos diferentes ficam separados por pelo menos 1 tile (vizinhança de 8), para cada bloco fechar o próprio contorno sobre a grama.
 3. **`decoracao`**: as rampas, com `blocoRampa`, por cima do `chao_2`.
-4. **`colisao`**: só a borda dos platôs fora das rampas, com o `tileColisao`. A água não vai aqui: bloqueia pela propriedade `colide` dos tiles (#141).
+4. **`objetos`**: as partes dos objetos que se desenham com profundidade (inclusive as bases, que bloqueiam).
+5. **`acima`**: as partes dos objetos que ficam sempre por cima dos personagens (copas).
+6. **`colisao`**: só a borda dos platôs fora das rampas, com o `tileColisao`, e a camada `colisao` copiada dos carimbos. A água e as bases dos objetos não vão aqui: bloqueiam pela propriedade `colide` dos tiles (#141).
+
+Os carimbos colados escrevem nas mesmas camadas (ver "Carimbos").
 
 Desde a #142 o cliente desenha `chao_2` entre `chao` e `decoracao`, então o mapa aparece certo sem mudança no cliente.
 
@@ -83,7 +104,7 @@ Qualquer outro padrão (faixa de 1 tile, lados opostos faltando, mais de uma dia
 - **Rio**: linha poligonal com largura mínima e máxima. A largura varia ao longo do rio por ruído 1D (pela distância percorrida na linha), e a margem fica irregular por ruído 2D somado à distância até a linha. Pode sair pela borda do mapa.
 - **Riacho**: rio com a largura de `riacho` (2 a 3); a irregularidade da margem fica limitada a um quarto da largura mínima, para não cortar o riacho.
 - **Lago**: centro e raio; o raio varia com a direção, amostrando o ruído no vetor normalizado (sem trigonometria).
-- **Travessias**: faixa de areia de largura configurada, perpendicular ao rio, no ponto da linha mais perto do ponto dado (por exemplo, o vau raso). As pontes são da #145.
+- **Travessias**: faixa de areia de largura configurada, perpendicular ao rio, no ponto da linha mais perto do ponto dado (por exemplo, o vau raso). As pontes estão na seção "Caminhos".
 - **Margem de areia**: anel de 2 tiles em volta da água, só onde o ruído passa do limiar (cerca de metade do anel, em trechos).
 
 ## Relevo
@@ -96,15 +117,61 @@ O platô é um retângulo ou uma elipse com borda irregular por ruído. O topo �
 - **Alcance**: busca em largura com vizinhança de 4 (mais rígida que o movimento em 8 direções) sobre a grade combinada (borda dos platôs mais água). Origem: o primeiro ponto `entrada`; sem ele, os tiles da primeira saída. Precisa alcançar pelo menos um tile de cada saída, o tile de cada ponto e o topo de cada platô (a célula do topo mais perto do centro dele).
 - **Passagem**: se um alvo fica inalcançável, o gerador procura o caminho que passa pelo menor número de células bloqueadas (Dijkstra; no empate, o mais curto, para a passagem ficar onde a travessia é mais direta), alarga as células bloqueadas dele para `larguraPassagem` tiles, trocando água por `areia` e borda de platô por rampa, refaz a limpeza e confere de novo. Depois de 40 passagens sem resolver, encerra com código 2 citando o ponto, a saída ou o platô.
 
+## Ordem das etapas
+
+Reserva dos carimbos → água, areia, platôs e manchas → proteção, alcance e passagens → caminhos e cruzamentos → limpeza (com o caminho) → escolha dos tiles → colagem dos carimbos (inclusive pontes) → vegetação → retirada de objetos por alcance → densidade mínima (com nova retirada, se precisar) → alcance final e releitura com os leitores do servidor.
+
+## Caminhos
+
+- **Alvos**: o primeiro ponto `entrada`, cada saída (a célula do meio do lado da saída voltado para dentro do mapa) e os pontos `renascimento`, `npc`, `local` e `coleta`, nessa ordem (saídas e pontos na ordem da configuração). Pontos `monstro` não são alvo. Alvo dentro da área reservada de um carimbo fica de fora: o carimbo traz o próprio chão.
+- **Rede**: começa no primeiro alvo (a entrada ou, sem ela, a primeira saída) e liga cada alvo seguinte à célula mais próxima da rede já feita, por busca de custo mínimo com vizinhança de 4 (A* sem heurística, para achar a célula mais próxima de toda a rede). Custo de cada passo: `1 + pesoCurva × ruído(x, y)` (ruído de valor com escala `escalaCurva`, canal próprio), mais `custoAgua` por célula de água. São proibidos a borda dos platôs fora das rampas, a área reservada dos carimbos e o retângulo de outra saída; o traçado também evita passar colado na borda dos platôs (vizinhança de 1 tile), para o caminho caber inteiro na rampa, e só aceita encostar nela quando não há outro traçado. Desempate fixo: menor custo, depois menor `y`, depois menor `x`.
+- **Largura**: cada célula do traçado ganha uma largura de `larguraMin` a `larguraMax` (2 a 3) por ruído 1D ao longo do traçado (`escalaLargura`). A faixa é um quadrado dessa largura em cada célula; fora da água, o quadrado é deslocado até caber sem água nem célula proibida (se o de 3 não couber, tenta um de 2×2). A faixa entra na máscara do `caminho.bloco` (`terra`) no `chao_2`, com prioridade sobre `cascalho_escuro` e `grama_florida`; `areia` e platô continuam por cima (a areia da margem e as rampas já são andáveis). A limpeza roda depois.
+- **Cruzamento de água**: cada trecho contínuo do traçado sobre água é um cruzamento, com a direção do eixo dominante (horizontal ou vertical) e o comprimento nesse eixo. Escolhe-se o **primeiro** carimbo de `pontes` com a `orientacao` certa e `vao` maior ou igual ao comprimento, centrado no trecho. Se o retângulo couber no mapa, cobrir o trecho inteiro e não bater em ponto, saída nem outro carimbo, as células dele saem da água, ficam reservadas e o carimbo é colado. Senão, o trecho vira **vau de `areia`** na largura do caminho e o gerador escreve na saída padrão `Aviso: cruzamento de água em (x, y) sem carimbo de ponte que sirva; aberto um vau de areia.` O código de saída continua 0.
+
+## Vegetação
+
+- **Floresta**: a faixa de `bordaFloresta` tiles na borda do mapa e as áreas `florestas` da zona. **Campo**: o resto.
+- Para cada célula, em ordem de linha, um hash da célula com a semente (canal próprio) decide se ela é **âncora** (a célula da base que vem primeiro em ordem de linha), com probabilidade `densidadeFloresta` ou `densidadeCampo`; o objeto sai da lista ponderada (`objetosFloresta` ou `objetosCampo`) por outros bits do mesmo hash.
+- O objeto só entra se todas as células dele (em `objetos` e `acima`) estão dentro do mapa, vazias nessas duas camadas e fora de: caminho, ponte, vau, água, borda de platô, rampa, proteção dos pontos (`raioProtecaoPontos`) e das saídas (`margemProtecaoSaidas`), área reservada de carimbo e `clareiras`.
+- **Células de um objeto**: um objeto do catálogo é utilizável se `licencaConferida` é `true` e `x`, `y`, `w` e `h` são múltiplos de 32. Ele ocupa `w/32 × h/32` células; a célula é **da base** se a interseção com o retângulo `base` cobre pelo menos metade dela (512 px²); vai para `acima` se está inteira dentro do retângulo `acima` e não é da base; senão, para `objetos`. O tile de cada célula é o do atlas na mesma posição.
+- **Colisão dos objetos**: sai da propriedade `colide` dos tiles da base nos `.tsj`, nunca da camada `colisao`. Ao carregar, o gerador confere que toda célula da base de todo objeto que vai usar tem `colide`; se faltar, recusa com código 2 citando o objeto, o `.tsj` e o tile.
+- **Retirada por alcance**: depois da vegetação, o alcance roda de novo na grade combinada (com as bases bloqueando). Se uma saída, um ponto ou o topo de um platô ficar inalcançável, o gerador acha o caminho com menos células bloqueadas passando só por bases de objeto (o Dijkstra da parte 1) e retira os objetos dessas bases; repete até 40 vezes, senão código 2 citando o alvo.
+
+## Densidade mínima
+
+Uma célula é de **grama lisa** quando tem no `chao` um dos tiles de `gramaBase` e nada em `chao_2`, `decoracao`, `objetos` e `acima`. Uma janela de `janela`×`janela` (20×20; todas as posições, passo 1, com somas acumuladas) **falha** se todas as células dela são grama lisa e nenhuma está numa clareira. O passe de correção percorre as janelas que falham em ordem de linha: coloca um objeto de `objetosCampo` na primeira posição válida dentro da janela, a partir de uma posição escolhida por hash; se nenhum couber, pinta uma mancha 3×3 de `blocoCorrecao` (`grama_florida`) no `chao_2`, com 1 tile de folga de qualquer outro terreno do `chao_2` e fora das áreas reservadas (a mancha isolada já é uma forma válida, então não precisa de nova limpeza); se nem isso couber, código 2 citando a janela. Depois do passe, a retirada por alcance roda de novo. O mesmo teste fica público em `Density.FailingWindows`, usado pelos testes.
+
+## Carimbos
+
+Um carimbo é um trecho de mapa montado à mão no Tiled (casa, praça, acampamento, santuário, ponte) e colado pelo gerador numa posição definida na configuração da zona.
+
+- **Formato**: `.tmj` do Tiled, ortogonal, tiles 32×32, finito, camadas de tiles em CSV e tilesets externos. Camadas lidas pelo nome: `chao` (obrigatória), `chao_2`, `decoracao`, `objetos`, `acima` e `colisao` (opcionais); outras camadas são ignoradas.
+- **Tilesets**: o `source` de cada tileset é aceito se o nome do arquivo (o último trecho do caminho) é um dos três `.tsj` LPC de `data/tilesets/`. Os GIDs do carimbo são remapeados para os `firstgid` da zona, então a ordem dos tilesets no carimbo não importa. GID com bits de espelhamento ou rotação é recusado (o cliente não desenha tile espelhado).
+- **Reserva**: o retângulo do carimbo mais 1 tile fica reservado antes de água, platôs, manchas, caminhos e vegetação; nada disso entra nele, e os terrenos do `chao_2` fecham o contorno fora dele.
+- **Colagem**: cada célula não vazia de cada camada do carimbo substitui a célula da zona na mesma camada. A `colisao` do carimbo é copiada: é a única colisão pintada permitida, porque vem do carimbo feito à mão. Pontos podem ficar dentro do carimbo; a releitura confere que não ficaram bloqueados.
+- **Recusas** (código 2, citando o arquivo do carimbo): arquivo ausente, mapa fora do formato, tileset que não é um dos três LPC, GID espelhado, retângulo que sai do mapa, que cruza outro carimbo ou o retângulo de uma saída.
+
+### Como criar um carimbo no Tiled
+
+1. **Novo mapa**: no Tiled, *Arquivo > Novo > Novo mapa*, orientação **ortogonal**, formato de camada **CSV**, ordem de desenho *right-down*, tamanho **fixo** (não infinito) do tamanho do carimbo em tiles (por exemplo, 10×8 para uma casa com quintal) e tiles de **32×32**.
+2. **Tilesets externos**: *Mapa > Adicionar tileset externo* e escolha os `.tsj` de `data/tilesets/` que for usar (`lpc-terreno.tsj`, `lpc-construcoes.tsj`, `lpc-objetos-diversos.tsj`). Não use "Embutir no mapa". Salvando o carimbo em `tools/carimbos/`, o Tiled grava o caminho relativo `../../data/tilesets/<arquivo>.tsj`, que é o certo.
+3. **Camadas**: crie camadas de tiles com os nomes exatos `chao` (obrigatória), `chao_2`, `decoracao`, `objetos`, `acima` e, se precisar, `colisao`. Pinte o chão completo no `chao` (grama base embaixo de tudo) e os terrenos com contorno no `chao_2`, para o carimbo não deixar buraco. Objetos altos vão em `objetos`, com a base sobre um tile que tem `colide`; copas e telhados vão em `acima`. A `colisao` só é necessária para bloquear o que não tem `colide` no tileset (por exemplo, um muro feito com tiles de chão).
+4. **Sem espelhar**: não use os botões de espelhar ou girar tile; o gerador recusa.
+5. **Salvar**: *Arquivo > Salvar como*, em JSON (`.tmj`), em `tools/carimbos/<nome>.tmj`, com o nome em minúsculas, algarismos e hífen (por exemplo, `casa-pedra-1.tmj`). Confira em *Mapa > Propriedades do mapa* que o formato da camada é CSV.
+6. **Citar na zona**: na configuração da zona, `"carimbos": [{ "arquivo": "casa-pedra-1", "x": 40, "y": 30 }]`, com (x, y) o canto superior esquerdo em tiles. O retângulo precisa caber no mapa e não pode cruzar uma saída nem outro carimbo; deixe espaço para o caminho chegar até a porta, porque o caminho não entra na área reservada.
+7. **Carimbo de ponte**: monte o tabuleiro (e as cabeceiras em terra firme) num mapa do tamanho da ponte, com o tabuleiro inteiro em `chao` e `chao_2` (as células da ponte deixam de ser água). Para cruzar um rio que corre de norte a sul, a ponte é **horizontal** (o caminho atravessa na horizontal); a largura do carimbo precisa cobrir o vão de água e a altura, a largura do caminho (3 tiles ou mais). Cite em `pontes` (em `terreno.json` ou na zona): `{ "arquivo": "ponte-madeira-horizontal", "orientacao": "horizontal", "vao": 6 }`, com `vao` o maior trecho de água, em tiles, que a ponte cobre. Faça uma vertical do mesmo jeito para os rios que correm de leste a oeste. O gerador usa o primeiro carimbo da lista com a orientação certa e vão suficiente; liste os menores primeiro.
+
+Os carimbos de teste mínimos ficam em `tests/Valdren.Tests/Geracao/carimbos/` (`teste-praca`, `teste-ponte-horizontal`, `teste-ponte-vertical`) e só servem para os testes do mecanismo.
+
 ## Releitura antes de gravar
 
-O texto gerado é relido em memória com os mesmos componentes do servidor: `TmjZoneReader.Read(json, "data/zones/<id>.tmj")`, `ZoneTilesetLoader.LoadAll` e `ZoneCollision.Apply`. O caminho lógico é **sempre** `data/zones/<id>.tmj`, mesmo quando `--saida` aponta para outro lugar, para o `../tilesets/lpc-terreno.tsj` ser resolvido dentro de `data/` (`ZoneAssets.ResolveRelativePath`); o arquivo do tileset é lido sob a raiz informada. Depois o gerador confere de novo o alcance (sobre `ZoneMap.Points`) e que nenhum ponto está bloqueado ou dentro de uma saída. Só então grava o arquivo (UTF-8 sem BOM, quebra de linha LF).
+O texto gerado é relido em memória com os mesmos componentes do servidor: `TmjZoneReader.Read(json, "data/zones/<id>.tmj")`, `ZoneTilesetLoader.LoadAll` e `ZoneCollision.Apply`. O caminho lógico é **sempre** `data/zones/<id>.tmj`, mesmo quando `--saida` aponta para outro lugar, para os `../tilesets/*.tsj` serem resolvidos dentro de `data/` (`ZoneAssets.ResolveRelativePath`); os arquivos dos tilesets são lidos sob a raiz informada. A grade combinada vê as bases dos objetos pelos `colide` dos três tilesets. Depois o gerador confere de novo o alcance (sobre `ZoneMap.Points`) e que nenhum ponto está bloqueado ou dentro de uma saída. Só então grava o arquivo (UTF-8 sem BOM, quebra de linha LF).
 
 ## Determinismo
 
 Mesma configuração e mesma semente geram exatamente os mesmos bytes, em Windows x64 e Mac ARM:
 
-- nada de `System.Random`, de hash aleatório por processo nem de ordem de dicionário na saída;
+- nada de `System.Random`, de hash aleatório por processo nem de ordem de dicionário na saída; listas sempre na ordem do arquivo; a busca dos caminhos tem desempate fixo;
 - gerador de números próprio (SplitMix64) e ruído de valor por hash inteiro da coordenada, da semente e de um canal por uso, com interpolação suave feita só com soma, subtração, multiplicação, divisão e `Math.Floor`; a única função além dessas é `Math.Sqrt` (distâncias na linha do rio e direção nos lagos e elipses), que o IEEE 754 exige com arredondamento correto e por isso dá o mesmo resultado em qualquer processador;
 - limiares de cobertura (manchas, grama, areia) por ordenação dos valores do ruído;
 - JSON escrito à mão, com as chaves em ordem fixa, como o `tools/gerar-zonas-rascunho.cs`.
@@ -113,5 +180,7 @@ Mesma configuração e mesma semente geram exatamente os mesmos bytes, em Window
 
 - O penhasco usa arte provisória (o `cascalho_escuro`): o atlas não tem bloco de penhasco catalogado.
 - Sem iluminação: o gerador não grava `luz_ambiente` nem pontos `luz`.
-- Sem caminhos, vegetação, carimbos, pontes, `objetos` e `acima` (#145).
+- **Carimbos reais ainda não existem.** Casa, praça da vila, acampamento e santuário são montagem de arte do dono no Tiled, em `tools/carimbos/` (pasta ainda vazia). Esta parte entrega o mecanismo e carimbos de teste mínimos em `tests/Valdren.Tests/Geracao/carimbos/`, feitos só com tiles e objetos já catalogados.
+- **Pontes reais ainda não existem.** O único objeto de ponte do catálogo (`ponte_madeira`, região em `y = 528`) não está na grade de 32 px e não vira tiles. Sem carimbo de ponte que sirva, o gerador abre um vau de `areia` e avisa na saída padrão. `terreno.json` tem `pontes` vazia; os carimbos de ponte (horizontal e vertical, nos vãos de riacho e de rio) ficam para o dono.
+- **Objetos fora da grade de 32 px não são usados**: `pinheiro_tronco`, `arbusto_grande`, `pedra_grande`, `porta_madeira`, `ponte_madeira` e `parede_tijolo` (região em `y = 528`). Nem os com `licencaConferida: false`. Para o gerador usá-los, é preciso recortar ou recatalogar na grade (tarefa de arte, ver `docs/arte/objetos-do-mundo.md`).
 - As zonas do jogo continuam as do rascunho até as #146 a #151.

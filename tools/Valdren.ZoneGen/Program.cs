@@ -12,11 +12,23 @@ public static class Program
 }
 
 /// <summary>Dados lidos para gerar uma zona.</summary>
-public sealed record ZoneGenInputs(TerrainSettings Terrain, TerrainBlocks Blocks, ZoneConfig Zone);
+/// <param name="Terrain">Parâmetros de <c>terreno.json</c>.</param>
+/// <param name="Blocks">Blocos de transição.</param>
+/// <param name="Zone">Configuração da zona.</param>
+/// <param name="Objects">Catálogo de objetos do mundo.</param>
+/// <param name="Tilesets">Os três tilesets LPC, na ordem de <see cref="GeneratedTilesets.Files"/>.</param>
+/// <param name="Stamps">Carimbos citados pela zona e pelas pontes, por nome.</param>
+public sealed record ZoneGenInputs(
+    TerrainSettings Terrain,
+    TerrainBlocks Blocks,
+    ZoneConfig Zone,
+    WorldObjectCatalog Objects,
+    IReadOnlyList<ZoneTileset> Tilesets,
+    IReadOnlyDictionary<string, Stamp> Stamps);
 
 /// <summary>
 /// Linha de comando do gerador:
-/// <c>dotnet run --project tools/Valdren.ZoneGen -- &lt;raiz&gt; &lt;id&gt; [--config &lt;arquivo .json&gt;] [--saida &lt;arquivo .tmj&gt;]</c>.
+/// <c>dotnet run --project tools/Valdren.ZoneGen -- &lt;raiz&gt; &lt;id&gt; [--config &lt;arquivo .json&gt;] [--saida &lt;arquivo .tmj&gt;] [--carimbos &lt;pasta&gt;]</c>.
 /// Códigos de saída: 0 ok, 1 erro de leitura ou gravação, 2 uso errado ou
 /// configuração inválida, 3 recusa por zona ajustada à mão.
 /// </summary>
@@ -35,14 +47,15 @@ public static class ZoneGenCli
     public const int ExitAdjusted = 3;
 
     private const string Usage =
-        "Uso: dotnet run --project tools/Valdren.ZoneGen -- <raiz do repositório> <id da zona> [--config <arquivo .json>] [--saida <arquivo .tmj>]";
+        "Uso: dotnet run --project tools/Valdren.ZoneGen -- <raiz do repositório> <id da zona> [--config <arquivo .json>] [--saida <arquivo .tmj>] [--carimbos <pasta>]\n"
+        + "  --carimbos: pasta dos carimbos .tmj (padrão <raiz>/tools/carimbos); só é lida quando a zona cita carimbos ou pontes.";
 
     private static readonly UTF8Encoding Utf8 = new(encoderShouldEmitUTF8Identifier: false);
 
     /// <summary>Roda o gerador e devolve o código de saída.</summary>
     public static int Run(string[] args, TextWriter output, TextWriter error)
     {
-        if (!TryParseArgs(args, out var root, out var id, out var configPath, out var outputPath, out var problem))
+        if (!TryParseArgs(args, out var root, out var id, out var configPath, out var outputPath, out var stampsPath, out var problem))
         {
             error.WriteLine(problem);
             error.WriteLine(Usage);
@@ -76,12 +89,14 @@ public static class ZoneGenCli
         }
 
         string json;
+        IReadOnlyList<string> warnings;
         try
         {
-            var inputs = Load(root, configPath);
-            var zone = TerrainGenerator.Generate(inputs.Terrain, inputs.Blocks, inputs.Zone);
+            var inputs = Load(root, configPath, stampsPath);
+            var zone = TerrainGenerator.Generate(inputs);
             json = TmjWriter.Write(zone);
             Verify(json, id, root);
+            warnings = zone.Warnings;
         }
         catch (ConfigException ex)
         {
@@ -120,24 +135,91 @@ public static class ZoneGenCli
             return ExitIo;
         }
 
+        foreach (var warning in warnings)
+        {
+            output.WriteLine(warning);
+        }
+
         output.WriteLine($"Zona '{id}' gerada em '{outputPath}'.");
         return ExitOk;
     }
 
     /// <summary>
-    /// Lê <c>data/tilesets/lpc-terreno-blocos.json</c>, <c>data/geracao/terreno.json</c>
-    /// e a configuração da zona.
+    /// Lê <c>data/tilesets/lpc-terreno-blocos.json</c>, <c>data/tilesets/lpc-objetos.json</c>,
+    /// os três <c>.tsj</c> LPC, <c>data/geracao/terreno.json</c>, a configuração
+    /// da zona e os carimbos citados (da pasta <paramref name="stampsFolder"/>,
+    /// padrão <c>&lt;raiz&gt;/tools/carimbos</c>).
     /// </summary>
     /// <exception cref="ConfigException">Configuração inválida.</exception>
     /// <exception cref="IOException">Arquivo ausente ou ilegível.</exception>
-    public static ZoneGenInputs Load(string root, string configPath)
+    public static ZoneGenInputs Load(string root, string configPath, string? stampsFolder = null)
     {
         var blocksPath = Path.Combine(root, "data", "tilesets", "lpc-terreno-blocos.json");
+        var objectsPath = Path.Combine(root, "data", "tilesets", "lpc-objetos.json");
         var terrainPath = Path.Combine(root, "data", "geracao", "terreno.json");
         var blocks = TerrainBlocks.Parse(ReadText(blocksPath), blocksPath);
-        var terrain = ZoneGenConfig.ParseTerrain(ReadText(terrainPath), terrainPath, blocks);
-        var zone = ZoneGenConfig.ParseZone(ReadText(configPath), configPath, terrain, blocks);
-        return new ZoneGenInputs(terrain, blocks, zone);
+        var objects = WorldObjectCatalog.Parse(ReadText(objectsPath), objectsPath);
+        var tilesets = LoadTilesets(root);
+        var terrain = ZoneGenConfig.ParseTerrain(ReadText(terrainPath), terrainPath, blocks, objects);
+        var zone = ZoneGenConfig.ParseZone(ReadText(configPath), configPath, terrain, blocks, objects);
+
+        // Toda célula da base de todo objeto que o gerador vai usar precisa de 'colide'.
+        var used = zone.Vegetation.ForestObjects.Concat(zone.Vegetation.FieldObjects).Select(o => o.Name).Distinct();
+        foreach (var obj in used.Select(n => objects.Find(n)!))
+        {
+            var missing = objects.MissingCollides(tilesets, new[] { obj.Name });
+            if (missing.Count > 0)
+            {
+                throw new ConfigException(Path.Combine(root, "data", "tilesets", GeneratedTilesets.Files[obj.TilesetIndex]), missing[0]);
+            }
+        }
+
+        var stamps = new Dictionary<string, Stamp>();
+        var names = zone.Stamps.Select(s => s.File).Concat(zone.Bridges.Select(b => b.File)).ToList();
+        if (names.Count > 0)
+        {
+            var folder = stampsFolder ?? Path.Combine(root, "tools", "carimbos");
+            foreach (var name in names)
+            {
+                if (!stamps.ContainsKey(name))
+                {
+                    stamps[name] = Stamps.Load(folder, name, tilesets);
+                }
+            }
+
+            ZoneGenConfig.CheckStampPlacements(zone, configPath, stamps);
+        }
+
+        return new ZoneGenInputs(terrain, blocks, zone, objects, tilesets, stamps);
+    }
+
+    /// <summary>Lê os três <c>.tsj</c> LPC de <c>data/tilesets/</c>.</summary>
+    /// <exception cref="ConfigException">Tileset fora do formato.</exception>
+    public static IReadOnlyList<ZoneTileset> LoadTilesets(string root)
+    {
+        var list = new List<ZoneTileset>();
+        foreach (var file in GeneratedTilesets.Files)
+        {
+            var path = Path.Combine(root, "data", "tilesets", file);
+            ZoneTileset tileset;
+            try
+            {
+                tileset = TsjTilesetReader.Read(ReadText(path), path);
+            }
+            catch (ZoneFormatException ex)
+            {
+                throw new ConfigException(path, ex.Message);
+            }
+
+            if (tileset.Columns != GeneratedTilesets.AtlasColumns)
+            {
+                throw new ConfigException(path, $"o tileset tem {tileset.Columns} colunas, mas o gerador espera {GeneratedTilesets.AtlasColumns}.");
+            }
+
+            list.Add(tileset);
+        }
+
+        return list;
     }
 
     /// <summary>
@@ -230,38 +312,51 @@ public static class ZoneGenCli
         out string id,
         out string? configPath,
         out string? outputPath,
+        out string? stampsPath,
         out string problem)
     {
         root = string.Empty;
         id = string.Empty;
         configPath = null;
         outputPath = null;
+        stampsPath = null;
         problem = string.Empty;
         var positional = new List<string>();
         for (var i = 0; i < args.Length; i++)
         {
             var arg = args[i];
-            if (arg is "--config" or "--saida")
+            if (arg is "--config" or "--saida" or "--carimbos")
             {
                 if (i + 1 >= args.Length || args[i + 1].Length == 0)
                 {
-                    problem = $"Falta o arquivo depois de '{arg}'.";
+                    problem = arg == "--carimbos" ? "Falta a pasta depois de '--carimbos'." : $"Falta o arquivo depois de '{arg}'.";
                     return false;
                 }
 
-                if ((arg == "--config" ? configPath : outputPath) is not null)
+                var current = arg switch
+                {
+                    "--config" => configPath,
+                    "--saida" => outputPath,
+                    _ => stampsPath,
+                };
+                if (current is not null)
                 {
                     problem = $"A opção '{arg}' foi repetida.";
                     return false;
                 }
 
-                if (arg == "--config")
+                var value = args[++i];
+                switch (arg)
                 {
-                    configPath = args[++i];
-                }
-                else
-                {
-                    outputPath = args[++i];
+                    case "--config":
+                        configPath = value;
+                        break;
+                    case "--saida":
+                        outputPath = value;
+                        break;
+                    default:
+                        stampsPath = value;
+                        break;
                 }
             }
             else if (arg.StartsWith("--", StringComparison.Ordinal))

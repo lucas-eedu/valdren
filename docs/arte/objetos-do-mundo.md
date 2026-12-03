@@ -36,6 +36,28 @@ Objetos por zona (proposta para o gerador):
 
 Segundo o `Attribution2.txt`, as cercas, os sacos e os objetos de vila do Atlas2 são de Daniel Eddeland, que publicou só em GPL 3.0. A carroça, a carroça com feno e a tenda não têm autor identificado. Esses 7 objetos (`tenda`, `cerca_madeira`, `carroca`, `carroca_feno`, `feno`, `lenha` e `sacos`) ficam com `licencaConferida: false`. Para usá-los, ache o pacote original no OpenGameArt, confira a licença e troque o campo.
 
+## Uso pelo gerador de zonas (#145)
+
+O gerador só usa objetos com `licencaConferida: true` e região (`x`, `y`, `w`, `h`) em múltiplos de 32 px. Cada célula de 32×32 do objeto é **da base** se pelo menos metade dela cai no retângulo `base`; essas células têm a propriedade `colide` no `.tsj` (a colisão dos objetos vem daí, nunca da camada `colisao`). Regra e passo a passo em `docs/tecnico/2026-12-03-gerador-de-zonas.md`.
+
+Células da base com `colide` (id local no tileset):
+
+| Objeto | Tileset | Tiles com `colide` |
+| --- | --- | --- |
+| `carvalho` | `lpc-terreno.tsj` | 1022 |
+| `arvore_pequena` | `lpc-terreno.tsj` | 1019, 1020 |
+| `arbusto_grande_2` | `lpc-terreno.tsj` | 443, 444, 445, 475, 476, 477 |
+| `tronco_cortado` | `lpc-terreno.tsj` | 428, 429 |
+| `barris` | `lpc-construcoes.tsj` | 317, 318, 319 |
+| `tocha` | `lpc-construcoes.tsj` | 765 (a haste; a chama, 733, tem `luz` e não bloqueia) |
+| `parede_pedra` | `lpc-construcoes.tsj` | 419, 420, 421, 451, 452, 453 |
+| `arvore_seca` | `lpc-objetos-diversos.tsj` | 81 |
+| `lapides` | `lpc-objetos-diversos.tsj` | 852 a 855, 884 a 887 |
+
+`pinheiro_copa`, `telhado_tijolo`, `janela` e `barco` estão na grade, mas não têm `base` (não bloqueiam e não servem de âncora na vegetação; entram em carimbos).
+
+**Pendência de arte:** estes objetos estão fora da grade de 32 px e o gerador não os usa até serem recortados ou recatalogados na grade: `pinheiro_tronco` (`y` 600, `h` 40), `arbusto_grande` (`h` 80), `pedra_grande` (`y` 840, `h` 56), `porta_madeira` (`h` 48), `ponte_madeira` (`y` 528) e `parede_tijolo` (`y` 528). Por isso a ponte do jogo vai ser um carimbo montado no Tiled, e o pinheiro e a pedra grande ainda não aparecem nas zonas geradas.
+
 ## O que falta
 
 - **Casas de madeira e paliçada** para a vila da Coroa Partida. O atlas só tem pedra e tijolo; a paliçada pode usar `cerca_madeira` depois da conferência da licença.

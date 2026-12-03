@@ -1,0 +1,72 @@
+{
+  "compressionlevel": -1,
+  "height": 8,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [
+        182, 182, 182, 182,
+        182, 182, 182, 182,
+        182, 182, 182, 182,
+        182, 182, 182, 182,
+        182, 182, 182, 182,
+        182, 182, 182, 182,
+        182, 182, 182, 182,
+        182, 182, 182, 182
+      ],
+      "height": 8,
+      "id": 1,
+      "name": "chao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        80, 81, 81, 82,
+        112, 113, 113, 114,
+        112, 113, 113, 114,
+        112, 113, 113, 114,
+        112, 113, 113, 114,
+        112, 113, 113, 114,
+        112, 113, 113, 114,
+        144, 145, 145, 146
+      ],
+      "height": 8,
+      "id": 2,
+      "name": "chao_2",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 3,
+  "nextobjectid": 1,
+  "orientation": "orthogonal",
+  "properties": [
+    {
+      "name": "nota",
+      "type": "string",
+      "value": "Carimbo de ponte de teste (issue #145): tabuleiro de terra 4x8 para cruzar água na vertical. Só testa o mecanismo; não é arte do jogo."
+    }
+  ],
+  "renderorder": "right-down",
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "source": "../../../../data/tilesets/lpc-terreno.tsj"
+    }
+  ],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 4
+}

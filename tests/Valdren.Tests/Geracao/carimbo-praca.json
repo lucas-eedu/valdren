@@ -1,0 +1,19 @@
+{
+  "nota": "Carimbo de teste colado ao lado de um lago: nada gerado entra na área reservada (issue #145).",
+  "semente": 5,
+  "largura": 48,
+  "altura": 48,
+  "lagos": [
+    { "centro": [24, 15], "raio": 6 }
+  ],
+  "carimbos": [
+    { "arquivo": "teste-praca", "x": 21, "y": 22 }
+  ],
+  "saidas": [
+    { "nome": "saida_norte", "x": 20, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 80, "destino_y": 155 }
+  ],
+  "pontos": [
+    { "nome": "entrada", "tipo": "entrada", "x": 24, "y": 40 },
+    { "nome": "bram", "tipo": "npc", "id": "mestre-bram", "x": 10, "y": 30 }
+  ]
+}

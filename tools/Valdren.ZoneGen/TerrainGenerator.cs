@@ -38,8 +38,47 @@ public sealed class GeneratedZone
     /// <summary>GIDs da camada <c>decoracao</c> (rampas).</summary>
     public required uint[] Decoration { get; init; }
 
-    /// <summary>GIDs da camada <c>colisao</c> (borda dos platôs).</summary>
+    /// <summary>GIDs da camada <c>colisao</c> (borda dos platôs e a colisão copiada dos carimbos).</summary>
     public required uint[] Collision { get; init; }
+
+    /// <summary>GIDs da camada <c>objetos</c> (firstgid dos três tilesets).</summary>
+    public required uint[] Objects { get; init; }
+
+    /// <summary>GIDs da camada <c>acima</c>.</summary>
+    public required uint[] Above { get; init; }
+
+    /// <summary>Traçados dos caminhos, cada um do alvo até a rede.</summary>
+    public required IReadOnlyList<IReadOnlyList<(int X, int Y)>> PathLines { get; init; }
+
+    /// <summary>Faixa andável dos caminhos (sem água nem borda de platô).</summary>
+    public required Mask PathMask { get; init; }
+
+    /// <summary>Retângulos das pontes coladas.</summary>
+    public required Mask BridgeMask { get; init; }
+
+    /// <summary>Células abertas como vau de areia nos cruzamentos sem ponte.</summary>
+    public required Mask FordMask { get; init; }
+
+    /// <summary>Áreas reservadas dos carimbos (retângulo mais 1 tile) e das pontes.</summary>
+    public required Mask Reserved { get; init; }
+
+    /// <summary>Carimbos colados (inclusive pontes): nome, canto e tamanho.</summary>
+    public required IReadOnlyList<(string Name, int X, int Y, int Width, int Height)> StampAreas { get; init; }
+
+    /// <summary>Floresta: faixa da borda e áreas <c>florestas</c>.</summary>
+    public required Mask Forest { get; init; }
+
+    /// <summary>Clareiras da zona.</summary>
+    public required Mask Clearings { get; init; }
+
+    /// <summary>Objetos de vegetação colocados pelo gerador.</summary>
+    public required IReadOnlyList<PlacedObject> PlacedObjects { get; init; }
+
+    /// <summary>Lado da janela de densidade mínima.</summary>
+    public required int DensityWindow { get; init; }
+
+    /// <summary>Avisos para a saída padrão (por exemplo, vau no lugar de ponte).</summary>
+    public required IReadOnlyList<string> Warnings { get; init; }
 
     /// <summary>Água final, no <c>chao</c>.</summary>
     public required Mask Water { get; init; }
@@ -59,7 +98,10 @@ public sealed class GeneratedZone
     /// <summary>Manchas finais, no <c>chao_2</c>, na ordem de prioridade.</summary>
     public required IReadOnlyList<PatchResult> Patches { get; init; }
 
-    /// <summary>Grade combinada: água (tiles <c>colide</c>) e borda dos platôs.</summary>
+    /// <summary>
+    /// Grade do terreno: água (tiles <c>colide</c>) e borda dos platôs, sem
+    /// carimbos nem objetos (a grade final é a do <see cref="Valdren.Shared.World.ZoneCollision"/>).
+    /// </summary>
     public required Mask Blocked { get; init; }
 
     /// <summary>Quantas passagens o alcance precisou abrir.</summary>
@@ -82,11 +124,17 @@ public sealed class TerrainGenerator
     private const ulong ChannelRamp = 0x700;
     private const ulong ChannelSand = 0x800;
     private const ulong ChannelPaint = 0x900;
+    private const ulong ChannelDensity = 0xD00;
     private const int MaxPassageRounds = 40;
+    private const int MaxDensityRounds = 5;
+    private const int CorrectionSize = 3;
 
     private readonly TerrainSettings _settings;
     private readonly TerrainBlocks _blocks;
     private readonly ZoneConfig _config;
+    private readonly WorldObjectCatalog _catalog;
+    private readonly IReadOnlyList<Valdren.Shared.World.ZoneTileset> _tilesets;
+    private readonly IReadOnlyDictionary<string, Stamp> _stamps;
     private readonly ulong _seed;
     private readonly int _width;
     private readonly int _height;
@@ -98,40 +146,137 @@ public sealed class TerrainGenerator
     private readonly Mask _extraRamps;
     private readonly List<Mask> _patches = new();
 
-    private TerrainGenerator(TerrainSettings settings, TerrainBlocks blocks, ZoneConfig config)
+    // Carimbos, pontes e caminhos.
+    private readonly Mask _reserved;
+    private readonly Mask _bridgeMask;
+    private readonly Mask _fordMask;
+    private readonly List<(Stamp Stamp, int X, int Y)> _pasted = new();
+    private readonly List<string> _warnings = new();
+    private Mask? _pathBand;
+
+    private TerrainGenerator(ZoneGenInputs inputs)
     {
-        _settings = settings;
-        _blocks = blocks;
-        _config = config;
-        _seed = unchecked((ulong)(long)config.Seed);
-        _width = config.Width;
-        _height = config.Height;
+        _settings = inputs.Terrain;
+        _blocks = inputs.Blocks;
+        _config = inputs.Zone;
+        _catalog = inputs.Objects;
+        _tilesets = inputs.Tilesets;
+        _stamps = inputs.Stamps;
+        _seed = unchecked((ulong)(long)_config.Seed);
+        _width = _config.Width;
+        _height = _config.Height;
         _water = new Mask(_width, _height);
         _forcedSand = new Mask(_width, _height);
         _extraRamps = new Mask(_width, _height);
+        _reserved = new Mask(_width, _height);
+        _bridgeMask = new Mask(_width, _height);
+        _fordMask = new Mask(_width, _height);
     }
 
     /// <summary>Gera a zona.</summary>
-    /// <exception cref="GenerationException">Algum alvo continua inalcançável.</exception>
-    public static GeneratedZone Generate(TerrainSettings settings, TerrainBlocks blocks, ZoneConfig config) =>
-        new TerrainGenerator(settings, blocks, config).Run();
+    /// <exception cref="GenerationException">Algum alvo continua inalcançável ou a densidade mínima não fecha.</exception>
+    public static GeneratedZone Generate(ZoneGenInputs inputs) => new TerrainGenerator(inputs).Run();
 
     private GeneratedZone Run()
     {
+        // Reserva dos carimbos antes de água, platôs e manchas.
+        foreach (var placement in _config.Stamps)
+        {
+            var stamp = _stamps[placement.File];
+            _pasted.Add((stamp, placement.X, placement.Y));
+            for (var y = placement.Y - 1; y <= placement.Y + stamp.Height; y++)
+            {
+                for (var x = placement.X - 1; x <= placement.X + stamp.Width; x++)
+                {
+                    _reserved[x, y] = true;
+                }
+            }
+        }
+
         BuildWater();
         BuildPlateaus();
         BuildPatches();
         ApplyProtections();
 
         var passages = 0;
-        Composition composition;
-        while (true)
+        var composition = Settle(ref passages);
+
+        // Caminhos e cruzamentos de água.
+        var targets = Paths.Targets(_config, _reserved);
+        var plan = Paths.Trace(_config, _settings.Path, _seed, composition.Water, composition.Collision, _reserved, targets);
+        ResolveCrossings(plan, composition.Water);
+        composition = Compose();
+        var bandForbidden = composition.Collision.Clone();
+        bandForbidden.UnionWith(_reserved);
+        _pathBand = Paths.Band(plan, composition.Water, bandForbidden);
+
+        // Limpeza com o caminho e escolha dos tiles.
+        composition = Settle(ref passages);
+        var layers = Paint(composition);
+
+        // Carimbos (inclusive pontes), vegetação, retirada e densidade.
+        PasteStamps(layers);
+        var pathMask = _pathBand.Except(composition.Water).Except(composition.Collision);
+        var forest = Vegetation.ForestMask(_config);
+        var clearings = Vegetation.ClearingMask(_config);
+        var placer = new ObjectPlacer(_width, _height, layers.Objects, layers.Above, VegetationForbidden(composition, clearings));
+        Vegetation.Place(placer, _config, _catalog, forest, _seed);
+
+        for (var round = 0; round < MaxDensityRounds; round++)
         {
-            composition = Compose();
-            var (label, cells) = FirstUnreachable(composition);
-            if (label is null)
+            RemoveBlockingObjects(composition, layers, placer);
+            if (!FixDensity(layers, placer, clearings))
             {
                 break;
+            }
+        }
+
+        RemoveBlockingObjects(composition, layers, placer);
+
+        return new GeneratedZone
+        {
+            Config = _config,
+            Ground = layers.Ground,
+            Ground2 = layers.Ground2,
+            Decoration = layers.Decoration,
+            Collision = layers.Collision,
+            Objects = layers.Objects,
+            Above = layers.Above,
+            Water = composition.Water,
+            Sand = composition.Sand,
+            Plateau = composition.Plateau,
+            PlateauRing = composition.Ring,
+            Ramps = composition.Ramps,
+            Patches = composition.Patches,
+            Blocked = composition.Blocked,
+            PassagesOpened = passages,
+            PathLines = plan.Lines,
+            PathMask = pathMask,
+            BridgeMask = _bridgeMask,
+            FordMask = _fordMask,
+            Reserved = _reserved,
+            StampAreas = _pasted.Select(p => (p.Stamp.Name, p.X, p.Y, p.Stamp.Width, p.Stamp.Height)).ToList(),
+            Forest = forest,
+            Clearings = clearings,
+            PlacedObjects = placer.Placed(),
+            DensityWindow = _settings.Density.Window,
+            Warnings = _warnings,
+        };
+    }
+
+    /// <summary>
+    /// Limpa as máscaras e abre passagens até todos os alvos ficarem
+    /// alcançáveis (parte 1).
+    /// </summary>
+    private Composition Settle(ref int passages)
+    {
+        while (true)
+        {
+            var composition = Compose();
+            var (label, cells) = FirstUnreachable(composition.Blocked, composition.PlateauParts, composition.Ring);
+            if (label is null)
+            {
+                return composition;
             }
 
             if (passages >= MaxPassageRounds)
@@ -149,8 +294,329 @@ public sealed class TerrainGenerator
             OpenPassage(composition, path);
             passages++;
         }
+    }
 
-        return Paint(composition, passages);
+    // ------------------------------------------------------------ cruzamentos
+
+    /// <summary>
+    /// Cada trecho do traçado sobre água vira ponte (o primeiro carimbo de
+    /// <c>pontes</c> com a orientação certa e vão suficiente, se couber) ou
+    /// vau de areia, com aviso.
+    /// </summary>
+    private void ResolveCrossings(PathPlan plan, Mask water)
+    {
+        foreach (var run in Paths.Runs(plan, water))
+        {
+            var line = plan.Lines[run.Line];
+            var cells = new List<(int X, int Y)>();
+            for (var j = run.Start; j <= run.End; j++)
+            {
+                cells.Add(line[j]);
+            }
+
+            if (cells.TrueForAll(c => _bridgeMask[c.X, c.Y]))
+            {
+                continue;
+            }
+
+            var minX = cells.Min(c => c.X);
+            var maxX = cells.Max(c => c.X);
+            var minY = cells.Min(c => c.Y);
+            var maxY = cells.Max(c => c.Y);
+            var horizontal = maxX - minX >= maxY - minY;
+            var length = (horizontal ? maxX - minX : maxY - minY) + 1;
+            var orientation = horizontal ? "horizontal" : "vertical";
+            var bridge = _config.Bridges.FirstOrDefault(b => b.Orientation == orientation && b.Span >= length);
+            if (bridge is not null)
+            {
+                var stamp = _stamps[bridge.File];
+                var sx = ((minX + maxX) / 2) - ((stamp.Width - 1) / 2);
+                var sy = ((minY + maxY) / 2) - ((stamp.Height - 1) / 2);
+                if (BridgeFits(stamp, sx, sy, cells))
+                {
+                    _pasted.Add((stamp, sx, sy));
+                    for (var y = sy; y < sy + stamp.Height; y++)
+                    {
+                        for (var x = sx; x < sx + stamp.Width; x++)
+                        {
+                            _water[x, y] = false;
+                            _forcedSand[x, y] = false;
+                            _reserved[x, y] = true;
+                            _bridgeMask[x, y] = true;
+                        }
+                    }
+
+                    continue;
+                }
+            }
+
+            for (var j = run.Start; j <= run.End; j++)
+            {
+                var (x, y) = line[j];
+                var w = plan.Widths[run.Line][j];
+                var low = -((w - 1) / 2);
+                for (var dy = low; dy < low + w; dy++)
+                {
+                    for (var dx = low; dx < low + w; dx++)
+                    {
+                        if (_water.Inside(x + dx, y + dy) && !_reserved[x + dx, y + dy])
+                        {
+                            _water[x + dx, y + dy] = false;
+                            _forcedSand[x + dx, y + dy] = true;
+                            _fordMask[x + dx, y + dy] = true;
+                        }
+                    }
+                }
+            }
+
+            var middle = cells[cells.Count / 2];
+            _warnings.Add($"Aviso: cruzamento de água em ({middle.X}, {middle.Y}) sem carimbo de ponte que sirva; aberto um vau de areia.");
+        }
+    }
+
+    private bool BridgeFits(Stamp stamp, int sx, int sy, List<(int X, int Y)> cells)
+    {
+        if (sx < 0 || sy < 0 || sx + stamp.Width > _width || sy + stamp.Height > _height)
+        {
+            return false;
+        }
+
+        if (!cells.TrueForAll(c => c.X >= sx && c.X < sx + stamp.Width && c.Y >= sy && c.Y < sy + stamp.Height))
+        {
+            return false;
+        }
+
+        if (_config.Points.Any(p => p.X >= sx && p.X < sx + stamp.Width && p.Y >= sy && p.Y < sy + stamp.Height))
+        {
+            return false;
+        }
+
+        if (_config.Exits.Any(e => ZoneGenConfig.Overlaps(sx, sy, stamp.Width, stamp.Height, e.X, e.Y, e.Width, e.Height)))
+        {
+            return false;
+        }
+
+        return !_pasted.Exists(p => ZoneGenConfig.Overlaps(sx, sy, stamp.Width, stamp.Height, p.X, p.Y, p.Stamp.Width, p.Stamp.Height));
+    }
+
+    // -------------------------------------------------------------- carimbos
+
+    /// <summary>
+    /// Cola os carimbos: cada célula não vazia de cada camada do carimbo
+    /// substitui a célula da zona na mesma camada, inclusive a <c>colisao</c>.
+    /// </summary>
+    private void PasteStamps(PaintedLayers layers)
+    {
+        foreach (var (stamp, sx, sy) in _pasted)
+        {
+            foreach (var name in Stamp.LayerNames)
+            {
+                var target = name switch
+                {
+                    "chao" => layers.Ground,
+                    "chao_2" => layers.Ground2,
+                    "decoracao" => layers.Decoration,
+                    "objetos" => layers.Objects,
+                    "acima" => layers.Above,
+                    _ => layers.Collision,
+                };
+                for (var y = 0; y < stamp.Height; y++)
+                {
+                    for (var x = 0; x < stamp.Width; x++)
+                    {
+                        var gid = stamp.Get(name, x, y);
+                        if (gid != 0)
+                        {
+                            target[((sy + y) * _width) + sx + x] = gid;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- vegetação
+
+    /// <summary>
+    /// Onde nenhuma célula de objeto entra: caminho, ponte, vau, água, borda
+    /// de platô, rampa, proteção dos pontos e das saídas, área reservada de
+    /// carimbo e clareiras.
+    /// </summary>
+    private Mask VegetationForbidden(Composition c, Mask clearings)
+    {
+        var forbidden = _pathBand!.Clone();
+        forbidden.UnionWith(_bridgeMask);
+        forbidden.UnionWith(_fordMask);
+        forbidden.UnionWith(c.Water);
+        forbidden.UnionWith(c.Ring);
+        forbidden.UnionWith(c.Ramps);
+        forbidden.UnionWith(_reserved);
+        forbidden.UnionWith(clearings);
+
+        var radius = _settings.PointProtection;
+        foreach (var point in _config.Points)
+        {
+            MarkRect(forbidden, point.X - radius, point.Y - radius, point.X + radius, point.Y + radius);
+        }
+
+        var margin = _settings.ExitProtection;
+        foreach (var exit in _config.Exits)
+        {
+            MarkRect(forbidden, exit.X - margin, exit.Y - margin, exit.X + exit.Width - 1 + margin, exit.Y + exit.Height - 1 + margin);
+        }
+
+        return forbidden;
+    }
+
+    private static void MarkRect(Mask mask, int x0, int y0, int x1, int y1)
+    {
+        for (var y = y0; y <= y1; y++)
+        {
+            for (var x = x0; x <= x1; x++)
+            {
+                mask[x, y] = true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Alcance com as bases dos objetos bloqueando: enquanto um alvo ficar
+    /// inalcançável, acha o caminho com menos células bloqueadas passando só
+    /// por bases de objeto e retira os objetos dessas bases.
+    /// </summary>
+    private void RemoveBlockingObjects(Composition composition, PaintedLayers layers, ObjectPlacer placer)
+    {
+        for (var round = 0; ; round++)
+        {
+            var blocked = GeneratedTilesets.Blocked(
+                _width, _height, _tilesets, layers.Collision, layers.Ground, layers.Ground2, layers.Decoration, layers.Objects, layers.Above);
+            var (label, cells) = FirstUnreachable(blocked, composition.PlateauParts, composition.Ring);
+            if (label is null)
+            {
+                return;
+            }
+
+            if (round >= MaxPassageRounds)
+            {
+                throw new GenerationException($"{label} continua inalcançável depois de retirar objetos {round} vezes.");
+            }
+
+            var reached = Reachability.Flood(blocked, Origin());
+            var impassable = blocked.Except(placer.BaseMask());
+            var path = Reachability.CheapestPath(blocked, reached, cells, impassable);
+            var removed = false;
+            foreach (var (x, y) in path)
+            {
+                var owner = placer.BaseOwnerAt(x, y);
+                if (owner >= 0)
+                {
+                    placer.Remove(owner);
+                    removed = true;
+                }
+            }
+
+            if (!removed)
+            {
+                throw new GenerationException($"{label} ficou inalcançável depois de colar os carimbos e os objetos, e retirar objetos não resolve.");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------- densidade
+
+    /// <summary>
+    /// Para cada janela só de grama lisa, em ordem de linha: um objeto do
+    /// campo na primeira posição válida escolhida por hash; senão, uma mancha
+    /// 3×3 do bloco de correção; senão, erro. Devolve se mudou algo.
+    /// </summary>
+    private bool FixDensity(PaintedLayers layers, ObjectPlacer placer, Mask clearings)
+    {
+        var window = _settings.Density.Window;
+        var changed = false;
+        while (true)
+        {
+            var failing = Density.FailingWindows(
+                _width, _height, window, layers.Ground, layers.Ground2, layers.Decoration, layers.Objects, layers.Above, _blocks.GrassBase, clearings);
+            if (failing.Count == 0)
+            {
+                return changed;
+            }
+
+            var (wx, wy) = failing[0];
+            if (!DensityObject(placer, wx, wy, window) && !DensityPatch(layers, wx, wy, window))
+            {
+                throw new GenerationException($"a janela de {window}×{window} em ({wx}, {wy}) é só grama lisa e não cabe nela nem objeto de 'objetosCampo' nem mancha de correção.");
+            }
+
+            changed = true;
+        }
+    }
+
+    private bool DensityObject(ObjectPlacer placer, int wx, int wy, int window)
+    {
+        var list = _config.Vegetation.FieldObjects;
+        if (list.Count == 0)
+        {
+            return false;
+        }
+
+        var hash = Noise.Hash(wx, wy, _seed, ChannelDensity);
+        var cells = window * window;
+        var start = (int)(hash % (ulong)cells);
+        var first = (int)((hash >> 32) % (ulong)list.Count);
+        for (var k = 0; k < cells; k++)
+        {
+            var index = (start + k) % cells;
+            var ax = wx + (index % window);
+            var ay = wy + (index / window);
+            for (var m = 0; m < list.Count; m++)
+            {
+                if (placer.TryPlace(_catalog.Find(list[(first + m) % list.Count].Name)!, ax, ay))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private bool DensityPatch(PaintedLayers layers, int wx, int wy, int window)
+    {
+        var span = window - CorrectionSize + 1;
+        var positions = span * span;
+        var start = (int)(Noise.Hash(wx, wy, _seed, ChannelDensity + 1) % (ulong)positions);
+        for (var k = 0; k < positions; k++)
+        {
+            var index = (start + k) % positions;
+            var px = wx + (index % span);
+            var py = wy + (index / span);
+
+            // Separação de 1 tile dos outros terrenos do chao_2.
+            var free = true;
+            for (var y = py - 1; y <= py + CorrectionSize && free; y++)
+            {
+                for (var x = px - 1; x <= px + CorrectionSize && free; x++)
+                {
+                    if (x >= 0 && y >= 0 && x < _width && y < _height)
+                    {
+                        free = layers.Ground2[(y * _width) + x] == 0 && !_reserved[x, y];
+                    }
+                }
+            }
+
+            if (!free)
+            {
+                continue;
+            }
+
+            var mask = new Mask(_width, _height);
+            MarkRect(mask, px, py, px + CorrectionSize - 1, py + CorrectionSize - 1);
+            Transitions.Paint(mask, _blocks.Find(_settings.Density.CorrectionBlock)!, layers.Ground2, _seed, ChannelPaint + 128);
+            return true;
+        }
+
+        return false;
     }
 
     // ---------------------------------------------------------------- água
@@ -393,7 +859,7 @@ public sealed class TerrainGenerator
     /// </summary>
     private Composition Compose()
     {
-        var water = Transitions.Regularize(_water.Clone());
+        var water = Transitions.Regularize(_water.Except(_reserved));
 
         // Margem de areia: anel em volta da água, só onde o ruído passa do limiar.
         var ring = water.Dilate(_settings.SandRing).Except(water);
@@ -425,7 +891,7 @@ public sealed class TerrainGenerator
             }
         }
 
-        var sand = Transitions.Regularize(sandRaw);
+        var sand = Transitions.Regularize(sandRaw.Except(_reserved));
 
         // Platôs: abaixo da areia, longe 1 tile dela e da água.
         var plateauRaw = new Mask(_width, _height);
@@ -434,16 +900,37 @@ public sealed class TerrainGenerator
             plateauRaw.UnionWith(part);
         }
 
-        var plateau = Transitions.Regularize(plateauRaw.Except(water.Dilate(1)).Except(sand.Dilate(1)));
+        var plateau = Transitions.Regularize(plateauRaw.Except(water.Dilate(1)).Except(sand.Dilate(1)).Except(_reserved));
         var parts = _plateaus.Select(part => IntersectWith(part, plateau)).ToList();
 
-        // Manchas, na ordem de prioridade, separadas 1 tile das de cima.
+        // Manchas, na ordem de prioridade, separadas 1 tile das de cima. O
+        // caminho entra no bloco dele, antes das outras manchas.
         var taken = sand.Clone();
         taken.UnionWith(plateau);
         var patches = new List<PatchResult>();
+        var pathPatch = -1;
+        if (_pathBand is not null)
+        {
+            var pathRaw = _pathBand.Except(water).Except(_reserved);
+            pathPatch = _config.Patches.ToList().FindIndex(p => p.Block == _settings.Path.Block);
+            if (pathPatch >= 0)
+            {
+                pathRaw.UnionWith(_patches[pathPatch].Except(water).Except(_reserved));
+            }
+
+            var path = Transitions.Regularize(pathRaw.Except(taken.Dilate(1)));
+            taken.UnionWith(path);
+            patches.Add(new PatchResult(_settings.Path.Block, path));
+        }
+
         for (var k = 0; k < _patches.Count; k++)
         {
-            var patch = Transitions.Regularize(_patches[k].Except(water).Except(taken.Dilate(1)));
+            if (k == pathPatch)
+            {
+                continue;
+            }
+
+            var patch = Transitions.Regularize(_patches[k].Except(water).Except(_reserved).Except(taken.Dilate(1)));
             taken.UnionWith(patch);
             patches.Add(new PatchResult(_config.Patches[k].Block, patch));
         }
@@ -482,7 +969,7 @@ public sealed class TerrainGenerator
             }
         }
 
-        var ramps = Transitions.Regularize(rampRaw.Except(water));
+        var ramps = Transitions.Regularize(rampRaw.Except(water).Except(_reserved));
         var collision = edge.Except(ramps);
         var blocked = water.Clone();
         blocked.UnionWith(collision);
@@ -630,9 +1117,9 @@ public sealed class TerrainGenerator
     /// Os alvos do alcance: um tile de cada saída, o tile de cada ponto e o
     /// topo de cada platô. Devolve o primeiro inalcançável, ou <c>null</c>.
     /// </summary>
-    private (string? Label, IReadOnlyList<(int X, int Y)> Cells) FirstUnreachable(Composition composition)
+    private (string? Label, IReadOnlyList<(int X, int Y)> Cells) FirstUnreachable(Mask blocked, List<Mask> plateauParts, Mask plateauRing)
     {
-        var reached = Reachability.Flood(composition.Blocked, Origin());
+        var reached = Reachability.Flood(blocked, Origin());
         foreach (var exit in _config.Exits)
         {
             var cells = ExitCells(exit);
@@ -650,9 +1137,9 @@ public sealed class TerrainGenerator
             }
         }
 
-        for (var i = 0; i < composition.PlateauParts.Count; i++)
+        for (var i = 0; i < plateauParts.Count; i++)
         {
-            if (TopCell(composition.PlateauParts[i], composition.Ring) is { } top && !reached[top.X, top.Y])
+            if (TopCell(plateauParts[i], plateauRing) is { } top && !reached[top.X, top.Y])
             {
                 return ($"O topo do platô platos[{i}] no tile ({top.X}, {top.Y})", new[] { top });
             }
@@ -754,7 +1241,10 @@ public sealed class TerrainGenerator
 
     // ---------------------------------------------------------------- pintura
 
-    private GeneratedZone Paint(Composition c, int passages)
+    /// <summary>Camadas de tiles do mapa em montagem.</summary>
+    private sealed record PaintedLayers(uint[] Ground, uint[] Ground2, uint[] Decoration, uint[] Collision, uint[] Objects, uint[] Above);
+
+    private PaintedLayers Paint(Composition c)
     {
         var size = _width * _height;
         var ground = new uint[size];
@@ -811,22 +1301,7 @@ public sealed class TerrainGenerator
             }
         }
 
-        return new GeneratedZone
-        {
-            Config = _config,
-            Ground = ground,
-            Ground2 = ground2,
-            Decoration = decoration,
-            Collision = collision,
-            Water = c.Water,
-            Sand = c.Sand,
-            Plateau = c.Plateau,
-            PlateauRing = c.Ring,
-            Ramps = c.Ramps,
-            Patches = c.Patches,
-            Blocked = c.Blocked,
-            PassagesOpened = passages,
-        };
+        return new PaintedLayers(ground, ground2, decoration, collision, new uint[size], new uint[size]);
     }
 
     // ---------------------------------------------------------------- apoio
