@@ -23,6 +23,9 @@ public sealed class GeneratedZone
     /// <summary>Configuração da zona.</summary>
     public required ZoneConfig Config { get; init; }
 
+    /// <summary>A lista dos tilesets do gerador, com os <c>firstgid</c> usados nas camadas.</summary>
+    public required GeneratorTilesets TilesetList { get; init; }
+
     /// <summary>Largura, em tiles.</summary>
     public int Width => Config.Width;
 
@@ -134,6 +137,7 @@ public sealed class TerrainGenerator
     private readonly ZoneConfig _config;
     private readonly WorldObjectCatalog _catalog;
     private readonly IReadOnlyList<Valdren.Shared.World.ZoneTileset> _tilesets;
+    private readonly GeneratorTilesets _tilesetList;
     private readonly IReadOnlyDictionary<string, Stamp> _stamps;
     private readonly ulong _seed;
     private readonly int _width;
@@ -173,6 +177,7 @@ public sealed class TerrainGenerator
         _config = inputs.Zone;
         _catalog = inputs.Objects;
         _tilesets = inputs.Tilesets;
+        _tilesetList = inputs.TilesetList;
         _stamps = inputs.Stamps;
         _seed = unchecked((ulong)(long)_config.Seed);
         _width = _config.Width;
@@ -271,6 +276,7 @@ public sealed class TerrainGenerator
         return new GeneratedZone
         {
             Config = _config,
+            TilesetList = _tilesetList,
             Ground = layers.Ground,
             Ground2 = layers.Ground2,
             Decoration = layers.Decoration,
@@ -548,7 +554,7 @@ public sealed class TerrainGenerator
         for (var round = 0; ; round++)
         {
             var blocked = GeneratedTilesets.Blocked(
-                _width, _height, _tilesets, layers.Collision, layers.Ground, layers.Ground2, layers.Decoration, layers.Objects, layers.Above);
+                _width, _height, _tilesetList, _tilesets, layers.Collision, layers.Ground, layers.Ground2, layers.Decoration, layers.Objects, layers.Above);
             var (label, cells) = FirstUnreachable(blocked, composition.PlateauParts, composition.Ring);
             if (label is null)
             {

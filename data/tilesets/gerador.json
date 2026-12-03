@@ -1,0 +1,11 @@
+{
+  "tilesets": [
+    { "arquivo": "lpc-terreno.tsj", "firstgid": 1, "colunas": 32, "sempre": true },
+    { "arquivo": "lpc-construcoes.tsj", "firstgid": 1025, "colunas": 32, "sempre": true },
+    { "arquivo": "lpc-objetos-diversos.tsj", "firstgid": 2049, "colunas": 32, "sempre": true },
+    { "arquivo": "lpc-vila-cercas.tsj", "firstgid": 3073, "colunas": 16, "sempre": false },
+    { "arquivo": "lpc-vila-decoracoes.tsj", "firstgid": 3585, "colunas": 16, "sempre": false },
+    { "arquivo": "lpc-casas.tsj", "firstgid": 4609, "colunas": 16, "sempre": false },
+    { "arquivo": "lpc-fazenda.tsj", "firstgid": 5153, "colunas": 32, "sempre": false }
+  ]
+}

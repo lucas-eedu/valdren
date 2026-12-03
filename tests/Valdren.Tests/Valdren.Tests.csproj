@@ -38,6 +38,7 @@
     <!-- Blocos de transição, catálogo de objetos e parâmetros gerais do gerador de zonas v2. -->
     <None Include="..\..\data\tilesets\lpc-terreno-blocos.json" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\data\tilesets\lpc-objetos.json" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\tilesets\gerador.json" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\data\geracao\terreno.json" Link="data\geracao\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

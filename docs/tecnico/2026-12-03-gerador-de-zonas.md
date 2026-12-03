@@ -13,7 +13,7 @@ dotnet run --project tools/Valdren.ZoneGen -- <raiz do repositório> <id da zona
 ```
 
 - Sem opções, lê `data/geracao/zonas/<id>.json` e grava `data/zones/<id>.tmj`.
-- Os parâmetros gerais vêm de `data/geracao/terreno.json`; os blocos, de `data/tilesets/lpc-terreno-blocos.json`; os objetos, de `data/tilesets/lpc-objetos.json`; a propriedade `colide`, dos seis `.tsj` do gerador (ver "Camadas do mapa gerado").
+- Os parâmetros gerais vêm de `data/geracao/terreno.json`; os blocos, de `data/tilesets/lpc-terreno-blocos.json`; os objetos, de `data/tilesets/lpc-objetos.json`; a lista dos tilesets, de `data/tilesets/gerador.json`; a propriedade `colide`, dos `.tsj` dessa lista (ver "Camadas do mapa gerado" e "Lista de tilesets: `data/tilesets/gerador.json`").
 - `--carimbos` troca a pasta dos carimbos (padrão `<raiz>/tools/carimbos`). A pasta só é lida quando a configuração cita carimbos ou pontes.
 - O id segue `^[a-z0-9-]+$`, como o das zonas.
 - Avisos (por exemplo, vau aberto no lugar de ponte) saem na saída padrão, antes da linha `Zona '<id>' gerada em ...`; não mudam o código de saída.
@@ -69,7 +69,7 @@ Na parte 2 entram em `terreno.json` os campos `caminho` (`bloco`, `larguraMin`, 
 
 ## Camadas do mapa gerado
 
-O gerador conhece seis tilesets, nesta ordem fixa, cada um sempre com o mesmo `firstgid`:
+Os tilesets que o gerador conhece, com o `firstgid` de cada um, vêm de `data/tilesets/gerador.json` (ver a seção seguinte; desde a #206, antes ficavam fixos no código). Hoje a lista tem sete, cada um sempre com o mesmo `firstgid`:
 
 | Tileset | `firstgid` | Colunas | Nome em `lpc-objetos.json` | No mapa gerado |
 | --- | --- | --- | --- | --- |
@@ -79,8 +79,42 @@ O gerador conhece seis tilesets, nesta ordem fixa, cada um sempre com o mesmo `f
 | `../tilesets/lpc-vila-cercas.tsj` | 3073 | 16 | (não citado) | só se usado |
 | `../tilesets/lpc-vila-decoracoes.tsj` | 3585 | 16 | (não citado) | só se usado |
 | `../tilesets/lpc-casas.tsj` | 4609 | 16 | (não citado) | só se usado |
+| `../tilesets/lpc-fazenda.tsj` | 5153 | 32 | (não citado) | só se usado |
 
-**Regra de listagem:** os três primeiros entram em todo mapa gerado; cada um dos três da vila de madeira só entra se algum tile dele aparece numa camada de tiles (em geral, colado por um carimbo), sempre com o `firstgid` da tabela e em ordem crescente de `firstgid`. Assim uma zona que não usa a vila sai igual ao que saía antes, e o GID de um tile é o mesmo em toda zona gerada; o intervalo de `firstgid` (por exemplo 1, 1025, 2049, 4609, quando só `lpc-casas` é usado) é aceito pelo leitor do servidor, pelo cliente e pelo Tiled. Ao carregar, o gerador confere as colunas de cada `.tsj` e que o `tilecount` de cada um cabe antes do `firstgid` do seguinte; senão recusa com código 2 citando o `.tsj`.
+**Regra de listagem:** os itens com `"sempre": true` (hoje os três primeiros) entram em todo mapa gerado; cada um dos outros só entra se algum tile dele aparece numa camada de tiles (em geral, colado por um carimbo), sempre com o `firstgid` da lista e na ordem dela (crescente). Assim uma zona que não usa a vila nem a fazenda sai igual ao que saía antes, e o GID de um tile é o mesmo em toda zona gerada; o intervalo de `firstgid` (por exemplo 1, 1025, 2049, 4609, quando só `lpc-casas` é usado) é aceito pelo leitor do servidor, pelo cliente e pelo Tiled. Ao carregar, o gerador confere as colunas de cada `.tsj` e que o `tilecount` de cada um cabe antes do `firstgid` do seguinte; senão recusa com código 2 citando o `.tsj`.
+
+### Lista de tilesets: `data/tilesets/gerador.json`
+
+Proposta técnica da #206 (trocável sem mudar o jogo; é configuração, não valor de jogo, então não leva `provisorio`). JSON em UTF-8, com uma lista `tilesets`, na ordem em que os tilesets entram no mapa:
+
+```json
+{
+  "tilesets": [
+    { "arquivo": "lpc-terreno.tsj", "firstgid": 1, "colunas": 32, "sempre": true },
+    { "arquivo": "lpc-fazenda.tsj", "firstgid": 5153, "colunas": 32, "sempre": false }
+  ]
+}
+```
+
+(trecho; o arquivo real tem os sete da tabela acima.)
+
+| Campo | Valor |
+| --- | --- |
+| `arquivo` | só o nome do `.tsj` em `data/tilesets/`, no formato `^[a-z0-9-]+\.tsj$` (sem pasta nem `..`), sem repetição |
+| `firstgid` | inteiro; o primeiro é 1 e cada um é estritamente maior que o anterior |
+| `colunas` | inteiro >= 1; precisa ser igual ao `columns` do `.tsj` |
+| `sempre` | `true` (entra em todo mapa) ou `false` (só quando algum tile dele é usado) |
+
+Recusas com código 2, citando `gerador.json` e o campo (por exemplo `tilesets[4].firstgid`): lista ausente ou vazia, campo faltando ou de outro tipo, `arquivo` fora do formato ou repetido, primeiro `firstgid` diferente de 1, `firstgid` que não cresce (`o campo 'tilesets[4].firstgid' é 3000, que não é maior que o firstgid 3073 de 'tilesets[3]'`), `colunas` menor que 1 e `.tsj` listado que não existe (cita `tilesets[i].arquivo` e o caminho procurado). Ao carregar os `.tsj`, `colunas` diferente das do `.tsj` (a mensagem cita o `.tsj`, "colunas" e `gerador.json`) e `tilecount` que invade o `firstgid` do item seguinte (cita o `.tsj` e "tilecount") também dão código 2. Se o próprio `gerador.json` não existe ou não pode ser lido, é erro de leitura (código 1), citando o caminho.
+
+**Como acrescentar um tileset ao gerador** (sem mexer no código):
+
+1. Copie o `.tsj` e a imagem dele para `data/tilesets/` e registre autor, licença e origem em `data/tilesets/CREDITS.csv` e `docs/arte/licencas.md`.
+2. Acrescente um item **no fim** de `gerador.json`, com `firstgid` igual ao `firstgid` do último item mais o `tilecount` dele (ou maior), as `colunas` do `.tsj` e `"sempre": false` (para as zonas que não o usam saírem iguais).
+3. Use o tileset nos carimbos (ver "Como criar um carimbo no Tiled"); para usá-lo em objetos de vegetação, cite-o também em `tilesets` de `lpc-objetos.json`.
+4. Regere as zonas e confira que as que não usam o tileset novo saem com os mesmos bytes.
+
+Não mude o `firstgid` nem a ordem dos itens que já existem: os GIDs das zonas já geradas dependem deles.
 
 Camadas em CSV, sem compressão, uma linha do mapa por linha do arquivo: `chao`, `chao_2`, `decoracao`, `objetos`, `acima`, `colisao` (invisível no Tiled), `saidas` e `pontos`.
 
@@ -153,24 +187,24 @@ Uma célula é de **grama lisa** quando tem no `chao` um dos tiles de `gramaBase
 Um carimbo é um trecho de mapa montado à mão no Tiled (casa, praça, acampamento, santuário, ponte) e colado pelo gerador numa posição definida na configuração da zona.
 
 - **Formato**: `.tmj` do Tiled, ortogonal, tiles 32×32, finito, camadas de tiles em CSV e tilesets externos. Camadas lidas pelo nome: `chao` (obrigatória), `chao_2`, `decoracao`, `objetos`, `acima` e `colisao` (opcionais); outras camadas são ignoradas.
-- **Tilesets**: o `source` de cada tileset é aceito se o nome do arquivo (o último trecho do caminho) é um dos seis `.tsj` do gerador em `data/tilesets/` (`lpc-terreno`, `lpc-construcoes`, `lpc-objetos-diversos`, `lpc-vila-cercas`, `lpc-vila-decoracoes` e `lpc-casas`). Os GIDs do carimbo são remapeados para os `firstgid` da zona, então a ordem dos tilesets no carimbo não importa. GID com bits de espelhamento ou rotação é recusado (o cliente não desenha tile espelhado).
+- **Tilesets**: o `source` de cada tileset é aceito se o nome do arquivo (o último trecho do caminho) é um dos `.tsj` listados em `data/tilesets/gerador.json` (hoje `lpc-terreno`, `lpc-construcoes`, `lpc-objetos-diversos`, `lpc-vila-cercas`, `lpc-vila-decoracoes`, `lpc-casas` e `lpc-fazenda`). Os GIDs do carimbo são remapeados para os `firstgid` da zona, então a ordem dos tilesets no carimbo não importa. GID com bits de espelhamento ou rotação é recusado (o cliente não desenha tile espelhado).
 - **Reserva**: o retângulo do carimbo mais 1 tile fica reservado antes de água, platôs, manchas, caminhos e vegetação; nada disso entra nele, e os terrenos do `chao_2` fecham o contorno fora dele.
 - **Sobre a água (`sobreAgua`, #148)**: com `"sobreAgua": true` no item de `carimbos`, a reserva **não** tira a água. A máscara de água (rios, lagos e a limpeza dela) é calculada como se o carimbo não existisse. A reserva continua valendo para a `areia` (margem e travessias), platôs, manchas, caminhos e vegetação. A passagem que o alcance abre também não entra nela: o caminho mais barato não atravessa a água reservada, e a passagem não abre areia no retângulo mais 1 tile; se o único caminho até um alvo passar por ali, o gerador para com código 2 citando o carimbo. A colagem é a mesma: o `chao` do carimbo substitui a água nas células dele, e a célula vazia no `chao` do carimbo continua água (é assim que o vão da ponte quebrada bloqueia). Serve para a ponte quebrada do Vau, para cais e para outros carimbos que precisam ficar sobre a água ou encostar nela; sem o campo, nada muda (as zonas e os testes de antes geram os mesmos bytes). Como a areia fica fora da reserva, o carimbo sobre a água não ganha margem de areia em volta.
 - **Sobre o platô (`sobrePlato`, #149)**: com `"sobrePlato": true` no item de `carimbos`, a reserva **não** tira o platô: o topo continua por baixo e em volta do carimbo, e por isso não nasce borda bloqueada em volta dele. A reserva continua valendo para água, areia, manchas, rampas, caminhos e vegetação. Depois da composição, cada célula da reserva (retângulo mais 1 tile) precisa ser topo de platô (dentro dele e fora da borda); senão o gerador para com código 2: `o carimbo '<nome>' com sobrePlato precisa ficar inteiro no topo de um platô, longe da borda; o tile (x, y) não é topo de platô.` A colagem é a mesma: as células não vazias do carimbo substituem as da zona, e o chão do platô fica onde o carimbo não tem nada. Serve para a ruína da torre e os rastros do culto nas Colinas; sem o campo, nada muda (as zonas e os testes de antes geram os mesmos bytes).
 - **Colagem**: cada célula não vazia de cada camada do carimbo substitui a célula da zona na mesma camada. A `colisao` do carimbo é copiada: é a única colisão pintada permitida, porque vem do carimbo feito à mão. Pontos podem ficar dentro do carimbo; a releitura confere que não ficaram bloqueados.
-- **Recusas** (código 2, citando o arquivo do carimbo): arquivo ausente, mapa fora do formato, tileset que não é um dos seis do gerador, GID espelhado, retângulo que sai do mapa, que cruza outro carimbo ou o retângulo de uma saída.
+- **Recusas** (código 2, citando o arquivo do carimbo): arquivo ausente, mapa fora do formato, tileset que não está em `gerador.json` (a mensagem lista os arquivos aceitos), GID espelhado, retângulo que sai do mapa, que cruza outro carimbo ou o retângulo de uma saída.
 
 ### Como criar um carimbo no Tiled
 
 1. **Novo mapa**: no Tiled, *Arquivo > Novo > Novo mapa*, orientação **ortogonal**, formato de camada **CSV**, ordem de desenho *right-down*, tamanho **fixo** (não infinito) do tamanho do carimbo em tiles (por exemplo, 10×8 para uma casa com quintal) e tiles de **32×32**.
-2. **Tilesets externos**: *Mapa > Adicionar tileset externo* e escolha os `.tsj` de `data/tilesets/` que for usar (`lpc-terreno.tsj`, `lpc-construcoes.tsj`, `lpc-objetos-diversos.tsj`, `lpc-vila-cercas.tsj`, `lpc-vila-decoracoes.tsj`, `lpc-casas.tsj`). Não use "Embutir no mapa". Salvando o carimbo em `tools/carimbos/`, o Tiled grava o caminho relativo `../../data/tilesets/<arquivo>.tsj`, que é o certo.
+2. **Tilesets externos**: *Mapa > Adicionar tileset externo* e escolha os `.tsj` de `data/tilesets/` que for usar, entre os listados em `data/tilesets/gerador.json` (hoje `lpc-terreno.tsj`, `lpc-construcoes.tsj`, `lpc-objetos-diversos.tsj`, `lpc-vila-cercas.tsj`, `lpc-vila-decoracoes.tsj`, `lpc-casas.tsj` e `lpc-fazenda.tsj`; para usar outro, acrescente-o antes à lista, ver "Como acrescentar um tileset ao gerador"). Não use "Embutir no mapa". Salvando o carimbo em `tools/carimbos/`, o Tiled grava o caminho relativo `../../data/tilesets/<arquivo>.tsj`, que é o certo.
 3. **Camadas**: crie camadas de tiles com os nomes exatos `chao` (obrigatória), `chao_2`, `decoracao`, `objetos`, `acima` e, se precisar, `colisao`. Pinte o chão completo no `chao` (grama base embaixo de tudo) e os terrenos com contorno no `chao_2`, para o carimbo não deixar buraco. Objetos altos vão em `objetos`, com a base sobre um tile que tem `colide`; copas e telhados vão em `acima`. A `colisao` só é necessária para bloquear o que não tem `colide` no tileset (por exemplo, um muro feito com tiles de chão).
 4. **Sem espelhar**: não use os botões de espelhar ou girar tile; o gerador recusa.
 5. **Salvar**: *Arquivo > Salvar como*, em JSON (`.tmj`), em `tools/carimbos/<nome>.tmj`, com o nome em minúsculas, algarismos e hífen (por exemplo, `casa-pedra-1.tmj`). Confira em *Mapa > Propriedades do mapa* que o formato da camada é CSV.
 6. **Citar na zona**: na configuração da zona, `"carimbos": [{ "arquivo": "casa-pedra-1", "x": 40, "y": 30 }]`, com (x, y) o canto superior esquerdo em tiles. O retângulo precisa caber no mapa e não pode cruzar uma saída nem outro carimbo; deixe espaço para o caminho chegar até a porta, porque o caminho não entra na área reservada. Posicione o carimbo com a porta (ou a abertura da praça) voltada para o lado por onde o caminho vai passar: o gerador não gira carimbos e o caminho só encosta no contorno da reserva, então uma porta virada para o outro lado fica sem chegada.
 7. **Carimbo de ponte**: monte o tabuleiro (e as cabeceiras em terra firme) num mapa do tamanho da ponte, com o tabuleiro inteiro em `chao` e `chao_2` (as células da ponte deixam de ser água). Para cruzar um rio que corre de norte a sul, a ponte é **horizontal** (o caminho atravessa na horizontal); a largura do carimbo precisa cobrir o vão de água e a altura, a largura do caminho (3 tiles ou mais). Cite em `pontes` (em `terreno.json` ou na zona): `{ "arquivo": "ponte-madeira-horizontal", "orientacao": "horizontal", "vao": 6 }`, com `vao` o maior trecho de água, em tiles, que a ponte cobre. Faça uma vertical do mesmo jeito para os rios que correm de leste a oeste. O gerador usa o primeiro carimbo da lista com a orientação certa e vão suficiente; liste os menores primeiro.
 
-Os carimbos de teste mínimos ficam em `tests/Valdren.Tests/Geracao/carimbos/` (`teste-praca`, `teste-vila`, `teste-ponte-horizontal`, `teste-ponte-vertical`) e só servem para os testes do mecanismo.
+Os carimbos de teste mínimos ficam em `tests/Valdren.Tests/Geracao/carimbos/` (`teste-praca`, `teste-vila`, `teste-fazenda`, `teste-ponte-horizontal`, `teste-ponte-vertical`) e só servem para os testes do mecanismo.
 
 ## Releitura antes de gravar
 
@@ -190,7 +224,7 @@ Mesma configuração e mesma semente geram exatamente os mesmos bytes, em Window
 - O penhasco usa arte provisória (o `cascalho_escuro`): o atlas não tem bloco de penhasco catalogado.
 - Todos os platôs têm a mesma altura: não há dois níveis de relevo (nas Colinas, a torre fica no topo do platô principal, sem nível acima dele).
 - Iluminação parcial: a luz ambiente vem do campo `luzAmbiente` da configuração (#151), uma cor só para a zona inteira (o formato não tem luz por área). Pontos `luz` continuam recusados. As fontes de luz vêm dos tiles com `luz` nos tilesets: a fogueira de `lpc-vila-decoracoes.tsj` (tile 776) ilumina desde a #148, onde quer que um carimbo a cole (no acampamento do Vau e nos braseiros do santuário da Orla).
-- **Carimbos reais: rascunhos (2026-12-03).** `tools/carimbos/` tem 30 rascunhos gerados por script, com a propriedade `rascunho` = `true`, feitos de forma autônoma a pedido do dono (ele revisa no fim), mais os dois trechos de paliçada da #146, também rascunhos. Prévias, com a colisão em vermelho, em `docs/arte/imagens/carimbos/<nome>.png`. Os que usam `lpc-fazenda` (moinho, cerca caída, celeiro, lavoura, cemitério) só são aceitos pelo gerador depois da #206.
+- **Carimbos reais: rascunhos (2026-12-03).** `tools/carimbos/` tem 30 rascunhos gerados por script, com a propriedade `rascunho` = `true`, feitos de forma autônoma a pedido do dono (ele revisa no fim), mais os dois trechos de paliçada da #146, também rascunhos. Prévias, com a colisão em vermelho, em `docs/arte/imagens/carimbos/<nome>.png`. Os que usam `lpc-fazenda` (moinho, cerca caída, celeiro, lavoura, cemitério) são aceitos pelo gerador desde a #206, que pôs o `lpc-fazenda.tsj` na lista de `gerador.json` (`firstgid` 5153); o `moinho-abandonado` é colado num teste (`tests/Valdren.Tests/Geracao/carimbo-moinho.json`).
 
   | Zona | Carimbos |
   | --- | --- |
