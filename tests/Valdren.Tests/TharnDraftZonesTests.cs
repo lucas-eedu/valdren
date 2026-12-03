@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 using Valdren.Shared.World;
 
@@ -5,11 +6,13 @@ namespace Valdren.Tests;
 
 /// <summary>
 /// Confere as zonas dos Campos de Tharn entre si e os rascunhos provisórios de
-/// três delas (Pastos do Moinho, Granjas Queimadas e Orla da Mata, gerados por
-/// <c>tools/gerar-zonas-rascunho.cs</c>), copiados de <c>data/</c> para a saída
-/// dos testes. A Vila de Tharn (desde a #146), o Vau do Tharn (desde a #148) e
-/// as Colinas do Vigia (desde a #149) vêm do gerador v2 e entram aqui só nos
-/// testes entre zonas (saídas casadas, chegada livre e zona segura); os testes
+/// duas delas (Pastos do Moinho e Granjas Queimadas, gerados por
+/// <c>tools/gerar-zonas-rascunho.cs</c>, com o tileset provisório), copiados de
+/// <c>data/</c> para a saída dos testes. A Vila de Tharn (desde a #146), o Vau
+/// do Tharn (desde a #148), as Colinas do Vigia (desde a #149) e a Orla da Mata
+/// (desde a #151) vêm do gerador v2 e entram aqui só nos testes entre zonas
+/// (saídas casadas, chegada livre, saídas livres, colisão desenhada e zona
+/// segura); os testes
 /// específicos da Vila ficam em
 /// <see cref="VilaDeTharnZoneTests"/>, e os do Vau, das Colinas, das Granjas e
 /// da Orla em <see cref="VauDoTharnZoneTests"/>, <see cref="ColinasDoVigiaZoneTests"/>,
@@ -42,7 +45,6 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Pastos)]
     [InlineData(Granjas)]
-    [InlineData(Orla)]
     public void Zone_LoadsWith160x160Grid(string name)
     {
         var map = Load(name);
@@ -66,7 +68,6 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Pastos)]
     [InlineData(Granjas)]
-    [InlineData(Orla)]
     public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)
     {
         using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(name)));
@@ -92,7 +93,6 @@ public class TharnDraftZonesTests
     [Theory]
     [InlineData(Pastos)]
     [InlineData(Granjas)]
-    [InlineData(Orla)]
     public void DrawnGids_AllExistInProvisionalTileset(string name)
     {
         var mapPath = $"data/zones/{name}.tmj";
@@ -156,6 +156,44 @@ public class TharnDraftZonesTests
         Assert.Equal("IHDR"u8.ToArray(), bytes[12..16]);
         Assert.Equal(224, ReadBigEndian(bytes, 16));
         Assert.Equal(32, ReadBigEndian(bytes, 20));
+    }
+
+    /// <summary>
+    /// O tileset provisório (usado pelos Pastos e pelas Granjas) continua com os
+    /// sete tiles, o de árvore no fim, e os nomes e cores de antes. Veio de
+    /// <c>OrlaDaMataZoneTests</c> quando a Orla passou ao gerador v2 (#151).
+    /// </summary>
+    [Fact]
+    public void Tileset_HasSevenTiles_TheSeventhIsArvore_AndTheOthersKeepNamesAndColors()
+    {
+        var dataDir = Path.Combine(AppContext.BaseDirectory, "data");
+        using var document = JsonDocument.Parse(File.ReadAllText(Path.Combine(dataDir, "tilesets", "provisorio.tsj")));
+        var root = document.RootElement;
+        Assert.Equal(7, root.GetProperty("tilecount").GetInt32());
+        Assert.Equal(224, root.GetProperty("imagewidth").GetInt32());
+
+        var names = root.GetProperty("tiles").EnumerateArray()
+            .Select(t => t.GetProperty("properties").EnumerateArray()
+                .Single(p => p.GetProperty("name").GetString() == "nome").GetProperty("value").GetString())
+            .ToArray();
+        Assert.Equal(new[] { "grama", "terra", "agua", "parede", "madeira", "agua-rasa", "arvore" }, names);
+
+        var row = FirstPngRow(File.ReadAllBytes(Path.Combine(dataDir, "tilesets", "provisorio.png")));
+        byte[][] colors =
+        [
+            [0x4A, 0x7A, 0x3A],
+            [0x8A, 0x6A, 0x40],
+            [0x3A, 0x6E, 0xA8],
+            [0x6E, 0x6E, 0x6E],
+            [0x7A, 0x4E, 0x2A],
+            [0x7A, 0xB4, 0xD8],
+            [0x2A, 0x4A, 0x2A],
+        ];
+        for (var i = 0; i < colors.Length; i++)
+        {
+            var offset = 1 + (i * 32 + 16) * 3;
+            Assert.Equal(colors[i], row[offset..(offset + 3)]);
+        }
     }
 
     [Fact]
@@ -581,6 +619,38 @@ public class TharnDraftZonesTests
 
     private static int ReadBigEndian(byte[] bytes, int offset) =>
         (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
+
+    /// <summary>
+    /// Primeira linha de pixels do PNG (byte de filtro seguido de RGB), lida dos
+    /// blocos IDAT descompactados.
+    /// </summary>
+    private static byte[] FirstPngRow(byte[] png)
+    {
+        using var idat = new MemoryStream();
+        var offset = 8;
+        var width = 0;
+        while (offset < png.Length)
+        {
+            var length = ReadBigEndian(png, offset);
+            var type = System.Text.Encoding.ASCII.GetString(png, offset + 4, 4);
+            if (type == "IHDR")
+            {
+                width = ReadBigEndian(png, offset + 8);
+            }
+            else if (type == "IDAT")
+            {
+                idat.Write(png, offset + 8, length);
+            }
+
+            offset += 12 + length;
+        }
+
+        idat.Position = 0;
+        using var zlib = new ZLibStream(idat, CompressionMode.Decompress);
+        var row = new byte[1 + width * 3];
+        zlib.ReadExactly(row);
+        return row;
+    }
 
     private static int ChebyshevToRect(int x, int y, ZoneExit rect)
     {

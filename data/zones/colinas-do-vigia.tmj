@@ -726,12 +726,12 @@
             {
               "name": "destino_x",
               "type": "int",
-              "value": 40
+              "value": 15
             },
             {
               "name": "destino_y",
               "type": "int",
-              "value": 155
+              "value": 91
             },
             {
               "name": "destino_zona",

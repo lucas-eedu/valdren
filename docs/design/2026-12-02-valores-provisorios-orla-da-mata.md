@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Nota (2026-12-03, issue #151):** o traçado deste documento (160×160, tileset de cor sólida) foi substituído pelo da Orla gerada pelo gerador v2, em 96×96, descrito em `docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md`. Os ids, as quantidades, os raios e os níveis dos pontos continuam valendo; posições, trilhas, clareiras, santuário e chegadas daqui não valem mais.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.1d (issue #75). Tudo aqui é disposição de mapa (posições, tamanhos e quantidades) e arte de cor sólida, gravada por `tools/gerar-zonas-rascunho.cs` em `data/zones/orla-da-mata.tmj` e em `data/tilesets/provisorio.png` e `provisorio.tsj`. O mapa e o tileset levam a propriedade `provisorio`; trocar qualquer valor é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Retângulos em tiles, inclusivos, (coluna, fileira).
 
 ## O que é decidido e não muda aqui

@@ -36,13 +36,19 @@ public static class TmjWriter
             points.Add(Point(nextId++, point));
         }
 
-        // Propriedades do mapa em ordem alfabética; 'segura' só quando a
-        // configuração pede, para as zonas sem ela saírem iguais a antes.
+        // Propriedades do mapa em ordem alfabética; 'luz_ambiente' e 'segura'
+        // só quando a configuração pede, para as zonas sem elas saírem iguais
+        // a antes.
         var mapProperties = new List<object>
         {
             Property("gerador", "string", "v2"),
-            Property("provisorio", "bool", true),
         };
+        if (config.AmbientLight is not null)
+        {
+            mapProperties.Add(Property("luz_ambiente", "color", config.AmbientLight));
+        }
+
+        mapProperties.Add(Property("provisorio", "bool", true));
         if (config.Safe)
         {
             mapProperties.Add(Property("segura", "bool", true));

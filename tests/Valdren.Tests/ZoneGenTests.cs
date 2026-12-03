@@ -1722,6 +1722,139 @@ public sealed class ZoneGenTests
         Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
     }
 
+    // ------------------------------------------------------------ luz ambiente (issue #151)
+
+    /// <summary>
+    /// Zona de 48×48 sem água nem carimbo, com ou sem <c>luzAmbiente</c>
+    /// (<paramref name="ambient"/> é o texto JSON do valor).
+    /// </summary>
+    private static string AmbientConfig(string? ambient) => $$"""
+        {
+          "semente": 7,
+          "largura": 48,
+          "altura": 48,
+          {{(ambient is null ? string.Empty : $"\"luzAmbiente\": {ambient},")}}
+          "saidas": [ { "nome": "saida_norte", "x": 4, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 63, "destino_y": 91 } ],
+          "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 8, "y": 40 } ]
+        }
+        """;
+
+    private static string GenerateAmbient(string? ambient)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "luz-ambiente.json");
+            File.WriteAllText(config, AmbientConfig(ambient));
+            return TmjWriter.Write(TerrainGenerator.Generate(ZoneGenCli.Load(Root, config, StampsDir)));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("#ff5a6478", 0x5A, 0x64, 0x78)]
+    [InlineData("#203040", 0x20, 0x30, 0x40)]
+    public void LuzAmbiente_grava_a_propriedade_de_cor_entre_gerador_e_provisorio(string color, int r, int g, int b)
+    {
+        var json = GenerateAmbient($"\"{color}\"");
+        using var document = JsonDocument.Parse(json);
+        var properties = document.RootElement.GetProperty("properties").EnumerateArray().ToArray();
+
+        Assert.Equal(
+            new[] { "gerador", "luz_ambiente", "provisorio", "semente" },
+            properties.Select(p => p.GetProperty("name").GetString()).ToArray());
+        Assert.Equal("color", properties[1].GetProperty("type").GetString());
+        Assert.Equal(color, properties[1].GetProperty("value").GetString());
+
+        var map = Reread(json);
+        Assert.Equal((ZoneColor?)new ZoneColor((byte)r, (byte)g, (byte)b), map.AmbientLight);
+    }
+
+    [Fact]
+    public void Sem_luzAmbiente_a_propriedade_nao_aparece()
+    {
+        var json = GenerateAmbient(null);
+
+        Assert.DoesNotContain("luz_ambiente", json, StringComparison.Ordinal);
+        Assert.Null(Reread(json).AmbientLight);
+    }
+
+    [Theory]
+    [InlineData("\"azul\"")]
+    [InlineData("\"#12345\"")]
+    [InlineData("\"#gg0000\"")]
+    [InlineData("5")]
+    [InlineData("true")]
+    public void LuzAmbiente_fora_do_formato_ou_com_tipo_errado_e_recusada_com_codigo_2(string ambient)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "luz-ambiente-errada.json");
+            File.WriteAllText(config, AmbientConfig(ambient));
+            var target = Path.Combine(dir, "luz-ambiente-errada.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target, "--carimbos", StampsDir);
+
+            Assert.Equal(ZoneGenCli.ExitConfig, run.Code);
+            Assert.Contains(config, run.Err, StringComparison.Ordinal);
+            Assert.Contains("'luzAmbiente'", run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // ------------------------------------------------------------ Orla da Mata (issue #151)
+
+    [Fact]
+    public void Orla_da_Mata_regerada_da_exatamente_os_bytes_versionados()
+    {
+        var repo = RepositoryRoot();
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, "orla-da-mata.tmj");
+
+            var run = RunCli(
+                repo,
+                "orla-da-mata",
+                "--config",
+                Path.Combine(repo, "data", "geracao", "zonas", "orla-da-mata.json"),
+                "--carimbos",
+                Path.Combine(repo, "tools", "carimbos"),
+                "--saida",
+                target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(repo, "data", "zones", "orla-da-mata.tmj")), File.ReadAllBytes(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Orla_da_Mata_nao_tem_janela_so_de_grama_lisa()
+    {
+        var repo = RepositoryRoot();
+        var inputs = ZoneGenCli.Load(
+            repo,
+            Path.Combine(repo, "data", "geracao", "zonas", "orla-da-mata.json"),
+            Path.Combine(repo, "tools", "carimbos"));
+        var zone = TerrainGenerator.Generate(inputs);
+
+        var failing = Density.FailingWindows(zone, inputs.Blocks);
+
+        Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+    }
+
     /// <summary>Raiz do repositório: a primeira pasta acima da saída dos testes com <c>tools/carimbos</c>.</summary>
     private static string RepositoryRoot()
     {

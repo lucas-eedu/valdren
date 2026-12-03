@@ -1,6 +1,6 @@
-// Gera os rascunhos PROVISÓRIOS de três zonas dos Campos de Tharn (Pastos do
-// Moinho, Granjas Queimadas e Orla da Mata) e o tileset provisório de cor sólida,
-// com o tile de árvore.
+// Gera os rascunhos PROVISÓRIOS de duas zonas dos Campos de Tharn (Pastos do
+// Moinho e Granjas Queimadas) e o tileset provisório de cor sólida, com o tile de
+// árvore.
 //
 // Desde a issue #146 a Vila de Tharn não sai mais daqui: ela vem do gerador v2
 // (tools/Valdren.ZoneGen, configuração em data/geracao/zonas/vila-de-tharn.json).
@@ -8,19 +8,18 @@
 // v2 (configuração em data/geracao/zonas/vau-do-tharn.json).
 // Desde a issue #149 as Colinas do Vigia também não saem mais daqui: elas vêm do
 // gerador v2 (configuração em data/geracao/zonas/colinas-do-vigia.json).
+// Desde a issue #151 a Orla da Mata também não sai mais daqui: ela vem do gerador
+// v2 (configuração em data/geracao/zonas/orla-da-mata.json).
 //
 // O traçado dos Pastos é o da tarefa 8.1e (cercado do moinho e distribuição dos
 // monstros), com a saida_sul apontando para a chegada na Vila nova e a saida_norte
 // para a chegada no Vau novo; o das Granjas é o da tarefa 8.1c (três granjas em ruína, campos queimados com cercas
-// caídas, cemitério, mortos e saqueadores); o da Orla é o da tarefa 8.1d (mata que
-// fecha de sul para norte, trilhas, santuário escondido com entrada única, acólitos,
-// guardiões e o Arauto Cinzento).
+// caídas, cemitério, mortos e saqueadores).
 // As posições são provisórias; a arte continua provisória, de cor sólida, trocada
 // pela arte final mais adiante.
 // Resumo da disposição:
 //     docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md
 //     docs/design/2026-12-02-valores-provisorios-granjas-queimadas.md
-//     docs/design/2026-12-02-valores-provisorios-orla-da-mata.md
 // Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
 //
 // Como rodar (SDK do .NET 10 ou mais novo, app de arquivo único), da pasta que quiser:
@@ -33,7 +32,6 @@
 //     data/tilesets/provisorio.tsj
 //     data/zones/pastos-do-moinho.tmj
 //     data/zones/granjas-queimadas.tmj
-//     data/zones/orla-da-mata.tmj
 //
 // Os .tmj continuam editáveis no Tiled; rodar o script de novo desfaz as edições.
 
@@ -71,7 +69,6 @@ File.WriteAllBytes(Path.Combine(tilesetDir, "provisorio.png"), Draft.TilesetPng(
 Draft.WriteText(Path.Combine(tilesetDir, "provisorio.tsj"), Json.Write(Draft.Tileset()));
 Draft.WriteText(Path.Combine(zonesDir, "pastos-do-moinho.tmj"), Json.Write(Draft.PastosDoMoinho()));
 Draft.WriteText(Path.Combine(zonesDir, "granjas-queimadas.tmj"), Json.Write(Draft.GranjasQueimadas()));
-Draft.WriteText(Path.Combine(zonesDir, "orla-da-mata.tmj"), Json.Write(Draft.OrlaDaMata()));
 
 Console.WriteLine($"Rascunhos gravados em {Path.Combine(root, "data")}.");
 return 0;
@@ -296,18 +293,21 @@ static class Draft
         // (96×96, issue #148), chegando no tile (79, 4), 3 tiles ao sul da saída das
         // Granjas (PROVISÓRIO), e a do oeste, às Colinas do Vigia do gerador v2 (96×96,
         // issue #149), chegando no tile (91, 47), 3 tiles a oeste da saída leste delas
-        // (PROVISÓRIO); a do norte (Orla da Mata) está ativa desde a tarefa 8.1d.
+        // (PROVISÓRIO); a do norte, à Orla da Mata do gerador v2 (96×96, issue #151),
+        // chegando no tile (79, 91), 3 tiles ao norte da saída das Granjas nela
+        // (PROVISÓRIO).
         var exits = new List<object>
         {
             Exit(1, "saida_sul", 36, Size - 2, 8, 2, "vau-do-tharn", 79, 4, reserved: false),
             Exit(2, "saida_colinas", 0, 76, 2, 8, "colinas-do-vigia", 91, 47, reserved: false),
-            Exit(3, "saida_orla", 36, 0, 8, 2, "orla-da-mata", 120, 155, reserved: false),
+            Exit(3, "saida_orla", 36, 0, 8, 2, "orla-da-mata", 79, 91, reserved: false),
         };
 
         // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1c, níveis 6 a 8):
         // Mortos das Granjas nos campos queimados e no cemitério, saqueadores em grupos
         // de 2 ou 3 em volta das granjas e arqueiros saqueando as casas e o celeiro 2.
-        // Todos ficam fora dos setores vizinhos das chegadas (40, 155), (4, 80) e (40, 4).
+        // Todos ficam fora dos setores vizinhos das chegadas (40, 155), (4, 80) e (40, 4)
+        // nas Granjas.
         var points = new List<object>
         {
             MonsterPoint(4, "mortos_campo_sul", 70, 104, "morto-das-granjas", quantity: 3, radius: 3, level: 6),
@@ -343,109 +343,6 @@ static class Draft
 
         // Não é zona segura (decidido no documento da região).
         return map.ToJson(exits, points, nextObjectId: 27);
-    }
-
-    public static Obj OrlaDaMata()
-    {
-        var map = new DraftMap();
-        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
-
-        // Mata fechada do meio para o norte (PROVISÓRIO).
-        map.Block(0, 0, Size - 1, 117, Arvore);
-
-        // Árvores esparsas ao sul, em tufos de 2×2: a cada 6 tiles nas fileiras 122 a
-        // 139 e a cada 10 tiles nas fileiras 140 a 159, abrindo perto das saídas do sul.
-        for (var y = 122; y < Size; y++)
-        {
-            var step = y < 140 ? 6 : 10;
-            for (var x = 0; x < Size; x++)
-            {
-                if (x % step < 2 && y % step < 2)
-                {
-                    map.Block(x, y, x, y, Arvore);
-                }
-            }
-        }
-
-        // Trilhas: T1 a oeste e T2 a leste, de sul a norte; T3 e T4, as travessas sul e
-        // norte; T5, da T4 até a passagem norte.
-        map.Clear(38, 58, 41, Size - 1);
-        map.Clear(118, 58, 121, Size - 1);
-        map.Clear(38, 118, 121, 121);
-        map.Clear(38, 58, 121, 61);
-        map.Clear(78, 0, 81, 61);
-
-        // Praças das saídas, sem árvores.
-        map.Clear(32, 148, 47, Size - 1);
-        map.Clear(112, 148, 127, Size - 1);
-        map.Clear(72, 0, 87, 9);
-
-        // Clareiras dos acólitos (13×13, centradas nos pontos, junto às trilhas).
-        map.Clear(34, 94, 46, 106);
-        map.Clear(114, 94, 126, 106);
-        map.Clear(54, 54, 66, 66);
-        map.Clear(94, 54, 106, 66);
-        map.Clear(74, 36, 86, 48);
-        map.Clear(74, 118, 86, 130);
-
-        // Clareira do santuário, escondida na mata, e o corredor estreito que a liga à
-        // T1: o único acesso a ela.
-        map.Clear(54, 70, 106, 110);
-        map.Clear(42, 88, 53, 90);
-
-        // Chão de terra só nas trilhas; clareiras, praças e corredor ficam de grama.
-        map.Fill(map.Ground, 38, 58, 41, Size - 1, Terra);
-        map.Fill(map.Ground, 118, 58, 121, Size - 1, Terra);
-        map.Fill(map.Ground, 38, 118, 121, 121, Terra);
-        map.Fill(map.Ground, 38, 58, 121, 61, Terra);
-        map.Fill(map.Ground, 78, 0, 81, 61, Terra);
-
-        // Santuário do culto: chão de terra, muro de pedra e entrada única ao norte, de
-        // costas para o corredor. O interior (35×23) fica livre para a luta de grupo.
-        map.Fill(map.Ground, 63, 79, 97, 101, Terra);
-        map.Outline(62, 78, 98, 102, Parede);
-        map.Clear(79, 78, 81, 78);
-
-        // Passagens da tabela da tarefa 8.1: as do sul voltam às Colinas e às Granjas (a
-        // das Colinas chega nas Colinas do gerador v2, 96×96, issue #149, no tile (87, 4),
-        // 3 tiles ao sul da saída norte delas, PROVISÓRIO); a do norte (Bosque de Ysmer)
-        // fica reservada até a zona existir, com a chegada provisória no meio da passagem
-        // sul do Bosque.
-        var exits = new List<object>
-        {
-            Exit(1, "saida_colinas", 36, Size - 2, 8, 2, "colinas-do-vigia", 87, 4, reserved: false),
-            Exit(2, "saida_granjas", 116, Size - 2, 8, 2, "granjas-queimadas", 40, 4, reserved: false),
-            Exit(3, "saida_bosque", 76, 0, 8, 2, "bosque-de-ysmer", 80, 155, reserved: true),
-        };
-
-        // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1d, níveis 8 a 10):
-        // acólitos do culto nas clareiras das trilhas, com o nível subindo do sul para o
-        // norte; guardiões de pedra no anel do santuário e na frente da entrada; o Arauto
-        // Cinzento no centro do santuário. Todos ficam fora dos setores vizinhos das
-        // chegadas (40, 155), (120, 155) e (80, 4).
-        var points = new List<object>
-        {
-            MonsterPoint(4, "acolitos_trilha_oeste", 40, 100, "acolito-do-culto", quantity: 2, radius: 1, level: 8),
-            MonsterPoint(5, "acolitos_trilha_leste", 120, 100, "acolito-do-culto", quantity: 2, radius: 1, level: 8),
-            MonsterPoint(6, "acolitos_travessa_sul", 80, 124, "acolito-do-culto", quantity: 2, radius: 1, level: 8),
-            MonsterPoint(7, "acolitos_travessa_oeste", 60, 60, "acolito-do-culto", quantity: 2, radius: 1, level: 9),
-            MonsterPoint(8, "acolitos_travessa_leste", 100, 60, "acolito-do-culto", quantity: 2, radius: 1, level: 9),
-            MonsterPoint(9, "acolitos_trilha_norte", 80, 42, "acolito-do-culto", quantity: 2, radius: 1, level: 10),
-            MonsterPoint(10, "guardiao_entrada_oeste", 76, 73, "guardiao-de-pedra", quantity: 1, radius: 0, level: 10),
-            MonsterPoint(11, "guardiao_entrada_leste", 84, 73, "guardiao-de-pedra", quantity: 1, radius: 0, level: 10),
-            MonsterPoint(12, "guardiao_anel_oeste", 58, 84, "guardiao-de-pedra", quantity: 1, radius: 0, level: 9),
-            MonsterPoint(13, "guardiao_anel_leste", 102, 90, "guardiao-de-pedra", quantity: 1, radius: 0, level: 9),
-            MonsterPoint(14, "guardiao_anel_sudoeste", 70, 106, "guardiao-de-pedra", quantity: 1, radius: 0, level: 8),
-            MonsterPoint(15, "guardiao_anel_sudeste", 90, 106, "guardiao-de-pedra", quantity: 1, radius: 0, level: 8),
-            MonsterPoint(16, "arauto_cinzento", 80, 90, "arauto-cinzento", quantity: 1, radius: 0, level: 10),
-
-            // Ponto das missões principais do ato 3 (PROVISÓRIO, tarefa 8.4c): o local do
-            // santuário na clareira, logo depois da boca do corredor escondido, fora do muro.
-            LocalPoint(17, "local_santuario", 56, 92, "santuario-da-orla", radius: 2),
-        };
-
-        // Não é zona segura (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 18);
     }
 
     public static Obj Property(string name, string type, object value) => new()

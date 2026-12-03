@@ -37,7 +37,7 @@
   "saidas": [
     { "nome": "saida_sul", "x": 84, "y": 94, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 15, "destino_y": 4 },
     { "nome": "saida_granjas", "x": 94, "y": 44, "largura": 2, "altura": 8, "destino_zona": "granjas-queimadas", "destino_x": 4, "destino_y": 80 },
-    { "nome": "saida_orla", "x": 84, "y": 0, "largura": 8, "altura": 2, "destino_zona": "orla-da-mata", "destino_x": 40, "destino_y": 155 }
+    { "nome": "saida_orla", "x": 84, "y": 0, "largura": 8, "altura": 2, "destino_zona": "orla-da-mata", "destino_x": 15, "destino_y": 91 }
   ],
   "pontos": [
     { "nome": "lobos_sul_oeste", "tipo": "monstro", "id": "lobo-das-colinas", "x": 10, "y": 88, "quantidade": 3, "raio": 3, "nivel": 5 },

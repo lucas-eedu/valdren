@@ -49,7 +49,7 @@ O tile 776 de `lpc-vila-decoracoes.tsj` também aparece nos carimbos abaixo. Tod
 | --- | --- |
 | `tools/carimbos/acampamento-brask.tmj` | 2 fogueiras (o Vau) |
 | `tools/carimbos/forja-olna.tmj` | 1 tile |
-| `tools/carimbos/santuario-arauto.tmj` | 2 tiles (ainda sem zona; Orla, #151) |
+| `tools/carimbos/santuario-arauto.tmj` | 2 braseiros, nas células (3, 3) e (8, 3) do carimbo: a Orla da Mata passa a ter 2 luzes de fogueira desde a #151 (`OrlaDaMataZoneTests.Shrine_BraziersAreLights`) |
 | `tools/carimbos/tendas-desbravadores.tmj` | 1 tile |
 | `data/zones/vila-de-tharn.tmj` (primeira GID 3585, GID 4361) | 2 tiles, os da `forja-olna` e das `tendas-desbravadores`: a Vila passa a ter 2 luzes de fogueira. Nenhum teste da Vila conta luzes. |
 

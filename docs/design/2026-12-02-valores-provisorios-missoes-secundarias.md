@@ -98,6 +98,8 @@ Todos em tile livre, fora de saída e alcançáveis da chegada da zona (conferid
 
 A Vila de Tharn e a Orla da Mata não ganham ponto: as missões delas são de `falar`, abate e quedas.
 
+> **Nota (2026-12-03, issue #151):** a Orla da Mata passou ao gerador v2 (96×96). As posições do santuário, dos acólitos, dos guardiões e do Arauto mudaram; os ids, as quantidades, os raios e os níveis são os mesmos, e a Orla continua sem ponto `coleta`. Posições novas em `docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md`.
+
 ## Diálogos
 
 As escolhas de aceitar e entregar ficam nos nós iniciais de quem dá (`tobias-inicio`, `doran-inicio`, `olna-inicio` e `quadro-tharn-avisos`), na ordem das missões, logo antes da saída ("Até logo." ou "Afastar-se."). Nenhum nó novo; os textos que já existiam não mudam. A visibilidade é a de sempre: aceitar aparece quando a missão cabe, entregar quando está completa.
