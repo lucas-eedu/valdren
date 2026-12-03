@@ -34,23 +34,26 @@ Registro das bibliotecas e pacotes de terceiros usados no código: NuGet, comple
 | Avalonia | 11.3.23 | `src/Valdren.Launcher` (launcher, #159) | MIT | 2026-12-03 | nuspec do NuGet |
 | Avalonia.Desktop | 11.3.23 | `src/Valdren.Launcher` (launcher, #159) | MIT | 2026-12-03 | nuspec do NuGet |
 | Avalonia.Themes.Fluent | 11.3.23 | `src/Valdren.Launcher` (launcher, #159) | MIT | 2026-12-03 | nuspec do NuGet |
+| Velopack | 1.2.161 | `src/Valdren.Launcher` (atualização do launcher, #162) | MIT | 2026-12-03 | nuspec do NuGet; em `net11.0` não traz dependência transitiva |
+| vpk (ferramenta) | 1.2.161 | empacotar e publicar o launcher (#162); entra em `.config/dotnet-tools.json` | MIT | 2026-12-03 | nuspec do NuGet |
 
 ### Já vem no framework (sem pacote nem registro)
 
 APIs que fazem parte do framework alvo e não precisam de `PackageReference`. A esteira consulta esta lista antes de tratar algo como dependência. Quem confirma e acrescenta é o Lucas, ou uma sessão normal, fora da esteira, olhando o pacote de referência do SDK (`dotnet/packs/Microsoft.NETCore.App.Ref/<versão>/ref/<tfm>/`).
 
-| API | `net10.0` (servidor, testes) | `net8.0` (Shared, cliente) | Conferido em |
+| API | `net11.0` (servidor, testes, launcher) | `net8.0` (Shared, cliente) | Conferido em |
 | --- | --- | --- | --- |
-| `System.IO.Pipelines` | sim | **não** (seria pacote) | 2026-12-01, no `Microsoft.NETCore.App.Ref` 10.0.15 e 8.0.34 |
-| `System.Text.Json` | sim | sim | 2026-12-01, no `Microsoft.NETCore.App.Ref` 10.0.15 e 8.0.34 |
-
-Nota: o servidor e os testes passaram para `net11.0` em 2026-12-03. A coluna `net10.0` registra a conferência feita no `Microsoft.NETCore.App.Ref` 10.0.15; reconferir no 11 fica com o Lucas, fora da esteira.
+| `System.IO.Pipelines` | sim | **não** (seria pacote) | 2026-12-03, no `Microsoft.NETCore.App.Ref` 11.0.0 (antes, 10.0.15 em 2026-12-01) e 8.0.34 |
+| `System.Text.Json` | sim | sim | 2026-12-03, no `Microsoft.NETCore.App.Ref` 11.0.0 e 8.0.34 |
+| `System.Net.Http` (`HttpClient`) | sim | — | 2026-12-03, no `Microsoft.NETCore.App.Ref` 11.0.0 |
+| `System.Net.Sockets` (`TcpClient`) | sim | — | 2026-12-03, no `Microsoft.NETCore.App.Ref` 11.0.0 |
+| `System.Diagnostics.Process` | sim | — | 2026-12-03, no `Microsoft.NETCore.App.Ref` 11.0.0 |
 
 ### Dependências transitivas conferidas
 
 Pacotes que entram junto com os de cima, resolvidos por `dotnet restore` de um projeto de teste com as versões registradas, em 2026-12-01. As transitivas do EF Core e do Npgsql 10 desta lista (Npgsql 10.0.4, EF Core 10.0.15 e Microsoft.Extensions.* 10.0.15, entre outras) foram substituídas pelas da linha 11, listadas mais abaixo; as do Argon2 e do Testcontainers continuam valendo. Todos com licença aceita: **PostgreSQL** (Npgsql 10.0.4) e **MIT** (os demais): BouncyCastle.Cryptography 2.7.0; Docker.DotNet.Enhanced 4.3.3 e seus pacotes Handler.Abstractions, LegacyHttp, NativeHttp, NPipe, Unix e X509; Humanizer.Core 2.14.1; Konscious.Security.Cryptography.Blake2 1.1.1; Microsoft.Build.Framework 18.0.2; Microsoft.CodeAnalysis.* 5.0.0 e Analyzers 3.11.0; Microsoft.EntityFrameworkCore.Abstractions, .Analyzers e .Relational 10.0.15; Microsoft.Extensions.* 10.0.15 (Caching, Configuration.Abstractions, DependencyInjection, DependencyModel, Logging, Options, Primitives); Microsoft.VisualStudio.SolutionPersistence 1.0.52; Mono.TextTemplating 3.0.0; Newtonsoft.Json 13.0.4; SharpZipLib 1.4.2; SSH.NET 2026.0.0; System.CodeDom 6.0.0; System.Composition.* 9.0.0; Testcontainers 4.17.0.
 
-**Avalonia 11.3.23** (launcher, #159), resolvidos por `dotnet restore` de um projeto `net10.0` com os três pacotes acima, em 2026-12-03. Licença lida no nuspec de cada um:
+**Avalonia 11.3.23** (launcher, #159), resolvidos por `dotnet restore` de um projeto `net10.0` com os três pacotes acima, em 2026-12-03, e reconferidos no restore do `src/Valdren.Launcher` em `net11.0` (#159): mesmos pacotes e versões. Licença lida no nuspec de cada um:
 
 - **MIT:** Avalonia.BuildServices 11.3.2; Avalonia.FreeDesktop, .Native, .Remote.Protocol, .Skia, .Win32 e .X11 11.3.23; HarfBuzzSharp 8.3.1.1 e seus NativeAssets (Linux, macOS, WebAssembly, Win32); MicroCom.Runtime 0.11.0; SkiaSharp 2.88.9 e seus NativeAssets (Linux, macOS, WebAssembly, Win32); Tmds.DBus.Protocol 0.21.3.
 - **BSD-3-Clause:** Avalonia.Angle.Windows.Natives 2.1.25547.20250602 (ANGLE; o nuspec aponta o arquivo `LICENSE` do pacote, que é o texto BSD de 3 cláusulas do projeto ANGLE).
