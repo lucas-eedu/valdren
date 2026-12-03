@@ -18,9 +18,10 @@ public static class ChatRules
     public const int LocalRangeTiles = 20;
 
     /// <summary>
-    /// Tamanho máximo do texto depois da limpeza, em <see cref="char"/>
-    /// (unidades UTF-16 de <see cref="string.Length"/>). Acima dele, a
-    /// mensagem é recusada, não cortada. PROVISÓRIO.
+    /// Tamanho máximo do texto depois da limpeza de <see cref="Clean"/>
+    /// (controles e caracteres invisíveis e de direção já removidos), em
+    /// <see cref="char"/> (unidades UTF-16 de <see cref="string.Length"/>).
+    /// Acima dele, a mensagem é recusada, não cortada. PROVISÓRIO.
     /// </summary>
     public const int MaxLength = 200;
 
@@ -33,8 +34,11 @@ public static class ChatRules
     /// <summary>
     /// Limpa o texto: nulo vira vazio, todo caractere de controle
     /// (<see cref="char.IsControl(char)"/>: C0, DEL e C1, inclusive quebra de
-    /// linha e tab) é removido, sem virar espaço, e as pontas são aparadas.
-    /// Não corta o tamanho.
+    /// linha e tab) e os caracteres invisíveis e de direção (controles
+    /// bidirecionais U+200E, U+200F, U+202A a U+202E e U+2066 a U+2069;
+    /// largura zero U+200B a U+200D, U+2060 e U+FEFF; separadores U+2028 e
+    /// U+2029) são removidos, sem virar espaço, e depois as pontas são
+    /// aparadas. Não corta o tamanho. Decisão do dono em 2026-12-02 (#130).
     /// </summary>
     public static string Clean(string? text)
     {
@@ -46,7 +50,7 @@ public static class ChatRules
         var builder = new StringBuilder(text.Length);
         foreach (var c in text)
         {
-            if (!char.IsControl(c))
+            if (!char.IsControl(c) && !IsInvisibleOrDirectional(c))
             {
                 builder.Append(c);
             }
@@ -81,4 +85,25 @@ public static class ChatRules
 
         return null;
     }
+
+    /// <summary>
+    /// Os caracteres invisíveis e de direção que <see cref="Clean"/> remove,
+    /// listados um a um (não toda a categoria Format).
+    /// </summary>
+    private static bool IsInvisibleOrDirectional(char c) => (int)c switch
+    {
+        // Controles bidirecionais.
+        0x200E or 0x200F => true,
+        >= 0x202A and <= 0x202E => true,
+        >= 0x2066 and <= 0x2069 => true,
+
+        // Largura zero.
+        >= 0x200B and <= 0x200D => true,
+        0x2060 or 0xFEFF => true,
+
+        // Separadores de linha e de parágrafo.
+        0x2028 or 0x2029 => true,
+
+        _ => false,
+    };
 }
