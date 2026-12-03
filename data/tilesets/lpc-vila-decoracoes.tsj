@@ -1,0 +1,27 @@
+{
+  "columns": 16,
+  "image": "lpc-vila-decoracoes.png",
+  "imageheight": 2048,
+  "imagewidth": 512,
+  "margin": 0,
+  "name": "lpc-vila-decoracoes",
+  "properties": [
+    {
+      "name": "origem",
+      "type": "string",
+      "value": "[LPC] Medieval Village Decorations (decorations-medieval.png), bluecarrot16, OpenGameArt"
+    },
+    {
+      "name": "licenca",
+      "type": "string",
+      "value": "CC-BY-SA 3.0; ver data/tilesets/CREDITS.csv e lpc-vila-decoracoes-CREDITS.txt"
+    }
+  ],
+  "spacing": 0,
+  "tilecount": 1024,
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tilewidth": 32,
+  "type": "tileset",
+  "version": "1.10"
+}
