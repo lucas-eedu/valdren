@@ -7,7 +7,7 @@
 // 5 e 10), para achar a skill rápido na barra. Nada é baixado: o PNG é montado
 // aqui mesmo, com os mesmos bytes a cada execução.
 //
-// Como rodar (SDK do .NET 10, app de arquivo único), da pasta que quiser:
+// Como rodar (SDK do .NET 10 ou mais novo, app de arquivo único), da pasta que quiser:
 //
 //     dotnet run tools/gerar-icones-de-skills-provisorios.cs -- <raiz do repositório>
 //

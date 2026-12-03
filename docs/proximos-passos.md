@@ -25,7 +25,7 @@ Atualizado em 2026-12-02. Este é o ponto de partida de qualquer nova conversa s
 | Combate | Alvo selecionado |
 | Classes planejadas | DK, Arqueiro, Mago, Healer, SK, Assassino, Mago das sombras |
 | Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |
-| Stack | Godot 4 com C# no cliente, servidor .NET (C#), biblioteca C# compartilhada, PostgreSQL. Lucas já trabalha com .NET/C# |
+| Stack | Godot 4 com C# no cliente, servidor .NET (C#), biblioteca C# compartilhada, PostgreSQL. Lucas já trabalha com .NET/C#. Servidor e testes em `net11.0` com EF Core 11; biblioteca compartilhada e cliente em `net8.0` por causa do Godot (decidido em 2026-12-03) |
 | Kanban | GitHub Projects "Valdren" (https://github.com/users/lucas-eedu/projects/1), 6 colunas, labels de área e de tipo, campo Tamanho P/M/G |
 | Esteira de agentes | `/missoes` em `.claude/`; merge em `develop`; guarda como única barreira (GitHub Free, sem proteção de branch); `main` só pelo Lucas; modo automático `/missoes auto [N]` e `/missoes auto tudo` (decidido em 2026-12-01; plano G segue sozinho e bloqueio pula a issue); paralelismo leve: segurança e revisor juntos e plano antecipado da próxima issue no modo automático (decidido em 2026-12-02) |
 | Nome | Valdren |

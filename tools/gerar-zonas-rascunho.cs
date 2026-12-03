@@ -22,7 +22,7 @@
 //     docs/design/2026-12-02-valores-provisorios-orla-da-mata.md
 // Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
 //
-// Como rodar (SDK do .NET 10, app de arquivo único), da pasta que quiser:
+// Como rodar (SDK do .NET 10 ou mais novo, app de arquivo único), da pasta que quiser:
 //
 //     dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>
 //
