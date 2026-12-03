@@ -70,8 +70,12 @@ public static class Protocol
     /// quem mandou.
     /// Versão 18: <c>DialogRejectReason</c> ganha <c>InCombat</c> (5), usado
     /// pela ação de diálogo <c>curar</c>.
+    /// Versão 19: entra <c>DeleteCharacterRequest</c> (tag 24),
+    /// <c>CharacterOperation</c> ganha <c>Delete</c> (2), <c>RejectReason</c>
+    /// ganha <c>DeleteConfirmationMismatch</c> (12) e <c>CharacterSummary</c>
+    /// passa a levar o equipamento visível.
     /// </summary>
-    public const int Version = 18;
+    public const int Version = 19;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

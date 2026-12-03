@@ -35,6 +35,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(21, typeof(PartyKick))]
 [MemoryPackUnion(22, typeof(PartyPromote))]
 [MemoryPackUnion(23, typeof(SendChatMessage))]
+[MemoryPackUnion(24, typeof(DeleteCharacterRequest))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -203,6 +204,12 @@ public enum RejectReason : byte
 
     /// <summary>Personagem inexistente ou de outra conta.</summary>
     CharacterNotFound = 11,
+
+    /// <summary>
+    /// Pedido de apagar personagem em que o nome de confirmação não confere
+    /// com o nome do personagem (sem diferença de caixa).
+    /// </summary>
+    DeleteConfirmationMismatch = 12,
 }
 
 /// <summary>Operação de conta a que um <see cref="AccountResult"/> responde.</summary>
@@ -254,6 +261,20 @@ public sealed partial record CreateCharacterRequest(string Name, string ClassId)
 public sealed partial record EnterWorldRequest(string Name) : IClientMessage;
 
 /// <summary>
+/// Pedido de apagar um personagem da conta, na seleção de personagem. A
+/// resposta é um <see cref="CharacterResult"/> de
+/// <see cref="CharacterOperation.Delete"/> e, se aceito, o
+/// <see cref="CharacterList"/> atualizado. Apagar não tem volta.
+/// </summary>
+/// <param name="Name">Nome do personagem (sem diferença de caixa).</param>
+/// <param name="ConfirmName">
+/// Nome digitado de novo pelo jogador para confirmar; precisa conferir com
+/// <paramref name="Name"/> (sem diferença de caixa).
+/// </param>
+[MemoryPackable]
+public sealed partial record DeleteCharacterRequest(string Name, string ConfirmName) : IClientMessage;
+
+/// <summary>
 /// Resumo de um personagem na <see cref="CharacterList"/>. Não é uma
 /// mensagem: não entra na união.
 /// </summary>
@@ -261,8 +282,49 @@ public sealed partial record EnterWorldRequest(string Name) : IClientMessage;
 /// <param name="ClassId">Id da classe.</param>
 /// <param name="Level">Nível.</param>
 /// <param name="ZoneId">Id da zona em que o personagem está salvo.</param>
+/// <param name="VisibleEquipment">
+/// 8 ids de item, na ordem de <see cref="EquipmentSlot"/>, com o equipamento
+/// visível no boneco; <c>""</c> no espaço vazio, com item inexistente ou com
+/// item sem <c>visual</c>.
+/// </param>
 [MemoryPackable]
-public sealed partial record CharacterSummary(string Name, string ClassId, int Level, string ZoneId);
+public sealed partial record CharacterSummary(string Name, string ClassId, int Level, string ZoneId, string[] VisibleEquipment)
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o do equipamento visível (em ordem).</summary>
+    public bool Equals(CharacterSummary? other) =>
+        other is not null
+        && string.Equals(Name, other.Name, StringComparison.Ordinal)
+        && string.Equals(ClassId, other.ClassId, StringComparison.Ordinal)
+        && Level == other.Level
+        && string.Equals(ZoneId, other.ZoneId, StringComparison.Ordinal)
+        && (VisibleEquipment ?? []).SequenceEqual(other.VisibleEquipment ?? [], StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Name, StringComparer.Ordinal);
+        hash.Add(ClassId, StringComparer.Ordinal);
+        hash.Add(Level);
+        hash.Add(ZoneId, StringComparer.Ordinal);
+        foreach (var id in VisibleEquipment ?? [])
+        {
+            hash.Add(id, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Name = ").Append(Name)
+            .Append(", ClassId = ").Append(ClassId)
+            .Append(", Level = ").Append(Level)
+            .Append(", ZoneId = ").Append(ZoneId)
+            .Append(", VisibleEquipment = [").AppendJoin(", ", VisibleEquipment ?? []).Append(']');
+        return true;
+    }
+}
 
 /// <summary>
 /// Personagens da conta, na ordem de criação, em resposta ao
@@ -287,6 +349,9 @@ public enum CharacterOperation : byte
 
     /// <summary>Entrada no mundo (<see cref="EnterWorldRequest"/>).</summary>
     Enter = 1,
+
+    /// <summary>Apagar personagem (<see cref="DeleteCharacterRequest"/>).</summary>
+    Delete = 2,
 }
 
 /// <summary>Resposta do servidor a um pedido de personagem.</summary>

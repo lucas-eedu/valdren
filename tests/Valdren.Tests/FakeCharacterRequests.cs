@@ -15,7 +15,8 @@ public sealed record CharacterRequestRecord(
 /// Pedidos de personagem falsos. Sem fila, só registra os pedidos (o
 /// resultado nunca chega sozinho). Com fila, responde na hora, escrevendo o
 /// resultado na fila, como um serviço em memória: cria qualquer personagem
-/// válido (nome único sem diferença de caixa), lista os da conta e entra com
+/// válido (nome único sem diferença de caixa), lista os da conta (com o
+/// equipamento visível), apaga com as regras do serviço e entra com
 /// eles na posição guardada (padrão: zona <see cref="DefaultZoneId"/> no tile
 /// <see cref="DefaultX"/>, <see cref="DefaultY"/>).
 /// </summary>
@@ -32,6 +33,7 @@ public sealed class FakeCharacterRequests : ICharacterRequests
 
     private readonly CommandQueue? _autoComplete;
     private readonly List<(long AccountId, LoadedCharacter Character)> _characters = [];
+    private long _lastId;
 
     public FakeCharacterRequests(CommandQueue? autoComplete = null)
     {
@@ -60,7 +62,8 @@ public sealed class FakeCharacterRequests : ICharacterRequests
         IReadOnlyList<QuestProgressEntry>? activeQuests = null,
         IReadOnlyList<string>? completedQuests = null)
     {
-        var id = _characters.Count + 1;
+        // Contador próprio: depois de apagar, a contagem repetiria um id.
+        var id = ++_lastId;
         _characters.Add((
             accountId,
             new LoadedCharacter(
@@ -85,11 +88,51 @@ public sealed class FakeCharacterRequests : ICharacterRequests
     public void BeginList(long sessionId, long accountId)
     {
         Requests.Add(new CharacterRequestRecord(sessionId, CharacterRequestKind.List, accountId));
-        Complete(sessionId, CharacterOutcome.Listed(_characters
-            .Where(c => c.AccountId == accountId)
-            .Select(c => new CharacterSummary(c.Character.Name, c.Character.ClassId, c.Character.Level, c.Character.ZoneId))
-            .ToArray()));
+        Complete(sessionId, CharacterOutcome.Listed(Summaries(accountId)));
     }
+
+    /// <summary>
+    /// Apaga da própria lista com as regras do serviço: nome válido, confirmação
+    /// igual sem diferença de caixa, personagem da conta. A reserva de
+    /// personagem no mundo não se aplica aqui.
+    /// </summary>
+    public void BeginDelete(long sessionId, long accountId, string name, string confirmName)
+    {
+        Requests.Add(new CharacterRequestRecord(sessionId, CharacterRequestKind.Delete, accountId, name));
+        CharacterOutcome outcome;
+        if (!CharacterNameRules.IsValid(name))
+        {
+            outcome = CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.CharacterNotFound);
+        }
+        else if (string.IsNullOrEmpty(confirmName)
+                 || !string.Equals(
+                     CharacterNameRules.Normalize(confirmName), CharacterNameRules.Normalize(name), StringComparison.Ordinal))
+        {
+            outcome = CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.DeleteConfirmationMismatch);
+        }
+        else if (Find(name) is not { } found || found.AccountId != accountId)
+        {
+            outcome = CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.CharacterNotFound);
+        }
+        else
+        {
+            _characters.Remove(found);
+            outcome = CharacterOutcome.Deleted(Summaries(accountId));
+        }
+
+        Complete(sessionId, outcome);
+    }
+
+    private CharacterSummary[] Summaries(long accountId) =>
+        _characters
+            .Where(c => c.AccountId == accountId)
+            .Select(c => new CharacterSummary(
+                c.Character.Name,
+                c.Character.ClassId,
+                c.Character.Level,
+                c.Character.ZoneId,
+                VisibleEquipment.FromEntries(c.Character.Equipment ?? [], TestGameData.Real)))
+            .ToArray();
 
     public void BeginCreate(long sessionId, long accountId, string name, string classId)
     {

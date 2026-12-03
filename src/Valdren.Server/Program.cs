@@ -95,11 +95,23 @@ try
     world.StartZone.TryGetEntry(out var birthX, out var birthY);
     var characterRepository = new EfCharacterRepository(dbFactory);
     var saver = new CharacterSaver(characterRepository, Console.Error);
+
+    // Uma só reserva dos personagens no mundo: o handshake reserva e libera,
+    // e o serviço a consulta para recusar apagar personagem em jogo.
+    var characterReservations = new CharacterReservations();
     var characterService = new CharacterService(
-        characterRepository, saver, gameData, world.StartZone.ZoneId, birthX, birthY, Console.Error);
+        characterRepository,
+        saver,
+        gameData,
+        world.StartZone.ZoneId,
+        birthX,
+        birthY,
+        Console.Error,
+        reservations: characterReservations);
     var characterRequests = new QueuedCharacterRequests(characterService, commands, Console.Error);
 
-    var gate = new HandshakeGate(clock, server, authenticator, characterRequests);
+    var gate = new HandshakeGate(
+        clock, server, authenticator, characterRequests, reservations: characterReservations);
 
     // O passo do ciclo é o único consumidor da fila de comandos: a rede só
     // enfileira, e todo efeito no jogo acontece no GameStep, na thread do

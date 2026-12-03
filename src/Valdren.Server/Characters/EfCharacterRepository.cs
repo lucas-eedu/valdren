@@ -244,11 +244,52 @@ public sealed class EfCharacterRepository : ICharacterRepository
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyDictionary<long, IReadOnlyList<EquipmentEntry>>> LoadEquipmentByAccountAsync(
+        long accountId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+
+        // Uma só consulta para a conta inteira: a listagem não faz uma
+        // consulta por personagem.
+        var rows = await context.CharacterEquipment
+            .AsNoTracking()
+            .Join(
+                context.Characters.Where(c => c.AccountId == accountId),
+                e => e.CharacterId,
+                c => c.Id,
+                (e, c) => new { e.CharacterId, e.Slot, e.ItemId })
+            .OrderBy(r => r.CharacterId)
+            .ThenBy(r => r.Slot)
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => r.CharacterId)
+            .ToDictionary(
+                g => g.Key,
+                g => (IReadOnlyList<EquipmentEntry>)g
+                    .Select(r => new EquipmentEntry((EquipmentSlot)r.Slot, r.ItemId))
+                    .ToArray());
+    }
+
+    /// <inheritdoc />
     public async Task MarkLastSeenAsync(long characterId, DateTimeOffset at, CancellationToken cancellationToken)
     {
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
         await context.Characters
             .Where(c => c.Id == characterId)
             .ExecuteUpdateAsync(set => set.SetProperty(c => c.LastSeenAt, at), cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> DeleteAsync(long characterId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+
+        // As linhas filhas (inventário, equipamento, skills e missões) saem
+        // pela cascata das chaves estrangeiras no banco (OnDelete Cascade).
+        var deleted = await context.Characters
+            .Where(c => c.Id == characterId)
+            .ExecuteDeleteAsync(cancellationToken);
+        return deleted > 0;
     }
 }

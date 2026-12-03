@@ -20,7 +20,9 @@ public enum HandshakeState
 
     /// <summary>
     /// Login aceito; esperando <see cref="ListCharactersRequest"/>,
-    /// <see cref="CreateCharacterRequest"/> ou <see cref="EnterWorldRequest"/>.
+    /// <see cref="CreateCharacterRequest"/>, <see cref="DeleteCharacterRequest"/>
+    /// ou <see cref="EnterWorldRequest"/>. Criar, apagar (com sucesso ou não) e
+    /// entrar recusado voltam a este estado.
     /// </summary>
     SelectingCharacter,
 
@@ -85,7 +87,7 @@ public sealed class HandshakeGate
     private readonly TimeSpan _selectTimeout;
     private readonly Dictionary<long, Entry> _entries = new();
     private readonly HashSet<long> _accountsInUse = new();
-    private readonly HashSet<long> _charactersInUse = new();
+    private readonly CharacterReservations _charactersInUse;
     private int _inGameCount;
 
     /// <summary>Cria o handshake.</summary>
@@ -98,6 +100,10 @@ public sealed class HandshakeGate
     /// <param name="characterSelectTimeout">
     /// Prazo, desde o login, para entrar com personagem; padrão <see cref="DefaultCharacterSelectTimeout"/>.
     /// </param>
+    /// <param name="reservations">
+    /// Reserva dos personagens no mundo, compartilhada com o
+    /// <see cref="CharacterService"/>; nula cria uma nova.
+    /// </param>
     public HandshakeGate(
         IClock clock,
         ISessionControl sessions,
@@ -105,7 +111,8 @@ public sealed class HandshakeGate
         ICharacterRequests characters,
         TimeSpan? timeout = null,
         TimeSpan? loginTimeout = null,
-        TimeSpan? characterSelectTimeout = null)
+        TimeSpan? characterSelectTimeout = null,
+        CharacterReservations? reservations = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(sessions);
@@ -127,6 +134,7 @@ public sealed class HandshakeGate
         _timeout = effective;
         _loginTimeout = effectiveLogin;
         _selectTimeout = effectiveSelect;
+        _charactersInUse = reservations ?? new CharacterReservations();
     }
 
     /// <summary>Quantidade de sessões dentro do jogo (com personagem).</summary>
@@ -296,7 +304,7 @@ public sealed class HandshakeGate
 
     private static bool IsEntryMessage(IMessage? message) =>
         message is ClientHello or CreateAccountRequest or LoginRequest
-            or ListCharactersRequest or CreateCharacterRequest or EnterWorldRequest;
+            or ListCharactersRequest or CreateCharacterRequest or EnterWorldRequest or DeleteCharacterRequest;
 
     private bool HandleMessage(long sessionId, IMessage? message)
     {
@@ -415,6 +423,12 @@ public sealed class HandshakeGate
                 _characters.BeginEnter(sessionId, entry.AccountId, enter.Name);
                 break;
 
+            case DeleteCharacterRequest delete:
+                entry.State = HandshakeState.CharacterPending;
+                entry.PendingCharacter = CharacterRequestKind.Delete;
+                _characters.BeginDelete(sessionId, entry.AccountId, delete.Name, delete.ConfirmName);
+                break;
+
             default:
                 Close(sessionId, entry, "mensagem fora da seleção de personagem");
                 break;
@@ -493,6 +507,19 @@ public sealed class HandshakeGate
             case CharacterRequestKind.Enter:
                 EnterWorld(sessionId, entry, outcome);
                 return;
+
+            case CharacterRequestKind.Delete:
+                if (!outcome.Success || outcome.Characters is null)
+                {
+                    var reason = outcome.Success ? RejectReason.Unknown : outcome.Reason;
+                    _sessions.TrySend(sessionId, new CharacterResult(CharacterOperation.Delete, false, reason));
+                    return;
+                }
+
+                // Sucesso: o resultado e, logo depois, a lista sem o personagem apagado.
+                _sessions.TrySend(sessionId, new CharacterResult(CharacterOperation.Delete, true, RejectReason.Unknown));
+                _sessions.TrySend(sessionId, new CharacterList(outcome.Characters.ToArray()));
+                return;
         }
     }
 
@@ -506,7 +533,7 @@ public sealed class HandshakeGate
         }
 
         // Checado aqui, na thread do ciclo, como a conta em uso.
-        if (!_charactersInUse.Add(character.Id))
+        if (!_charactersInUse.TryReserve(character.Id))
         {
             _sessions.TrySend(sessionId, new CharacterResult(CharacterOperation.Enter, false, RejectReason.CharacterInUse));
             return;
@@ -573,7 +600,7 @@ public sealed class HandshakeGate
 
         if (entry.OwnsCharacter && entry.Character is not null)
         {
-            _charactersInUse.Remove(entry.Character.Id);
+            _charactersInUse.Release(entry.Character.Id);
         }
     }
 

@@ -58,6 +58,8 @@ As migrações ficam em `src/Valdren.Server/Persistence/Migrations/`, sempre ger
 - Cada operação abre um `DbContext` **curto**, pedido à fábrica (`DatabaseSetup.CreateFactory`), e o descarta ao terminar. O contexto não é guardado nem compartilhado entre threads.
 - O esquema só muda por migração do EF Core.
 - Gravação que mexe em mais de uma tabela abre uma transação (`context.Database.BeginTransactionAsync`) e só confirma no fim; o descarte da transação sem `CommitAsync` desfaz tudo. Hoje: `EfCharacterRepository.SaveSnapshotAsync` (personagem, inventário, equipamento, skills aprendidas e missões ativas e concluídas, todos trocados antes do `CommitAsync`) e `EfCharacterRepository.TryAddAsync` (personagem e equipamento inicial).
+- **Apagar personagem** (issue #154): `EfCharacterRepository.DeleteAsync` apaga só a linha de `Characters` (`ExecuteDeleteAsync`, uma instrução, sem transação explícita) e devolve `false` se ela não existia. As linhas de `CharacterItems`, `CharacterEquipment`, `CharacterSkills`, `CharacterQuests` e `CharacterCompletedQuests` do personagem saem pela cascata das chaves estrangeiras que já existe no banco; **não houve migração nova** (a última continua sendo `AddCharacterQuests`). A conta não é tocada (a chave de `Characters` para `Accounts` continua sem cascata). Regras do apagar em `docs/tecnico/personagens.md`.
+- **Equipamento da lista de personagens**: `EfCharacterRepository.LoadEquipmentByAccountAsync` lê o equipamento de todos os personagens da conta numa única consulta (junção de `CharacterEquipment` com `Characters` filtrada por `AccountId`), para a listagem não fazer uma consulta por personagem.
 
 ## Testes de banco
 
