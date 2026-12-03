@@ -31,7 +31,7 @@ A lista `properties` do mapa é opcional. Propriedades desconhecidas (como `prov
 
 `luz_ambiente` precisa ser do tipo `color` (no Tiled: Mapa > Propriedades do mapa, adicionar propriedade do tipo **color**). O Tiled grava a cor como `#AARRGGBB`; o leitor aceita também `#RRGGBB`, em hexadecimal, e **ignora o alfa** (a intensidade fica na energia das luzes). Valor vazio (`""`, cor "não definida" no Tiled) vale como ausente: `ZoneMap.AmbientLight` é `null` e o cliente não escurece nada. Tipo diferente de `color` (inclusive sem tipo) ou valor fora dos dois formatos é recusado com `ZoneFormatException` que cita o arquivo e a propriedade. O nome é **proposta** (valor provisório, `docs/design/2026-12-03-valores-provisorios-iluminacao.md`). Nenhuma zona de `data/zones/` tem `luz_ambiente` ainda: aplicar a luz nas zonas é das issues de zona refeita (como a #151, da Orla da Mata).
 
-O leitor não fixa o tamanho da zona, mas as zonas do jogo passam a ter 96×96 tiles (decidido em 2026-12-02, `docs/proximos-passos.md`; as zonas atuais ainda têm 160×160 até serem refeitas); os mapas de teste são menores.
+O leitor não fixa o tamanho da zona, mas as zonas do jogo passam a ter 96×96 tiles (decidido em 2026-12-02, `docs/proximos-passos.md`; a Vila de Tharn já tem 96×96, gerada pelo gerador v2 desde a #146; as outras cinco zonas atuais ainda têm 160×160 até serem refeitas nas #147 a #151); os mapas de teste são menores.
 
 As camadas de tiles precisam ser salvas em **CSV, sem compressão**: no `.tmj` isso aparece como `data` em lista de números. Camada em `base64` ou com `compression` (`zlib`, `gzip`, `zstd`) é recusada com a mensagem "compressão/codificação não aceita; salve a camada como CSV no Tiled".
 

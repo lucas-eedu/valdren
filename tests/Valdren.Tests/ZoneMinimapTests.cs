@@ -156,11 +156,12 @@ public class ZoneMinimapTests
     }
 
     [Fact]
-    public void CameraBounds_TharnVila_Is5120x5120()
+    public void CameraBounds_TharnVila_Is3072x3072()
     {
+        // A Vila do gerador v2 tem 96 × 96 tiles de 32 px (issue #146).
         var bounds = CameraBounds.ForZone(Load("vila-de-tharn").Grid);
 
-        Assert.Equal(new CameraBounds(0, 0, 5120, 5120), bounds);
+        Assert.Equal(new CameraBounds(0, 0, 3072, 3072), bounds);
     }
 
     [Theory]

@@ -1,10 +1,12 @@
-// Gera os rascunhos PROVISÓRIOS das seis primeiras zonas dos Campos de Tharn
-// (Vila de Tharn, Pastos do Moinho, Vau do Tharn, Colinas do Vigia, Granjas
-// Queimadas e Orla da Mata) e o tileset provisório de cor sólida, com o tile de
-// árvore.
+// Gera os rascunhos PROVISÓRIOS de cinco zonas dos Campos de Tharn (Pastos do
+// Moinho, Vau do Tharn, Colinas do Vigia, Granjas Queimadas e Orla da Mata) e o
+// tileset provisório de cor sólida, com o tile de árvore.
 //
-// O traçado da Vila e dos Pastos é o da tarefa 8.1e (construções e NPCs da Vila,
-// cercado do moinho e distribuição dos monstros dos Pastos); o do Vau é o da tarefa
+// Desde a issue #146 a Vila de Tharn não sai mais daqui: ela vem do gerador v2
+// (tools/Valdren.ZoneGen, configuração em data/geracao/zonas/vila-de-tharn.json).
+//
+// O traçado dos Pastos é o da tarefa 8.1e (cercado do moinho e distribuição dos
+// monstros), com a saida_sul apontando para a chegada na Vila nova; o do Vau é o da tarefa
 // 8.1a (rio, ponte quebrada, vau raso, tronco caído e acampamento dos saqueadores);
 // o das Colinas é o da tarefa 8.1b (encostas de rocha com duas passagens cada,
 // elevação com a ruína da torre de vigia, trilhas, lobos e acólitos do culto); o das
@@ -30,7 +32,6 @@
 //
 //     data/tilesets/provisorio.png
 //     data/tilesets/provisorio.tsj
-//     data/zones/vila-de-tharn.tmj
 //     data/zones/pastos-do-moinho.tmj
 //     data/zones/vau-do-tharn.tmj
 //     data/zones/colinas-do-vigia.tmj
@@ -71,7 +72,6 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 
 File.WriteAllBytes(Path.Combine(tilesetDir, "provisorio.png"), Draft.TilesetPng());
 Draft.WriteText(Path.Combine(tilesetDir, "provisorio.tsj"), Json.Write(Draft.Tileset()));
-Draft.WriteText(Path.Combine(zonesDir, "vila-de-tharn.tmj"), Json.Write(Draft.VilaDeTharn()));
 Draft.WriteText(Path.Combine(zonesDir, "pastos-do-moinho.tmj"), Json.Write(Draft.PastosDoMoinho()));
 Draft.WriteText(Path.Combine(zonesDir, "vau-do-tharn.tmj"), Json.Write(Draft.VauDoTharn()));
 Draft.WriteText(Path.Combine(zonesDir, "colinas-do-vigia.tmj"), Json.Write(Draft.ColinasDoVigia()));
@@ -146,88 +146,6 @@ static class Draft
         };
     }
 
-    public static Obj VilaDeTharn()
-    {
-        var map = new DraftMap();
-        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
-
-        // Rio na lateral oeste, em toda a altura.
-        map.Fill(map.Ground, 0, 0, 11, Size - 1, Agua);
-        map.Fill(map.Collision, 0, 0, 11, Size - 1, Agua);
-
-        // Estrada do portão até o pátio dos mestres, e o terreiro no centro da vila.
-        map.Fill(map.Ground, 78, 0, 81, 94, Terra);
-        map.Fill(map.Ground, 70, 70, 89, 89, Terra);
-
-        // Paliçada de (40, 40) a (119, 119), com portão nas colunas 78 a 81 da fileira 40.
-        map.Outline(40, 40, 119, 119, Madeira);
-        map.Clear(78, 40, 81, 40);
-
-        // Construções da vila (traçado PROVISÓRIO da tarefa 8.1e; cada NPC fica no tile
-        // logo na frente da sua, e o tile "atrás" dele é da construção).
-
-        // Posto da Capitã, ao norte do terreiro e a leste da estrada, com chão de terra na frente.
-        map.Block(84, 56, 93, 64, Madeira);
-        map.Fill(map.Ground, 86, 65, 90, 69, Terra);
-
-        // Templo do Irmão Doran (a capela antiga, de pedra), a oeste da estrada, com o adro.
-        map.Block(63, 56, 72, 64, Parede);
-        map.Fill(map.Ground, 64, 65, 71, 69, Terra);
-
-        // Forja da Olna, a leste do terreiro, com um caminho de terra até ela.
-        map.Block(96, 74, 103, 81, Madeira);
-        map.Fill(map.Ground, 90, 76, 95, 78, Terra);
-
-        // Casa do Velho Tobias, no canto sudeste, longe da estrada.
-        map.Block(98, 96, 104, 102, Madeira);
-
-        // Quadro de avisos na borda norte do terreiro.
-        map.Block(83, 70, 85, 70, Madeira);
-
-        // Pátio dos mestres ao sul do terreiro: cerca aberta só na linha da estrada,
-        // chão de terra e um poste de treino na frente de cada mestre.
-        map.Fill(map.Ground, 67, 95, 92, 107, Terra);
-        map.Outline(66, 94, 93, 108, Madeira);
-        map.Clear(78, 94, 81, 94);
-        map.Block(70, 103, 70, 103, Madeira);
-        map.Block(75, 103, 75, 103, Madeira);
-        map.Block(84, 103, 84, 103, Madeira);
-        map.Block(89, 103, 89, 103, Madeira);
-
-        var exits = new List<object>
-        {
-            Exit(1, "saida_norte", 78, 0, 4, 1, "pastos-do-moinho", 79, 155, reserved: false),
-        };
-        var points = new List<object>
-        {
-            Point(2, "entrada", 80, 80, "entrada"),
-
-            // Renascimento no adro do templo, a 2 tiles do Irmão Doran (PROVISÓRIO).
-            Point(3, "renascimento", 69, 67, "renascimento"),
-
-            // Capitã Mareth Ivenn na frente do posto (PROVISÓRIO).
-            NpcPoint(4, "mareth", 88, 65, "mareth-ivenn"),
-
-            // Mestres de classe no pátio, cada um na frente do seu poste (PROVISÓRIO).
-            NpcPoint(5, "bram", 70, 102, "mestre-bram"),
-            NpcPoint(6, "kaela", 75, 102, "mestra-kaela"),
-            NpcPoint(7, "velmor", 84, 102, "mestre-velmor"),
-            NpcPoint(8, "ilsa", 89, 102, "irma-ilsa"),
-
-            // Quadro de avisos na borda norte do terreiro (PROVISÓRIO).
-            NpcPoint(9, "quadro", 84, 71, "quadro-de-avisos-tharn"),
-
-            // Irmão Doran na frente do templo, Olna na frente da forja e o Velho Tobias
-            // na frente da casa (PROVISÓRIO).
-            NpcPoint(10, "doran", 67, 65, "irmao-doran"),
-            NpcPoint(11, "olna", 95, 77, "olna-ferreira"),
-            NpcPoint(12, "tobias", 97, 99, "velho-tobias"),
-        };
-
-        // Zona segura, sem combate (decidido no documento da região).
-        return map.ToJson(exits, points, nextObjectId: 13, safe: true);
-    }
-
     public static Obj PastosDoMoinho()
     {
         var map = new DraftMap();
@@ -260,9 +178,11 @@ static class Draft
 
         // A saída norte chega no meio da passagem sul do Vau, 4 tiles para dentro da
         // borda (tabela de passagens da tarefa 8.1); ativa desde a tarefa 8.1a.
+        // A saída sul chega na Vila do gerador v2 (96×96, issue #146) no tile
+        // (47, 3), logo ao sul da saída norte dela (PROVISÓRIO).
         var exits = new List<object>
         {
-            Exit(1, "saida_sul", 78, Size - 1, 4, 1, "vila-de-tharn", 79, 4, reserved: false),
+            Exit(1, "saida_sul", 78, Size - 1, 4, 1, "vila-de-tharn", 47, 3, reserved: false),
             Exit(2, "saida_norte", 78, 0, 4, 1, "vau-do-tharn", 80, 155, reserved: false),
         };
 

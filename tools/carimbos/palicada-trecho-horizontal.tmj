@@ -1,0 +1,84 @@
+{
+ "compressionlevel": -1,
+ "height": 2,
+ "infinite": false,
+ "layers": [
+  {
+   "data": [
+    182, 183, 184, 182, 183, 184, 182, 183,
+    184, 182, 183, 184, 182, 183, 184, 182
+   ],
+   "height": 2,
+   "id": 1,
+   "name": "chao",
+   "opacity": 1,
+   "type": "tilelayer",
+   "visible": true,
+   "width": 8,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "data": [
+    1260, 1257, 1258, 1257, 1258, 1257, 1258, 1260,
+    1276, 1273, 1274, 1273, 1274, 1273, 1274, 1276
+   ],
+   "height": 2,
+   "id": 2,
+   "name": "objetos",
+   "opacity": 1,
+   "type": "tilelayer",
+   "visible": true,
+   "width": 8,
+   "x": 0,
+   "y": 0
+  },
+  {
+   "data": [
+    122, 122, 122, 122, 122, 122, 122, 122,
+    122, 122, 122, 122, 122, 122, 122, 122
+   ],
+   "height": 2,
+   "id": 3,
+   "name": "colisao",
+   "opacity": 1,
+   "type": "tilelayer",
+   "visible": true,
+   "width": 8,
+   "x": 0,
+   "y": 0
+  }
+ ],
+ "nextlayerid": 4,
+ "nextobjectid": 1,
+ "orientation": "orthogonal",
+ "properties": [
+  {
+   "name": "nota",
+   "type": "string",
+   "value": "Rascunho (2026-12-03, issue #146): trecho horizontal reto de paliçada de estacas, sem abertura, com os mesmos tiles do palicada-portao (lpc-vila-cercas 232/233/248/249) e postes (235/251) nas duas pontas; grama base no chao e as duas fileiras das estacas na colisao. 8x2 tiles: sem a fileira de grama do portão, para o poste da ponta ficar logo acima da estaca do trecho vertical e o canto fechar. Ajustar no Tiled."
+  },
+  {
+   "name": "rascunho",
+   "type": "bool",
+   "value": true
+  }
+ ],
+ "renderorder": "right-down",
+ "tiledversion": "1.10.2",
+ "tileheight": 32,
+ "tilesets": [
+  {
+   "firstgid": 1,
+   "source": "../../data/tilesets/lpc-terreno.tsj"
+  },
+  {
+   "firstgid": 1025,
+   "source": "../../data/tilesets/lpc-vila-cercas.tsj"
+  }
+ ],
+ "tilewidth": 32,
+ "type": "map",
+ "version": "1.10",
+ "width": 8
+}

@@ -199,7 +199,8 @@ public sealed record ZoneConfig(
     IReadOnlyList<AreaConfig> Clearings,
     IReadOnlyList<StampPlacement> Stamps,
     VegetationSettings Vegetation,
-    IReadOnlyList<BridgeConfig> Bridges);
+    IReadOnlyList<BridgeConfig> Bridges,
+    bool Safe = false);
 
 /// <summary>Leitura e validação de <c>terreno.json</c> e da configuração da zona.</summary>
 public static class ZoneGenConfig
@@ -281,6 +282,7 @@ public static class ZoneGenConfig
         f.RequireObject(root, "o arquivo");
 
         var seed = f.RequireInt(root, "semente", "semente", int.MinValue);
+        var safe = f.OptionalBool(root, "segura", "segura") ?? false;
         var width = f.OptionalInt(root, "largura", "largura", 8) ?? terrain.DefaultWidth;
         var height = f.OptionalInt(root, "altura", "altura", 8) ?? terrain.DefaultHeight;
         if (width > 1024 || height > 1024)
@@ -367,7 +369,7 @@ public static class ZoneGenConfig
             ? ReadBridges(f, f.RequireArray(root, "pontes", "pontes"), "pontes")
             : terrain.Bridges;
 
-        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges);
+        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges, safe);
     }
 
     /// <summary>

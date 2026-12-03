@@ -409,7 +409,7 @@ public class ZoneChangeTests
     }
 
     [Fact]
-    public void RealZones_WalkingNorthFromVilaEntry_ArrivesInPastosAtExitDestination()
+    public void RealZones_WalkingNorthFromVilaArrival_ArrivesInPastosAtExitDestination()
     {
         var zonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
         Assert.True(WorldLoader.TryLoadDirectory(
@@ -418,9 +418,19 @@ public class ZoneChangeTests
         var pastos = world.Zones["pastos-do-moinho"];
         var exit = Assert.Single(vila.Exits);
 
-        // Os monstros dos Pastos já usaram ids do alocador: o id da Ana vem do Join.
-        var ana = world.Join(1, "Ana");
-        world.Join(2, "Brann");
+        // Na Vila do gerador v2 (#146) a entrada fica na praça, sem linha reta
+        // até a saída: a Ana entra no tile em que chega quem vem dos Pastos,
+        // logo ao sul da saída norte, e anda para o norte.
+        var back = Assert.Single(pastos.Exits, e => e.DestinationZone == "vila-de-tharn");
+        Assert.Same(vila, world.JoinAt(1, "Ana", "vila-de-tharn", back.DestinationX, back.DestinationY));
+        Assert.InRange(back.DestinationX, exit.X, exit.X + exit.Width - 1);
+        Assert.True(vila.TryGetEntity(1, out var start));
+        var ana = start.EntityId;
+
+        // Brann fica ao lado, para ver a Ana sair da Vila.
+        world.JoinAt(2, "Brann", "vila-de-tharn", back.DestinationX + 1, back.DestinationY);
+        Assert.True(vila.TryGetEntity(2, out var brann));
+        Assert.Equal((back.DestinationX + 1, back.DestinationY), (brann.X, brann.Y));
         world.SetIntent(1, Direction.North);
         for (var i = 0; i < 400 && !pastos.HasSession(1); i++)
         {

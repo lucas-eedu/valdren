@@ -1234,6 +1234,148 @@ public sealed class ZoneGenTests
         }
     }
 
+    // ------------------------------------------------------------ zona segura (issue #146)
+
+    private static string SafeConfig(string? safe) => $$"""
+        {
+          "semente": 5,
+          "largura": 48,
+          "altura": 48,
+          {{(safe is null ? string.Empty : $"\"segura\": {safe},")}}
+          "saidas": [ { "nome": "saida_norte", "x": 20, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 80, "destino_y": 155 } ],
+          "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 24, "y": 40 } ]
+        }
+        """;
+
+    private static List<(string Name, string Type)> MapProperties(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("properties").EnumerateArray()
+            .Select(p => (p.GetProperty("name").GetString()!, p.GetProperty("type").GetString()!))
+            .ToList();
+    }
+
+    [Fact]
+    public void Segura_na_configuracao_grava_a_propriedade_entre_provisorio_e_semente()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "segura.json");
+            File.WriteAllText(config, SafeConfig("true"));
+            var target = Path.Combine(dir, "segura.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            var json = File.ReadAllText(target);
+            Assert.Equal(
+                new[] { ("gerador", "string"), ("provisorio", "bool"), ("segura", "bool"), ("semente", "int") },
+                MapProperties(json));
+            Assert.True(Reread(json, "teste").IsSafe);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("false")]
+    public void Sem_segura_a_propriedade_nao_aparece(string? safe)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "sem-segura.json");
+            File.WriteAllText(config, SafeConfig(safe));
+            var target = Path.Combine(dir, "sem-segura.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            var json = File.ReadAllText(target);
+            Assert.Equal(new[] { ("gerador", "string"), ("provisorio", "bool"), ("semente", "int") }, MapProperties(json));
+            Assert.DoesNotContain("\"segura\"", json, StringComparison.Ordinal);
+            Assert.False(Reread(json, "teste").IsSafe);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"sim\"")]
+    [InlineData("1")]
+    public void Segura_com_tipo_errado_e_recusada_com_codigo_2(string safe)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "segura-errada.json");
+            File.WriteAllText(config, SafeConfig(safe));
+            var target = Path.Combine(dir, "segura-errada.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target);
+
+            Assert.Equal(ZoneGenCli.ExitConfig, run.Code);
+            Assert.Contains(config, run.Err, StringComparison.Ordinal);
+            Assert.Contains("'segura'", run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // ------------------------------------------------------------ Vila de Tharn (issue #146)
+
+    [Fact]
+    public void Vila_de_Tharn_regerada_da_exatamente_os_bytes_versionados()
+    {
+        var repo = RepositoryRoot();
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, "vila-de-tharn.tmj");
+
+            var run = RunCli(
+                repo,
+                "vila-de-tharn",
+                "--config",
+                Path.Combine(repo, "data", "geracao", "zonas", "vila-de-tharn.json"),
+                "--carimbos",
+                Path.Combine(repo, "tools", "carimbos"),
+                "--saida",
+                target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(repo, "data", "zones", "vila-de-tharn.tmj")), File.ReadAllBytes(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Vila_de_Tharn_nao_tem_janela_so_de_grama_lisa()
+    {
+        var repo = RepositoryRoot();
+        var inputs = ZoneGenCli.Load(
+            repo,
+            Path.Combine(repo, "data", "geracao", "zonas", "vila-de-tharn.json"),
+            Path.Combine(repo, "tools", "carimbos"));
+        var zone = TerrainGenerator.Generate(inputs);
+
+        var failing = Density.FailingWindows(zone, inputs.Blocks);
+
+        Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+    }
+
     /// <summary>Raiz do repositório: a primeira pasta acima da saída dos testes com <c>tools/carimbos</c>.</summary>
     private static string RepositoryRoot()
     {
