@@ -4,7 +4,7 @@ Data: 2026-12-03
 
 Status: parte 1 (terreno base) implementada na issue #144; parte 2 (caminhos, pontes, vegetação, densidade mínima e carimbos) na #145. O formato das zonas v2 (96×96 tiles, modo misto) é **decidido** na #137; as escolhas técnicas abaixo (projeto de console, nomes de propriedades, regra de limpeza, regras de caminho e vegetação) são **proposta** do especialista, trocáveis depois sem mudar o jogo. Os números são **provisórios** e estão resumidos em `docs/design/2026-12-03-valores-provisorios-gerador-de-terreno.md` (parte 1) e `docs/design/2026-12-03-valores-provisorios-gerador-de-caminhos-e-vegetacao.md` (parte 2).
 
-O gerador monta uma zona com os tilesets LPC: grama com variações, manchas de terra, pedra e flores, água (rios, riachos e lagos) com margem irregular e areia, platôs com borda bloqueada e rampas, transições automáticas pelos blocos de `data/tilesets/lpc-terreno-blocos.json`, proteção das saídas e dos pontos com teste de alcance, caminhos de terra entre as saídas e os pontos, pontes ou vaus onde o caminho cruza água, florestas e objetos soltos do catálogo `data/tilesets/lpc-objetos.json`, densidade mínima e carimbos feitos à mão no Tiled. O gerador **ainda não refez nenhuma zona do jogo**: os seis `.tmj` de `data/zones/` continuam saindo do `tools/gerar-zonas-rascunho.cs` até as #146 a #151.
+O gerador monta uma zona com os tilesets LPC: grama com variações, manchas de terra, pedra e flores, água (rios, riachos e lagos) com margem irregular e areia, platôs com borda bloqueada e rampas, transições automáticas pelos blocos de `data/tilesets/lpc-terreno-blocos.json`, proteção das saídas e dos pontos com teste de alcance, caminhos de terra entre as saídas e os pontos, pontes ou vaus onde o caminho cruza água, florestas e objetos soltos do catálogo `data/tilesets/lpc-objetos.json`, densidade mínima e carimbos feitos à mão no Tiled. Desde a #146 a **Vila de Tharn** sai do gerador (`data/geracao/zonas/vila-de-tharn.json`, 96×96); as outras cinco zonas de `data/zones/` continuam saindo do `tools/gerar-zonas-rascunho.cs` até as #147 a #151.
 
 ## Uso
 
@@ -33,7 +33,7 @@ O código fica em `tools/Valdren.ZoneGen/` (`net11.0`, sem pacotes, referência 
 
 O gerador faz a base uma vez; depois a zona pode ser ajustada à mão no Tiled. Para marcar a zona como ajustada, adicione no Tiled a propriedade de mapa `ajustada_a_mao` do tipo **bool**, com valor `true`. Se o `.tmj` de saída já existe e tem essa marca, o gerador recusa (código 3), não grava nada e explica como proceder: apagar o arquivo à mão, se quiser mesmo gerar de novo. **Não existe opção para forçar.** Arquivo existente sem a marca (ou com `false`) é sobrescrito.
 
-O mapa gerado leva as propriedades `gerador` (`string`, `"v2"`), `provisorio` (`bool`, `true`) e `semente` (`int`, a da configuração). O `TmjZoneReader` ignora as três e a `ajustada_a_mao` (ver `docs/tecnico/formato-de-zona.md`).
+O mapa gerado leva as propriedades `gerador` (`string`, `"v2"`), `provisorio` (`bool`, `true`) e `semente` (`int`, a da configuração), e também `segura` (`bool`, `true`) quando a configuração pede (`"segura": true`), entre `provisorio` e `semente` (ordem alfabética). Sem `segura` na configuração (ou com `false`), a propriedade não é gravada e a saída fica igual à de antes da #146. O `TmjZoneReader` ignora `gerador`, `provisorio`, `semente` e `ajustada_a_mao`, e lê `segura` como zona sem combate (ver `docs/tecnico/formato-de-zona.md`).
 
 ## Configuração da zona
 
@@ -42,6 +42,7 @@ Arquivo JSON, por padrão em `data/geracao/zonas/<id>.json`. Exemplo completo em
 | Campo | Obrigatório | Valor |
 | --- | --- | --- |
 | `semente` | sim | inteiro; mesma semente, mesmo arquivo |
+| `segura` | não | `true` ou `false` (padrão `false`); `true` grava a propriedade de mapa `segura` (zona sem combate, como a Vila); outro tipo é recusado com código 2 |
 | `largura`, `altura` | não | tamanho em tiles (8 a 1024); padrão de `terreno.json` (96×96) |
 | `manchas` | não | troca a lista de manchas de `terreno.json` (mesmo formato) |
 | `rios` | não | lista de `{ "tipo": "rio" ou "riacho", "pontos": [[x, y], ...], "larguraMin", "larguraMax", "travessias": [{ "ponto": [x, y], "largura" }] }`; `pontos` com pelo menos 2 itens (pode sair do mapa); as larguras e a da travessia têm padrão em `terreno.json` |
@@ -185,11 +186,11 @@ Mesma configuração e mesma semente geram exatamente os mesmos bytes, em Window
 
 - O penhasco usa arte provisória (o `cascalho_escuro`): o atlas não tem bloco de penhasco catalogado.
 - Sem iluminação: o gerador não grava `luz_ambiente` nem pontos `luz`.
-- **Carimbos reais: rascunhos (2026-12-03).** `tools/carimbos/` tem 30 rascunhos gerados por script, com a propriedade `rascunho` = `true`, feitos de forma autônoma a pedido do dono (ele revisa no fim). Prévias, com a colisão em vermelho, em `docs/arte/imagens/carimbos/<nome>.png`. Os que usam `lpc-fazenda` (moinho, cerca caída, celeiro, lavoura, cemitério) só são aceitos pelo gerador depois da #206.
+- **Carimbos reais: rascunhos (2026-12-03).** `tools/carimbos/` tem 30 rascunhos gerados por script, com a propriedade `rascunho` = `true`, feitos de forma autônoma a pedido do dono (ele revisa no fim), mais os dois trechos de paliçada da #146, também rascunhos. Prévias, com a colisão em vermelho, em `docs/arte/imagens/carimbos/<nome>.png`. Os que usam `lpc-fazenda` (moinho, cerca caída, celeiro, lavoura, cemitério) só são aceitos pelo gerador depois da #206.
 
   | Zona | Carimbos |
   | --- | --- |
-  | Vila de Tharn (#146) | `palicada-portao`, `praca`, `casa-madeira-1`, `casa-madeira-2`, `templo-doran`, `forja-olna`, `posto-capita`, `casa-tobias`, `mestre-dk`, `mestre-arqueiro`, `mestre-mago`, `mestre-healer`, `tendas-desbravadores`, `barracas-desbravadores`, `cais` |
+  | Vila de Tharn (#146) | `palicada-portao`, `praca`, `casa-madeira-1`, `casa-madeira-2`, `templo-doran`, `forja-olna`, `posto-capita`, `casa-tobias`, `mestre-dk`, `mestre-arqueiro`, `mestre-mago`, `mestre-healer`, `tendas-desbravadores`, `barracas-desbravadores`, `cais`; e os trechos de paliçada `palicada-trecho-horizontal` (8×2) e `palicada-trecho-vertical` (3×12), rascunhos da #146 |
   | Pastos do Moinho (#147) | `moinho-abandonado`, `cerca-caida`, `carroca-roubada`, `ponte-madeira-horizontal`, `ponte-madeira-vertical` |
   | Vau do Tharn (#148) | `ponte-quebrada`, `acampamento-brask` |
   | Colinas do Vigia (#149) | `torre-ruina`, `rastros-culto`, `toca-lobos` |
@@ -199,4 +200,4 @@ Mesma configuração e mesma semente geram exatamente os mesmos bytes, em Window
   Ainda faltam peças sem arte catalogada: o penhasco dos platôs (o topo segue com `cascalho_escuro`), ossos para os rastros do culto e raízes ou troncos caídos para a mata.
 - **Pontes.** O `ponte_madeira` do catálogo (arco, em `y = 528`) não está na grade de 32 px e não vira tiles. Os rascunhos de ponte usam as tábuas de cais do `lpc-terreno.png` (tabuleiro 589/621/653 e 656-658, guarda-corpos 590/622/654 e 624-626), que estão na grade. Ainda sem citá-los em `pontes`, o gerador abre um vau de `areia` e avisa na saída padrão.
 - **Objetos fora da grade de 32 px não são usados**: `pinheiro_tronco`, `arbusto_grande`, `pedra_grande`, `porta_madeira`, `ponte_madeira` e `parede_tijolo` (região em `y = 528`). Nem os com `licencaConferida: false`. Para o gerador usá-los, é preciso recortar ou recatalogar na grade (tarefa de arte, ver `docs/arte/objetos-do-mundo.md`).
-- As zonas do jogo continuam as do rascunho até as #146 a #151.
+- A Vila de Tharn vem do gerador desde a #146 (traçado em `docs/design/2026-12-03-valores-provisorios-vila-de-tharn-v2.md`); as outras cinco zonas do jogo continuam as do rascunho até as #147 a #151.

@@ -6,8 +6,9 @@ namespace Valdren.Tests;
 
 /// <summary>
 /// A zona do servidor montada a partir de <c>data/zones/vila-de-tharn.tmj</c>,
-/// como o <c>Program.cs</c> faz: entrada no ponto <c>entrada</c>, colisão da
-/// camada <c>colisao</c> e id textual no <see cref="ServerWelcome"/>.
+/// como o <c>WorldLoader</c> faz: entrada no ponto <c>entrada</c>, colisão da
+/// camada <c>colisao</c> somada à dos tiles com <c>colide</c> e id textual no
+/// <see cref="ServerWelcome"/>.
 /// </summary>
 public class ServerZoneLoadingTests
 {
@@ -16,8 +17,7 @@ public class ServerZoneLoadingTests
     private readonly FakeClock _clock = new();
     private readonly RecordingSessionControl _sessions = new();
 
-    private static ZoneMap LoadVila() =>
-        TmjZoneReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "data", "zones", Vila + ".tmj"));
+    private static ZoneMap LoadVila() => VilaDeTharnZoneTests.LoadCombined(Vila);
 
     private Zone CreateVila() => Zone.FromMap(Vila, LoadVila(), _clock, _sessions, gameData: TestGameData.Real);
 
@@ -61,30 +61,43 @@ public class ServerZoneLoadingTests
     }
 
     [Fact]
-    public void Walking_West_StopsBeforePalisade()
+    public void Walking_West_StopsBeforeABlockedTileInsideThePalisade()
     {
+        var map = LoadVila();
+        var entry = map.Points.First(p => p.Type == ZonePointType.Entry);
         var zone = CreateVila();
         zone.Join(10, "Ana");
 
         var stop = WalkUntilStopped(zone, 10, Direction.West);
 
-        Assert.Equal(41, stop.X);
-        Assert.True(LoadVila().Grid.IsBlocked(40, stop.Y));
+        Assert.Equal(entry.Y, stop.Y);
+        Assert.True(stop.X < entry.X, "A Ana não andou para o oeste.");
+        Assert.True(map.Grid.IsBlocked(stop.X - 1, stop.Y), $"O tile ({stop.X - 1}, {stop.Y}) a oeste da parada está livre.");
+
+        // A paliçada fecha a vila: a parada fica do lado de dentro da estaca
+        // oeste, o primeiro tile pintado na camada 'colisao' a partir da entrada
+        // indo para o oeste (o rio pode estar pintado mais a oeste na fileira).
+        var painted = TmjZoneReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "data", "zones", Vila + ".tmj")).Grid;
+        var fence = Enumerable.Range(0, entry.X).Reverse().First(x => painted.IsBlocked(x, entry.Y));
+        Assert.True(stop.X > fence, $"A Ana parou em ({stop.X}, {stop.Y}), fora da paliçada (estaca em {fence}).");
     }
 
     [Fact]
-    public void Walking_OutOfGateAndWest_StopsBeforeRiver()
+    public void Walking_OutOfGateAndWest_StopsBeforeABlockedTile()
     {
+        // Fora da paliçada, logo ao sul da saída norte: andando para o oeste, a
+        // Ana para antes de um tile bloqueado (o rio, na Vila do gerador v2).
+        var map = LoadVila();
+        var exit = Assert.Single(map.Exits);
         var zone = CreateVila();
-        zone.Join(10, "Ana");
-
-        var north = WalkUntilStopped(zone, 10, Direction.North);
-        Assert.Equal(0, north.Y);
+        var startY = exit.Y + exit.Height;
+        zone.JoinAt(10, "Ana", exit.X, startY);
 
         var west = WalkUntilStopped(zone, 10, Direction.West);
 
-        Assert.Equal(12, west.X);
-        Assert.True(LoadVila().Grid.IsBlocked(11, west.Y));
+        Assert.Equal(startY, west.Y);
+        Assert.True(west.X < exit.X, "A Ana não andou para o oeste.");
+        Assert.True(west.X == 0 || map.Grid.IsBlocked(west.X - 1, west.Y), $"O tile ({west.X - 1}, {west.Y}) a oeste da parada está livre.");
     }
 
     [Fact]

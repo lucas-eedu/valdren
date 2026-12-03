@@ -1,17 +1,18 @@
 using System.Text.Json;
-using Valdren.Shared.Data;
 using Valdren.Shared.World;
 
 namespace Valdren.Tests;
 
 /// <summary>
-/// Confere os rascunhos provisórios das seis zonas dos Campos de Tharn (Vila de
-/// Tharn, Pastos do Moinho, Vau do Tharn, Colinas do Vigia, Granjas Queimadas e
-/// Orla da Mata, gerados por <c>tools/gerar-zonas-rascunho.cs</c>), copiados de
-/// <c>data/</c> para a saída dos testes. Os testes específicos do Vau, das Colinas,
-/// das Granjas e da Orla ficam em <see cref="VauDoTharnZoneTests"/>,
-/// <see cref="ColinasDoVigiaZoneTests"/>, <see cref="GranjasQueimadasZoneTests"/> e
-/// <see cref="OrlaDaMataZoneTests"/>.
+/// Confere as zonas dos Campos de Tharn entre si e os rascunhos provisórios de
+/// cinco delas (Pastos do Moinho, Vau do Tharn, Colinas do Vigia, Granjas
+/// Queimadas e Orla da Mata, gerados por <c>tools/gerar-zonas-rascunho.cs</c>),
+/// copiados de <c>data/</c> para a saída dos testes. A Vila de Tharn vem do
+/// gerador v2 desde a #146 e entra aqui só nos testes entre zonas (saídas
+/// casadas, chegada livre e zona segura); os testes específicos dela ficam em
+/// <see cref="VilaDeTharnZoneTests"/>, e os do Vau, das Colinas, das Granjas e
+/// da Orla em <see cref="VauDoTharnZoneTests"/>, <see cref="ColinasDoVigiaZoneTests"/>,
+/// <see cref="GranjasQueimadasZoneTests"/> e <see cref="OrlaDaMataZoneTests"/>.
 /// </summary>
 public class TharnDraftZonesTests
 {
@@ -27,13 +28,17 @@ public class TharnDraftZonesTests
 
     private static string ZonePath(string name) => Path.Combine(ZonesDir, name + ".tmj");
 
-    private static ZoneMap Load(string name) => TmjZoneReader.ReadFile(ZonePath(name));
+    /// <summary>
+    /// Zona com a colisão da camada <c>colisao</c> somada à dos tiles com
+    /// <c>colide</c>, como o servidor carrega (no rascunho, o tileset provisório
+    /// não tem <c>colide</c> e a grade não muda).
+    /// </summary>
+    private static ZoneMap Load(string name) => VilaDeTharnZoneTests.LoadCombined(name);
 
     private static ZoneExit ExitTo(ZoneMap map, string zone) =>
         Assert.Single(map.Exits, e => e.DestinationZone == zone);
 
     [Theory]
-    [InlineData(Vila)]
     [InlineData(Pastos)]
     [InlineData(Vau)]
     [InlineData(Colinas)]
@@ -60,7 +65,6 @@ public class TharnDraftZonesTests
     }
 
     [Theory]
-    [InlineData(Vila)]
     [InlineData(Pastos)]
     [InlineData(Vau)]
     [InlineData(Colinas)]
@@ -89,7 +93,6 @@ public class TharnDraftZonesTests
     }
 
     [Theory]
-    [InlineData(Vila)]
     [InlineData(Pastos)]
     [InlineData(Vau)]
     [InlineData(Colinas)]
@@ -158,67 +161,6 @@ public class TharnDraftZonesTests
         Assert.Equal("IHDR"u8.ToArray(), bytes[12..16]);
         Assert.Equal(224, ReadBigEndian(bytes, 16));
         Assert.Equal(32, ReadBigEndian(bytes, 20));
-    }
-
-    [Fact]
-    public void Vila_HasOneEntryAndOneRespawn_FreeAndInsidePalisade()
-    {
-        var map = Load(Vila);
-
-        var entry = Assert.Single(map.Points, p => p.Type == ZonePointType.Entry);
-        var respawn = Assert.Single(map.Points, p => p.Type == ZonePointType.Respawn);
-
-        foreach (var point in new[] { entry, respawn })
-        {
-            Assert.False(map.Grid.IsBlocked(point.X, point.Y));
-            Assert.InRange(point.X, 41, 118);
-            Assert.InRange(point.Y, 41, 118);
-        }
-    }
-
-    [Fact]
-    public void Vila_PalisadeSurroundsVillageWithNorthGate()
-    {
-        var map = Load(Vila);
-        var gid = CollisionGids(Vila);
-
-        for (var i = 40; i <= 119; i++)
-        {
-            var inGate = i >= 78 && i <= 81;
-            Assert.Equal(inGate ? 0u : 5u, gid[40, i]);
-            Assert.Equal(5u, gid[119, i]);
-            Assert.Equal(5u, gid[i, 40]);
-            Assert.Equal(5u, gid[i, 119]);
-        }
-
-        for (var x = 78; x <= 81; x++)
-        {
-            Assert.False(map.Grid.IsBlocked(x, 40));
-        }
-    }
-
-    [Fact]
-    public void Vila_HasRiverOnWestSide()
-    {
-        var gid = CollisionGids(Vila);
-
-        for (var y = 0; y < ZoneSize; y++)
-        {
-            for (var x = 0; x <= 11; x++)
-            {
-                Assert.Equal(3u, gid[y, x]);
-            }
-        }
-    }
-
-    [Fact]
-    public void Vila_HasNorthExitToPastos()
-    {
-        var map = Load(Vila);
-
-        var exit = Assert.Single(map.Exits);
-        Assert.Equal(Pastos, exit.DestinationZone);
-        Assert.Equal(0, exit.Y);
     }
 
     [Fact]
@@ -397,25 +339,6 @@ public class TharnDraftZonesTests
     }
 
     [Fact]
-    public void Vila_EntryArrivalAndExitConnectToEachOtherAndToRespawn()
-    {
-        var vila = Load(Vila);
-        var pastos = Load(Pastos);
-
-        var entry = vila.Points.Single(p => p.Type == ZonePointType.Entry);
-        var respawn = vila.Points.Single(p => p.Type == ZonePointType.Respawn);
-        var exit = ExitTo(vila, Pastos);
-        var arrival = ExitTo(pastos, Vila);
-
-        var fromEntry = Reachable(vila.Grid, entry.X, entry.Y);
-        Assert.True(TouchesExit(fromEntry, exit), "Sem caminho livre da entrada até a saída norte da Vila.");
-
-        var fromRespawn = Reachable(vila.Grid, respawn.X, respawn.Y);
-        Assert.True(TouchesExit(fromRespawn, exit), "Sem caminho livre do renascimento até a saída norte da Vila.");
-        Assert.True(fromRespawn[arrival.DestinationY, arrival.DestinationX], "Sem caminho livre do ponto de chegada na Vila até o renascimento.");
-    }
-
-    [Fact]
     public void Pastos_ArrivalConnectsToBothExits()
     {
         var pastos = Load(Pastos);
@@ -427,122 +350,6 @@ public class TharnDraftZonesTests
         {
             Assert.True(TouchesExit(reachable, exit), $"Sem caminho livre da chegada até a saída para '{exit.DestinationZone}'.");
         }
-    }
-
-    [Fact]
-    public void Vila_HasNoMonsterPoint()
-    {
-        Assert.DoesNotContain(Load(Vila).Points, p => p.Type == ZonePointType.Monster);
-    }
-
-    [Fact]
-    public void Vila_HasCaptainMarethOnAFreeTileOutsideExits_ResolvedAgainstRealData()
-    {
-        var map = Load(Vila);
-
-        var npc = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == "mareth-ivenn");
-        Assert.Equal(new ZonePoint(88, 65, ZonePointType.Npc, "mareth-ivenn"), npc);
-        Assert.False(map.Grid.IsBlocked(npc.X, npc.Y));
-        Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(npc.X, npc.Y, e) == 0);
-        Assert.True(TestGameData.Real.TryGetNpc(npc.Id, out var data), $"Id '{npc.Id}' fora de data/npcs.json.");
-        Assert.Equal("Capitã Mareth Ivenn", data.Name);
-
-        var zone = Valdren.Server.World.Zone.FromMap(
-            Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
-        var entity = Assert.Single(zone.NpcEntityIds, id => zone.TryGetNpcId(id, out var npcId) && npcId == "mareth-ivenn");
-        Assert.True(zone.TryGetEntityById(entity, out var info));
-        Assert.Equal(
-            ("Capitã Mareth Ivenn", 88, 65, Valdren.Shared.Messages.EntityKind.Npc),
-            (info.Name, info.X, info.Y, info.Kind));
-    }
-
-    /// <summary>
-    /// Os quatro mestres de classe na fileira 102 do pátio dos mestres (posições
-    /// provisórias de
-    /// <c>docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md</c>).
-    /// </summary>
-    [Fact]
-    public void Vila_HasTheFourClassMastersOnFreeTilesOutsideExits()
-    {
-        var map = Load(Vila);
-
-        string[] others = ["mareth-ivenn", "quadro-de-avisos-tharn", "irmao-doran", "olna-ferreira", "velho-tobias"];
-        var masters = map.Points
-            .Where(p => p.Type == ZonePointType.Npc && !others.Contains(p.Id))
-            .ToArray();
-        Assert.Equal(
-            new[]
-            {
-                new ZonePoint(70, 102, ZonePointType.Npc, "mestre-bram"),
-                new ZonePoint(75, 102, ZonePointType.Npc, "mestra-kaela"),
-                new ZonePoint(84, 102, ZonePointType.Npc, "mestre-velmor"),
-                new ZonePoint(89, 102, ZonePointType.Npc, "irma-ilsa"),
-            },
-            masters);
-        Assert.All(masters, p =>
-        {
-            Assert.False(map.Grid.IsBlocked(p.X, p.Y), p.Id);
-            Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(p.X, p.Y, e) == 0);
-            Assert.True(TestGameData.Real.TryGetNpc(p.Id, out _), $"Id '{p.Id}' fora de data/npcs.json.");
-        });
-
-        var zone = Valdren.Server.World.Zone.FromMap(
-            Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
-        Assert.Equal(9, zone.NpcEntityIds.Count);
-    }
-
-    /// <summary>
-    /// Irmão Doran, Olna e o Velho Tobias na frente do templo, da forja e da casa
-    /// (posições provisórias de
-    /// <c>docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md</c>).
-    /// </summary>
-    [Theory]
-    [InlineData("irmao-doran", 67, 65, "Irmão Doran")]
-    [InlineData("olna-ferreira", 95, 77, "Olna, a ferreira")]
-    [InlineData("velho-tobias", 97, 99, "Velho Tobias")]
-    public void Vila_HasTheVillageFolkOnFreeTilesOutsideExits_ResolvedAgainstRealData(
-        string npcId, int x, int y, string name)
-    {
-        var map = Load(Vila);
-
-        var point = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == npcId);
-        Assert.Equal(new ZonePoint(x, y, ZonePointType.Npc, npcId), point);
-        Assert.False(map.Grid.IsBlocked(x, y));
-        Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(x, y, e) == 0);
-        Assert.True(TestGameData.Real.TryGetNpc(npcId, out var data), $"Id '{npcId}' fora de data/npcs.json.");
-        Assert.Equal(name, data.Name);
-
-        var zone = Valdren.Server.World.Zone.FromMap(
-            Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
-        var entity = Assert.Single(zone.NpcEntityIds, id => zone.TryGetNpcId(id, out var found) && found == npcId);
-        Assert.True(zone.TryGetEntityById(entity, out var info));
-        Assert.Equal((name, x, y, Valdren.Shared.Messages.EntityKind.Npc), (info.Name, info.X, info.Y, info.Kind));
-    }
-
-    /// <summary>
-    /// O quadro de avisos na borda norte do terreiro (posição provisória de
-    /// <c>docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md</c>):
-    /// na rede é um NPC como os outros.
-    /// </summary>
-    [Fact]
-    public void Vila_HasTheNoticeBoardOnAFreeTileOutsideExits_ResolvedAgainstRealData()
-    {
-        var map = Load(Vila);
-
-        var board = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == "quadro-de-avisos-tharn");
-        Assert.Equal(new ZonePoint(84, 71, ZonePointType.Npc, "quadro-de-avisos-tharn"), board);
-        Assert.False(map.Grid.IsBlocked(board.X, board.Y));
-        Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(board.X, board.Y, e) == 0);
-        Assert.True(TestGameData.Real.TryGetNpc(board.Id, out var data), $"Id '{board.Id}' fora de data/npcs.json.");
-        Assert.Equal(("Quadro de avisos", NpcKind.NoticeBoard), (data.Name, data.Kind));
-
-        var zone = Valdren.Server.World.Zone.FromMap(
-            Vila, map, new FakeClock(), new RecordingSessionControl(), gameData: TestGameData.Real);
-        var entity = Assert.Single(zone.NpcEntityIds, id => zone.TryGetNpcId(id, out var npcId) && npcId == board.Id);
-        Assert.True(zone.TryGetEntityById(entity, out var info));
-        Assert.Equal(
-            ("Quadro de avisos", 84, 71, Valdren.Shared.Messages.EntityKind.Npc),
-            (info.Name, info.X, info.Y, info.Kind));
     }
 
     [Fact]
@@ -717,74 +524,6 @@ public class TharnDraftZonesTests
         {
             Assert.Equal(0u, gid[55, x]);
             Assert.Equal(0u, gid[70, x]);
-        }
-    }
-
-    /// <summary>
-    /// Cada NPC fica na frente da sua construção: o tile "atrás" dele, na
-    /// direção da construção, é bloqueado.
-    /// </summary>
-    [Theory]
-    [InlineData("mareth-ivenn", 88, 64)]
-    [InlineData("irmao-doran", 67, 64)]
-    [InlineData("olna-ferreira", 96, 77)]
-    [InlineData("velho-tobias", 98, 99)]
-    [InlineData("quadro-de-avisos-tharn", 84, 70)]
-    [InlineData("mestre-bram", 70, 103)]
-    [InlineData("mestra-kaela", 75, 103)]
-    [InlineData("mestre-velmor", 84, 103)]
-    [InlineData("irma-ilsa", 89, 103)]
-    public void Vila_EachNpcStandsInFrontOfItsBuilding(string npcId, int behindX, int behindY)
-    {
-        var map = Load(Vila);
-
-        var npc = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == npcId);
-        Assert.Equal(1, Math.Abs(npc.X - behindX) + Math.Abs(npc.Y - behindY));
-        Assert.False(map.Grid.IsBlocked(npc.X, npc.Y), $"'{npcId}' em ({npc.X}, {npc.Y}) está num tile bloqueado.");
-        Assert.True(map.Grid.IsBlocked(behindX, behindY), $"Atrás de '{npcId}', o tile ({behindX}, {behindY}) está livre.");
-    }
-
-    [Fact]
-    public void Vila_RespawnIsNextToTheTemple()
-    {
-        var map = Load(Vila);
-
-        var respawn = Assert.Single(map.Points, p => p.Type == ZonePointType.Respawn);
-        Assert.Equal((69, 67), (respawn.X, respawn.Y));
-        Assert.False(map.Grid.IsBlocked(respawn.X, respawn.Y));
-
-        var doran = Assert.Single(map.Points, p => p.Type == ZonePointType.Npc && p.Id == "irmao-doran");
-        Assert.InRange(TileDistance.Chebyshev(respawn.X, respawn.Y, doran.X, doran.Y), 0, 3);
-    }
-
-    [Fact]
-    public void Vila_PositionsEveryNpcOfTheData()
-    {
-        var ids = Load(Vila).Points.Where(p => p.Type == ZonePointType.Npc).Select(p => p.Id!).ToArray();
-
-        Assert.Equal(ids.Length, ids.Distinct().Count());
-        Assert.Equal(
-            TestGameData.Real.Npcs.Select(n => n.Id).Order(StringComparer.Ordinal),
-            ids.Order(StringComparer.Ordinal));
-        Assert.Equal(9, ids.Length);
-    }
-
-    [Fact]
-    public void Vila_MasterYardHasOneOpeningFacingTheRoad()
-    {
-        var gid = CollisionGids(Vila);
-
-        for (var x = 66; x <= 93; x++)
-        {
-            var opening = x is >= 78 and <= 81;
-            Assert.True(gid[94, x] == (opening ? 0u : 5u), $"Tile ({x}, 94) da cerca do pátio com gid {gid[94, x]}.");
-            Assert.Equal(5u, gid[108, x]);
-        }
-
-        for (var y = 94; y <= 108; y++)
-        {
-            Assert.Equal(5u, gid[y, 66]);
-            Assert.Equal(5u, gid[y, 93]);
         }
     }
 

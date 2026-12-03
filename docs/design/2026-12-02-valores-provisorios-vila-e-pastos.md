@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Nota (2026-12-03, issue #146):** o traçado da Vila de Tharn abaixo foi substituído pelo de `docs/design/2026-12-03-valores-provisorios-vila-de-tharn-v2.md`: a Vila agora sai do gerador v2, com 96×96 tiles, e não é mais gravada pelo script de rascunho. O traçado dos Pastos continua valendo, com uma mudança: a `saida_sul` chega na Vila nova em (47, 3), logo ao sul da saída norte dela, no lugar de (79, 4).
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.1e (issue #76). Tudo aqui é disposição de mapa (posições, tamanhos e quantidades), gravada por `tools/gerar-zonas-rascunho.cs` em `data/zones/vila-de-tharn.tmj` e `data/zones/pastos-do-moinho.tmj`. Os dois mapas levam a propriedade `provisorio`; trocar qualquer valor é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). A arte continua provisória, de cor sólida, com o mesmo tileset provisório (`data/tilesets/provisorio.png`; tinha cinco cores na tarefa 8.1e e hoje tem 7 tiles). Retângulos em tiles, inclusivos.
 
 ## O que é decidido e não muda aqui
@@ -33,7 +35,7 @@ A disposição deixa livres a coluna 80 da fileira 0 à 80, a fileira 80 da colu
 
 ## Pastos do Moinho
 
-Mantidos: grama; trilha de terra nas colunas 78 a 81 de ponta a ponta; moinho de parede em (100, 60)–(105, 65); as três cercas caídas com falhas; saída sul (78, 159, 4×1) para a Vila com chegada em (79, 4); saída norte (78, 0, 4×1) para o Vau, reservada até a tarefa 8.1a (issue #72) e ativa desde então.
+Mantidos: grama; trilha de terra nas colunas 78 a 81 de ponta a ponta; moinho de parede em (100, 60)–(105, 65); as três cercas caídas com falhas; saída sul (78, 159, 4×1) para a Vila com chegada em (79, 4) (desde a #146, em (47, 3) da Vila nova); saída norte (78, 0, 4×1) para o Vau, reservada até a tarefa 8.1a (issue #72) e ativa desde então.
 
 - **Cercado caído do moinho:** contorno de madeira de (94, 54) a (111, 71), com aberturas em (100–103, 54), (100–103, 71), (94, 61–64) e (111, 61–64). Motivo: "moinho abandonado e cercas caídas com aberturas". O cercado não toca a trilha nem o raio de vagar de nenhum ponto.
 - **Chegada no Vau:** a saída norte aponta para `vau-do-tharn` em **(80, 155)** (antes (79, 155)) e ficou `reservada` até o Vau existir. Motivo: a tabela da issue põe a passagem sul do Vau centrada em x = 80 (colunas 76 a 83, fileiras 158 e 159) e a chegada no meio da passagem, 4 tiles para dentro da borda: coluna 80, fileira 159 − 4 = 155. O retângulo da saída dos Pastos continua o da tarefa 1.6. Com a tarefa 8.1a (issue #72) o Vau passou a existir e a saída deixou de ser reservada (ver `docs/design/2026-12-02-valores-provisorios-vau-do-tharn.md`).

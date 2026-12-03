@@ -200,11 +200,19 @@ public class ZoneCollisionTests
     [Fact]
     public void RealZones_KeepTheirCollisionGrid()
     {
-        // O tileset provisório não tem tiles com 'colide': a grade das zonas reais não muda.
+        // O tileset provisório não tem tiles com 'colide': a grade das zonas do
+        // rascunho não muda. As zonas do gerador v2 (a Vila, desde a #146) usam
+        // os tilesets LPC, em que a água e as bases dos objetos têm 'colide', e
+        // ficam de fora.
         var dataDir = Path.Combine(AppContext.BaseDirectory, "data");
         foreach (var file in Directory.GetFiles(Path.Combine(dataDir, "zones"), "*.tmj"))
         {
             var map = TmjZoneReader.ReadFile(file);
+            if (map.Tilesets.Any(t => t.Source != "../tilesets/provisorio.tsj"))
+            {
+                continue;
+            }
+
             var mapPath = ZoneAssets.ZoneResourcePath(Path.GetFileNameWithoutExtension(file));
             var tilesets = ZoneTilesetLoader.LoadAll(
                 map,

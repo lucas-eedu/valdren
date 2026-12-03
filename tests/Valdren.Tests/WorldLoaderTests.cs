@@ -66,7 +66,11 @@ public sealed class WorldLoaderTests : IDisposable
     /// <summary>Pasta temporária das zonas (<c>&lt;raiz&gt;/data/zones/</c>).</summary>
     private readonly string _tempDir;
 
-    /// <summary>Pasta temporária dos tilesets (<c>&lt;raiz&gt;/data/tilesets/</c>), com o <c>provisorio.tsj</c> das zonas reais.</summary>
+    /// <summary>
+    /// Pasta temporária dos tilesets (<c>&lt;raiz&gt;/data/tilesets/</c>), com os
+    /// <c>.tsj</c> das zonas reais: o <c>provisorio.tsj</c> do rascunho e os
+    /// LPC da Vila, que vem do gerador v2 desde a #146.
+    /// </summary>
     private readonly string _tilesetsDir;
 
     public WorldLoaderTests()
@@ -75,7 +79,10 @@ public sealed class WorldLoaderTests : IDisposable
         _tilesetsDir = Path.Combine(_rootDir, "data", "tilesets");
         Directory.CreateDirectory(_tempDir);
         Directory.CreateDirectory(_tilesetsDir);
-        File.Copy(Path.Combine(DataTilesetsDir, "provisorio.tsj"), Path.Combine(_tilesetsDir, "provisorio.tsj"));
+        foreach (var tileset in Directory.GetFiles(DataTilesetsDir, "*.tsj"))
+        {
+            File.Copy(tileset, Path.Combine(_tilesetsDir, Path.GetFileName(tileset)));
+        }
     }
 
     public void Dispose()
@@ -313,13 +320,14 @@ public sealed class WorldLoaderTests : IDisposable
     public void NpcIdMissingFromData_FailsCitingZoneTileAndId()
     {
         CopyZone(Vila, Vila + ".tmj");
+        var mareth = VilaNpc("mareth-ivenn");
         var withoutNpcs = new GameData(TestGameData.Real.Classes, TestGameData.Real.Monsters);
 
         Assert.False(Load(_tempDir, out var world, out var error, withoutNpcs));
 
         Assert.Null(world);
         Assert.Contains($"'{Vila}'", error);
-        Assert.Contains("(88, 65)", error);
+        Assert.Contains($"({mareth.X}, {mareth.Y})", error);
         Assert.Contains("mareth-ivenn", error);
         Assert.Contains("não existe em data/npcs.json", error);
     }
@@ -327,16 +335,17 @@ public sealed class WorldLoaderTests : IDisposable
     [Fact]
     public void NpcOnBlockedTile_FailsCitingZoneTileAndId()
     {
+        var mareth = VilaNpc("mareth-ivenn");
         var root = VilaJson();
         var width = root["width"]!.GetValue<int>();
-        Layer(root, TmjZoneReader.CollisionLayer)["data"]!.AsArray()[(65 * width) + 88] = 5;
+        Layer(root, TmjZoneReader.CollisionLayer)["data"]!.AsArray()[(mareth.Y * width) + mareth.X] = 5;
         File.WriteAllText(Path.Combine(_tempDir, Vila + ".tmj"), root.ToJsonString());
 
         Assert.False(Load(_tempDir, out var world, out var error));
 
         Assert.Null(world);
         Assert.Contains($"'{Vila}'", error);
-        Assert.Contains("(88, 65)", error);
+        Assert.Contains($"({mareth.X}, {mareth.Y})", error);
         Assert.Contains("mareth-ivenn", error);
         Assert.Contains("tile bloqueado", error);
     }
@@ -344,16 +353,17 @@ public sealed class WorldLoaderTests : IDisposable
     [Fact]
     public void NpcInsideExit_FailsCitingZoneTileAndId()
     {
+        var (exitX, exitY) = VilaExitTile();
         var root = VilaJson();
         var npc = NpcObject(root);
-        npc["x"] = (79 * 32) + 16;
-        npc["y"] = 16;
+        npc["x"] = (exitX * 32) + 16;
+        npc["y"] = (exitY * 32) + 16;
         File.WriteAllText(Path.Combine(_tempDir, Vila + ".tmj"), root.ToJsonString());
 
         Assert.False(Load(_tempDir, out var world, out var error));
 
         Assert.Null(world);
-        Assert.Contains("(79, 0)", error);
+        Assert.Contains($"({exitX}, {exitY})", error);
         Assert.Contains("mareth-ivenn", error);
         Assert.Contains("dentro de uma saída", error);
     }
@@ -393,6 +403,16 @@ public sealed class WorldLoaderTests : IDisposable
 
     private static ZonePoint VilaEntry() =>
         TmjZoneReader.ReadFile(Path.Combine(DataZonesDir, Vila + ".tmj")).Points.First(p => p.Type == ZonePointType.Entry);
+
+    private static ZonePoint VilaNpc(string id) =>
+        TmjZoneReader.ReadFile(Path.Combine(DataZonesDir, Vila + ".tmj")).Points.First(p => p.Type == ZonePointType.Npc && p.Id == id);
+
+    /// <summary>Um tile dentro da saída da Vila (o canto superior esquerdo), lido da própria zona.</summary>
+    private static (int X, int Y) VilaExitTile()
+    {
+        var exit = TmjZoneReader.ReadFile(Path.Combine(DataZonesDir, Vila + ".tmj")).Exits[0];
+        return (exit.X, exit.Y);
+    }
 
     private void WriteVila(Action<JsonNode> change)
     {
@@ -443,10 +463,11 @@ public sealed class WorldLoaderTests : IDisposable
         Assert.Contains("(60, 70)", blocked);
         Assert.Contains("tile bloqueado", blocked);
 
-        WriteVila(root => AddPoint(root, "coleta", "carta-do-comprador", 79, 0, respawn: 30));
+        var (exitX, exitY) = VilaExitTile();
+        WriteVila(root => AddPoint(root, "coleta", "carta-do-comprador", exitX, exitY, respawn: 30));
 
         Assert.False(Load(_tempDir, out _, out var inExit));
-        Assert.Contains("(79, 0)", inExit);
+        Assert.Contains($"({exitX}, {exitY})", inExit);
         Assert.Contains("dentro de uma saída", inExit);
     }
 
@@ -514,15 +535,16 @@ public sealed class WorldLoaderTests : IDisposable
     }
 
     /// <summary>
-    /// Acrescenta à Vila um segundo tileset, <c>../tilesets/colide.tsj</c>
-    /// (<c>firstgid</c> 100), e põe na camada <c>decoracao</c>, no tile
-    /// (<paramref name="x"/>, <paramref name="y"/>), o tile 0 dele.
+    /// Acrescenta à Vila mais um tileset, <c>../tilesets/colide.tsj</c>
+    /// (<c>firstgid</c> 10000, depois dos tilesets LPC da Vila), e põe na
+    /// camada <c>decoracao</c>, no tile (<paramref name="x"/>, <paramref name="y"/>),
+    /// o tile 0 dele.
     /// </summary>
     private static void AddCollidingTile(JsonNode root, int x, int y)
     {
         var width = root["width"]!.GetValue<int>();
-        root["tilesets"]!.AsArray().Add(new JsonObject { ["firstgid"] = 100, ["source"] = "../tilesets/colide.tsj" });
-        Layer(root, TmjZoneReader.DecorationLayer)["data"]!.AsArray()[(y * width) + x] = 100;
+        root["tilesets"]!.AsArray().Add(new JsonObject { ["firstgid"] = 10000, ["source"] = "../tilesets/colide.tsj" });
+        Layer(root, TmjZoneReader.DecorationLayer)["data"]!.AsArray()[(y * width) + x] = 10000;
     }
 
     /// <summary>Grava <c>colide.tsj</c> na pasta temporária de tilesets: 2 tiles, o 0 com <c>colide</c>.</summary>
@@ -567,26 +589,26 @@ public sealed class WorldLoaderTests : IDisposable
     public void MissingTileset_FailsCitingZoneAndTileset()
     {
         CopyZone(Vila, Vila + ".tmj");
-        File.Delete(Path.Combine(_tilesetsDir, "provisorio.tsj"));
+        File.Delete(Path.Combine(_tilesetsDir, "lpc-terreno.tsj"));
 
         Assert.False(Load(_tempDir, out var world, out var error));
 
         Assert.Null(world);
         Assert.Contains($"'{Vila}'", error);
-        Assert.Contains("data/tilesets/provisorio.tsj", error);
+        Assert.Contains("data/tilesets/lpc-terreno.tsj", error);
     }
 
     [Fact]
     public void InvalidTileset_FailsCitingZone()
     {
         CopyZone(Vila, Vila + ".tmj");
-        File.WriteAllText(Path.Combine(_tilesetsDir, "provisorio.tsj"), "{}");
+        File.WriteAllText(Path.Combine(_tilesetsDir, "lpc-terreno.tsj"), "{}");
 
         Assert.False(Load(_tempDir, out var world, out var error));
 
         Assert.Null(world);
         Assert.Contains($"'{Vila}'", error);
         Assert.Contains("inválido", error);
-        Assert.Contains("provisorio.tsj", error);
+        Assert.Contains("lpc-terreno.tsj", error);
     }
 }

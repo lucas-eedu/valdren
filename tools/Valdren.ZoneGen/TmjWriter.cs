@@ -36,6 +36,20 @@ public static class TmjWriter
             points.Add(Point(nextId++, point));
         }
 
+        // Propriedades do mapa em ordem alfabética; 'segura' só quando a
+        // configuração pede, para as zonas sem ela saírem iguais a antes.
+        var mapProperties = new List<object>
+        {
+            Property("gerador", "string", "v2"),
+            Property("provisorio", "bool", true),
+        };
+        if (config.Safe)
+        {
+            mapProperties.Add(Property("segura", "bool", true));
+        }
+
+        mapProperties.Add(Property("semente", "int", config.Seed));
+
         var map = new Obj
         {
             ["compressionlevel"] = -1,
@@ -55,12 +69,7 @@ public static class TmjWriter
             ["nextlayerid"] = 9,
             ["nextobjectid"] = nextId,
             ["orientation"] = "orthogonal",
-            ["properties"] = new List<object>
-            {
-                Property("gerador", "string", "v2"),
-                Property("provisorio", "bool", true),
-                Property("semente", "int", config.Seed),
-            },
+            ["properties"] = mapProperties,
             ["renderorder"] = "right-down",
             ["tiledversion"] = "1.10.2",
             ["tileheight"] = Tile,
