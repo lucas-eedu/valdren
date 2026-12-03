@@ -1,0 +1,379 @@
+{
+  "tileset": "lpc-terreno.tsj",
+  "tileVazio": 136,
+  "gramaBase": [
+    181,
+    182,
+    183
+  ],
+  "blocos": [
+    {
+      "nome": "grama",
+      "uso": "grama base; o miolo (linha 5) cobre o chão inteiro",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": false,
+      "origem": {
+        "x": 672,
+        "y": 0
+      },
+      "tiles": {
+        "canto_sup_esq": 85,
+        "borda_sup": 86,
+        "canto_sup_dir": 87,
+        "borda_esq": 117,
+        "miolo": 118,
+        "borda_dir": 119,
+        "canto_inf_esq": 149,
+        "borda_inf": 150,
+        "canto_inf_dir": 151,
+        "interno_falta_inf_dir": 22,
+        "interno_falta_inf_esq": 23,
+        "interno_falta_sup_dir": 54,
+        "interno_falta_sup_esq": 55,
+        "variacoes": [
+          181,
+          182,
+          183
+        ]
+      }
+    },
+    {
+      "nome": "grama_florida",
+      "uso": "manchas de grama com flores vermelhas",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": false,
+      "origem": {
+        "x": 672,
+        "y": 192
+      },
+      "tiles": {
+        "canto_sup_esq": 277,
+        "borda_sup": 278,
+        "canto_sup_dir": 279,
+        "borda_esq": 309,
+        "miolo": 310,
+        "borda_dir": 311,
+        "canto_inf_esq": 341,
+        "borda_inf": 342,
+        "canto_inf_dir": 343,
+        "interno_falta_inf_dir": 214,
+        "interno_falta_inf_esq": 215,
+        "interno_falta_sup_dir": 246,
+        "interno_falta_sup_esq": 247,
+        "variacoes": [
+          373,
+          374,
+          375
+        ]
+      }
+    },
+    {
+      "nome": "terra",
+      "uso": "caminhos, estradas e praça",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": false,
+      "origem": {
+        "x": 480,
+        "y": 0
+      },
+      "tiles": {
+        "canto_sup_esq": 79,
+        "borda_sup": 80,
+        "canto_sup_dir": 81,
+        "borda_esq": 111,
+        "miolo": 112,
+        "borda_dir": 113,
+        "canto_inf_esq": 143,
+        "borda_inf": 144,
+        "canto_inf_dir": 145,
+        "interno_falta_inf_dir": 16,
+        "interno_falta_inf_esq": 17,
+        "interno_falta_sup_dir": 48,
+        "interno_falta_sup_esq": 49,
+        "variacoes": [
+          175,
+          176,
+          177
+        ]
+      }
+    },
+    {
+      "nome": "terra_escura",
+      "uso": "lama, terra pisada, acampamento",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": false,
+      "origem": {
+        "x": 576,
+        "y": 0
+      },
+      "tiles": {
+        "canto_sup_esq": 82,
+        "borda_sup": 83,
+        "canto_sup_dir": 84,
+        "borda_esq": 114,
+        "miolo": 115,
+        "borda_dir": 116,
+        "canto_inf_esq": 146,
+        "borda_inf": 147,
+        "canto_inf_dir": 148,
+        "interno_falta_inf_dir": 19,
+        "interno_falta_inf_esq": 20,
+        "interno_falta_sup_dir": 51,
+        "interno_falta_sup_esq": 52,
+        "variacoes": [
+          178,
+          179,
+          180
+        ]
+      }
+    },
+    {
+      "nome": "terra_vermelha",
+      "uso": "terra arada e queimada (Granjas)",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": false,
+      "origem": {
+        "x": 96,
+        "y": 832
+      },
+      "tiles": {
+        "canto_sup_esq": 899,
+        "borda_sup": 900,
+        "canto_sup_dir": 901,
+        "borda_esq": 931,
+        "miolo": 932,
+        "borda_dir": 933,
+        "canto_inf_esq": 963,
+        "borda_inf": 964,
+        "canto_inf_dir": 965,
+        "interno_falta_inf_dir": 836,
+        "interno_falta_inf_esq": 837,
+        "interno_falta_sup_dir": 868,
+        "interno_falta_sup_esq": 869,
+        "variacoes": [
+          995,
+          996,
+          997
+        ]
+      }
+    },
+    {
+      "nome": "areia",
+      "uso": "margem de rio e vau",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": false,
+      "origem": {
+        "x": 0,
+        "y": 288
+      },
+      "tiles": {
+        "canto_sup_esq": 352,
+        "borda_sup": 353,
+        "canto_sup_dir": 354,
+        "borda_esq": 384,
+        "miolo": 385,
+        "borda_dir": 386,
+        "canto_inf_esq": 416,
+        "borda_inf": 417,
+        "canto_inf_dir": 418,
+        "interno_falta_inf_dir": 289,
+        "interno_falta_inf_esq": 290,
+        "interno_falta_sup_dir": 321,
+        "interno_falta_sup_esq": 322,
+        "variacoes": [
+          448,
+          449,
+          450
+        ]
+      }
+    },
+    {
+      "nome": "agua_na_grama",
+      "uso": "rios e lagos com margem de grama",
+      "opaco": true,
+      "fundo": "grama",
+      "colide": true,
+      "origem": {
+        "x": 192,
+        "y": 288
+      },
+      "tiles": {
+        "canto_sup_esq": 358,
+        "borda_sup": 359,
+        "canto_sup_dir": 360,
+        "borda_esq": 390,
+        "miolo": 391,
+        "borda_dir": 392,
+        "canto_inf_esq": 422,
+        "borda_inf": 423,
+        "canto_inf_dir": 424,
+        "interno_falta_inf_dir": 295,
+        "interno_falta_inf_esq": 296,
+        "interno_falta_sup_dir": 327,
+        "interno_falta_sup_esq": 328,
+        "variacoes": [
+          391
+        ]
+      }
+    },
+    {
+      "nome": "agua_borda_terra",
+      "uso": "poças e lagos com margem de terra",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": true,
+      "origem": {
+        "x": 288,
+        "y": 288
+      },
+      "tiles": {
+        "canto_sup_esq": 361,
+        "borda_sup": 362,
+        "canto_sup_dir": 363,
+        "borda_esq": 393,
+        "miolo": 394,
+        "borda_dir": 395,
+        "canto_inf_esq": 425,
+        "borda_inf": 426,
+        "canto_inf_dir": 427,
+        "interno_falta_inf_dir": 298,
+        "interno_falta_inf_esq": 299,
+        "interno_falta_sup_dir": 330,
+        "interno_falta_sup_esq": 331,
+        "variacoes": [
+          394
+        ]
+      }
+    },
+    {
+      "nome": "buraco",
+      "uso": "buracos e covas",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": true,
+      "origem": {
+        "x": 768,
+        "y": 0
+      },
+      "tiles": {
+        "canto_sup_esq": 88,
+        "borda_sup": 89,
+        "canto_sup_dir": 90,
+        "borda_esq": 120,
+        "miolo": 121,
+        "borda_dir": 122,
+        "canto_inf_esq": 152,
+        "borda_inf": 153,
+        "canto_inf_dir": 154,
+        "interno_falta_inf_dir": 25,
+        "interno_falta_inf_esq": 26,
+        "interno_falta_sup_dir": 57,
+        "interno_falta_sup_esq": 58,
+        "variacoes": [
+          184,
+          185,
+          186
+        ]
+      }
+    },
+    {
+      "nome": "lava",
+      "uso": "reservado (fora da região 1–10)",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": true,
+      "origem": {
+        "x": 480,
+        "y": 192
+      },
+      "tiles": {
+        "canto_sup_esq": 271,
+        "borda_sup": 272,
+        "canto_sup_dir": 273,
+        "borda_esq": 303,
+        "miolo": 304,
+        "borda_dir": 305,
+        "canto_inf_esq": 335,
+        "borda_inf": 336,
+        "canto_inf_dir": 337,
+        "interno_falta_inf_dir": 208,
+        "interno_falta_inf_esq": 209,
+        "interno_falta_sup_dir": 240,
+        "interno_falta_sup_esq": 241,
+        "variacoes": [
+          367,
+          368,
+          369
+        ]
+      }
+    },
+    {
+      "nome": "cascalho_escuro",
+      "uso": "cinzas e chão queimado; pedregulho de colina",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": false,
+      "origem": {
+        "x": 576,
+        "y": 192
+      },
+      "tiles": {
+        "canto_sup_esq": 274,
+        "borda_sup": 275,
+        "canto_sup_dir": 276,
+        "borda_esq": 306,
+        "miolo": 307,
+        "borda_dir": 308,
+        "canto_inf_esq": 338,
+        "borda_inf": 339,
+        "canto_inf_dir": 340,
+        "interno_falta_inf_dir": 211,
+        "interno_falta_inf_esq": 212,
+        "interno_falta_sup_dir": 243,
+        "interno_falta_sup_esq": 244,
+        "variacoes": [
+          370,
+          371,
+          372
+        ]
+      }
+    },
+    {
+      "nome": "mata_escura",
+      "uso": "chão de mata fechada (Orla da Mata)",
+      "opaco": false,
+      "fundo": "vazio",
+      "colide": false,
+      "origem": {
+        "x": 192,
+        "y": 768
+      },
+      "tiles": {
+        "canto_sup_esq": 838,
+        "borda_sup": 839,
+        "canto_sup_dir": 840,
+        "borda_esq": 870,
+        "miolo": 871,
+        "borda_dir": 872,
+        "canto_inf_esq": 902,
+        "borda_inf": 903,
+        "canto_inf_dir": 904,
+        "interno_falta_inf_dir": 775,
+        "interno_falta_inf_esq": 776,
+        "interno_falta_sup_dir": 807,
+        "interno_falta_sup_esq": 808,
+        "variacoes": [
+          934,
+          935,
+          936
+        ]
+      }
+    }
+  ]
+}
