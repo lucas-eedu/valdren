@@ -503,6 +503,30 @@ public class GameDataContentTests
     }
 
     /// <summary>
+    /// Decisão da #133: o Velho Tobias nasceu depois da Noite das Cinzas. Os
+    /// textos dele e sobre ele não supõem que viveu a queda (issue #161).
+    /// </summary>
+    [Fact]
+    public void Npcs_VelhoTobias_BornAfterTheFall()
+    {
+        Assert.True(TestGameData.Real.TryGetDialog("tobias-vila", out var village));
+        Assert.DoesNotContain("Fui dos últimos a sair", village.Text, StringComparison.Ordinal);
+        Assert.Contains("ficou", village.Text, StringComparison.Ordinal);
+
+        Assert.True(TestGameData.Real.TryGetDialog("tobias-inicio", out var start));
+        Assert.Contains("o mais velho", start.Text, StringComparison.Ordinal);
+
+        Assert.True(TestGameData.Real.TryGetQuest("a-insignia-do-vigia", out var insignia));
+        Assert.DoesNotContain("Meu irmão", insignia.OfferText, StringComparison.Ordinal);
+        Assert.True(TestGameData.Real.TryGetQuest("a-casa-da-granja-norte", out var farm));
+        Assert.DoesNotContain("Minha irmã", farm.OfferText, StringComparison.Ordinal);
+        Assert.True(TestGameData.Real.TryGetQuest("a-ponte-do-tharn", out var bridge));
+        Assert.DoesNotContain("Quando eu era menino", bridge.OfferText, StringComparison.Ordinal);
+        Assert.True(TestGameData.Real.TryGetQuest("o-meio-nome", out var halfName));
+        Assert.DoesNotContain("viu este reino", halfName.CompletionText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Os nós de Doran, Olna e Tobias: todos têm saída <c>fechar</c>; as únicas
     /// escolhas com condição são as de missão, só no nó inicial de cada um e
     /// todas de secundárias dadas e recebidas por aquele NPC (tarefa 8.5),

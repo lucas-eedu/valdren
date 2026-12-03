@@ -191,7 +191,7 @@
     },
     {
       "id": "tobias-inicio",
-      "text": "Senta, se quiser. Sou Tobias. Nasci nesta vila, quando ainda havia gente de Tharn nela. Sou o último que sobrou.",
+      "text": "Senta, se quiser. Sou Tobias. Nasci nesta vila, quando ainda havia gente de Tharn nela. Dos que nasceram aqui, sou o mais velho que resta.",
       "choices": [
         { "text": "Conte sobre a Noite das Cinzas.", "next": "tobias-noite" },
         { "text": "A porta da sua casa não fecha?", "action": "aceitar_missao", "questId": "a-dobradica-de-tobias" },
@@ -228,7 +228,7 @@
     },
     {
       "id": "tobias-vila",
-      "text": "As granjas queimaram, e ninguém voltou a elas. A vila foi esvaziando: quem tinha para onde ir, foi para o sul. Fui dos últimos a sair. Voltei com a primeira leva da Regência, para morrer onde nasci.",
+      "text": "As granjas queimaram, e ninguém voltou a elas. Quem tinha para onde ir, foi para o sul. A minha família ficou: os antigos diziam que terra largada não espera ninguém. Depois, a vila foi esvaziando aos poucos, geração após geração. Nasci quando ainda havia fumaça em algumas chaminés, e fiquei até a Regência chegar. Tudo o que sei daquela noite, ouvi deles.",
       "choices": [
         { "text": "Voltar.", "next": "tobias-noite" },
         { "text": "Até logo.", "action": "fechar" }

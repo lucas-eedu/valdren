@@ -46,7 +46,7 @@ Só com nomes já decididos: Capitã Mareth Ivenn, Velho Tobias, Olna, Vau do Th
 `o-meio-nome`, "Brask, o Meio-Nome":
 - oferta: "Chegou a hora. Brask, o Meio-Nome, fica no centro do acampamento, entre as barracas. Derrube-o. E reviste o que ele carregar: quem compra pedra do reino paga a alguém, e quem paga deixa rastro."
 - andamento: "Brask, no centro do acampamento do Vau. Traga o que ele tiver consigo, principalmente se for papel."
-- conclusão: "Uma carta, de mão que sabe escrever. Promete prata por cada pedra com estas marcas, entregue no lugar de sempre. Não diz quem paga, nem para quê. E estas marcas copiadas na margem eu não sei ler. O Velho Tobias viu este reino de pé; talvez saiba."
+- conclusão: "Uma carta, de mão que sabe escrever. Promete prata por cada pedra com estas marcas, entregue no lugar de sempre. Não diz quem paga, nem para quê. E estas marcas copiadas na margem eu não sei ler. O Velho Tobias guarda as histórias que a família dele contava do reino; talvez saiba." (ajustada na #161, pela decisão da #133: Tobias nasceu depois da queda; proposta provisória)
 
 `as-marcas-da-carta`, "As Marcas da Carta":
 - oferta: "Leve a carta ao Velho Tobias e mostre a ele as marcas da margem. Se alguém em Tharn ainda as reconhece, é ele. Não fale disto com mais ninguém: quem paga por pedra do reino pode ter ouvidos dentro da paliçada."
