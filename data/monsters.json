@@ -235,7 +235,7 @@
       "attackRangeTiles": 1,
       "stepDurationMs": 300,
       "perceptionRadiusTiles": 5,
-      "chaseRadiusTiles": 8,
+      "chaseRadiusTiles": 6,
       "respawnMs": 120000,
       "experience": 150,
       "experiencePerLevel": 0,

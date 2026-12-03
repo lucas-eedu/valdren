@@ -200,7 +200,7 @@ public class ColinasDoVigiaZoneTests
         Assert.Equal(
             new[]
             {
-                (116, 158, 8, 2, Vau, 40, 4, false),
+                (116, 158, 8, 2, Vau, 15, 4, false),
                 (158, 76, 2, 8, "granjas-queimadas", 4, 80, false),
                 (116, 0, 8, 2, "orla-da-mata", 40, 155, false),
             },
@@ -225,17 +225,18 @@ public class ColinasDoVigiaZoneTests
     public void ArrivalsFromAndToVau_AreFreeOutsideAndAwayFromExits()
     {
         var colinas = Load(Colinas);
-        var vau = Load(Vau);
+        // O Vau vem do gerador v2 desde a #148: a água bloqueia pelo 'colide' do tileset.
+        var vau = VilaDeTharnZoneTests.LoadCombined(Vau);
 
         var toColinas = Assert.Single(vau.Exits, e => e.DestinationZone == Colinas);
-        Assert.Equal((36, 0, 120, 155), (toColinas.X, toColinas.Y, toColinas.DestinationX, toColinas.DestinationY));
+        Assert.Equal((12, 0, 120, 155), (toColinas.X, toColinas.Y, toColinas.DestinationX, toColinas.DestinationY));
         Assert.False(TharnDraftZonesTests.ReservedByDestination(Vau)[Colinas]);
         Assert.False(TharnDraftZonesTests.ReservedByDestination(Vau)["granjas-queimadas"]);
 
         var toVau = Assert.Single(colinas.Exits, e => e.DestinationZone == Vau);
-        Assert.Equal((40, 4), (toVau.DestinationX, toVau.DestinationY));
-        Assert.False(vau.Grid.IsBlocked(40, 4));
-        Assert.All(vau.Exits, e => Assert.True(ChebyshevToRect(40, 4, e) >= 2, $"Chegada no Vau perto da saída para '{e.DestinationZone}'."));
+        Assert.Equal((15, 4), (toVau.DestinationX, toVau.DestinationY));
+        Assert.False(vau.Grid.IsBlocked(15, 4));
+        Assert.All(vau.Exits, e => Assert.True(ChebyshevToRect(15, 4, e) >= 2, $"Chegada no Vau perto da saída para '{e.DestinationZone}'."));
 
         foreach (var (ax, ay) in Arrivals)
         {

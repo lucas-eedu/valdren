@@ -27,11 +27,11 @@ Formato: valor no nível 1 / ganho por nível; `—` é 0.
 | `morto-das-granjas` Morto das Granjas | 6–8, agressivo | 80 / 12 | 14 / 3 | — | 6 / 2 | 5 / 1 | físico, 2200, 1 | **500** | 4 / 10 | 50 s | 30 / 7 | — |
 | `acolito-do-culto` Acólito do culto | 7–10, agressivo | 45 / 7 | — | 14 / 3 | 4 / 1 | 8 / 2 | **mágico**, 2000, 3 | 300 | 5 / 12 | 50 s | 28 / 7 | — |
 | `guardiao-de-pedra` Guardião de pedra | 8–10, agressivo | 120 / 16 | 20 / 4 | — | 8 / 2 | 6 / 2 | físico, 2400, 1 | **550** | 4 / **6** | 60 s | 40 / 9 | — |
-| `brask-o-meio-nome` Brask, o Meio-Nome (chefe) | 5–5, agressivo | 260 / — | 22 / — | — | 12 / — | 6 / — | físico, 1600, 1 | 300 | 5 / 8 | 120 s | 150 / — | — |
+| `brask-o-meio-nome` Brask, o Meio-Nome (chefe) | 5–5, agressivo | 260 / — | 22 / — | — | 12 / — | 6 / — | físico, 1600, 1 | 300 | 5 / 6 | 120 s | 150 / — | — |
 | `arauto-cinzento` Arauto Cinzento (chefe) | 10–10, agressivo | 1200 / — | — | 50 / — | 22 / — | 26 / — | mágico, 2000, 3 | 350 | 6 / 10 | 300 s | 600 / — | — |
 
 - Skills: só o Acólito, com `skills: ["marca-da-fraqueza", "lanca-de-cinza"]` (ver abaixo).
-- Chefes: `boss: true` em Brask e no Arauto Cinzento; são os únicos alvos possíveis de objetivo `chefe` nas missões. O comportamento único deles (fases, ajudantes, skills próprias e a perseguição de 8 do Brask, antes 10) entrou na tarefa 8.7: ver `docs/design/2026-12-02-valores-provisorios-chefes.md`.
+- Chefes: `boss: true` em Brask e no Arauto Cinzento; são os únicos alvos possíveis de objetivo `chefe` nas missões. O comportamento único deles (fases, ajudantes, skills próprias e a perseguição curta do Brask) entrou na tarefa 8.7: ver `docs/design/2026-12-02-valores-provisorios-chefes.md`. A perseguição do Brask é 6 desde a #148 (era 8; antes da 8.7, 10), para caber no carimbo do acampamento do Vau gerado; a regra "persegue mais longe que o Guardião" vale só para os monstros comuns.
 - Grupo: `minGroupSize` e `maxGroupSize` no Saqueador (2 e 3) e no Lobo (3 e 4).
 
 Monstros não têm mana nem regeneração: a mana máxima é 1 só porque o `Vitals` exige, e a vida só volta quando o monstro volta ao ponto ou reaparece.

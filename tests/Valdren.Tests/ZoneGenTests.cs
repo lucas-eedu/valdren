@@ -1376,6 +1376,152 @@ public sealed class ZoneGenTests
         Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
     }
 
+    // ------------------------------------------------------------ carimbo sobre a água (issue #148)
+
+    private const int OverWaterX = 21;
+    private const int OverWaterY = 20;
+
+    /// <summary>
+    /// Zona de 48×48 com um rio de 10 tiles de norte a sul na coluna 24 e o
+    /// carimbo <c>teste-praca</c> (6×6) colado no meio dele, com ou sem
+    /// <c>sobreAgua</c> (<paramref name="overWater"/> é o texto JSON do valor).
+    /// </summary>
+    private static string OverWaterConfig(string? overWater) => $$"""
+        {
+          "semente": 7,
+          "largura": 48,
+          "altura": 48,
+          "rios": [ { "tipo": "rio", "pontos": [[24, -4], [24, 52]], "larguraMin": 10, "larguraMax": 10 } ],
+          "saidas": [ { "nome": "saida_norte", "x": 4, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 63, "destino_y": 91 } ],
+          "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 8, "y": 40 } ],
+          "carimbos": [ { "arquivo": "teste-praca", "x": {{OverWaterX}}, "y": {{OverWaterY}}{{(overWater is null ? string.Empty : $", \"sobreAgua\": {overWater}")}} } ]
+        }
+        """;
+
+    private static GeneratedZone GenerateOverWater(string? overWater)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "sobre-agua.json");
+            File.WriteAllText(config, OverWaterConfig(overWater));
+            return TerrainGenerator.Generate(ZoneGenCli.Load(Root, config, StampsDir));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    /// <summary>Anel de 1 tile em volta do carimbo, só nas fileiras de cima e de baixo (as colunas do rio).</summary>
+    private static List<(int X, int Y)> OverWaterRing()
+    {
+        var cells = new List<(int X, int Y)>();
+        for (var x = OverWaterX; x < OverWaterX + 6; x++)
+        {
+            cells.Add((x, OverWaterY - 1));
+            cells.Add((x, OverWaterY + 6));
+        }
+
+        return cells;
+    }
+
+    [Fact]
+    public void SobreAgua_mantem_a_agua_no_anel_do_carimbo_sem_areia_nem_caminho()
+    {
+        var zone = GenerateOverWater("true");
+
+        Assert.All(OverWaterRing(), c => Assert.True(zone.Water[c.X, c.Y], $"Tile ({c.X}, {c.Y}) do anel sem água."));
+        for (var y = OverWaterY - 1; y <= OverWaterY + 6; y++)
+        {
+            for (var x = OverWaterX - 1; x <= OverWaterX + 6; x++)
+            {
+                Assert.False(zone.Sand[x, y], $"Tile ({x}, {y}) da reserva com areia.");
+                Assert.False(zone.PathMask[x, y], $"Tile ({x}, {y}) da reserva com caminho.");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("false")]
+    public void Sem_sobreAgua_o_anel_do_carimbo_fica_sem_agua(string? overWater)
+    {
+        var zone = GenerateOverWater(overWater);
+
+        Assert.All(OverWaterRing(), c => Assert.False(zone.Water[c.X, c.Y], $"Tile ({c.X}, {c.Y}) do anel com água."));
+    }
+
+    [Theory]
+    [InlineData("\"sim\"")]
+    [InlineData("1")]
+    public void SobreAgua_com_tipo_errado_e_recusado_com_codigo_2(string overWater)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "sobre-agua-errado.json");
+            File.WriteAllText(config, OverWaterConfig(overWater));
+            var target = Path.Combine(dir, "sobre-agua-errado.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target, "--carimbos", StampsDir);
+
+            Assert.Equal(ZoneGenCli.ExitConfig, run.Code);
+            Assert.Contains(config, run.Err, StringComparison.Ordinal);
+            Assert.Contains("'carimbos[0].sobreAgua'", run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // ------------------------------------------------------------ Vau do Tharn (issue #148)
+
+    [Fact]
+    public void Vau_do_Tharn_regerado_da_exatamente_os_bytes_versionados()
+    {
+        var repo = RepositoryRoot();
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, "vau-do-tharn.tmj");
+
+            var run = RunCli(
+                repo,
+                "vau-do-tharn",
+                "--config",
+                Path.Combine(repo, "data", "geracao", "zonas", "vau-do-tharn.json"),
+                "--carimbos",
+                Path.Combine(repo, "tools", "carimbos"),
+                "--saida",
+                target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(repo, "data", "zones", "vau-do-tharn.tmj")), File.ReadAllBytes(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Vau_do_Tharn_nao_tem_janela_so_de_grama_lisa()
+    {
+        var repo = RepositoryRoot();
+        var inputs = ZoneGenCli.Load(
+            repo,
+            Path.Combine(repo, "data", "geracao", "zonas", "vau-do-tharn.json"),
+            Path.Combine(repo, "tools", "carimbos"));
+        var zone = TerrainGenerator.Generate(inputs);
+
+        var failing = Density.FailingWindows(zone, inputs.Blocks);
+
+        Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+    }
+
     /// <summary>Raiz do repositório: a primeira pasta acima da saída dos testes com <c>tools/carimbos</c>.</summary>
     private static string RepositoryRoot()
     {

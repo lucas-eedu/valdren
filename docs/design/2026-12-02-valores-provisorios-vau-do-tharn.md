@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Traçado substituído (2026-12-03, issue #148).** O Vau agora sai do gerador v2, em 96×96. O traçado abaixo (rio, travessias, acampamento, saídas, chegadas e posições, em 160×160) foi trocado pelo de `docs/design/2026-12-03-valores-provisorios-vau-do-tharn-v2.md`. Continuam valendo os ids, as quantidades, os raios e os níveis dos pontos.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.1a (issue #72). Tudo aqui é disposição de mapa (posições, tamanhos e quantidades) e arte de cor sólida, gravada por `tools/gerar-zonas-rascunho.cs` em `data/zones/vau-do-tharn.tmj` e no tileset `data/tilesets/provisorio.tsj`/`.png`. O mapa e o tileset levam a propriedade `provisorio`; trocar qualquer valor é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Retângulos em tiles, inclusivos, (coluna, fileira).
 
 ## O que é decidido e não muda aqui

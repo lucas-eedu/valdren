@@ -269,7 +269,11 @@ public class MainQuestsAct2Tests
         run.GoToVila();
         run.Choose(Mareth, "O acampamento está mais fraco.");
 
-        // 7. Brask, o Meio-Nome: o chefe e a carta que cai dele.
+        // 7. Brask, o Meio-Nome: o chefe e a carta que cai dele. Desde a #148 o
+        // Brask fica no pátio do acampamento, perto dos pontos de dentro, e os
+        // saqueadores que reaparecem ali entram na luta: o personagem se cura
+        // com o Irmão Doran antes de ir.
+        run.Heal();
         run.Choose(Mareth, "É hora de enfrentar Brask?");
         run.GoToVau();
         Assert.Equal(0, run.Inventory.CountOf(Letter));

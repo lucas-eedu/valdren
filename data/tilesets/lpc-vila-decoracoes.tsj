@@ -21,6 +21,28 @@
   "tilecount": 1024,
   "tiledversion": "1.10.2",
   "tileheight": 32,
+  "tiles": [
+    {
+      "id": 776,
+      "properties": [
+        {
+          "name": "luz",
+          "type": "color",
+          "value": "#ffffb45a"
+        },
+        {
+          "name": "luz_raio",
+          "type": "int",
+          "value": 3
+        },
+        {
+          "name": "nota",
+          "type": "string",
+          "value": "PROVISÓRIO: fogueira; ver docs/design/2026-12-03-valores-provisorios-vau-do-tharn-v2.md"
+        }
+      ]
+    }
+  ],
   "tilewidth": 32,
   "type": "tileset",
   "version": "1.10"

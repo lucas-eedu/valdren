@@ -5,11 +5,12 @@ namespace Valdren.Tests;
 
 /// <summary>
 /// Confere as zonas dos Campos de Tharn entre si e os rascunhos provisórios de
-/// cinco delas (Pastos do Moinho, Vau do Tharn, Colinas do Vigia, Granjas
-/// Queimadas e Orla da Mata, gerados por <c>tools/gerar-zonas-rascunho.cs</c>),
-/// copiados de <c>data/</c> para a saída dos testes. A Vila de Tharn vem do
-/// gerador v2 desde a #146 e entra aqui só nos testes entre zonas (saídas
-/// casadas, chegada livre e zona segura); os testes específicos dela ficam em
+/// quatro delas (Pastos do Moinho, Colinas do Vigia, Granjas Queimadas e Orla
+/// da Mata, gerados por <c>tools/gerar-zonas-rascunho.cs</c>), copiados de
+/// <c>data/</c> para a saída dos testes. A Vila de Tharn (desde a #146) e o
+/// Vau do Tharn (desde a #148) vêm do gerador v2 e entram aqui só nos testes
+/// entre zonas (saídas casadas, chegada livre e zona segura); os testes
+/// específicos da Vila ficam em
 /// <see cref="VilaDeTharnZoneTests"/>, e os do Vau, das Colinas, das Granjas e
 /// da Orla em <see cref="VauDoTharnZoneTests"/>, <see cref="ColinasDoVigiaZoneTests"/>,
 /// <see cref="GranjasQueimadasZoneTests"/> e <see cref="OrlaDaMataZoneTests"/>.
@@ -40,7 +41,6 @@ public class TharnDraftZonesTests
 
     [Theory]
     [InlineData(Pastos)]
-    [InlineData(Vau)]
     [InlineData(Colinas)]
     [InlineData(Granjas)]
     [InlineData(Orla)]
@@ -66,7 +66,6 @@ public class TharnDraftZonesTests
 
     [Theory]
     [InlineData(Pastos)]
-    [InlineData(Vau)]
     [InlineData(Colinas)]
     [InlineData(Granjas)]
     [InlineData(Orla)]
@@ -94,7 +93,6 @@ public class TharnDraftZonesTests
 
     [Theory]
     [InlineData(Pastos)]
-    [InlineData(Vau)]
     [InlineData(Colinas)]
     [InlineData(Granjas)]
     [InlineData(Orla)]
@@ -196,7 +194,7 @@ public class TharnDraftZonesTests
 
         var north = ExitTo(map, Vau);
         Assert.Equal(0, north.Y);
-        Assert.Equal((80, 155), (north.DestinationX, north.DestinationY));
+        Assert.Equal((63, 91), (north.DestinationX, north.DestinationY));
     }
 
     [Fact]

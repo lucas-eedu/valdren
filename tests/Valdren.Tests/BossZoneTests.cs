@@ -181,7 +181,7 @@ public class BossZoneTests
     }
 
     [Fact]
-    public void Brask_DoesNotChaseFartherThanEightTilesFromHisPoint()
+    public void Brask_DoesNotChaseFartherThanSixTilesFromHisPoint()
     {
         var zone = Create(Brask);
         var brask = Assert.Single(zone.MonsterIds);
@@ -206,8 +206,8 @@ public class BossZoneTests
                 returned |= info.State == MonsterState.Return;
             });
 
-        // Sai do raio de 8 com um passo (9) e volta.
-        Assert.InRange(maxDistance, 1, 9);
+        // Sai do raio de 6 com um passo (7) e volta (perseguição 6 desde a issue #148).
+        Assert.InRange(maxDistance, 1, 7);
         Assert.Equal(40, PlayerInfo(zone, 1).X);
         Assert.Equal(Info(zone, brask).MaxHp, Info(zone, brask).CurrentHp);
     }

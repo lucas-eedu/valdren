@@ -10,7 +10,7 @@ O que é **decidido** e não muda aqui: os dois chefes dos Campos de Tharn, Bras
 
 - **Fase de 50 %** (uma vez por luta): chama 2 Saqueadores nível 5 a até 2 tiles dele, já perseguindo o alvo dele, e usa a Fúria do Meio-Nome em si.
 - **Fúria do Meio-Nome** (`furia-do-meio-nome`): "Brask grita pelos seus e passa a golpear mais depressa por alguns segundos." Intervalo de ataque −35 % por 8 s (1 600 → 1 040 ms, cerca de 3 golpes a mais).
-- **Perseguição curta**: 8 tiles do ponto (era 10), para não sair do acampamento.
+- **Perseguição curta**: 6 tiles do ponto (era 8 até a #148 e 10 antes da 8.7), para não sair do acampamento.
 - Alvo e reação à morte do alvo: as da IA comum (persegue quem o provocou; alvo morto, volta ao ponto).
 
 ## O Arauto Cinzento
@@ -31,7 +31,7 @@ O que é **decidido** e não muda aqui: os dois chefes dos Campos de Tharn, Bras
 | --- | --- | --- |
 | Fase do Brask | 50 % da vida (`hpPercent` 50), 2 `saqueador` nível 5, uma vez por luta | Pedido da issue; nível 5 é o do Brask e está na faixa do Saqueador (2–7). |
 | `furia-do-meio-nome` | Skill de monstro, `proprio`, alcance 0, recarga 0, buff `attackIntervalMs` `porcentagem` −35 por 8 000 ms | "Ataca mais rápido por alguns segundos": 1 600 → 1 040 ms por 8 s, que um jogador do nível 5 aguenta; disparada só pela fase, então a recarga não importa. |
-| Perseguição do Brask | `chaseRadiusTiles` 8 (era 10); percepção 5 sem mudar | "Raio curto, sem sair do acampamento": a caixa de busca (8 + 2) em volta de (80, 42) vai de (70, 32) a (90, 52), dentro do chão do acampamento, de (65, 29) a (95, 55); continua maior que o 6 do Guardião de pedra. |
+| Perseguição do Brask | `chaseRadiusTiles` 6 (era 8 até a #148; 10 antes da 8.7); percepção 5 sem mudar | "Raio curto, sem sair do acampamento". Desde a #148 (Vau do gerador v2) o Brask fica no tile (7, 6) do carimbo `acampamento-brask` (16×13); o quadrado de raio 6 vai das fileiras 0 a 12 e das colunas 1 a 13, então cabe no carimbo e ele não sai pelo portão (com 8 sairia). Fica igual ao 6 do Guardião de pedra: a regra "persegue mais que o Guardião" vale só para os monstros comuns. Resumo em `docs/design/2026-12-03-valores-provisorios-vau-do-tharn-v2.md`. |
 | Fases do Arauto | 66 % e 33 % (`hpPercent` 66 e 33), 2 `morto-das-granjas` nível 8 em cada | Pedido da issue; os Mortos são das Granjas, vizinhas, e o culto os levanta (história do ato 3); nível 8 é o máximo da faixa deles (6–8). |
 | `chuva-de-cinzas` | Skill de monstro, `area_no_chao`, alcance 6, raio 1, recarga 8 000 ms, dano `magico` power 6 e attackPercent 80 | "A cada alguns segundos": 8 s. Com ataque mágico 50, tira por volta de 20 de um DK do nível 10 (perto do básico dele); raio 1 pune o grupo amontoado sem apagar ninguém. Alcance 6 = a percepção dele. O nome segue a Noite das Cinzas e a Lança de cinza do Acólito. |
 | Raio de surgimento dos ajudantes | Até 2 tiles do tile atual do chefe (`Zone.SummonRadiusTiles`) | "Em volta" do chefe, perto o bastante para entrar na luta no mesmo passo. |
@@ -57,5 +57,5 @@ O que é **decidido** e não muda aqui: os dois chefes dos Campos de Tharn, Bras
 
 ## Pendências
 
-- **Percurso do ato 2** (`MainQuestsAct2Tests`): passou sem ajuste com o comportamento do Brask, no mesmo nível 15 e sem a cura do Irmão Doran antes do Brask.
+- **Percurso do ato 2** (`MainQuestsAct2Tests`): passou sem ajuste com o comportamento do Brask, no mesmo nível 15 e sem a cura do Irmão Doran antes do Brask. Desde a #148 (Vau do gerador v2), o Brask fica no pátio do acampamento, a até 6 tiles dos pontos de dentro, e no nível 15 o mago morria lutando contra ele (`O personagem morreu lutando contra 'brask-o-meio-nome'.`). O teste passou a curar com o Irmão Doran antes de ir ao Brask, mantendo o nível 15; DK, arqueiro e healer passavam sem a cura. Pergunta: com os pontos de dentro tão perto, o Brask ainda é "feito para 1 jogador"?
 - **Percurso do ato 3** (`MainQuestsAct3Tests`): ajuste do item 10.2 do plano. Classe: mago. Nível antigo 20, nível novo 25 (o menor de 5 em 5 que passa nas 4 classes). O que matava: no nível 20, o mago morreu lutando contra o Arauto Cinzento (`O personagem morreu lutando contra 'arauto-cinzento'.`), com os 4 Mortos das Granjas chamados e a Chuva de Cinzas; DK, arqueiro e healer passavam no 20. Só o teste mudou (o nível do construtor e o comentário do motivo); dados, comportamento e asserções ficaram como estavam. Pergunta: o Arauto ficou forte demais para um jogador sozinho no nível do ato (7–10), ou isso é esperado de um chefe "para grupo de 2 a 4"?

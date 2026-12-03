@@ -148,6 +148,14 @@ public sealed class TerrainGenerator
 
     // Carimbos, pontes e caminhos.
     private readonly Mask _reserved;
+
+    // Parte da reserva que tira a água: a dos carimbos sem 'sobreAgua' e a
+    // das pontes. Sem carimbo 'sobreAgua', é igual a _reserved.
+    private readonly Mask _dryReserved;
+
+    // Reserva (retângulo mais 1 tile) dos carimbos com 'sobreAgua': a água
+    // fica, e a passagem do alcance não abre areia ali.
+    private readonly Mask _overWaterReserved;
     private readonly Mask _bridgeMask;
     private readonly Mask _fordMask;
     private readonly List<(Stamp Stamp, int X, int Y)> _pasted = new();
@@ -169,6 +177,8 @@ public sealed class TerrainGenerator
         _forcedSand = new Mask(_width, _height);
         _extraRamps = new Mask(_width, _height);
         _reserved = new Mask(_width, _height);
+        _dryReserved = new Mask(_width, _height);
+        _overWaterReserved = new Mask(_width, _height);
         _bridgeMask = new Mask(_width, _height);
         _fordMask = new Mask(_width, _height);
     }
@@ -179,7 +189,8 @@ public sealed class TerrainGenerator
 
     private GeneratedZone Run()
     {
-        // Reserva dos carimbos antes de água, platôs e manchas.
+        // Reserva dos carimbos antes de água, platôs e manchas. Com
+        // 'sobreAgua', a reserva vale para tudo menos a água.
         foreach (var placement in _config.Stamps)
         {
             var stamp = _stamps[placement.File];
@@ -189,6 +200,14 @@ public sealed class TerrainGenerator
                 for (var x = placement.X - 1; x <= placement.X + stamp.Width; x++)
                 {
                     _reserved[x, y] = true;
+                    if (placement.OverWater)
+                    {
+                        _overWaterReserved[x, y] = true;
+                    }
+                    else
+                    {
+                        _dryReserved[x, y] = true;
+                    }
                 }
             }
         }
@@ -290,15 +309,38 @@ public sealed class TerrainGenerator
             }
 
             var reached = Reachability.Flood(composition.Blocked, Origin());
-            var path = Reachability.CheapestPath(composition.Blocked, reached, cells);
+
+            // A passagem não abre areia na reserva dos carimbos 'sobreAgua'.
+            var impassable = IntersectWith(composition.Blocked, _overWaterReserved);
+            var path = Reachability.CheapestPath(composition.Blocked, reached, cells, impassable);
             if (path.Count == 0)
             {
+                if (Reachability.CheapestPath(composition.Blocked, reached, cells).Count > 0)
+                {
+                    throw new GenerationException($"{label} é inalcançável e o único caminho passa pela água reservada {OverWaterStampNames()}, onde a passagem não abre areia.");
+                }
+
                 throw new GenerationException($"{label} é inalcançável e não há caminho dentro do mapa até esse alvo.");
             }
 
             OpenPassage(composition, path);
             passages++;
         }
+    }
+
+    /// <summary>Nomes dos carimbos com <c>sobreAgua</c>, para as mensagens.</summary>
+    private string OverWaterStampNames()
+    {
+        var names = new List<string>();
+        for (var i = 0; i < _config.Stamps.Count; i++)
+        {
+            if (_config.Stamps[i].OverWater)
+            {
+                names.Add($"do carimbo '{_config.Stamps[i].File}' (carimbos[{i}])");
+            }
+        }
+
+        return string.Join(" ou ", names);
     }
 
     // ------------------------------------------------------------ cruzamentos
@@ -347,6 +389,7 @@ public sealed class TerrainGenerator
                             _water[x, y] = false;
                             _forcedSand[x, y] = false;
                             _reserved[x, y] = true;
+                            _dryReserved[x, y] = true;
                             _bridgeMask[x, y] = true;
                         }
                     }
@@ -873,7 +916,7 @@ public sealed class TerrainGenerator
     /// </summary>
     private Composition Compose()
     {
-        var water = Transitions.Regularize(_water.Except(_reserved));
+        var water = Transitions.Regularize(_water.Except(_dryReserved));
 
         // Margem de areia: anel em volta da água, só onde o ruído passa do limiar.
         var ring = water.Dilate(_settings.SandRing).Except(water);
@@ -1233,7 +1276,7 @@ public sealed class TerrainGenerator
                 {
                     var bx = x + dx;
                     var by = y + dy;
-                    if (!_water.Inside(bx, by))
+                    if (!_water.Inside(bx, by) || _overWaterReserved[bx, by])
                     {
                         continue;
                     }

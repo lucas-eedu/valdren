@@ -14,6 +14,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores da issue #143 (l
 | Raio padrão do tile com `luz` sem `luz_raio` | 4 tiles (o mesmo do ponto) | `ZoneLights.DefaultRadiusTiles` | Um valor só para os dois casos; a tocha declara o dela |
 | Cor padrão do ponto `luz` | `#FFB45A` (laranja quente) | `ZoneLights.DefaultColor` | Cor de fogo, o caso comum (fogueiras, braseiros, tochas) |
 | Luz da `tocha` (tile da chama, id 733) | `luz` `#FFB45A`, `luz_raio` 3 | `data/tilesets/lpc-construcoes.tsj` | Tocha ilumina menos que fogueira |
+| Luz da fogueira (tile 776 de `lpc-vila-decoracoes`, #148) | `luz` `#FFB45A`, `luz_raio` 3 | `data/tilesets/lpc-vila-decoracoes.tsj` | Mesma cor e raio da chama da tocha, como pede o plano da #148; vale em todo carimbo que usa o tile (lista em `docs/design/2026-12-03-valores-provisorios-vau-do-tharn-v2.md`) |
 | Energia de cada luz | 1,0 | `ZoneLighting.LightEnergy` | Valor neutro do Godot |
 | Oscilação | energia × (1 + 0,08 × média de dois senos de 1,3 Hz e 2,9 Hz), fase pela posição; escala da textura ± 2% | `ZoneLights.Flicker`, `FlickerScale` | "Leve oscilação" da issue: perceptível, sem piscar; fase diferente evita todas as chamas em sincronia |
 | Limiar de zona escura | luminância da `luz_ambiente` abaixo de 0,5 | `ZoneLights.DarkLuminanceThreshold` | Abaixo da metade da luz de dia o jogador já perde o entorno |
