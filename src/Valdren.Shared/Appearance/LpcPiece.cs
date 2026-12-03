@@ -79,6 +79,13 @@ public sealed record LpcLayer(LayerSlot Slot, IReadOnlyDictionary<LpcAnimation, 
 /// <param name="Weapon">Tipo de arma, só nas peças <see cref="LpcPieceKind.Weapon"/>.</param>
 public sealed record LpcPiece(string Id, LpcPieceKind Kind, IReadOnlyList<LpcLayer> Layers, WeaponKind? Weapon = null)
 {
+    /// <summary>
+    /// Se a peça esconde o cabelo quando desenhada (elmos que cobrem a cabeça).
+    /// PROVISÓRIO: sem a variante curta de cabelo do LPC no repositório, o
+    /// cabelo some sob o elmo (ver <c>docs/design/2026-12-02-valores-provisorios-boneco.md</c>).
+    /// </summary>
+    public bool HidesHair { get; init; }
+
     /// <summary>Animação do ataque básico com esta peça (só arma; ver <see cref="AttackAnimations"/>).</summary>
     public CharacterAnimation BasicAttack => AttackAnimations.For(this, isSkill: false);
 

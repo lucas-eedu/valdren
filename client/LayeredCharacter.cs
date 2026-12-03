@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using Valdren.Shared.Appearance;
+using Valdren.Shared.Messages;
 
 namespace Valdren.Client;
 
@@ -26,7 +27,7 @@ public partial class LayeredCharacter : Node2D
     public const double FlashSeconds = EntityAvatar.FlashSeconds;
 
     private readonly Dictionary<ComposedLayer, Sprite2D> _sprites = new(ReferenceEqualityComparer.Instance);
-    private CharacterComposition _composition = CharacterLayers.Compose(null, null);
+    private CharacterComposition _composition = CharacterLayers.Compose(null, look: null, null);
     private CharacterAnimation _animation = CharacterAnimation.Idle;
     private double _elapsedMs;
     private bool _moving;
@@ -48,15 +49,17 @@ public partial class LayeredCharacter : Node2D
     {
         if (_sprites.Count == 0)
         {
-            SetAppearance(null);
+            SetAppearance(null, look: null);
         }
     }
 
     /// <summary>
-    /// Refaz as camadas com a aparência (8 ids na ordem de
-    /// <c>EquipmentSlot</c>; <c>null</c> = só a base), na hora.
+    /// Refaz as camadas, na hora, com o equipamento (8 ids na ordem de
+    /// <c>EquipmentSlot</c>; <c>null</c> = sem equipamento) e a aparência
+    /// escolhida na criação (<c>null</c> = a padrão). É o único lugar do
+    /// cliente que monta o boneco: o mundo e as telas usam este nó.
     /// </summary>
-    public void SetAppearance(IReadOnlyList<string>? ids)
+    public void SetAppearance(IReadOnlyList<string>? ids, CharacterLook? look)
     {
         foreach (var sprite in _sprites.Values)
         {
@@ -65,7 +68,7 @@ public partial class LayeredCharacter : Node2D
         }
 
         _sprites.Clear();
-        _composition = CharacterLayers.Compose(ids, ClientGameData.Data);
+        _composition = CharacterLayers.Compose(ids, look, ClientGameData.Data);
         foreach (var layer in _composition.Layers)
         {
             var sprite = new Sprite2D

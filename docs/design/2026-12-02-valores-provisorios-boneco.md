@@ -10,7 +10,9 @@ Como funciona, no código, e o formato que a arte final precisa seguir: `docs/te
 
 | Valor | Proposta | Onde | Motivo |
 | --- | --- | --- | --- |
-| Corpo, cabeça e cabelo padrão | `body/bodies/male`, `head/heads/human/male`, `hair/plain/adult` | `LpcPieces.DefaultBody`, `DefaultHead`, `DefaultHair` | Um padrão único; são as variantes com mais peças compatíveis no material trazido (as roupas têm variante `male`). A escolha de aparência na criação foi decidida em 2026-12-02 (#135) e entra pelas #156 e #158 |
+| Corpo, cabeça e cabelo padrão (desde a #158) | `aparencia/corpo/male/light`, `aparencia/cabeca/male/light`, `aparencia/cabelo/plain/chestnut`, usados sem dados ou quando a pasta da aparência não tem peça | `LpcPieces.DefaultBody`, `DefaultHead`, `DefaultHair` | É a aparência de `CharacterLookDefaults.Look` (`masculino`, `pele-clara`, `penteado-liso`, `cabelo-castanho`), que repete o boneco de antes. Até a #158 eram `body/bodies/male`, `head/heads/human/male` e `hair/plain/adult`, que saíram do catálogo (os arquivos ficam; apagar é do dono). **Proposta provisória, a revisar pelo Lucas** |
+| Variantes do corpo feminino (#158) | torso `male`→`female` (`torso/armour/leather`, `torso/chainmail`, `torso/armour/plate`); perna, bota, luva e braço `male`→`thin` (`legs/pantaloons`, `legs/armour/plate`, `feet/boots/basic`, `feet/armour/plate`, `arms/hands/gloves`, `arms/armour/plate`); elmo `hat/helmet/greathelm/male`→`female`. O elmo de ferro, a capa e as armas servem como estão | `LpcPieces.VariantFor` | São as variantes LPC do corpo feminino já no repositório, com crédito. `data/items.json` continua com a variante `male`; a troca é na montagem. **Proposta provisória, a revisar pelo Lucas** |
+| Elmo e cabelo (#158) | os três elmos (`hat/helmet/kettle/adult`, `hat/helmet/greathelm/male` e `female`) escondem o cabelo | `LpcPiece.HidesHair` | A #158 aceita esconder o cabelo ou usar a variante curta; o repositório não tem a variante curta, e trazê-la é trabalho de arte. Trocar é mudar o `HidesHair` da peça. **Proposta provisória, a revisar pelo Lucas** |
 | Espada de Desbravador | `weapon/sword/arming`, sem cor | `data/items.json` | Espada de uma mão, a única espada com animação de parado e de golpe |
 | Escudo de Tábuas | `shield/crusader`, `#a07848` | `data/items.json` | Único escudo trazido; o marrom aproxima de tábuas |
 | Arco de Freixo | `weapon/ranged/bow/normal` (com a flecha `weapon/ranged/bow/arrow` no tiro), sem cor | `data/items.json` e `LpcPieces` | Único arco; sem andar no material de licença aceita, some ao andar |
@@ -22,6 +24,7 @@ Como funciona, no código, e o formato que a arte final precisa seguir: `docs/te
 | Capa de Viagem | `cape/solid` (partes de trás e da frente), `#5a6a48` | `data/items.json` | Capa lisa; verde-musgo de viajante |
 | Peças sem item ainda | nenhuma (desde a 8.6 o elmo `hat/helmet/kettle/adult` e a luva `arms/hands/gloves/male` são usados pelos sets) | `LpcPieces` | Antes da 8.6 deixavam os 8 espaços com peça no catálogo |
 | Frente do escudo | variante `fg/male` | `LpcPieces` | Combina com o corpo masculino padrão. Escolhido na implementação |
+| Escudo no corpo feminino (#158) | usa a mesma frente `fg/male` | `LpcPieces` | Pode desencaixar um pouco; limitação conhecida. A pasta `shield/crusader/fg/female/` está no repositório com crédito, mas não entrou no catálogo nesta tarefa. **Proposta provisória, a revisar pelo Lucas** |
 
 ## Sets e armas dos Campos de Tharn (8.6)
 

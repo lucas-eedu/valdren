@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
+using Valdren.Shared.Messages;
 
 namespace Valdren.Tests;
 
@@ -99,7 +100,106 @@ public class LpcPiecesTests
             Assert.Same(p, found);
         });
         Assert.False(LpcPieces.TryGet(null, out _));
-        Assert.False(LpcPieces.TryGet("Body/bodies/male", out _));
+        Assert.False(LpcPieces.TryGet("Aparencia/corpo/male/light", out _));
+    }
+
+    [Fact]
+    public void BasePieces_AreTheDefaultLook()
+    {
+        Assert.Equal("aparencia/corpo/male/light", LpcPieces.DefaultBody);
+        Assert.Equal("aparencia/cabeca/male/light", LpcPieces.DefaultHead);
+        Assert.Equal("aparencia/cabelo/plain/chestnut", LpcPieces.DefaultHair);
+
+        var data = TestGameData.Real;
+        var look = CharacterLookDefaults.Look;
+        Assert.Equal(LpcPieces.DefaultBody, AppearancePaths.Body(look, data));
+        Assert.Equal(LpcPieces.DefaultHead, AppearancePaths.Head(look, data));
+        Assert.Equal(LpcPieces.DefaultHair, AppearancePaths.Hair(look, data));
+    }
+
+    [Fact]
+    public void OldBasePieces_LeftTheCatalog()
+    {
+        Assert.False(LpcPieces.TryGet("body/bodies/male", out _));
+        Assert.False(LpcPieces.TryGet("head/heads/human/male", out _));
+        Assert.False(LpcPieces.TryGet("hair/plain/adult", out _));
+    }
+
+    [Fact]
+    public void EveryLookCombination_HasPiecesOfTheRightKind()
+    {
+        var data = TestGameData.Real;
+        string[] Ids(AppearanceOption option) =>
+            [.. data.Appearance.Where(a => a.Option == option).Select(a => a.Id)];
+
+        var count = 0;
+        foreach (var gender in Ids(AppearanceOption.Gender))
+        {
+            foreach (var skin in Ids(AppearanceOption.SkinTone))
+            {
+                foreach (var style in Ids(AppearanceOption.Hairstyle))
+                {
+                    foreach (var color in Ids(AppearanceOption.HairColor))
+                    {
+                        var look = new CharacterLook(gender, skin, style, color);
+                        AssertPiece(AppearancePaths.Body(look, data), LpcPieceKind.Body);
+                        AssertPiece(AppearancePaths.Head(look, data), LpcPieceKind.Head);
+                        AssertPiece(AppearancePaths.Hair(look, data), LpcPieceKind.Hair);
+                        count++;
+                    }
+                }
+            }
+        }
+
+        Assert.Equal(2 * 4 * 6 * 6, count);
+        Assert.Equal(8, LpcPieces.All.Count(p => p.Kind == LpcPieceKind.Body));
+        Assert.Equal(8, LpcPieces.All.Count(p => p.Kind == LpcPieceKind.Head));
+        Assert.Equal(36, LpcPieces.All.Count(p => p.Kind == LpcPieceKind.Hair));
+
+        static void AssertPiece(string? folder, LpcPieceKind kind)
+        {
+            Assert.NotNull(folder);
+            Assert.True(LpcPieces.TryGet(folder, out var piece), folder);
+            Assert.Equal(kind, piece.Kind);
+        }
+    }
+
+    [Fact]
+    public void FemaleVariants_ExistWithTheSameKindAndLayers()
+    {
+        Assert.Equal(10, LpcPieces.FemaleVariantIds.Count);
+        foreach (var (male, female) in LpcPieces.FemaleVariantIds)
+        {
+            Assert.True(LpcPieces.TryGet(male, out var malePiece), male);
+            Assert.True(LpcPieces.TryGet(female, out var femalePiece), female);
+            Assert.Equal(malePiece.Kind, femalePiece.Kind);
+            Assert.Equal(malePiece.Layers.Select(l => l.Slot), femalePiece.Layers.Select(l => l.Slot));
+            Assert.Equal(malePiece.HidesHair, femalePiece.HidesHair);
+            Assert.All(femalePiece.Layers, layer => Assert.True(CharacterAnimations.All.All(layer.Sheets.ContainsKey), female));
+            Assert.Same(femalePiece, LpcPieces.VariantFor(malePiece, "female"));
+            Assert.Same(malePiece, LpcPieces.VariantFor(malePiece, "male"));
+            Assert.Same(malePiece, LpcPieces.VariantFor(malePiece, null));
+        }
+    }
+
+    [Theory]
+    [InlineData("hat/helmet/kettle/adult")]
+    [InlineData("cape/solid")]
+    [InlineData("shield/crusader")]
+    [InlineData("weapon/sword/arming")]
+    public void PiecesWithoutVariant_AreTheSameInTheFemaleBody(string id)
+    {
+        Assert.True(LpcPieces.TryGet(id, out var piece));
+        Assert.Same(piece, LpcPieces.VariantFor(piece, "female"));
+    }
+
+    [Fact]
+    public void HidesHair_OnlyInTheThreeHelmets()
+    {
+        Assert.Equal(
+            ["hat/helmet/greathelm/female", "hat/helmet/greathelm/male", "hat/helmet/kettle/adult"],
+            LpcPieces.All.Where(p => p.HidesHair).Select(p => p.Id).Order(StringComparer.Ordinal));
+        Assert.All(LpcPieces.All.Where(p => p.HidesHair), p => Assert.Equal(LpcPieceKind.Helmet, p.Kind));
     }
 
     [Fact]
