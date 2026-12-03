@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://byrx84ibqje78"
+
+[deps]
+
+files=["res://assets/interface/CREDITS.notes.translation", "res://assets/interface/CREDITS.authors.translation", "res://assets/interface/CREDITS.licenses.translation", "res://assets/interface/CREDITS.urls.translation"]
+
+source_file="res://assets/interface/CREDITS.csv"
+dest_files=["res://assets/interface/CREDITS.notes.translation", "res://assets/interface/CREDITS.authors.translation", "res://assets/interface/CREDITS.licenses.translation", "res://assets/interface/CREDITS.urls.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

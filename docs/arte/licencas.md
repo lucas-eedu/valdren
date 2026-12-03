@@ -142,3 +142,13 @@ Os cabelos são os `adult` do LPC e servem nos dois gêneros. Os nomes que apare
 | Baixado em | 2026-12-02 |
 | Licença usada | CC-BY-SA 3.0 (exceção da arte do mundo). Autores em `data/tilesets/lpc-tile-atlas2-ATTRIBUTION.txt` e `data/tilesets/CREDITS.csv` |
 | Cuidado | As contribuições de Daniel Eddeland (cercas, sacos, objetos de vila e mercado) e de Casper Nilsson são só GPL 3.0. No catálogo, os objetos com licença não conferida têm `licencaConferida: false` e não são usados (ver `docs/arte/objetos-do-mundo.md`) |
+
+### Interface: kit Kenney, fontes, logo e cenas (#140, 2026-12-02)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `client/assets/interface/` e `client/assets/fontes/` |
+| Origem | [UI Pack: RPG Extension](https://opengameart.org/content/ui-pack-rpg-extension) do Kenney (CC0); fontes [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel) e [Pixelify Sans](https://github.com/google/fonts/tree/main/ofl/pixelifysans) do Google Fonts (OFL 1.1); logo e cenas feitos pelo Valdren |
+| Baixado em | 2026-12-02 |
+| Licença usada | CC0 (kit); OFL 1.1 (fontes, com o texto da licença ao lado de cada uma); CC-BY-SA 3.0 (cenas, que são montagens do LPC Tile Atlas) |
+| Detalhes | `client/assets/interface/CREDITS.csv` e `docs/arte/interface.md` |
