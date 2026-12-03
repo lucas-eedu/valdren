@@ -214,6 +214,34 @@
       "effects": [
         { "type": "dano", "attackType": "magico", "power": 6, "attackPercent": 120 }
       ]
+    },
+    {
+      "id": "furia-do-meio-nome",
+      "name": "Fúria do Meio-Nome",
+      "description": "Brask grita pelos seus e passa a golpear mais depressa por alguns segundos.",
+      "requiredLevel": 1,
+      "manaCost": 0,
+      "cooldownMs": 0,
+      "rangeTiles": 0,
+      "targetType": "proprio",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "buff", "stat": "attackIntervalMs", "mode": "porcentagem", "value": -35, "durationMs": 8000 }
+      ]
+    },
+    {
+      "id": "chuva-de-cinzas",
+      "name": "Chuva de Cinzas",
+      "description": "O Arauto ergue a mão e faz cair cinza em brasa sobre um ponto do chão.",
+      "requiredLevel": 1,
+      "manaCost": 0,
+      "cooldownMs": 8000,
+      "rangeTiles": 6,
+      "targetType": "area_no_chao",
+      "areaRadiusTiles": 1,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 6, "attackPercent": 80 }
+      ]
     }
   ]
 }

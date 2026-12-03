@@ -13,7 +13,7 @@ Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.
 - As zonas e as faixas: Colinas do Vigia (5–7), Granjas Queimadas (6–8) e Orla da Mata (8–10); o Arauto Cinzento é o chefe da Orla, nível 10, feito para grupo de 2 a 4; os cinco tipos de objetivo; o tom sério do mundo.
 - O set e a arma do nível 10 de cada classe (tarefa 8.3, `docs/design/2026-12-02-valores-provisorios-equipamento.md`).
 
-Nada abaixo contradiz isso. Nenhuma mecânica, campo de dados, mensagem ou migração entrou com esta tarefa; o protocolo continua 18. O Arauto entra como está hoje (`boss: true`, sem o comportamento de chefe da tarefa 8.7, issue #84).
+Nada abaixo contradiz isso. Nenhuma mecânica, campo de dados, mensagem ou migração entrou com esta tarefa; o protocolo continua 18. O comportamento de chefe do Arauto (tarefa 8.7, issue #84: fases de 66 % e 33 % com Mortos das Granjas, alvo por dano e a Chuva de Cinzas) está em `docs/design/2026-12-02-valores-provisorios-chefes.md`.
 
 ## As 4 missões
 
@@ -112,7 +112,7 @@ Conclusão: com as opcionais dos atos 1 e 2 e só a linha principal do ato 3 com
 
 ## O teste do percurso
 
-`MainQuestsAct3Tests` faz o ato inteiro sem rede, nas zonas reais, para as 4 classes, com um personagem que já concluiu os atos 1 e 2. Usa o **nível 20**, com a cura do Irmão Doran (ação `curar`) antes de cada uma das três missões de combate. Motivo: no nível 15 (o do ato 2), mesmo com a cura, o mago morre nos mortos das Granjas e o DK e o arqueiro morrem no Arauto Cinzento; o 20 é o menor nível, de 5 em 5, que passa nas 4 classes. O teste é mais duro que um jogador de verdade: sem regeneração entre os abates, só com o ataque básico e sozinho.
+`MainQuestsAct3Tests` faz o ato inteiro sem rede, nas zonas reais, para as 4 classes, com um personagem que já concluiu os atos 1 e 2. Usa o **nível 25** (era 20 até a tarefa 8.7), com a cura do Irmão Doran (ação `curar`) antes de cada uma das três missões de combate. Motivo: no nível 15 (o do ato 2), mesmo com a cura, o mago morre nos mortos das Granjas e o DK e o arqueiro morrem no Arauto Cinzento; com o comportamento de chefe da 8.7 (ajudantes e Chuva de Cinzas), no nível 20 o mago morre no Arauto; o 25 é o menor nível, de 5 em 5, que passa nas 4 classes. O teste é mais duro que um jogador de verdade: sem regeneração entre os abates, só com o ataque básico e sozinho.
 
 ## Pendências para o Lucas revisar
 
@@ -124,9 +124,10 @@ Nenhuma bloqueia o jogo; todas se trocam editando `data/` ou o script das zonas.
 - Os pontos (40, 74), (37, 71), (140, 20) e (56, 92), os textos, os itens novos e a experiência (8 800 no ato).
 - A experiência da região com todas as opcionais passa do nível 11 no fim do ato 3: cabe rever a experiência das secundárias e repetíveis das Colinas, Granjas e Orla ou a dos monstros dos níveis 7 a 10, que já dão mais que os 55 e 60 estimados na 3.5.
 - A força do Arauto e dos grupos de mortos para um jogador sozinho (ver "O teste do percurso"). O que o teste mostrou:
-  - o percurso solo usou o **nível 20**, contra a faixa 7–10 do ato;
+  - o percurso solo usou o **nível 20**, contra a faixa 7–10 do ato; com o comportamento de chefe da tarefa 8.7, passou a usar o **nível 25** (ver abaixo);
   - mesmo assim, precisou da cura do Irmão Doran antes de cada uma das três missões de combate;
   - no nível 15, com a cura, o mago morreu nos mortos das Granjas (com a vida cheia no começo da missão, como no acampamento do Vau, pendência do ato 2), e o DK e o arqueiro morreram no Arauto Cinzento;
-  - o teste é mais duro que um jogador de verdade: sem regeneração entre os abates, só com o ataque básico e com o jogador sozinho. O Arauto é feito para grupo de 2 a 4 e entra aqui como monstro comum de ponto; quando a tarefa 8.7 (issue #84) mudar o comportamento dele, o teste pode precisar de ajuste no auxiliar de abate, sem mudar os dados.
+  - o teste é mais duro que um jogador de verdade: sem regeneração entre os abates, só com o ataque básico e com o jogador sozinho. O Arauto é feito para grupo de 2 a 4;
+  - com o comportamento de chefe (tarefa 8.7, issue #84: 4 Mortos das Granjas nível 8 chamados a 66 % e 33 % e a Chuva de Cinzas), no nível 20 o mago morreu no Arauto; o percurso subiu para o nível 25, o menor de 5 em 5 que passa nas 4 classes, sem mudar os dados (ver as Pendências de `docs/design/2026-12-02-valores-provisorios-chefes.md`).
 
   Pergunta ao Lucas: o Arauto e os grupos de mortos (em especial para o mago nas Granjas, na faixa 6–8) estão fortes demais para um jogador sozinho no nível do ato, ou isso fica assim até a 8.7 e o jogo em grupo?

@@ -54,16 +54,18 @@ public class GameDataContentTests
     }
 
     /// <summary>
-    /// As 2 skills de monstro (sem classe) do Acólito do culto, no fim do
-    /// arquivo, com os valores provisórios de
-    /// <c>docs/design/2026-12-02-valores-provisorios-monstros.md</c>.
+    /// As 4 skills de monstro (sem classe), as 4 últimas do arquivo: as 2 do
+    /// Acólito do culto, com os valores provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-monstros.md</c>, e as 2
+    /// dos chefes (ver <see cref="Skills_TheTwoBossSkills"/>).
     /// </summary>
     [Fact]
-    public void Skills_TheTwoMonsterSkillsOfTheAcolyte()
+    public void Skills_TheFourMonsterSkills_TheAcolyteOnes()
     {
+        string[] expected = ["marca-da-fraqueza", "lanca-de-cinza", "furia-do-meio-nome", "chuva-de-cinzas"];
         var monsterSkills = TestGameData.Real.Skills.Where(s => s.IsMonsterSkill).ToArray();
-        Assert.Equal(["marca-da-fraqueza", "lanca-de-cinza"], monsterSkills.Select(s => s.Id));
-        Assert.Equal(["marca-da-fraqueza", "lanca-de-cinza"], TestGameData.Real.Skills.TakeLast(2).Select(s => s.Id));
+        Assert.Equal(expected, monsterSkills.Select(s => s.Id));
+        Assert.Equal(expected, TestGameData.Real.Skills.TakeLast(4).Select(s => s.Id));
 
         var mark = monsterSkills[0];
         Assert.Equal(
@@ -84,6 +86,31 @@ public class GameDataContentTests
         Assert.Equal(
             new SkillEffectData(SkillEffectType.Damage, AttackType: AttackType.Magic, Power: 6, AttackPercent: 120),
             Assert.Single(spear.Effects));
+    }
+
+    /// <summary>
+    /// As 2 skills de chefe (tarefa 8.7), sem classe e com mana 0, com os
+    /// valores provisórios de <c>docs/design/2026-12-02-valores-provisorios-chefes.md</c>:
+    /// a Fúria do Meio-Nome (Brask, buff próprio) e a Chuva de Cinzas (Arauto, área no chão).
+    /// </summary>
+    [Fact]
+    public void Skills_TheTwoBossSkills()
+    {
+        Assert.True(TestGameData.Real.TryGetSkill("furia-do-meio-nome", out var fury));
+        Assert.Equal(
+            ("Fúria do Meio-Nome", (string?)null, 1, 0, 0, 0, SkillTargetType.Self, 0),
+            (fury.Name, fury.ClassId, fury.RequiredLevel, fury.ManaCost, fury.CooldownMs, fury.RangeTiles, fury.TargetType, fury.AreaRadiusTiles));
+        Assert.Equal(
+            new SkillEffectData(SkillEffectType.Buff, Stat: ModifiedStat.AttackIntervalMs, Mode: StatModifierMode.Percent, Value: -35, DurationMs: 8000),
+            Assert.Single(fury.Effects));
+
+        Assert.True(TestGameData.Real.TryGetSkill("chuva-de-cinzas", out var rain));
+        Assert.Equal(
+            ("Chuva de Cinzas", (string?)null, 1, 0, 8000, 6, SkillTargetType.GroundArea, 1),
+            (rain.Name, rain.ClassId, rain.RequiredLevel, rain.ManaCost, rain.CooldownMs, rain.RangeTiles, rain.TargetType, rain.AreaRadiusTiles));
+        Assert.Equal(
+            new SkillEffectData(SkillEffectType.Damage, AttackType: AttackType.Magic, Power: 6, AttackPercent: 80),
+            Assert.Single(rain.Effects));
     }
 
     [Fact]
@@ -261,8 +288,9 @@ public class GameDataContentTests
     }
 
     /// <summary>
-    /// Só Brask e o Arauto Cinzento são chefes, com nível fixo e o
-    /// reaparecimento próprio (provisórios).
+    /// Só Brask e o Arauto Cinzento são chefes, com nível fixo, o
+    /// reaparecimento próprio (provisórios), uma skill de chefe cada e as
+    /// fases (tarefa 8.7).
     /// </summary>
     [Fact]
     public void Monsters_OnlyBraskAndTheHeraldAreBosses()
@@ -275,7 +303,10 @@ public class GameDataContentTests
         Assert.Equal((5, 5, 120000), (brask.MinLevel, brask.MaxLevel, brask.RespawnMs));
         Assert.True(TestGameData.Real.TryGetMonster("arauto-cinzento", out var herald));
         Assert.Equal((10, 10, 300000), (herald.MinLevel, herald.MaxLevel, herald.RespawnMs));
-        Assert.All(new[] { brask, herald }, b => Assert.Empty(b.SkillIds));
+        Assert.Equal(["furia-do-meio-nome"], brask.SkillIds);
+        Assert.Equal(["chuva-de-cinzas"], herald.SkillIds);
+        Assert.Single(brask.PhaseList);
+        Assert.Equal(2, herald.PhaseList.Count);
     }
 
     /// <summary>
@@ -806,18 +837,44 @@ public class GameDataContentTests
                     "brask-o-meio-nome", "Brask, o Meio-Nome", 5, 5, MonsterBehavior.Aggressive,
                     new CharacterStats(260, 1, 22, 0, 12, 6, 1600, 1, 0, 0),
                     CharacterStats.Zero,
-                    AttackType.Physical, 300, 5, 10, 120000, 150, 0, Boss: true),
+                    AttackType.Physical, 300, 5, 8, 120000, 150, 0, Boss: true),
                 new MonsterData(
                     "arauto-cinzento", "Arauto Cinzento", 10, 10, MonsterBehavior.Aggressive,
                     new CharacterStats(1200, 1, 0, 50, 22, 26, 2000, 3, 0, 0),
                     CharacterStats.Zero,
                     AttackType.Magic, 350, 6, 10, 300000, 600, 0, Boss: true),
             },
-            TestGameData.Real.Monsters.Select(m => m with { Skills = null }));
+            TestGameData.Real.Monsters.Select(m => m with { Skills = null, Phases = null }));
 
         Assert.Equal(
-            ["acolito-do-culto"],
+            ["acolito-do-culto", "brask-o-meio-nome", "arauto-cinzento"],
             TestGameData.Real.Monsters.Where(m => m.Skills is not null).Select(m => m.Id));
+        Assert.Equal(
+            ["brask-o-meio-nome", "arauto-cinzento"],
+            TestGameData.Real.Monsters.Where(m => m.Phases is not null).Select(m => m.Id));
+    }
+
+    /// <summary>
+    /// As fases dos dois chefes (tarefa 8.7), com os valores provisórios de
+    /// <c>docs/design/2026-12-02-valores-provisorios-chefes.md</c>: Brask a 50%
+    /// chama 2 Saqueadores nível 5 e usa a Fúria do Meio-Nome nele mesmo; o
+    /// Arauto a 66% e a 33% chama 2 Mortos das Granjas nível 8 em cada.
+    /// </summary>
+    [Fact]
+    public void Monsters_TheBossPhasesAreThoseOfTheProposal()
+    {
+        Assert.True(TestGameData.Real.TryGetMonster("brask-o-meio-nome", out var brask));
+        Assert.Equal(
+            [new BossPhaseData(50, "saqueador", 2, 5, "furia-do-meio-nome")],
+            brask.PhaseList);
+        Assert.Equal(8, brask.ChaseRadiusTiles);
+
+        Assert.True(TestGameData.Real.TryGetMonster("arauto-cinzento", out var herald));
+        Assert.Equal(
+            [new BossPhaseData(66, "morto-das-granjas", 2, 8), new BossPhaseData(33, "morto-das-granjas", 2, 8)],
+            herald.PhaseList);
+
+        Assert.All(TestGameData.Real.Monsters.Where(m => !m.Boss), m => Assert.Empty(m.PhaseList));
     }
 
     /// <summary>

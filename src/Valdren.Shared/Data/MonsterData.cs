@@ -13,7 +13,7 @@ namespace Valdren.Shared.Data;
 /// <remarks>
 /// Os campos depois de <paramref name="Behavior"/> têm padrão só para quem monta
 /// o monstro à mão (testes); o <see cref="GameDataLoader"/> exige todos, menos
-/// os opcionais <c>boss</c>, <c>skills</c>, <c>minGroupSize</c> e <c>maxGroupSize</c>.
+/// os opcionais <c>boss</c>, <c>skills</c>, <c>minGroupSize</c>, <c>maxGroupSize</c> e <c>phases</c>.
 /// </remarks>
 /// <param name="Id">Id fixo (por exemplo <c>coelho-de-chifre</c>).</param>
 /// <param name="Name">Nome de exibição.</param>
@@ -54,6 +54,11 @@ namespace Valdren.Shared.Data;
 /// <c>minGroupSize</c>, junto com <paramref name="MaxGroupSize"/>); nulo é sem tamanho de grupo.
 /// </param>
 /// <param name="MaxGroupSize">Maior <c>quantidade</c> aceita num ponto deste monstro; nulo é sem tamanho de grupo.</param>
+/// <param name="Phases">
+/// Fases do chefe (campo opcional <c>phases</c>, só em monstro com
+/// <c>boss: true</c>), em ordem decrescente de <c>hpPercent</c>; nulo é
+/// nenhuma. Ver <c>docs/tecnico/chefes.md</c>.
+/// </param>
 public sealed record MonsterData(
     string Id,
     string Name,
@@ -72,10 +77,14 @@ public sealed record MonsterData(
     bool Boss = false,
     IReadOnlyList<string>? Skills = null,
     int? MinGroupSize = null,
-    int? MaxGroupSize = null)
+    int? MaxGroupSize = null,
+    IReadOnlyList<BossPhaseData>? Phases = null)
 {
     /// <summary>Ids das skills do monstro, na ordem de preferência; vazia sem skills.</summary>
     public IReadOnlyList<string> SkillIds => Skills ?? [];
+
+    /// <summary>Fases do chefe, em ordem decrescente de vida; vazia sem fases (ver <see cref="Phases"/>).</summary>
+    public IReadOnlyList<BossPhaseData> PhaseList => Phases ?? [];
 
     /// <summary>Se o monstro tem tamanho de grupo (os dois campos presentes).</summary>
     public bool HasGroupSize => MinGroupSize is not null && MaxGroupSize is not null;

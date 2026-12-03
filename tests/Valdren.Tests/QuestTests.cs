@@ -328,6 +328,53 @@ public class QuestTests
         Assert.Equal([1], Progress(log, "teste-chefe"));
     }
 
+    /// <summary>
+    /// Crédito do <c>chefe</c> para todos da tabela de dano (tarefa 8.7): dois
+    /// jogadores sem grupo batem no chefe de teste (com mais vida e
+    /// defensivo, para não fugir); só quem mais bateu recebe o abate, mas os
+    /// dois avançam o <c>chefe</c>, uma vez cada.
+    /// </summary>
+    [Fact]
+    public void Boss_CreditsEveryoneInTheDamageTable_WithoutAGroup()
+    {
+        var data = new GameData(
+            TestQuests.Data.Classes,
+            TestQuests.Data.Monsters.Select(m => m.Id == "chefe-de-teste"
+                ? m with { Behavior = MonsterBehavior.Defensive, Level1 = m.Level1! with { MaxHp = 60 } }
+                : m),
+            TestQuests.Data.Levels,
+            TestQuests.Data.Skills,
+            TestQuests.Data.Items,
+            TestQuests.Data.Dialogs,
+            TestQuests.Data.Npcs,
+            TestQuests.Data.Quests);
+        var zone = CreateZone(data: data);
+        var (ana, anaLog, _) = Player(
+            level: 2, log: new QuestLog([new QuestProgressEntry("teste-chefe", [0])], completed: ["teste-derrotar"]));
+        var (bia, biaLog, _) = Player(
+            level: 2, log: new QuestLog([new QuestProgressEntry("teste-chefe", [0])], completed: ["teste-derrotar"]));
+        zone.JoinAt(1, "Ana", 19, 12, ana);
+        zone.JoinAt(2, "Bia", 21, 12, bia);
+
+        Advance(zone, 1500);
+        var boss = MonsterOf(zone, "chefe-de-teste");
+        zone.SetTarget(1, boss);
+        zone.SetTarget(2, boss);
+        var kills = new List<MonsterKill>();
+        for (var t = 0; t < 30000 && zone.TryGetMonster(boss, out _); t += Tick)
+        {
+            Advance(zone);
+            kills.AddRange(zone.Kills);
+        }
+
+        Assert.False(zone.TryGetMonster(boss, out _));
+        Assert.Equal([1L], kills.Select(k => k.SessionId));
+        Assert.Equal([new QuestProgress("teste-chefe", 0, 1)], Sent<QuestProgress>(1));
+        Assert.Equal([new QuestProgress("teste-chefe", 0, 1)], Sent<QuestProgress>(2));
+        Assert.Equal([1], Progress(anaLog, "teste-chefe"));
+        Assert.Equal([1], Progress(biaLog, "teste-chefe"));
+    }
+
     [Fact]
     public void GoTo_AdvancesWhenThePlayerWalksIntoTheRadius()
     {

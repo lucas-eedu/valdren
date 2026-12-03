@@ -89,10 +89,12 @@ public static class GameDataLoader
     /// Opcionais: <c>boss</c> (booleano; ausente é <c>false</c>), que marca o
     /// chefe dos objetivos <c>chefe</c> das missões; <c>skills</c>, lista de
     /// ids de <c>skills.json</c> que a IA usa, cada uma sem <c>classId</c>
-    /// (skill de monstro); <c>minGroupSize</c> e <c>maxGroupSize</c>, o
+    /// (skill de monstro; monstro que não é chefe só lista skill de alvo
+    /// <c>inimigo</c>); <c>minGroupSize</c> e <c>maxGroupSize</c>, o
     /// tamanho de grupo (os dois ou nenhum; <c>minGroupSize</c> ≥ 2,
     /// <c>maxGroupSize</c> ≥ <c>minGroupSize</c>), conferido contra a
-    /// <c>quantidade</c> dos pontos na montagem da zona.
+    /// <c>quantidade</c> dos pontos na montagem da zona; <c>phases</c>, as
+    /// fases do chefe (só com <c>boss: true</c>; ver <c>docs/tecnico/chefes.md</c>).
     /// </summary>
     public static DataFileSpec MonstersSpec { get; } = new(
         "monsters",
@@ -122,12 +124,37 @@ public static class GameDataLoader
             new DataFieldSpec(MinGroupSizeField, DataFieldKind.Integer, Required: false, MinValue: MinGroupSize),
             new DataFieldSpec(
                 MaxGroupSizeField, DataFieldKind.Integer, Required: false, MinValue: MinGroupSize, AtLeastField: MinGroupSizeField),
+            new DataFieldSpec(PhasesField, DataFieldKind.ObjectList, Required: false),
         ]);
 
     private const string BossField = "boss";
     private const string MonsterSkillsField = "skills";
     private const string MinGroupSizeField = "minGroupSize";
     private const string MaxGroupSizeField = "maxGroupSize";
+    private const string PhasesField = "phases";
+
+    private static readonly DataFieldSpec PhaseHpPercent = new("hpPercent", DataFieldKind.Integer, MinValue: MinPhaseHpPercent);
+    private static readonly DataFieldSpec PhaseSummonMonsterId = new("summonMonsterId", DataFieldKind.Text, Required: false);
+    private static readonly DataFieldSpec PhaseSummonCount = new(
+        "summonCount", DataFieldKind.Integer, Required: false, MinValue: MinPhaseSummonCount);
+    private static readonly DataFieldSpec PhaseSummonLevel = new(
+        "summonLevel", DataFieldKind.Integer, Required: false, MinValue: StatCalculator.MinLevel);
+    private static readonly DataFieldSpec PhaseSelfSkillId = new("selfSkillId", DataFieldKind.Text, Required: false);
+
+    private static readonly DataFieldSpec[] PhaseFields =
+        [PhaseHpPercent, PhaseSummonMonsterId, PhaseSummonCount, PhaseSummonLevel, PhaseSelfSkillId];
+
+    /// <summary>Menor <c>hpPercent</c> aceito numa fase de chefe.</summary>
+    public const int MinPhaseHpPercent = 1;
+
+    /// <summary>Maior <c>hpPercent</c> aceito numa fase de chefe.</summary>
+    public const int MaxPhaseHpPercent = 99;
+
+    /// <summary>Menor <c>summonCount</c> aceito numa fase de chefe.</summary>
+    public const int MinPhaseSummonCount = 1;
+
+    /// <summary>Maior <c>summonCount</c> aceito numa fase de chefe (PROVISÓRIO).</summary>
+    public const int MaxPhaseSummonCount = 4;
 
     /// <summary>Menor tamanho de grupo aceito em <c>minGroupSize</c> (um grupo tem pelo menos 2).</summary>
     public const int MinGroupSize = 2;
@@ -185,7 +212,8 @@ public static class GameDataLoader
     /// <see cref="StatCalculator.MaxLevel"/>; alcance 0 em <c>proprio</c> e ≥ 1
     /// nos outros; raio ≥ 1 em <c>area_no_chao</c> e 0 nos outros; cada efeito
     /// conferido pelo tipo e pela compatibilidade com o alvo; skill sem
-    /// <c>classId</c> só com alvo <c>inimigo</c> e <c>manaCost</c> 0.
+    /// <c>classId</c> só com os alvos <c>inimigo</c>, <c>area_no_chao</c> e
+    /// <c>proprio</c> e <c>manaCost</c> 0.
     /// </summary>
     public static DataFileSpec SkillsSpec { get; } = new(
         "skills",
@@ -488,6 +516,7 @@ public static class GameDataLoader
         if (collections.TryGetValue(MonstersSpec.Collection, out var groupMonsters))
         {
             ValidateMonsterGroupSize(groupMonsters, errors);
+            ValidateMonsterPhases(groupMonsters, skillItems, errors);
 
             // As skills dos monstros só são conferidas quando monsters.json e
             // skills.json não tiveram outros erros (as referências já valeram).
@@ -1838,16 +1867,17 @@ public static class GameDataLoader
                 ? (SkillTargetType)targetIndex
                 : null;
 
-            // Skill de monstro (sem classId): só o alvo inimigo e sem mana (monstro não tem mana).
+            // Skill de monstro (sem classId): nunca aliado (monstro não cura nem protege jogador)
+            // e sem mana (monstro não tem mana). Área e próprio são só de chefe (conferido em monsters.json).
             if (!item.Values.ContainsKey(SkillClassField))
             {
-                if (target is { } monsterTarget && monsterTarget != SkillTargetType.Enemy)
+                if (target is SkillTargetType.Ally)
                 {
                     errors.Add(new DataError(
                         file,
                         item.Id,
                         "targetType",
-                        $"skill de monstro (sem classId) só aceita o alvo {TargetTypeNames[(int)SkillTargetType.Enemy]}, veio {TargetTypeNames[(int)monsterTarget]}"));
+                        $"skill de monstro (sem classId) só aceita os alvos {TargetTypeNames[(int)SkillTargetType.Enemy]}, {TargetTypeNames[(int)SkillTargetType.GroundArea]} e {TargetTypeNames[(int)SkillTargetType.Self]}, veio {TargetTypeNames[(int)SkillTargetType.Ally]}"));
                 }
 
                 if (TryInteger(item, "manaCost", out var mana) && mana != 0)
@@ -2202,7 +2232,25 @@ public static class GameDataLoader
             ? skills.EnumerateArray().Select(e => e.GetString()!).ToArray()
             : null,
         item.Values.TryGetValue(MinGroupSizeField, out var minGroup) ? minGroup.GetInt32() : null,
-        item.Values.TryGetValue(MaxGroupSizeField, out var maxGroup) ? maxGroup.GetInt32() : null);
+        item.Values.TryGetValue(MaxGroupSizeField, out var maxGroup) ? maxGroup.GetInt32() : null,
+        item.Values.TryGetValue(PhasesField, out var phases)
+            ? phases.EnumerateArray().Select(ReadPhase).ToArray()
+            : null);
+
+    private static BossPhaseData ReadPhase(JsonElement phase)
+    {
+        string? OptionalText(DataFieldSpec field) =>
+            phase.TryGetProperty(field.Name, out var value) ? value.GetString() : null;
+        int OptionalInteger(DataFieldSpec field) =>
+            phase.TryGetProperty(field.Name, out var value) ? value.GetInt32() : 0;
+
+        return new BossPhaseData(
+            phase.GetProperty(PhaseHpPercent.Name).GetInt32(),
+            OptionalText(PhaseSummonMonsterId),
+            OptionalInteger(PhaseSummonCount),
+            OptionalInteger(PhaseSummonLevel),
+            OptionalText(PhaseSelfSkillId));
+    }
 
     /// <summary>
     /// Tamanho de grupo dos monstros: <c>minGroupSize</c> e
@@ -2228,8 +2276,10 @@ public static class GameDataLoader
 
     /// <summary>
     /// Cada skill da lista <c>skills</c> de um monstro precisa ser de monstro
-    /// (sem <c>classId</c>). Só chamado quando <c>monsters.json</c> e
-    /// <c>skills.json</c> não tiveram outros erros (as referências existem).
+    /// (sem <c>classId</c>); monstro que não é chefe só lista skill de alvo
+    /// <c>inimigo</c> (área e próprio são do comportamento de chefe). Só
+    /// chamado quando <c>monsters.json</c> e <c>skills.json</c> não tiveram
+    /// outros erros (as referências existem).
     /// </summary>
     private static void ValidateMonsterSkills(List<ParsedItem> monsters, List<ParsedItem> skills, List<DataError> errors)
     {
@@ -2241,13 +2291,18 @@ public static class GameDataLoader
                 continue;
             }
 
+            var isBoss = TryBoolean(monster, BossField, out var boss) && boss;
             var index = 0;
             foreach (var element in list.EnumerateArray())
             {
                 var path = $"{MonsterSkillsField}[{index}]";
                 index++;
-                if (byId.TryGetValue(element.GetString()!, out var skill)
-                    && skill.Values.ContainsKey(SkillClassField))
+                if (!byId.TryGetValue(element.GetString()!, out var skill))
+                {
+                    continue;
+                }
+
+                if (skill.Values.ContainsKey(SkillClassField))
                 {
                     errors.Add(new DataError(
                         MonstersSpec.FileName,
@@ -2255,8 +2310,223 @@ public static class GameDataLoader
                         path,
                         $"a skill '{skill.Id}' é da classe {skill.Text(SkillClassField)}; monstro só usa skill sem classId"));
                 }
+                else if (!isBoss
+                    && TryChoice(skill, "targetType", TargetTypeNames, out var target)
+                    && target != (int)SkillTargetType.Enemy)
+                {
+                    errors.Add(new DataError(
+                        MonstersSpec.FileName,
+                        monster.Id,
+                        path,
+                        $"a skill '{skill.Id}' tem alvo {TargetTypeNames[target]}; só chefe usa skill de área ou de alvo {TargetTypeNames[(int)SkillTargetType.Self]}"));
+                }
             }
         }
+    }
+
+    /// <summary>
+    /// Fases dos chefes (<c>phases</c>, já uma lista não vazia de objetos):
+    /// só em monstro com <c>boss: true</c>; em cada fase, só os campos
+    /// conhecidos; <c>hpPercent</c> de 1 a 99 e estritamente decrescente na
+    /// lista; <c>summonMonsterId</c> (monstro existente que não é chefe),
+    /// <c>summonCount</c> (1 a 4) e <c>summonLevel</c> (dentro da faixa do
+    /// ajudante) juntos ou nenhum; <c>selfSkillId</c> opcional, da lista
+    /// <c>skills</c> do próprio chefe e de alvo <c>proprio</c> (conferido
+    /// quando <c>skills.json</c> carregou); fase sem chamado nem skill é recusada.
+    /// </summary>
+    private static void ValidateMonsterPhases(List<ParsedItem> monsters, List<ParsedItem>? skills, List<DataError> errors)
+    {
+        var file = MonstersSpec.FileName;
+        var monstersById = new Dictionary<string, ParsedItem>(StringComparer.Ordinal);
+        foreach (var monster in monsters)
+        {
+            monstersById.TryAdd(monster.Id, monster);
+        }
+
+        var skillsById = skills is null ? null : new Dictionary<string, ParsedItem>(StringComparer.Ordinal);
+        foreach (var skill in skills ?? [])
+        {
+            skillsById!.TryAdd(skill.Id, skill);
+        }
+
+        foreach (var monster in monsters)
+        {
+            if (!monster.Values.TryGetValue(PhasesField, out var phases) || phases.ValueKind != JsonValueKind.Array)
+            {
+                continue;
+            }
+
+            if (!(TryBoolean(monster, BossField, out var boss) && boss))
+            {
+                errors.Add(new DataError(file, monster.Id, PhasesField, "só monstro com boss true tem fases"));
+                continue;
+            }
+
+            var ownSkills = monster.Values.TryGetValue(MonsterSkillsField, out var skillList) && skillList.ValueKind == JsonValueKind.Array
+                ? skillList.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!).ToHashSet(StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+
+            int? previousPercent = null;
+            var index = 0;
+            foreach (var phase in phases.EnumerateArray())
+            {
+                var path = $"{PhasesField}[{index}]";
+                index++;
+                if (phase.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                previousPercent = ValidatePhase(
+                    file, monster.Id, path, phase, previousPercent, ownSkills, monstersById, skillsById, errors);
+            }
+        }
+    }
+
+    /// <summary>Confere uma fase; devolve o <c>hpPercent</c> válido dela (para a ordem) ou o anterior.</summary>
+    private static int? ValidatePhase(
+        string file,
+        string boss,
+        string path,
+        JsonElement phase,
+        int? previousPercent,
+        HashSet<string> ownSkills,
+        Dictionary<string, ParsedItem> monsters,
+        Dictionary<string, ParsedItem>? skills,
+        List<DataError> errors)
+    {
+        var values = ReadObjectFields(file, boss, path, phase, errors);
+        foreach (var name in values.Keys)
+        {
+            if (!PhaseFields.Any(f => f.Name == name))
+            {
+                errors.Add(new DataError(file, boss, $"{path}.{name}", "campo desconhecido"));
+            }
+        }
+
+        var valid = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var field in PhaseFields)
+        {
+            var fieldPath = $"{path}.{field.Name}";
+            if (!values.TryGetValue(field.Name, out var value))
+            {
+                if (field.Required)
+                {
+                    errors.Add(new DataError(file, boss, fieldPath, "campo obrigatório ausente"));
+                }
+
+                continue;
+            }
+
+            if (ValidateValue(field, value, out var number) is { } problem)
+            {
+                errors.Add(new DataError(file, boss, fieldPath, problem));
+                continue;
+            }
+
+            valid[field.Name] = value;
+            if (field.Kind == DataFieldKind.Integer)
+            {
+                numbers[field.Name] = number;
+            }
+        }
+
+        // hpPercent: até 99 e estritamente decrescente na lista.
+        var result = previousPercent;
+        if (numbers.TryGetValue(PhaseHpPercent.Name, out var percent))
+        {
+            var percentPath = $"{path}.{PhaseHpPercent.Name}";
+            if (percent > MaxPhaseHpPercent)
+            {
+                errors.Add(new DataError(file, boss, percentPath, $"{percent} é maior que o máximo {MaxPhaseHpPercent}"));
+            }
+            else
+            {
+                if (previousPercent is { } previous && percent >= previous)
+                {
+                    errors.Add(new DataError(
+                        file, boss, percentPath, $"{percent} não é menor que o da fase anterior ({previous})"));
+                }
+
+                result = percent;
+            }
+        }
+
+        // Chamado: os três campos juntos ou nenhum.
+        var summonFields = new[] { PhaseSummonMonsterId, PhaseSummonCount, PhaseSummonLevel };
+        var present = summonFields.Count(f => values.ContainsKey(f.Name));
+        var hasSummon = present == summonFields.Length;
+        if (present > 0 && !hasSummon)
+        {
+            errors.Add(new DataError(
+                file,
+                boss,
+                path,
+                $"{PhaseSummonMonsterId.Name}, {PhaseSummonCount.Name} e {PhaseSummonLevel.Name} vêm juntos"));
+        }
+
+        if (numbers.TryGetValue(PhaseSummonCount.Name, out var count) && count > MaxPhaseSummonCount)
+        {
+            errors.Add(new DataError(
+                file, boss, $"{path}.{PhaseSummonCount.Name}", $"{count} é maior que o máximo {MaxPhaseSummonCount}"));
+        }
+
+        if (valid.TryGetValue(PhaseSummonMonsterId.Name, out var summonElement))
+        {
+            var summonPath = $"{path}.{PhaseSummonMonsterId.Name}";
+            var summonId = summonElement.GetString()!;
+            if (!monsters.TryGetValue(summonId, out var summoned))
+            {
+                errors.Add(new DataError(file, boss, summonPath, $"id '{summonId}' não existe em {MonstersSpec.FileName}"));
+            }
+            else if (TryBoolean(summoned, BossField, out var summonedIsBoss) && summonedIsBoss)
+            {
+                errors.Add(new DataError(file, boss, summonPath, $"o monstro '{summonId}' é chefe; chefe não chama chefe"));
+            }
+            else if (numbers.TryGetValue(PhaseSummonLevel.Name, out var level)
+                && TryInteger(summoned, "minLevel", out var minLevel)
+                && TryInteger(summoned, "maxLevel", out var maxLevel)
+                && (level < minLevel || level > maxLevel))
+            {
+                errors.Add(new DataError(
+                    file,
+                    boss,
+                    $"{path}.{PhaseSummonLevel.Name}",
+                    $"nível {level} fora da faixa do monstro '{summonId}' ({minLevel} a {maxLevel})"));
+            }
+        }
+
+        // Skill no próprio chefe: da lista skills dele e de alvo proprio.
+        var hasSelfSkill = values.ContainsKey(PhaseSelfSkillId.Name);
+        if (valid.TryGetValue(PhaseSelfSkillId.Name, out var selfElement))
+        {
+            var selfPath = $"{path}.{PhaseSelfSkillId.Name}";
+            var skillId = selfElement.GetString()!;
+            if (!ownSkills.Contains(skillId))
+            {
+                errors.Add(new DataError(
+                    file, boss, selfPath, $"a skill '{skillId}' não está na lista {MonsterSkillsField} do chefe"));
+            }
+            else if (skills is not null
+                && skills.TryGetValue(skillId, out var skill)
+                && TryChoice(skill, "targetType", TargetTypeNames, out var target)
+                && target != (int)SkillTargetType.Self)
+            {
+                errors.Add(new DataError(
+                    file,
+                    boss,
+                    selfPath,
+                    $"a skill '{skillId}' tem alvo {TargetTypeNames[target]}; {PhaseSelfSkillId.Name} precisa de alvo {TargetTypeNames[(int)SkillTargetType.Self]}"));
+            }
+        }
+
+        if (present == 0 && !hasSelfSkill)
+        {
+            errors.Add(new DataError(file, boss, path, "fase sem chamado nem selfSkillId"));
+        }
+
+        return result;
     }
 
     private static void CheckSpecs(IReadOnlyList<DataFileSpec> specs)

@@ -213,11 +213,27 @@ public class SkillDataLoaderTests
             SingleError(Load(SkillJson("classId", ("manaCost", "5")))));
     }
 
+    [Fact]
+    public void MonsterSkill_WithAllyTarget_IsRefused()
+    {
+        (string, string)[] overrides =
+        [
+            ("manaCost", "0"),
+            ("targetType", "\"aliado\""),
+            ("rangeTiles", "1"),
+            ("effects", $"[ {HealEffect} ]"),
+        ];
+
+        Assert.Equal(
+            "skills.json: golpe: targetType: skill de monstro (sem classId) só aceita os alvos inimigo, area_no_chao e proprio, veio aliado",
+            SingleError(Load(SkillJson("classId", overrides))));
+    }
+
     [Theory]
-    [InlineData("aliado", "1", HealEffect)]
-    [InlineData("proprio", "0", BuffEffect)]
-    [InlineData("area_no_chao", "3", DamageEffect)]
-    public void MonsterSkill_WithTargetOtherThanEnemy_IsRefused(string target, string range, string effect)
+    [InlineData("proprio", "0", "0", BuffEffect, SkillTargetType.Self)]
+    [InlineData("area_no_chao", "3", "1", DamageEffect, SkillTargetType.GroundArea)]
+    public void MonsterSkill_WithSelfBuffOrGroundAreaDamage_IsAccepted(
+        string target, string range, string radius, string effect, SkillTargetType expected)
     {
         (string, string)[] overrides =
         [
@@ -225,12 +241,15 @@ public class SkillDataLoaderTests
             ("targetType", $"\"{target}\""),
             ("rangeTiles", range),
             ("effects", $"[ {effect} ]"),
-            ("areaRadiusTiles", target == "area_no_chao" ? "1" : "0"),
+            ("areaRadiusTiles", radius),
         ];
 
-        Assert.Equal(
-            $"skills.json: golpe: targetType: skill de monstro (sem classId) só aceita o alvo inimigo, veio {target}",
-            SingleError(Load(SkillJson("classId", overrides))));
+        var result = Load(SkillJson("classId", overrides));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        var skill = Assert.Single(result.Data.Skills);
+        Assert.True(skill.IsMonsterSkill);
+        Assert.Equal(expected, skill.TargetType);
     }
 
     [Fact]

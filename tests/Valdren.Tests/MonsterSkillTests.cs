@@ -171,6 +171,28 @@ public class MonsterSkillTests
     }
 
     [Fact]
+    public void AreaAndSelfSkills_AreSkippedByTheGenericAi_AndTheBasicAttackComesOut()
+    {
+        var area = new SkillData(
+            "chuva", "chuva", "Área de teste.", null, 1, 0, 0, 5, SkillTargetType.GroundArea, 1,
+            [new SkillEffectData(SkillEffectType.Damage, AttackType.Magic, 5, 0)]);
+        var self = new SkillData(
+            "furia", "furia", "Buff de teste.", null, 1, 0, 0, 0, SkillTargetType.Self, 0,
+            [new SkillEffectData(SkillEffectType.Buff, Stat: ModifiedStat.AttackIntervalMs, Mode: StatModifierMode.Percent, Value: -30, DurationMs: 5000)]);
+        var zone = Create(Caster(5, "chuva", "furia"), [area, self]);
+        var monster = Assert.Single(zone.MonsterIds);
+        var ana = zone.JoinAt(1, "Ana", 24, 10, MonsterTestWorld.Combatant("dk"));
+
+        Advance(zone);
+
+        // Monstro montado à mão (a carga recusa área e próprio em monstro comum): a IA genérica pula as duas.
+        Assert.Empty(SkillsFrom(monster));
+        Assert.Empty(zone.GetEffects(monster));
+        var hit = Assert.Single(DamageFrom(monster));
+        Assert.Equal((ana, 10), (hit.TargetId, hit.Damage));
+    }
+
+    [Fact]
     public void Skills_AreTriedInListOrder()
     {
         var zone = Create(

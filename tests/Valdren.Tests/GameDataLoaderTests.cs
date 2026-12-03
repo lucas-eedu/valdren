@@ -414,6 +414,141 @@ public class GameDataLoaderTests
             SingleError(Load(monsters: withBoss)));
     }
 
+    // Fases de chefe e skills de chefe (tarefa 8.7)
+
+    /// <summary>Um <c>skills.json</c> com uma skill de monstro de cada alvo aceito: inimigo, proprio e area_no_chao.</summary>
+    private const string BossSkills = """
+        { "provisorio": true, "skills": [
+          { "id": "mordida", "name": "Mordida", "description": "Morde.", "requiredLevel": 1, "manaCost": 0,
+            "cooldownMs": 4000, "rangeTiles": 1, "targetType": "inimigo", "areaRadiusTiles": 0,
+            "effects": [ { "type": "dano", "attackType": "fisico", "power": 3, "attackPercent": 100 } ] },
+          { "id": "furia", "name": "Fúria", "description": "Golpeia mais rápido.", "requiredLevel": 1, "manaCost": 0,
+            "cooldownMs": 0, "rangeTiles": 0, "targetType": "proprio", "areaRadiusTiles": 0,
+            "effects": [ { "type": "buff", "stat": "attackIntervalMs", "mode": "porcentagem", "value": -30, "durationMs": 5000 } ] },
+          { "id": "chuva", "name": "Chuva", "description": "Cai no chão.", "requiredLevel": 1, "manaCost": 0,
+            "cooldownMs": 6000, "rangeTiles": 4, "targetType": "area_no_chao", "areaRadiusTiles": 1,
+            "effects": [ { "type": "dano", "attackType": "magico", "power": 4, "attackPercent": 80 } ] }
+        ] }
+        """;
+
+    /// <summary>O saqueador (com campos extras) e um chefe <c>chefe</c> nível 5 (com os campos dados).</summary>
+    private static string BossMonsters(string bossFields, string raiderFields = "") =>
+        $$"""
+        {
+          "provisorio": true,
+          "monsters": [
+            { "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "agressivo", {{raiderFields}}{{M}} },
+            { "id": "chefe", "name": "Chefe", "minLevel": 5, "maxLevel": 5, "behavior": "agressivo", "boss": true, {{bossFields}}{{M}} }
+          ]
+        }
+        """;
+
+    private static GameDataLoadResult LoadBoss(string monsters) =>
+        GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = ValidClasses,
+            ["monsters.json"] = monsters,
+            ["levels.json"] = ValidLevels,
+            ["skills.json"] = BossSkills,
+            ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
+        });
+
+    [Fact]
+    public void MonstersSpec_PhasesIsAnOptionalObjectList()
+    {
+        var phases = Assert.Single(GameDataLoader.MonstersSpec.Fields, f => f.Name == "phases");
+        Assert.Equal((DataFieldKind.ObjectList, false), (phases.Kind, phases.Required));
+    }
+
+    [Fact]
+    public void Boss_Phases_AreReadFromTheFile()
+    {
+        var result = LoadBoss(BossMonsters(
+            """
+            "skills": ["furia", "chuva"], "phases": [
+              { "hpPercent": 60, "summonMonsterId": "saqueador", "summonCount": 2, "summonLevel": 5, "selfSkillId": "furia" },
+              { "hpPercent": 30, "selfSkillId": "furia" },
+              { "hpPercent": 10, "summonMonsterId": "saqueador", "summonCount": 4, "summonLevel": 7 }
+            ],
+            """));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.True(result.Data.TryGetMonster("chefe", out var boss));
+        Assert.Equal(
+            [
+                new BossPhaseData(60, "saqueador", 2, 5, "furia"),
+                new BossPhaseData(30, SelfSkillId: "furia"),
+                new BossPhaseData(10, "saqueador", 4, 7),
+            ],
+            boss.PhaseList);
+        Assert.True(boss.PhaseList[0].HasSummon);
+        Assert.False(boss.PhaseList[1].HasSummon);
+        Assert.True(result.Data.TryGetMonster("saqueador", out var raider));
+        Assert.Null(raider.Phases);
+        Assert.Empty(raider.PhaseList);
+    }
+
+    [Fact]
+    public void Phases_InMonsterThatIsNotBoss_AreRefused()
+    {
+        Assert.Equal(
+            "monsters.json: saqueador: phases: só monstro com boss true tem fases",
+            SingleError(LoadBoss(BossMonsters(
+                string.Empty,
+                "\"phases\": [ { \"hpPercent\": 50, \"summonMonsterId\": \"saqueador\", \"summonCount\": 1, \"summonLevel\": 3 } ], "))));
+    }
+
+    [Theory]
+    [InlineData("[]", "phases: lista vazia")]
+    [InlineData("""[ { "summonMonsterId": "saqueador", "summonCount": 1, "summonLevel": 3 } ]""", "phases[0].hpPercent: campo obrigatório ausente")]
+    [InlineData("""[ { "hpPercent": 0, "summonMonsterId": "saqueador", "summonCount": 1, "summonLevel": 3 } ]""", "phases[0].hpPercent: 0 é menor que o mínimo 1")]
+    [InlineData("""[ { "hpPercent": 100, "summonMonsterId": "saqueador", "summonCount": 1, "summonLevel": 3 } ]""", "phases[0].hpPercent: 100 é maior que o máximo 99")]
+    [InlineData("""[ { "hpPercent": 50, "selfSkillId": "furia" }, { "hpPercent": 60, "selfSkillId": "furia" } ]""", "phases[1].hpPercent: 60 não é menor que o da fase anterior (50)")]
+    [InlineData("""[ { "hpPercent": 50, "selfSkillId": "furia" }, { "hpPercent": 50, "selfSkillId": "furia" } ]""", "phases[1].hpPercent: 50 não é menor que o da fase anterior (50)")]
+    [InlineData("""[ { "hpPercent": 50, "summonMonsterId": "saqueador", "summonCount": 2 } ]""", "phases[0]: summonMonsterId, summonCount e summonLevel vêm juntos")]
+    [InlineData("""[ { "hpPercent": 50, "summonLevel": 3 } ]""", "phases[0]: summonMonsterId, summonCount e summonLevel vêm juntos")]
+    [InlineData("""[ { "hpPercent": 50, "summonMonsterId": "lobo", "summonCount": 2, "summonLevel": 3 } ]""", "phases[0].summonMonsterId: id 'lobo' não existe em monsters.json")]
+    [InlineData("""[ { "hpPercent": 50, "summonMonsterId": "chefe", "summonCount": 2, "summonLevel": 5 } ]""", "phases[0].summonMonsterId: o monstro 'chefe' é chefe; chefe não chama chefe")]
+    [InlineData("""[ { "hpPercent": 50, "summonMonsterId": "saqueador", "summonCount": 0, "summonLevel": 3 } ]""", "phases[0].summonCount: 0 é menor que o mínimo 1")]
+    [InlineData("""[ { "hpPercent": 50, "summonMonsterId": "saqueador", "summonCount": 5, "summonLevel": 3 } ]""", "phases[0].summonCount: 5 é maior que o máximo 4")]
+    [InlineData("""[ { "hpPercent": 50, "summonMonsterId": "saqueador", "summonCount": 2, "summonLevel": 8 } ]""", "phases[0].summonLevel: nível 8 fora da faixa do monstro 'saqueador' (2 a 7)")]
+    [InlineData("""[ { "hpPercent": 50, "summonMonsterId": "saqueador", "summonCount": 2, "summonLevel": 1 } ]""", "phases[0].summonLevel: nível 1 fora da faixa do monstro 'saqueador' (2 a 7)")]
+    [InlineData("""[ { "hpPercent": 50, "selfSkillId": "chuva" } ]""", "phases[0].selfSkillId: a skill 'chuva' não está na lista skills do chefe")]
+    [InlineData("""[ { "hpPercent": 50, "selfSkillId": "mordida" } ]""", "phases[0].selfSkillId: a skill 'mordida' tem alvo inimigo; selfSkillId precisa de alvo proprio")]
+    [InlineData("""[ { "hpPercent": 50 } ]""", "phases[0]: fase sem chamado nem selfSkillId")]
+    [InlineData("""[ { "hpPercent": 50, "selfSkillId": "furia", "cor": "azul" } ]""", "phases[0].cor: campo desconhecido")]
+    public void Boss_InvalidPhases_AreRefused(string phases, string message)
+    {
+        var skills = phases.Contains("\"mordida\"", StringComparison.Ordinal) ? "[\"mordida\", \"furia\"]" : "[\"furia\"]";
+
+        Assert.Equal(
+            $"monsters.json: chefe: {message}",
+            SingleError(LoadBoss(BossMonsters($"\"skills\": {skills}, \"phases\": {phases}, "))));
+    }
+
+    [Theory]
+    [InlineData("chuva", "area_no_chao")]
+    [InlineData("furia", "proprio")]
+    public void MonsterThatIsNotBoss_WithAreaOrSelfSkill_IsRefused(string skillId, string target)
+    {
+        Assert.Equal(
+            $"monsters.json: saqueador: skills[1]: a skill '{skillId}' tem alvo {target}; só chefe usa skill de área ou de alvo proprio",
+            SingleError(LoadBoss(BossMonsters(string.Empty, $"\"skills\": [\"mordida\", \"{skillId}\"], "))));
+    }
+
+    [Fact]
+    public void Boss_WithAreaAndSelfSkills_IsAccepted()
+    {
+        var result = LoadBoss(BossMonsters("\"skills\": [\"mordida\", \"furia\", \"chuva\"], "));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.True(result.Data.TryGetMonster("chefe", out var boss));
+        Assert.Equal(["mordida", "furia", "chuva"], boss.SkillIds);
+    }
+
     [Fact]
     public void Load_ValidLevels_BuildTheCurveInFileOrder()
     {

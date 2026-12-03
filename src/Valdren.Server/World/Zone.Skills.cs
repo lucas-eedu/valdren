@@ -445,7 +445,9 @@ public sealed partial class Zone
     /// as skills do ponto na ordem da lista e usa a primeira com recarga
     /// vencida, alvo a no máximo o alcance dela (Chebyshev) e com linha de
     /// visão, as mesmas regras do jogador. Sem pedido, sem mana (custo 0) e
-    /// sempre contra o jogador perseguido.
+    /// sempre contra o jogador perseguido. Skills que não são de alvo
+    /// <c>inimigo</c> (área e próprio) são puladas: só o comportamento de
+    /// chefe as usa (ver <c>docs/tecnico/chefes.md</c>).
     /// </summary>
     /// <returns><c>true</c> se usou uma skill.</returns>
     private bool TryMonsterSkill(Entity monster, MonsterBrain brain, Vitals vitals, Entity target, TimeSpan now)
@@ -453,7 +455,8 @@ public sealed partial class Zone
         var distance = TileDistance.Chebyshev(monster.X, monster.Y, target.X, target.Y);
         foreach (var skill in brain.Point.Skills)
         {
-            if ((monster.Cooldowns.TryGetValue(skill.Id, out var readyAt) && now < readyAt)
+            if (skill.TargetType != SkillTargetType.Enemy
+                || (monster.Cooldowns.TryGetValue(skill.Id, out var readyAt) && now < readyAt)
                 || distance > skill.RangeTiles
                 || !LineOfSight.HasLineOfSight(_grid, monster.X, monster.Y, target.X, target.Y))
             {
@@ -507,7 +510,7 @@ public sealed partial class Zone
             : new SkillUsed(caster.Id, skill.Id, target.Id, target.X, target.Y);
         SendToViewers(caster, used);
 
-        var targets = target is null ? AreaTargets(skill, pointX, pointY) : [target];
+        var targets = target is null ? AreaTargets(skill, caster, pointX, pointY) : [target];
         foreach (var hit in targets)
         {
             for (var i = 0; i < skill.Effects.Count; i++)
@@ -523,16 +526,21 @@ public sealed partial class Zone
     }
 
     /// <summary>
-    /// Alvos da área: monstros vivos, que não estão voltando ao ponto, a no
-    /// máximo o raio (Chebyshev) do tile central e com linha de visão a partir
-    /// dele, na ordem das entidades. Jogadores e NPCs nunca entram.
+    /// Alvos da área, a no máximo o raio (Chebyshev) do tile central e com
+    /// linha de visão a partir dele, na ordem das entidades. Lançada por
+    /// jogador: monstros vivos que não estão voltando ao ponto (jogadores e
+    /// NPCs nunca entram). Lançada por monstro (chefe): jogadores vivos com
+    /// perfil (monstros e NPCs nunca entram).
     /// </summary>
-    private Entity[] AreaTargets(SkillData skill, int x, int y) =>
-        _entities
-            .Where(e => IsHittableMonster(e)
+    private Entity[] AreaTargets(SkillData skill, Entity caster, int x, int y)
+    {
+        Func<Entity, bool> fits = caster.HasSession ? IsHittableMonster : IsLivingPlayer;
+        return _entities
+            .Where(e => fits(e)
                 && TileDistance.Chebyshev(x, y, e.X, e.Y) <= skill.AreaRadiusTiles
                 && LineOfSight.HasLineOfSight(_grid, x, y, e.X, e.Y))
             .ToArray();
+    }
 
     private void ApplyEffect(SkillData skill, int index, Entity caster, Entity target, TimeSpan now)
     {

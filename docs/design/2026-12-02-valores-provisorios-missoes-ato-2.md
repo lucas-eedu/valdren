@@ -12,7 +12,7 @@ Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.
 - Os papéis dos NPCs: a Capitã dá as principais; o Velho Tobias é a memória da vila.
 - As zonas e as faixas: Vila de Tharn (segura) e Vau do Tharn (3–5); Brask é o chefe do Vau, nível 5; os cinco tipos de objetivo; o tom sério do mundo.
 
-Nada abaixo contradiz isso. Nenhuma mecânica, campo de dados, mensagem ou migração entrou com esta tarefa; o protocolo continua 18. O Brask entra como está hoje (`boss: true`, sem o comportamento de chefe da tarefa 8.7).
+Nada abaixo contradiz isso. Nenhuma mecânica, campo de dados, mensagem ou migração entrou com esta tarefa; o protocolo continua 18. O comportamento de chefe do Brask (tarefa 8.7: fase de 50 % com 2 Saqueadores e a Fúria do Meio-Nome, perseguição 8) está em `docs/design/2026-12-02-valores-provisorios-chefes.md`.
 
 ## As 4 missões
 
@@ -97,5 +97,5 @@ Nenhuma bloqueia o jogo; todas se trocam editando `data/` ou o script das zonas.
 - A 1ª missão como reconhecimento (`ir_ate`) da ordem de atacar, em vez de uma missão só de conversa.
 - O item novo `carta-de-brask` no lugar da `carta-do-comprador`, que continua reservada às missões de teste.
 - O ponto `acampamento-do-vau` em (64, 60), os textos e a experiência (3 760 no ato).
-- O Brask entra como monstro comum de ponto; quando a tarefa 8.7 (issue #84) mudar o comportamento dele, o teste do percurso pode precisar de ajuste no auxiliar de abate, sem mudar os dados.
+- O comportamento de chefe do Brask entrou na tarefa 8.7 (issue #84, ver `docs/design/2026-12-02-valores-provisorios-chefes.md`); o percurso do ato 2 passou sem ajuste, no mesmo nível 15 e sem a cura antes do Brask.
 - Força dos grupos do acampamento. O que o teste mostrou: o percurso do ato 2 precisou subir do nível 10 para o 15, porque o mago no nível 10 morria nos grupos agressivos do acampamento. Limitações do teste: sem regeneração, só com ataque básico e puxando sempre o monstro de menor id, então ele é mais duro que um jogador de verdade. Pergunta: os grupos do acampamento (saqueadores e arqueiros agressivos, arqueiros com alcance 5) são pesados demais para um personagem nos níveis 4–5, sobretudo o mago? Cabe rever a força deles ou a quantidade pedida na `o-acampamento-do-vau` (8 + 4)? Nesta issue os dados ficam como estão.
