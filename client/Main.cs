@@ -1472,11 +1472,14 @@ public partial class Main : Control
                 break;
             case ConnectFailed failed:
                 GD.Print($"Falha ao conectar: {failed.Detail}");
-                EndSession(PlayerMessages.ConnectFailed);
+                // Falha de login ou de criação apaga as senhas digitadas.
+                EndSession(PlayerMessages.ConnectFailed, clearPassword: true);
                 break;
             case ConnectionClosed closed:
                 GD.Print($"Conexão encerrada: {closed.Detail}");
-                EndSession(PlayerMessages.ConnectionLost);
+                // A queda pode vir antes do AccountResult; depois do login
+                // aceito a senha já está vazia, então apagar é sempre seguro.
+                EndSession(PlayerMessages.ConnectionLost, clearPassword: true);
                 break;
         }
     }
@@ -2026,7 +2029,7 @@ public partial class Main : Control
 
     /// <summary>
     /// Fecha a conexão, limpa os bonecos e volta ao login com o aviso; na
-    /// falha de conta, apaga também a senha digitada.
+    /// falha de conta ou de conexão, apaga também as senhas digitadas.
     /// </summary>
     private void EndSession(string notice, bool clearPassword = false)
     {
