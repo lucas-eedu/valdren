@@ -31,6 +31,10 @@ Registro das bibliotecas e pacotes de terceiros usados no código: NuGet, comple
 | Testcontainers.PostgreSql | 4.17.0 | `tests/Valdren.Tests` (PostgreSQL real em container nos testes) | MIT | 2026-12-01 | nuspec do NuGet |
 | dotnet-ef (ferramenta local) | 10.0.15 | `.config/dotnet-tools.json` (gerar migrações) | MIT | 2026-12-01 | nuspec do NuGet |
 | Imagem Docker `postgres:17-alpine` | 17 | `docker-compose.yml` e testes (Testcontainers) | PostgreSQL | 2026-12-01 | licença do PostgreSQL (postgresql.org/about/licence) |
+| Microsoft.EntityFrameworkCore | 11.0.0 | `src/Valdren.Server` (migração para `net11.0`) | MIT | 2026-12-03 | nuspec do NuGet |
+| Microsoft.EntityFrameworkCore.Design | 11.0.0 | `src/Valdren.Server` (migrações; `PrivateAssets=all`) | MIT | 2026-12-03 | nuspec do NuGet |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 11.0.0 | `src/Valdren.Server` (provedor PostgreSQL) | PostgreSQL | 2026-12-03 | nuspec do NuGet |
+| dotnet-ef (ferramenta local) | 11.0.0 | `.config/dotnet-tools.json` | MIT | 2026-12-03 | nuspec do NuGet |
 | Avalonia | 11.3.23 | `src/Valdren.Launcher` (launcher, #159) | MIT | 2026-12-03 | nuspec do NuGet |
 | Avalonia.Desktop | 11.3.23 | `src/Valdren.Launcher` (launcher, #159) | MIT | 2026-12-03 | nuspec do NuGet |
 | Avalonia.Themes.Fluent | 11.3.23 | `src/Valdren.Launcher` (launcher, #159) | MIT | 2026-12-03 | nuspec do NuGet |
@@ -58,7 +62,9 @@ Notas:
 - O **Avalonia.BuildServices** manda telemetria anônima de compilação (não do app em execução). Para desligar, defina a variável de ambiente `AVALONIA_TELEMETRY_OPTOUT=1` na máquina ou no CI. Não muda nada no launcher distribuído.
 - A linha **12.x** do Avalonia já existe (12.2.1 em 2026-12-03). Ficou registrada a 11.3.23 porque é a linha que o plano da #159 prevê, com a API mais conhecida, e continua recebendo correções. Subir para a 12 depois é uma troca de versão que precisa de registro novo.
 
-Atenção: o EF Core 11 exige `net11.0`. O servidor e os testes estão em `net10.0`, por isso o registro fica na linha 10.
+**EF Core 11.0.0 e Npgsql 11.0.0** (migração para `net11.0`), resolvidos por `dotnet restore` de um projeto `net11.0` com o SDK 11.0.100, em 2026-12-03. Licença lida no nuspec: **PostgreSQL** (Npgsql 11.0.0) e **MIT** (os demais): Humanizer.Core 3.0.10; Microsoft.Build.Framework e Microsoft.NET.StringTools 18.9.6; Microsoft.CodeAnalysis.* 5.9.0 e Analyzers 5.9.0-1.26328.17; Microsoft.EntityFrameworkCore.Abstractions, .Analyzers e .Relational 11.0.0; Microsoft.Extensions.* 11.0.0 (Caching.Memory, DependencyInjection, DependencyModel, Logging); Microsoft.VisualStudio.SolutionPersistence 1.0.52; Mono.TextTemplating 3.0.0; System.CodeDom 6.0.0; System.Composition.* 10.0.1.
+
+**.NET 11 (decidido pelo Lucas em 2026-12-03):** servidor, testes e launcher passam para `net11.0`, a versão mais recente (11.0.0 lançada em 2026-11-10, suporte até 2028-11-14). Por isso o EF Core e o Npgsql sobem para a linha 11, que exige `net11.0`. As linhas 10.0.15 e 10.0.4 acima valem até a migração ser mesclada. A `Valdren.Shared` e o cliente continuam em `net8.0` por causa do Godot. O CI precisa instalar o SDK `11.0.x`.
 
 ### Próximas dependências previstas no plano técnico
 
