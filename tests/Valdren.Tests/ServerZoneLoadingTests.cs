@@ -75,9 +75,10 @@ public class ServerZoneLoadingTests
         Assert.True(map.Grid.IsBlocked(stop.X - 1, stop.Y), $"O tile ({stop.X - 1}, {stop.Y}) a oeste da parada está livre.");
 
         // A paliçada fecha a vila: a parada fica do lado de dentro da estaca
-        // oeste, o tile pintado na camada 'colisao' mais a oeste da fileira.
+        // oeste, o primeiro tile pintado na camada 'colisao' a partir da entrada
+        // indo para o oeste (o rio pode estar pintado mais a oeste na fileira).
         var painted = TmjZoneReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "data", "zones", Vila + ".tmj")).Grid;
-        var fence = Enumerable.Range(0, entry.X).First(x => painted.IsBlocked(x, entry.Y));
+        var fence = Enumerable.Range(0, entry.X).Reverse().First(x => painted.IsBlocked(x, entry.Y));
         Assert.True(stop.X > fence, $"A Ana parou em ({stop.X}, {stop.Y}), fora da paliçada (estaca em {fence}).");
     }
 

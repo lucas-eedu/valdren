@@ -48,3 +48,7 @@ Trocar qualquer valor é editar a configuração e rodar o gerador de novo. Subs
 - Trecho vertical: o tile 219 de `lpc-vila-cercas` (indicado pelo dono) é um mourão fino, não uma estaca de paliçada.
 - Cais: a reserva de 1 tile do carimbo deixa uma faixa de grama entre a água desenhada no cais e a água do rio.
 - Todos os carimbos da Vila continuam rascunhos (`rascunho = true`) e podem ser ajustados no Tiled sem mudar esta configuração, desde que o tamanho se mantenha.
+
+## Arquivos fora do plano
+
+- `tests/Valdren.Tests/ZoneCollisionTests.cs`: o teste `RealZones_KeepTheirCollisionGrid` passou a pular as zonas que não usam só o tileset provisório (`../tilesets/provisorio.tsj`). Foi necessário porque a Vila, gerada pelo gerador v2, passou a usar os tilesets LPC, em que a água e as bases dos objetos têm `colide`; a grade combinada dela deixa de ser igual à camada `colisao` pintada, que é o que esse teste exige das zonas do rascunho. A colisão da Vila continua coberta em `VilaDeTharnZoneTests`: a grade combinada (`LoadCombined`), a paliçada fechada e o alcance dos pontos a partir da entrada.
