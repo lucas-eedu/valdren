@@ -233,6 +233,11 @@ public sealed class TerrainGenerator
 
         RemoveBlockingObjects(composition, layers, placer);
 
+        // A retirada final pode reabrir janelas só de grama lisa. Aqui só a
+        // mancha de correção entra, porque ela fica no chao_2 e não bloqueia
+        // o alcance; se não couber, a geração falha citando a janela.
+        FixDensity(layers, placer, clearings, allowObjects: false);
+
         return new GeneratedZone
         {
             Config = _config,
@@ -527,9 +532,11 @@ public sealed class TerrainGenerator
     /// <summary>
     /// Para cada janela só de grama lisa, em ordem de linha: um objeto do
     /// campo na primeira posição válida escolhida por hash; senão, uma mancha
-    /// 3×3 do bloco de correção; senão, erro. Devolve se mudou algo.
+    /// 3×3 do bloco de correção; senão, erro. Devolve se mudou algo. Com
+    /// <paramref name="allowObjects"/> falso, só a mancha entra (conferência
+    /// final, depois da última retirada de objetos).
     /// </summary>
-    private bool FixDensity(PaintedLayers layers, ObjectPlacer placer, Mask clearings)
+    private bool FixDensity(PaintedLayers layers, ObjectPlacer placer, Mask clearings, bool allowObjects = true)
     {
         var window = _settings.Density.Window;
         var changed = false;
@@ -543,7 +550,14 @@ public sealed class TerrainGenerator
             }
 
             var (wx, wy) = failing[0];
-            if (!DensityObject(placer, wx, wy, window) && !DensityPatch(layers, wx, wy, window))
+            if (!allowObjects)
+            {
+                if (!DensityPatch(layers, wx, wy, window))
+                {
+                    throw new GenerationException($"a janela de {window}×{window} em ({wx}, {wy}) ficou só grama lisa depois de retirar objetos para o alcance, e não cabe nela mancha de correção.");
+                }
+            }
+            else if (!DensityObject(placer, wx, wy, window) && !DensityPatch(layers, wx, wy, window))
             {
                 throw new GenerationException($"a janela de {window}×{window} em ({wx}, {wy}) é só grama lisa e não cabe nela nem objeto de 'objetosCampo' nem mancha de correção.");
             }

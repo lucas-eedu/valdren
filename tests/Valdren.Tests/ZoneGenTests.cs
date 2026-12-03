@@ -926,6 +926,23 @@ public sealed class ZoneGenTests
         }
     }
 
+    [Theory]
+    [InlineData("caminho-ponte.json")]
+    [InlineData("caminho-vau.json")]
+    [InlineData("carimbo-praca.json")]
+    public void Nenhum_mapa_gerado_sai_com_janela_so_de_grama_lisa(string file)
+    {
+        // Conferência depois da última retirada de objetos para o alcance:
+        // nenhuma semente pode gravar um mapa com janela falhando.
+        var inputs = LoadCase(file);
+        for (var seed = 1; seed <= 10; seed++)
+        {
+            var zone = Generate(inputs, seed * 7919);
+            var failing = Density.FailingWindows(zone, inputs.Blocks);
+            Assert.True(failing.Count == 0, $"{file}, semente {zone.Config.Seed}: {failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+        }
+    }
+
     [Fact]
     public void Teste_de_densidade_acha_janela_so_de_grama_lisa_e_respeita_clareira()
     {

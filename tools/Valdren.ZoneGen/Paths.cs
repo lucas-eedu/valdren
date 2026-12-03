@@ -126,8 +126,8 @@ public static class Paths
                 collision[x, y] || reserved[x, y] || (strict && near[x, y])
                 || config.Exits.Any(e => !ReferenceEquals(e, own) && Inside(e, x, y));
 
-            var line = Search(target, network, water, settings, seed, (x, y) => Forbidden(x, y, strict: true))
-                ?? Search(target, network, water, settings, seed, (x, y) => Forbidden(x, y, strict: false))
+            var line = DijkstraToNetwork(target, network, water, settings, seed, (x, y) => Forbidden(x, y, strict: true))
+                ?? DijkstraToNetwork(target, network, water, settings, seed, (x, y) => Forbidden(x, y, strict: false))
                 ?? throw new GenerationException($"{target.Label} no tile ({target.X}, {target.Y}) não tem caminho de terra possível até a rede de caminhos.");
 
             var widths = new int[line.Count];
@@ -265,7 +265,12 @@ public static class Paths
         return false;
     }
 
-    private static List<(int X, int Y)>? Search(PathTarget target, Mask network, Mask water, PathSettings settings, ulong seed, Func<int, int, bool> forbidden)
+    /// <summary>
+    /// Dijkstra (sem heurística) do alvo até a primeira célula da rede
+    /// alcançada, que é a mais barata de toda a rede. Devolve o traçado do
+    /// alvo até a rede, ou <c>null</c> se a rede não é alcançável.
+    /// </summary>
+    private static List<(int X, int Y)>? DijkstraToNetwork(PathTarget target, Mask network, Mask water, PathSettings settings, ulong seed, Func<int, int, bool> forbidden)
     {
         var width = network.Width;
         var height = network.Height;
