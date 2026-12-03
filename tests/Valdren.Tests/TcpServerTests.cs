@@ -210,7 +210,8 @@ public class TcpServerTests
         Assert.Equal(badId, disconnected.SessionId);
         Assert.Contains("quadro inválido", disconnected.Reason);
         await WaitUntilAsync(() => server.SessionCount == 1, "só a sessão boa no registro");
-        Assert.Contains(_log, line => line.Contains($"sessão {badId} desconectada: quadro inválido"));
+        // O servidor grava o log depois do Disconnected e da remoção do registro, por isso a espera.
+        await WaitUntilAsync(() => _log.Any(line => line.Contains($"sessão {badId} desconectada: quadro inválido")), "registro do quadro inválido");
 
         await SendAsync(good, new MoveIntent(Direction.West));
         var command = await ReadMessageAsync();
