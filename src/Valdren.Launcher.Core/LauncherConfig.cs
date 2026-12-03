@@ -37,6 +37,15 @@ public sealed class LauncherConfig
     /// <summary>Tempo limite padrão do download das notícias, em milissegundos.</summary>
     public const int DefaultNewsTimeoutMs = 5000;
 
+    /// <summary>Tempo limite padrão sem resposta de cada download do cliente, em milissegundos.</summary>
+    public const int DefaultDownloadTimeoutMs = 30000;
+
+    /// <summary>Tamanho máximo padrão de cada arquivo do cliente, em MB.</summary>
+    public const int DefaultMaxFileSizeMb = 512;
+
+    /// <summary>Tentativas padrão por arquivo do cliente.</summary>
+    public const int DefaultDownloadAttempts = 3;
+
     /// <summary>Marca de valores provisórios no arquivo.</summary>
     [JsonPropertyName("provisorio")]
     public bool Provisional { get; set; }
@@ -61,9 +70,51 @@ public sealed class LauncherConfig
     [JsonPropertyName("tempoLimiteNoticiasMs")]
     public int NewsTimeoutMs { get; set; } = DefaultNewsTimeoutMs;
 
+    /// <summary>
+    /// Base <c>https://</c> do manifesto e dos arquivos do cliente; vazia ou
+    /// que não seja <c>https://</c> desliga a atualização do cliente.
+    /// </summary>
+    [JsonPropertyName("atualizacaoUrl")]
+    public string ClientUpdateUrl { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Feed do Velopack para a atualização do próprio launcher (repositório do
+    /// GitHub ou URL simples); vazia ou que não seja <c>https://</c> desliga.
+    /// </summary>
+    [JsonPropertyName("launcherAtualizacaoUrl")]
+    public string LauncherUpdateUrl { get; set; } = string.Empty;
+
+    /// <summary>Tempo limite sem resposta de cada download do cliente, em milissegundos.</summary>
+    [JsonPropertyName("tempoLimiteDownloadMs")]
+    public int DownloadTimeoutMs { get; set; } = DefaultDownloadTimeoutMs;
+
+    /// <summary>Tamanho máximo de cada arquivo do cliente, em MB.</summary>
+    [JsonPropertyName("tamanhoMaximoArquivoMb")]
+    public int MaxFileSizeMb { get; set; } = DefaultMaxFileSizeMb;
+
+    /// <summary>Tentativas por arquivo do cliente.</summary>
+    [JsonPropertyName("tentativasDownload")]
+    public int DownloadAttempts { get; set; } = DefaultDownloadAttempts;
+
     /// <summary>Links opcionais; lista vazia esconde a área de links.</summary>
     [JsonPropertyName("links")]
     public List<LauncherLink> Links { get; set; } = [];
+
+    /// <summary>A atualização do cliente está ligada.</summary>
+    [JsonIgnore]
+    public bool ClientUpdateEnabled => IsHttpsUrl(ClientUpdateUrl);
+
+    /// <summary>A atualização do launcher está ligada.</summary>
+    [JsonIgnore]
+    public bool LauncherUpdateEnabled => IsHttpsUrl(LauncherUpdateUrl);
+
+    /// <summary>Tempo limite de cada download do cliente (valor inválido volta ao padrão no <see cref="Load"/>).</summary>
+    [JsonIgnore]
+    public TimeSpan DownloadTimeout => TimeSpan.FromMilliseconds(DownloadTimeoutMs);
+
+    /// <summary>Tamanho máximo de cada arquivo do cliente, em bytes.</summary>
+    [JsonIgnore]
+    public long MaxFileBytes => MaxFileSizeMb * 1024L * 1024L;
 
     /// <summary>Tempo limite da consulta de status (valor inválido usa o padrão).</summary>
     [JsonIgnore]
@@ -82,7 +133,8 @@ public sealed class LauncherConfig
 
     /// <summary>
     /// Lê a configuração do app. Arquivo ausente ou inválido devolve a
-    /// configuração padrão; host vazio ou porta fora de 1 a 65535 voltam ao padrão.
+    /// configuração padrão; host vazio, porta fora de 1 a 65535 e tempo limite,
+    /// tamanho máximo ou tentativas de download menores que 1 voltam ao padrão.
     /// </summary>
     public static LauncherConfig Load(string filePath)
     {
@@ -111,6 +163,23 @@ public sealed class LauncherConfig
         if (config.Port is < 1 or > 65535)
         {
             config.Port = DefaultPort;
+        }
+
+        config.ClientUpdateUrl = (config.ClientUpdateUrl ?? string.Empty).Trim();
+        config.LauncherUpdateUrl = (config.LauncherUpdateUrl ?? string.Empty).Trim();
+        if (config.DownloadTimeoutMs <= 0)
+        {
+            config.DownloadTimeoutMs = DefaultDownloadTimeoutMs;
+        }
+
+        if (config.MaxFileSizeMb <= 0)
+        {
+            config.MaxFileSizeMb = DefaultMaxFileSizeMb;
+        }
+
+        if (config.DownloadAttempts <= 0)
+        {
+            config.DownloadAttempts = DefaultDownloadAttempts;
         }
 
         return config;

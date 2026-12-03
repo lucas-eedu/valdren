@@ -1,14 +1,17 @@
 using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Valdren.Launcher.Core;
+using Valdren.Launcher.Core.Update;
 using Valdren.Shared;
 
 namespace Valdren.Launcher;
 
 /// <summary>
-/// Janela principal: notícias, status do servidor, links, Opções e Jogar. A
-/// consulta de status e as notícias rodam fora da thread da interface.
+/// Janela principal: notícias, status do servidor, links, atualização,
+/// Opções e Jogar. A consulta de status, as notícias e a atualização rodam
+/// fora da thread da interface.
 /// </summary>
 public sealed partial class MainWindow : Window
 {
@@ -20,6 +23,7 @@ public sealed partial class MainWindow : Window
     private readonly string _dataDirectory;
     private LauncherSettings _settings;
     private ServerStatus? _status;
+    private bool _updating;
 
     /// <summary>Cria a janela e começa a carregar notícias e status.</summary>
     public MainWindow()
@@ -53,6 +57,7 @@ public sealed partial class MainWindow : Window
             new NewsCache(_config.NewsUrl, _config.NewsTimeout, Http, _dataDirectory).LoadAsync());
         var statusTask = Task.Run(() =>
             ServerStatusProbe.ProbeAsync(_config.Host, _config.Port, _config.StatusTimeout));
+        var updateTask = UpdateAsync();
 
         var status = await statusTask;
         _status = status;
@@ -65,6 +70,90 @@ public sealed partial class MainWindow : Window
         var news = await newsTask;
         NewsList.ItemsSource = news.Items.Select(NewsView.From).ToList();
         NewsSourceText.Text = news.SourceText;
+
+        await updateTask;
+    }
+
+    /// <summary>
+    /// Atualiza o launcher (Velopack) e depois o cliente (manifesto), fora da
+    /// thread da interface. Com as URLs vazias não faz nada.
+    /// </summary>
+    private async Task UpdateAsync()
+    {
+        var warning = await Task.Run(() => LauncherSelfUpdate.RunAsync(
+            _config,
+            text => Dispatcher.UIThread.Post(() => ShowUpdateStatus(text, null)),
+            CancellationToken.None));
+        if (warning is not null)
+        {
+            ShowUpdateStatus(warning, null);
+        }
+
+        if (!_config.ClientUpdateEnabled)
+        {
+            return;
+        }
+
+        var updater = new ClientUpdater(
+            _config.ClientUpdateUrl,
+            GameFolder,
+            Http,
+            _config.DownloadTimeout,
+            _config.MaxFileBytes,
+            _config.DownloadAttempts);
+        var progress = new Progress<UpdateProgress>(OnUpdateProgress);
+
+        _updating = true;
+        SetProgressVisible(true);
+        FileStatusText.Text = UpdateTexts.Checking;
+        UpdatePlayButton();
+
+        UpdateResult result;
+        try
+        {
+            result = await Task.Run(() => updater.UpdateAsync(progress));
+        }
+        finally
+        {
+            _updating = false;
+            SetProgressVisible(false);
+        }
+
+        ShowUpdateStatus(
+            result.Outcome == UpdateOutcome.Failed ? UpdateTexts.Failed : UpdateTexts.Updated,
+            result.Reason);
+        UpdatePlayButton();
+    }
+
+    private void OnUpdateProgress(UpdateProgress progress)
+    {
+        // Avisos atrasados que chegam depois do fim são ignorados.
+        if (!_updating)
+        {
+            return;
+        }
+
+        FileStatusText.Text = progress.Text;
+        var available = ProgressBarArea.Bounds.Width - ProgressFillLeft.Bounds.Width - ProgressFillRight.Bounds.Width;
+        ProgressFill.Width = Math.Max(0, available * progress.Fraction);
+    }
+
+    private void SetProgressVisible(bool visible)
+    {
+        ProgressBarArea.IsVisible = visible;
+        FileStatusText.IsVisible = visible;
+        ProgressFill.Width = 0;
+        if (!visible)
+        {
+            FileStatusText.Text = string.Empty;
+        }
+    }
+
+    private void ShowUpdateStatus(string text, string? detail)
+    {
+        UpdateStatusText.Text = text;
+        UpdateStatusText.IsVisible = text.Length > 0;
+        ToolTip.SetTip(UpdateStatusText, detail);
     }
 
     private void UpdatePlayButton()
@@ -72,14 +161,15 @@ public sealed partial class MainWindow : Window
         if (_status is null)
         {
             PlayButton.IsEnabled = false;
-            PlayMessageText.Text = CheckingText;
+            PlayMessageText.Text = _updating ? PlayGate.UpdatingText : CheckingText;
             return;
         }
 
         var state = PlayGate.Evaluate(
             _status,
             ClientLocator.InstalledProtocolVersion(GameFolder),
-            ClientLocator.ClientExists(GameFolder, ClientLocator.CurrentPlatform));
+            ClientLocator.ClientExists(GameFolder, ClientLocator.CurrentPlatform),
+            _updating);
         PlayButton.IsEnabled = state.CanPlay;
         PlayMessageText.Text = state.Message;
     }

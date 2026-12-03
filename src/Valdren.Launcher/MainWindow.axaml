@@ -77,6 +77,9 @@
                          Foreground="{StaticResource TextoClaro}" />
               <TextBlock x:Name="ServerVersionText" FontSize="13" TextWrapping="Wrap"
                          Foreground="{StaticResource TextoClaro}" Opacity="0.85" />
+              <!-- Resultado da atualização do launcher e do cliente (#162). -->
+              <TextBlock x:Name="UpdateStatusText" FontSize="13" TextWrapping="Wrap" IsVisible="False"
+                         Foreground="{StaticResource TextoClaro}" Opacity="0.85" />
             </StackPanel>
           </local:NineSlice>
 
@@ -86,19 +89,19 @@
         </StackPanel>
       </Grid>
 
-      <!-- Rodapé: progresso (etapa 2), motivo do Jogar, Opções e Jogar. -->
+      <!-- Rodapé: progresso da atualização, motivo do Jogar, Opções e Jogar. -->
       <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto,12,Auto">
 
-        <!-- Barra de progresso e status de arquivos: escondidos até a etapa 2 (#162). -->
+        <!-- Barra de progresso e status de arquivos: visíveis só durante a atualização do cliente (#162). -->
         <Grid Grid.Row="0" Grid.Column="0" x:Name="ProgressBarArea" IsVisible="False"
               ColumnDefinitions="Auto,*,Auto" Height="18" Margin="0,0,16,4">
           <Image Grid.Column="0" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barBack_horizontalLeft.png" />
           <Image Grid.Column="1" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barBack_horizontalMid.png" Stretch="Fill" />
           <Image Grid.Column="2" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barBack_horizontalRight.png" />
           <StackPanel Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0">
-            <Image RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barGreen_horizontalLeft.png" />
+            <Image x:Name="ProgressFillLeft" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barGreen_horizontalLeft.png" />
             <Image x:Name="ProgressFill" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barGreen_horizontalMid.png" Stretch="Fill" Width="0" />
-            <Image RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barGreen_horizontalRight.png" />
+            <Image x:Name="ProgressFillRight" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barGreen_horizontalRight.png" />
           </StackPanel>
         </Grid>
         <TextBlock Grid.Row="1" Grid.Column="0" x:Name="FileStatusText" IsVisible="False"

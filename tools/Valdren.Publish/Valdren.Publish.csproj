@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Ferramenta de publicação do cliente (#162): gera valdren-versao.json e manifesto.json. Sem pacotes. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Usa o mesmo formato de manifesto que o launcher lê. -->
+    <ProjectReference Include="..\..\src\Valdren.Launcher.Core\Valdren.Launcher.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -5,5 +5,10 @@
   "servidorPorta": 7700,
   "tempoLimiteStatusMs": 3000,
   "tempoLimiteNoticiasMs": 5000,
+  "atualizacaoUrl": "",
+  "launcherAtualizacaoUrl": "",
+  "tempoLimiteDownloadMs": 30000,
+  "tamanhoMaximoArquivoMb": 512,
+  "tentativasDownload": 3,
   "links": []
 }

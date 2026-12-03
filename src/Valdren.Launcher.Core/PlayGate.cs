@@ -6,11 +6,15 @@ namespace Valdren.Launcher.Core;
 public sealed record PlayState(bool CanPlay, string Message);
 
 /// <summary>
-/// Decide se o botão Jogar fica habilitado. A prioridade é: executável do
-/// cliente não encontrado, servidor offline, versões diferentes.
+/// Decide se o botão Jogar fica habilitado. A prioridade é: atualização em
+/// andamento, executável do cliente não encontrado, servidor offline,
+/// versões diferentes.
 /// </summary>
 public static class PlayGate
 {
+    /// <summary>Texto com a atualização do cliente em andamento.</summary>
+    public const string UpdatingText = "Atualizando…";
+
     /// <summary>Texto com o executável do cliente não encontrado.</summary>
     public const string ChooseFolderText = "Escolha a pasta do jogo em Opções";
 
@@ -24,9 +28,18 @@ public static class PlayGate
     /// <param name="status">Status do servidor.</param>
     /// <param name="clientProtocolVersion">Versão de protocolo do cliente instalado.</param>
     /// <param name="clientExists">O executável do cliente existe na pasta do jogo.</param>
-    public static PlayState Evaluate(ServerStatus status, int clientProtocolVersion, bool clientExists)
+    /// <param name="updating">
+    /// A atualização do cliente está em andamento. Depois dela, com sucesso ou
+    /// falha, as outras regras valem com a versão que ficou instalada.
+    /// </param>
+    public static PlayState Evaluate(ServerStatus status, int clientProtocolVersion, bool clientExists, bool updating = false)
     {
         ArgumentNullException.ThrowIfNull(status);
+
+        if (updating)
+        {
+            return new PlayState(false, UpdatingText);
+        }
 
         if (!clientExists)
         {
