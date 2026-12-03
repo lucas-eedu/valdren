@@ -2,7 +2,6 @@
 name: missoes
 description: Vigia da esteira de agentes do Valdren. Lista as issues em A fazer e as bloqueadas no Project "Valdren", e a issue escolhida percorre especialista, segurança, executor, revisor, CI e testador até o merge em develop, movendo o card e comentando cada etapa. Com "<número da issue>", vai direto a ela (ou retoma um card bloqueado); com "auto [N]" ou "auto tudo", executa em sequência as issues prontas sem perguntar qual; com "encerrar", encerra a missão ativa.
 argument-hint: "[auto [N] | auto tudo | encerrar | <número da issue>]"
-disable-model-invocation: true
 ---
 
 # /missoes — vigia da esteira
