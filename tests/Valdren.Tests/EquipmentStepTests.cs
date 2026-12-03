@@ -2,6 +2,7 @@ using Valdren.Server;
 using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
@@ -70,10 +71,11 @@ public class EquipmentStepTests
         string name,
         InventoryEntry[]? inventory = null,
         EquipmentEntry[]? equipment = null,
-        string classId = "dk")
+        string classId = "dk",
+        CharacterLook? look = null)
     {
         var characterId = _characters.Seed(
-            _accounts.IdOf(name), name, classId: classId, inventory: inventory, equipment: equipment);
+            _accounts.IdOf(name), name, classId: classId, inventory: inventory, equipment: equipment, look: look);
         LogIn(id, name);
         Send(id, new EnterWorldRequest(name));
         Run();
@@ -107,7 +109,8 @@ public class EquipmentStepTests
         var sent = _sessions.SentTo(1);
         var spawned = Array.FindIndex(sent, m => m is EntitySpawned { EntityId: 1 });
         Assert.Equal(
-            new EntityAppearance(1, Appearance((EquipmentSlot.MainHand, Sword), (EquipmentSlot.Chest, Vest))),
+            new EntityAppearance(
+                1, Appearance((EquipmentSlot.MainHand, Sword), (EquipmentSlot.Chest, Vest)), CharacterLookDefaults.Look),
             sent[spawned + 1]);
 
         // DK nível 1 com espada (+3 de ataque físico) e gibão (+10 de vida, +2 de defesa física), cheio.
@@ -122,15 +125,31 @@ public class EquipmentStepTests
         EnterGame(1, "Ana");
         _sessions.Sends.Clear();
 
-        EnterGame(2, "Brann", equipment: [new(EquipmentSlot.Chest, Vest)]);
+        EnterGame(2, "Brann", equipment: [new(EquipmentSlot.Chest, Vest)], look: TestAppearance.Other);
 
         Assert.Equal(
             new IServerMessage[]
             {
                 new EntitySpawned(2, "Brann", 3, 3),
-                new EntityAppearance(2, Appearance((EquipmentSlot.Chest, Vest))),
+                new EntityAppearance(2, Appearance((EquipmentSlot.Chest, Vest)), TestAppearance.Other),
             },
             _sessions.SentTo(1));
+    }
+
+    [Fact]
+    public void Equip_KeepsTheLookInTheNewAppearance()
+    {
+        EnterGame(1, "Ana", inventory: [new(0, Vest, 1)], look: TestAppearance.Other);
+        EnterGame(2, "Brann");
+        var ana = EntityOf(1);
+        _sessions.Sends.Clear();
+
+        Send(1, new EquipItem(0, EquipmentSlot.Chest));
+        Run();
+
+        var expected = new EntityAppearance(ana, Appearance((EquipmentSlot.Chest, Vest)), TestAppearance.Other);
+        Assert.Contains(expected, _sessions.SentTo(1));
+        Assert.Equal(new IServerMessage[] { expected }, _sessions.SentTo(2));
     }
 
     [Fact]
@@ -156,7 +175,7 @@ public class EquipmentStepTests
         Send(1, new EquipItem(0, EquipmentSlot.Chest));
         Run();
 
-        var appearance = new EntityAppearance(ana, Appearance((EquipmentSlot.Chest, Vest)));
+        var appearance = new EntityAppearance(ana, Appearance((EquipmentSlot.Chest, Vest)), CharacterLookDefaults.Look);
         Assert.Equal(
             new IServerMessage[]
             {
@@ -186,7 +205,7 @@ public class EquipmentStepTests
             new IServerMessage[]
             {
                 new InventorySlotChanged(1, Vest, 1),
-                new EntityAppearance(ana, Equipment.EmptyAppearance()),
+                TestAppearance.Empty(ana),
                 BareDk,
             },
             _sessions.SentTo(1));

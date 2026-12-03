@@ -6,8 +6,8 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
-- `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`), `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`), `DialogNodeData` (com `DialogChoiceData`), `NpcData` e `QuestData` (com `QuestObjectiveData`, `QuestDropData` e os enums `QuestCategory` e `QuestObjectiveType`): um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`). `DialogActionIds` lista as ações de diálogo conhecidas e `DialogRules.VisibleChoices` é a regra das escolhas visíveis.
-- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `Quests`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `TryGetQuest`, `UnlockedSkills(classe, nível)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
+- `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`), `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`), `DialogNodeData` (com `DialogChoiceData`), `NpcData`, `QuestData` (com `QuestObjectiveData`, `QuestDropData` e os enums `QuestCategory` e `QuestObjectiveType`) e `AppearanceOptionData` (com o enum `AppearanceOption`): um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`). `DialogActionIds` lista as ações de diálogo conhecidas e `DialogRules.VisibleChoices` é a regra das escolhas visíveis.
+- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `Quests`, `Appearance`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `TryGetQuest`, `TryGetAppearance`, `IsAppearance(id, opção)`, `UnlockedSkills(classe, nível)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
 - `DataError`: um erro, com arquivo, id (ou posição) e campo.
@@ -25,10 +25,10 @@ Todo arquivo é um objeto com exatamente duas chaves:
 }
 ```
 
-- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os oito arquivos estão com `true`.
-- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`, `skills.json` → `skills`, `items.json` → `items`, `dialogs.json` → `dialogs`, `npcs.json` → `npcs`, `quests.json` → `quests`).
+- `provisorio`: obrigatório e booleano. `true` marca que os valores do arquivo ainda podem mudar (nomes de trabalho, números de teste); hoje os nove arquivos estão com `true`.
+- A coleção: uma lista de objetos, com a chave igual ao nome do arquivo sem extensão (`classes.json` → `classes`, `monsters.json` → `monsters`, `levels.json` → `levels`, `skills.json` → `skills`, `items.json` → `items`, `dialogs.json` → `dialogs`, `npcs.json` → `npcs`, `quests.json` → `quests`, `appearance.json` → `appearance`).
 
-Os arquivos são carregados nesta ordem (`GameDataLoader.DefaultSpecs`): `classes`, `monsters`, `levels`, `skills`, `items`, `dialogs`, `npcs`, `quests` (cada um depois das coleções que ele referencia: `items` e `dialogs` depois de `classes`, `npcs` depois de `dialogs`, `quests` depois de `npcs`, `monsters` e `items`). Como `dialogs` vem antes de `quests`, o `questId` das escolhas é conferido numa validação cruzada depois da carga das missões (seção de `data/quests.json`).
+Os arquivos são carregados nesta ordem (`GameDataLoader.DefaultSpecs`): `classes`, `monsters`, `levels`, `skills`, `items`, `dialogs`, `npcs`, `quests`, `appearance` (cada um depois das coleções que ele referencia: `items` e `dialogs` depois de `classes`, `npcs` depois de `dialogs`, `quests` depois de `npcs`, `monsters` e `items`; `appearance` não referencia outra coleção e fica no fim). Como `dialogs` vem antes de `quests`, o `questId` das escolhas é conferido numa validação cruzada depois da carga das missões (seção de `data/quests.json`).
 
 Qualquer outra chave no envelope é recusada.
 
@@ -349,6 +349,29 @@ Cada objetivo tem `type` e só os campos do tipo, todos obrigatórios salvo onde
 - classe do item de recompensa (8.4a): `quests.json: q: rewards.items[0].classId: id 'paladino' não existe em classes.json`, `rewards.items[0].classId: esperado texto, veio número` e `rewards.items[0].classId: a classe 'mago' não está nas classes permitidas do item 'cota-da-palicada'`. A regra de não repetir `itemId` na lista vale também com `classId` diferente.
 
 O `GameData` guarda as missões em `Quests` (ordem do arquivo) e responde `TryGetQuest(id)`. Quem monta o `GameData` à mão (testes) pode deixar as missões vazias (parâmetro opcional).
+
+## `data/appearance.json`
+
+Os valores de aparência escolhíveis na criação de personagem (#155). As opções e as quantidades são **decididas** (#135, `docs/design/2026-11-30-base-do-jogo.md`): gênero (2), tom de pele (4), penteado (6) e cor do cabelo (6), com arte LPC, fixas depois da criação. Os ids e os nomes são **provisórios** (`docs/design/2026-12-03-valores-provisorios-aparencia.md`); o uso no servidor e no protocolo está em `docs/tecnico/personagens.md`.
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `id` | texto | Convenção de id; é o que o banco grava (`Characters.GenderId`, `SkinToneId`, `HairstyleId`, `HairColorId`) e o que vai no `CharacterLook`. |
+| `option` | texto | `genero`, `pele`, `penteado` ou `cor-do-cabelo` (`AppearanceOption.Gender`, `SkinTone`, `Hairstyle`, `HairColor`; lista em `GameDataLoader.AppearanceOptionNames`). |
+| `name` | texto | Não vazio: o texto exibido ao jogador. |
+| `lpc` | texto | O nome da pasta LPC (`male`, `light`, `long_straight`, `dark_brown`...): minúsculas sem acento, algarismos e `_` simples entre as partes (`^[a-z0-9]+(_[a-z0-9]+)*$`), o que impede barra, ponto e `..`. |
+
+Os ids do Valdren ficam separados dos valores LPC porque estes têm `_` e não seguem a convenção de id. O `lpc` só serve para o cliente achar a pasta, relativa a `client/assets/provisorio/lpc/` (`AppearancePaths` em `src/Valdren.Shared/Appearance/`): corpo em `aparencia/corpo/<lpc do gênero>/<lpc da pele>/`, cabeça em `aparencia/cabeca/<lpc do gênero>/<lpc da pele>/` e cabelo em `aparencia/cabelo/<lpc do penteado>/<lpc da cor>/`, cada uma com as 8 animações (`combat_idle`, `hurt`, `idle`, `shoot`, `slash`, `spellcast`, `thrust`, `walk`; conferidas pelo `AppearanceArtTests`).
+
+Validações extras (`ValidateAppearance`), depois da especificação:
+
+- `lpc` fora do formato: `appearance.json: feminino: lpc: valor '../female' fora do formato (minúsculas sem acento, algarismos e _ simples entre as partes)`;
+- `lpc` repetido dentro da mesma opção: `appearance.json: homem: lpc: valor 'male' repetido na opção genero (já usado em 'masculino')` (o mesmo `lpc` em opções diferentes é aceito);
+- opção sem nenhum elemento: `appearance.json: option: nenhum elemento com a opção cor-do-cabelo`.
+
+As demais recusas são as de sempre: `option` fora dos quatro valores (`appearance.json: olhos-azuis: option: valor 'olhos' não é genero, pele, penteado nem cor-do-cabelo`), `name` vazio (`appearance.json: feminino: name: texto vazio`), id fora da convenção ou repetido e campo desconhecido.
+
+Hoje o arquivo tem as 18 opções decididas. O `GameData` guarda os valores em `Appearance` (ordem do arquivo) e responde `TryGetAppearance(id)` e `IsAppearance(id, opção)` (o id existe **e** é da opção pedida; comparação exata). Quem monta o `GameData` à mão (testes) pode deixar a aparência vazia (parâmetro opcional); com ela vazia, nenhuma criação de personagem é aceita.
 
 ## Como a validação funciona
 

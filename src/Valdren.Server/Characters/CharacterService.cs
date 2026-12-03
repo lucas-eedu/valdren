@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Valdren.Server.Persistence;
 using Valdren.Shared;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
@@ -162,33 +163,64 @@ public sealed class CharacterService
         }
     }
 
-    /// <summary>Resumos dos personagens da conta, com o equipamento visível.</summary>
+    /// <summary>Resumos dos personagens da conta, com o equipamento visível e a aparência.</summary>
     private async Task<CharacterSummary[]> SummariesAsync(long accountId, CancellationToken cancellationToken)
     {
         var characters = await _repository.ListByAccountAsync(accountId, cancellationToken);
         var equipment = await _repository.LoadEquipmentByAccountAsync(accountId, cancellationToken);
-        return characters
-            .Select(c => new CharacterSummary(
+        var summaries = new List<CharacterSummary>(characters.Count);
+        foreach (var c in characters)
+        {
+            summaries.Add(new CharacterSummary(
                 c.Name,
                 c.ClassId,
                 c.Level,
                 c.ZoneId,
                 VisibleEquipment.FromEntries(
-                    equipment.TryGetValue(c.Id, out var entries) ? entries : [], _gameData)))
-            .ToArray();
+                    equipment.TryGetValue(c.Id, out var entries) ? entries : [], _gameData),
+                await LookOfAsync(c)));
+        }
+
+        return summaries.ToArray();
+    }
+
+    /// <summary>
+    /// A aparência salva do personagem, com cada id que sumiu de
+    /// <c>data/appearance.json</c> trocado pelo padrão da opção, com uma
+    /// linha de log por troca. O banco não é reescrito.
+    /// </summary>
+    private async Task<CharacterLook> LookOfAsync(Character character)
+    {
+        var saved = new CharacterLook(character.GenderId, character.SkinToneId, character.HairstyleId, character.HairColorId);
+        var look = CharacterLooks.Sanitize(saved, _gameData, out var replaced);
+        foreach (var change in replaced)
+        {
+            await _log.WriteLineAsync(
+                $"Aparência '{change.SavedId}' do personagem {character.Id} trocada pelo padrão: " +
+                $"não existe em data/appearance.json na opção {GameDataLoader.AppearanceOptionNames[(int)change.Option]}; " +
+                $"vale '{change.DefaultId}'.");
+        }
+
+        return look;
     }
 
     /// <summary>
     /// Cria o personagem na conta, com nível 1 e experiência 0, no ponto de
     /// nascimento, vestindo o equipamento inicial da classe (vida e mana
-    /// cheias já com os bônus) e com o inventário vazio. Recusas: <see cref="RejectReason.InvalidName"/>,
+    /// cheias já com os bônus), com o inventário vazio e a aparência pedida.
+    /// Recusas, nesta ordem: <see cref="RejectReason.InvalidName"/>,
     /// <see cref="RejectReason.InvalidClass"/>,
+    /// <see cref="RejectReason.InvalidAppearance"/> (sem consultar o banco),
     /// <see cref="RejectReason.CharacterLimitReached"/> e
     /// <see cref="RejectReason.NameInUse"/> (nome de qualquer conta, sem
     /// diferença de caixa).
     /// </summary>
     public async Task<CharacterOutcome> CreateAsync(
-        long accountId, string? name, string? classId, CancellationToken cancellationToken = default)
+        long accountId,
+        string? name,
+        string? classId,
+        CharacterLook? look,
+        CancellationToken cancellationToken = default)
     {
         const CharacterRequestKind kind = CharacterRequestKind.Create;
 
@@ -201,6 +233,12 @@ public sealed class CharacterService
         if (!_gameData.TryGetClass(classId, out var cls))
         {
             return CharacterOutcome.Failed(kind, RejectReason.InvalidClass);
+        }
+
+        // Cada id de data/appearance.json na opção certa, com comparação exata.
+        if (!CharacterLooks.IsValid(look, _gameData))
+        {
+            return CharacterOutcome.Failed(kind, RejectReason.InvalidAppearance);
         }
 
         try
@@ -237,6 +275,10 @@ public sealed class CharacterService
                 Y = _birthY,
                 CurrentHp = stats.MaxHp,
                 CurrentMp = stats.MaxMp,
+                GenderId = look.GenderId,
+                SkinToneId = look.SkinToneId,
+                HairstyleId = look.HairstyleId,
+                HairColorId = look.HairColorId,
                 CreatedAt = now,
                 LastSeenAt = now,
             };
@@ -337,6 +379,10 @@ public sealed class CharacterService
 
             var (activeQuests, completedQuests) = await LoadQuestsAsync(fresh.Id, loadedInventory, cancellationToken);
 
+            // Aparência: id que sumiu de data/appearance.json vira o padrão da
+            // opção, com log, sem recusar a entrada.
+            var look = await LookOfAsync(fresh);
+
             await _repository.MarkLastSeenAsync(fresh.Id, _utcNow(), cancellationToken);
 
             return CharacterOutcome.Entered(new LoadedCharacter(
@@ -354,7 +400,8 @@ public sealed class CharacterService
                 equipment.ToArray(),
                 learned.Order(StringComparer.Ordinal).ToArray(),
                 activeQuests,
-                completedQuests));
+                completedQuests,
+                look));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {

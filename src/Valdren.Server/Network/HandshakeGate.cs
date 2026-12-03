@@ -414,7 +414,7 @@ public sealed class HandshakeGate
             case CreateCharacterRequest create:
                 entry.State = HandshakeState.CharacterPending;
                 entry.PendingCharacter = CharacterRequestKind.Create;
-                _characters.BeginCreate(sessionId, entry.AccountId, create.Name, create.ClassId);
+                _characters.BeginCreate(sessionId, entry.AccountId, create.Name, create.ClassId, create.Look);
                 break;
 
             case EnterWorldRequest enter:

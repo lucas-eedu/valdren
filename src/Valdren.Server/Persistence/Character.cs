@@ -1,8 +1,10 @@
+using Valdren.Shared.Appearance;
+
 namespace Valdren.Server.Persistence;
 
 /// <summary>
 /// Personagem de uma conta: nome único no servidor, classe, nível,
-/// experiência e a posição salva (zona e tile).
+/// experiência, a posição salva (zona e tile) e a aparência.
 /// </summary>
 public sealed class Character
 {
@@ -53,6 +55,22 @@ public sealed class Character
     /// entram com a mana cheia.
     /// </summary>
     public int? CurrentMp { get; set; }
+
+    /// <summary>
+    /// Id do gênero (de <c>data/appearance.json</c>), escolhido na criação e
+    /// fixo depois dela. Personagens anteriores à coluna recebem o padrão de
+    /// <see cref="CharacterLookDefaults"/> na migração.
+    /// </summary>
+    public string GenderId { get; set; } = CharacterLookDefaults.GenderId;
+
+    /// <summary>Id do tom de pele, fixo depois da criação.</summary>
+    public string SkinToneId { get; set; } = CharacterLookDefaults.SkinToneId;
+
+    /// <summary>Id do penteado, fixo depois da criação.</summary>
+    public string HairstyleId { get; set; } = CharacterLookDefaults.HairstyleId;
+
+    /// <summary>Id da cor do cabelo, fixo depois da criação.</summary>
+    public string HairColorId { get; set; } = CharacterLookDefaults.HairColorId;
 
     /// <summary>Momento da criação, em UTC.</summary>
     public DateTimeOffset CreatedAt { get; set; }

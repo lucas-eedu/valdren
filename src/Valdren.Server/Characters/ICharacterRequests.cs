@@ -14,8 +14,8 @@ public interface ICharacterRequests
     /// <summary>Começa a listar os personagens da conta e retorna na hora.</summary>
     void BeginList(long sessionId, long accountId);
 
-    /// <summary>Começa a criar o personagem na conta e retorna na hora.</summary>
-    void BeginCreate(long sessionId, long accountId, string name, string classId);
+    /// <summary>Começa a criar o personagem na conta, com a aparência pedida, e retorna na hora.</summary>
+    void BeginCreate(long sessionId, long accountId, string name, string classId, CharacterLook? look);
 
     /// <summary>Começa a carregar o personagem da conta para entrar no mundo e retorna na hora.</summary>
     void BeginEnter(long sessionId, long accountId, string name);
@@ -52,9 +52,9 @@ public sealed class QueuedCharacterRequests : ICharacterRequests
         _ = Task.Run(() => RunAsync(sessionId, CharacterRequestKind.List, () => _service.ListAsync(accountId)));
 
     /// <inheritdoc />
-    public void BeginCreate(long sessionId, long accountId, string name, string classId) =>
+    public void BeginCreate(long sessionId, long accountId, string name, string classId, CharacterLook? look) =>
         _ = Task.Run(() => RunAsync(
-            sessionId, CharacterRequestKind.Create, () => _service.CreateAsync(accountId, name, classId)));
+            sessionId, CharacterRequestKind.Create, () => _service.CreateAsync(accountId, name, classId, look)));
 
     /// <inheritdoc />
     public void BeginEnter(long sessionId, long accountId, string name) =>

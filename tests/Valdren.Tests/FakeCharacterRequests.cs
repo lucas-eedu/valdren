@@ -1,6 +1,7 @@
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Shared;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Quests;
@@ -9,7 +10,12 @@ namespace Valdren.Tests;
 
 /// <summary>Pedido de personagem registrado pelo <see cref="FakeCharacterRequests"/>.</summary>
 public sealed record CharacterRequestRecord(
-    long SessionId, CharacterRequestKind Kind, long AccountId, string? Name = null, string? ClassId = null);
+    long SessionId,
+    CharacterRequestKind Kind,
+    long AccountId,
+    string? Name = null,
+    string? ClassId = null,
+    CharacterLook? Look = null);
 
 /// <summary>
 /// Pedidos de personagem falsos. Sem fila, só registra os pedidos (o
@@ -60,7 +66,8 @@ public sealed class FakeCharacterRequests : ICharacterRequests
         IReadOnlyList<EquipmentEntry>? equipment = null,
         IReadOnlyList<string>? learnedSkills = null,
         IReadOnlyList<QuestProgressEntry>? activeQuests = null,
-        IReadOnlyList<string>? completedQuests = null)
+        IReadOnlyList<string>? completedQuests = null,
+        CharacterLook? look = null)
     {
         // Contador próprio: depois de apagar, a contagem repetiria um id.
         var id = ++_lastId;
@@ -81,7 +88,8 @@ public sealed class FakeCharacterRequests : ICharacterRequests
                 equipment,
                 learnedSkills,
                 activeQuests,
-                completedQuests)));
+                completedQuests,
+                look ?? CharacterLookDefaults.Look)));
         return id;
     }
 
@@ -131,12 +139,13 @@ public sealed class FakeCharacterRequests : ICharacterRequests
                 c.Character.ClassId,
                 c.Character.Level,
                 c.Character.ZoneId,
-                VisibleEquipment.FromEntries(c.Character.Equipment ?? [], TestGameData.Real)))
+                VisibleEquipment.FromEntries(c.Character.Equipment ?? [], TestGameData.Real),
+                CharacterLooks.Sanitize(c.Character.Look, TestGameData.Real, out _)))
             .ToArray();
 
-    public void BeginCreate(long sessionId, long accountId, string name, string classId)
+    public void BeginCreate(long sessionId, long accountId, string name, string classId, CharacterLook? look)
     {
-        Requests.Add(new CharacterRequestRecord(sessionId, CharacterRequestKind.Create, accountId, name, classId));
+        Requests.Add(new CharacterRequestRecord(sessionId, CharacterRequestKind.Create, accountId, name, classId, look));
         if (_autoComplete is null)
         {
             return;
@@ -151,13 +160,17 @@ public sealed class FakeCharacterRequests : ICharacterRequests
         {
             outcome = CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidClass);
         }
+        else if (!CharacterLooks.IsValid(look, TestGameData.Real))
+        {
+            outcome = CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidAppearance);
+        }
         else if (Find(name) is not null)
         {
             outcome = CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.NameInUse);
         }
         else
         {
-            Seed(accountId, name);
+            Seed(accountId, name, look: look);
             outcome = CharacterOutcome.Created();
         }
 

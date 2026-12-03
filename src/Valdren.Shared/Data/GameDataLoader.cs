@@ -355,9 +355,37 @@ public static class GameDataLoader
             new DataFieldSpec(RewardsField, DataFieldKind.Object, Required: false),
         ]);
 
+    /// <summary>
+    /// Valores de <c>option</c> da aparência no JSON, na ordem de <see cref="AppearanceOption"/>.
+    /// </summary>
+    public static IReadOnlyList<string> AppearanceOptionNames { get; } = ["genero", "pele", "penteado", "cor-do-cabelo"];
+
+    /// <summary>
+    /// Especificação de <c>data/appearance.json</c>: um elemento por valor de
+    /// aparência escolhível na criação, com a opção (<c>option</c>: um de
+    /// <see cref="AppearanceOptionNames"/>), o texto exibido (<c>name</c>) e
+    /// o nome da pasta LPC (<c>lpc</c>). Validações extras (ver
+    /// <c>docs/tecnico/formato-de-dados.md</c>): <c>lpc</c> só com minúsculas,
+    /// algarismos e <c>_</c> simples entre as partes; <c>lpc</c> sem repetir
+    /// dentro da mesma opção; cada opção com pelo menos um elemento.
+    /// </summary>
+    public static DataFileSpec AppearanceSpec { get; } = new(
+        "appearance",
+        [
+            new DataFieldSpec(AppearanceOptionField, DataFieldKind.Choice, AllowedValues: AppearanceOptionNames),
+            new DataFieldSpec("name", DataFieldKind.Text),
+            new DataFieldSpec(AppearanceLpcField, DataFieldKind.Text),
+        ]);
+
+    private const string AppearanceOptionField = "option";
+    private const string AppearanceLpcField = "lpc";
+
+    private static readonly Regex LpcPattern = new(
+        "^[a-z0-9]+(_[a-z0-9]+)*\\z", RegexOptions.CultureInvariant);
+
     /// <summary>Os arquivos do jogo, na ordem de carga.</summary>
     public static IReadOnlyList<DataFileSpec> DefaultSpecs { get; } =
-        [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec, ItemsSpec, DialogsSpec, NpcsSpec, QuestsSpec];
+        [ClassesSpec, MonstersSpec, LevelsSpec, SkillsSpec, ItemsSpec, DialogsSpec, NpcsSpec, QuestsSpec, AppearanceSpec];
 
     /// <summary>Menor porcentagem aceita num modificador em <c>porcentagem</c> (PROVISÓRIO).</summary>
     public const int MinModifierPercent = -100;
@@ -388,10 +416,10 @@ public static class GameDataLoader
     /// <summary>
     /// Carga a partir do conteúdo, com as especificações dadas. As coleções
     /// <c>classes</c>, <c>monsters</c>, <c>levels</c>, <c>skills</c>, <c>items</c>, <c>dialogs</c>,
-    /// <c>npcs</c> e <c>quests</c>, quando presentes, viram o <see cref="GameData"/> e precisam dos campos de
+    /// <c>npcs</c>, <c>quests</c> e <c>appearance</c>, quando presentes, viram o <see cref="GameData"/> e precisam dos campos de
     /// <see cref="ClassesSpec"/>, <see cref="MonstersSpec"/>, <see cref="LevelsSpec"/>,
     /// <see cref="SkillsSpec"/>, <see cref="ItemsSpec"/>, <see cref="DialogsSpec"/>,
-    /// <see cref="NpcsSpec"/> e <see cref="QuestsSpec"/>; as demais só são validadas.
+    /// <see cref="NpcsSpec"/>, <see cref="QuestsSpec"/> e <see cref="AppearanceSpec"/>; as demais só são validadas.
     /// </summary>
     /// <param name="files">Nome do arquivo → texto JSON. Arquivos fora das especificações são ignorados.</param>
     /// <param name="specs">Arquivos esperados.</param>
@@ -565,6 +593,11 @@ public static class GameDataLoader
             }
         }
 
+        if (collections.TryGetValue(AppearanceSpec.Collection, out var appearanceItems))
+        {
+            ValidateAppearance(appearanceItems, errors);
+        }
+
         if (errors.Count > 0)
         {
             return new GameDataLoadResult(null, errors);
@@ -612,8 +645,85 @@ public static class GameDataLoader
             ? questList.Select(ReadQuest)
             : [];
 
+        var appearance = collections.TryGetValue(AppearanceSpec.Collection, out var appearanceList)
+            ? appearanceList.Select(i => new AppearanceOptionData(
+                i.Id,
+                (AppearanceOption)IndexOf(AppearanceOptionNames, i.Text(AppearanceOptionField)),
+                i.Text("name"),
+                i.Text(AppearanceLpcField)))
+            : [];
+
         return new GameDataLoadResult(
-            new GameData(classes, monsters, levels, skills, gameItems, dialogs, npcs, quests), []);
+            new GameData(classes, monsters, levels, skills, gameItems, dialogs, npcs, quests, appearance), []);
+    }
+
+    /// <summary>
+    /// Validações da aparência depois da especificação: <c>lpc</c> no formato
+    /// de pasta LPC (impede barra, ponto e <c>..</c>), <c>lpc</c> sem repetir
+    /// dentro da mesma opção e cada opção com pelo menos um elemento. Só usa
+    /// os campos que já passaram pela especificação.
+    /// </summary>
+    private static void ValidateAppearance(List<ParsedItem> items, List<DataError> errors)
+    {
+        var file = AppearanceSpec.FileName;
+        var optionField = AppearanceSpec.Fields[0];
+        var lpcField = AppearanceSpec.Fields[2];
+        var present = new HashSet<int>();
+        var lpcByOption = new Dictionary<(int Option, string Lpc), string>();
+        foreach (var item in items)
+        {
+            var hasOption = item.Values.TryGetValue(AppearanceOptionField, out var optionValue)
+                && ValidateValue(optionField, optionValue, out _) is null;
+            var option = hasOption ? IndexOf(AppearanceOptionNames, optionValue.GetString()!) : -1;
+            if (hasOption)
+            {
+                present.Add(option);
+            }
+
+            if (!item.Values.TryGetValue(AppearanceLpcField, out var lpcValue)
+                || ValidateValue(lpcField, lpcValue, out _) is not null)
+            {
+                continue;
+            }
+
+            var lpc = lpcValue.GetString()!;
+            if (!LpcPattern.IsMatch(lpc))
+            {
+                errors.Add(new DataError(
+                    file,
+                    item.Id,
+                    AppearanceLpcField,
+                    $"valor '{lpc}' fora do formato (minúsculas sem acento, algarismos e _ simples entre as partes)"));
+                continue;
+            }
+
+            if (!hasOption)
+            {
+                continue;
+            }
+
+            if (lpcByOption.TryGetValue((option, lpc), out var first))
+            {
+                errors.Add(new DataError(
+                    file,
+                    item.Id,
+                    AppearanceLpcField,
+                    $"valor '{lpc}' repetido na opção {AppearanceOptionNames[option]} (já usado em '{first}')"));
+            }
+            else
+            {
+                lpcByOption[(option, lpc)] = item.Id;
+            }
+        }
+
+        for (var option = 0; option < AppearanceOptionNames.Count; option++)
+        {
+            if (!present.Contains(option))
+            {
+                errors.Add(new DataError(
+                    file, null, AppearanceOptionField, $"nenhum elemento com a opção {AppearanceOptionNames[option]}"));
+            }
+        }
     }
 
     private const string ChoicesField = "choices";

@@ -210,6 +210,12 @@ public enum RejectReason : byte
     /// com o nome do personagem (sem diferença de caixa).
     /// </summary>
     DeleteConfirmationMismatch = 12,
+
+    /// <summary>
+    /// Aparência da criação nula, com id nulo ou com id que não existe em
+    /// <c>data/appearance.json</c> na opção certa (comparação exata).
+    /// </summary>
+    InvalidAppearance = 13,
 }
 
 /// <summary>Operação de conta a que um <see cref="AccountResult"/> responde.</summary>
@@ -248,8 +254,21 @@ public sealed partial record ListCharactersRequest : IClientMessage;
 /// </summary>
 /// <param name="Name">Nome pedido (regras de <c>CharacterNameRules</c>).</param>
 /// <param name="ClassId">Id da classe (de <c>data/classes.json</c>).</param>
+/// <param name="Look">Aparência escolhida (ids de <c>data/appearance.json</c>); fixa depois da criação.</param>
 [MemoryPackable]
-public sealed partial record CreateCharacterRequest(string Name, string ClassId) : IClientMessage;
+public sealed partial record CreateCharacterRequest(string Name, string ClassId, CharacterLook Look) : IClientMessage;
+
+/// <summary>
+/// Aparência de um personagem, escolhida na criação e fixa depois dela: os
+/// ids de <c>data/appearance.json</c> de cada opção. Não é uma mensagem: não
+/// entra na união.
+/// </summary>
+/// <param name="GenderId">Id do gênero (opção <c>genero</c>).</param>
+/// <param name="SkinToneId">Id do tom de pele (opção <c>pele</c>).</param>
+/// <param name="HairstyleId">Id do penteado (opção <c>penteado</c>).</param>
+/// <param name="HairColorId">Id da cor do cabelo (opção <c>cor-do-cabelo</c>).</param>
+[MemoryPackable]
+public sealed partial record CharacterLook(string GenderId, string SkinToneId, string HairstyleId, string HairColorId);
 
 /// <summary>
 /// Pedido de entrada no mundo com um personagem da conta. A resposta é um
@@ -287,17 +306,20 @@ public sealed partial record DeleteCharacterRequest(string Name, string ConfirmN
 /// visível no boneco; <c>""</c> no espaço vazio, com item inexistente ou com
 /// item sem <c>visual</c>.
 /// </param>
+/// <param name="Look">Aparência do personagem, escolhida na criação.</param>
 [MemoryPackable]
-public sealed partial record CharacterSummary(string Name, string ClassId, int Level, string ZoneId, string[] VisibleEquipment)
+public sealed partial record CharacterSummary(
+    string Name, string ClassId, int Level, string ZoneId, string[] VisibleEquipment, CharacterLook Look)
 {
-    /// <summary>Igualdade pelo conteúdo, inclusive o do equipamento visível (em ordem).</summary>
+    /// <summary>Igualdade pelo conteúdo, inclusive o do equipamento visível (em ordem) e o da aparência.</summary>
     public bool Equals(CharacterSummary? other) =>
         other is not null
         && string.Equals(Name, other.Name, StringComparison.Ordinal)
         && string.Equals(ClassId, other.ClassId, StringComparison.Ordinal)
         && Level == other.Level
         && string.Equals(ZoneId, other.ZoneId, StringComparison.Ordinal)
-        && (VisibleEquipment ?? []).SequenceEqual(other.VisibleEquipment ?? [], StringComparer.Ordinal);
+        && (VisibleEquipment ?? []).SequenceEqual(other.VisibleEquipment ?? [], StringComparer.Ordinal)
+        && Equals(Look, other.Look);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -312,6 +334,7 @@ public sealed partial record CharacterSummary(string Name, string ClassId, int L
             hash.Add(id, StringComparer.Ordinal);
         }
 
+        hash.Add(Look);
         return hash.ToHashCode();
     }
 
@@ -321,7 +344,8 @@ public sealed partial record CharacterSummary(string Name, string ClassId, int L
             .Append(", ClassId = ").Append(ClassId)
             .Append(", Level = ").Append(Level)
             .Append(", ZoneId = ").Append(ZoneId)
-            .Append(", VisibleEquipment = [").AppendJoin(", ", VisibleEquipment ?? []).Append(']');
+            .Append(", VisibleEquipment = [").AppendJoin(", ", VisibleEquipment ?? []).Append(']')
+            .Append(", Look = ").Append(Look);
         return true;
     }
 }
@@ -713,21 +737,24 @@ public sealed partial record EquipItem(int InventorySlot, EquipmentSlot Slot) : 
 public sealed partial record UnequipItem(EquipmentSlot Slot) : IClientMessage;
 
 /// <summary>
-/// Aparência de um jogador: o id do item de cada espaço de equipamento.
+/// Aparência de um jogador: o id do item de cada espaço de equipamento e a
+/// aparência escolhida na criação (<see cref="CharacterLook"/>).
 /// Enviado logo depois do <see cref="EntitySpawned"/> de cada jogador (nunca
 /// de criatura) e, a cada troca de equipamento, a quem vê o tile dele,
 /// inclusive o próprio jogador, que o usa como estado do seu equipamento.
 /// </summary>
 /// <param name="EntityId">Id da entidade do jogador.</param>
 /// <param name="Slots">8 ids, na ordem de <see cref="EquipmentSlot"/>; <c>""</c> no espaço vazio.</param>
+/// <param name="Look">Aparência do personagem (gênero, pele, penteado e cor do cabelo).</param>
 [MemoryPackable]
-public sealed partial record EntityAppearance(int EntityId, string[] Slots) : IServerMessage
+public sealed partial record EntityAppearance(int EntityId, string[] Slots, CharacterLook Look) : IServerMessage
 {
-    /// <summary>Igualdade pelo conteúdo, inclusive o dos espaços (em ordem).</summary>
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos espaços (em ordem) e o da aparência.</summary>
     public bool Equals(EntityAppearance? other) =>
         other is not null
         && EntityId == other.EntityId
-        && (Slots ?? []).SequenceEqual(other.Slots ?? [], StringComparer.Ordinal);
+        && (Slots ?? []).SequenceEqual(other.Slots ?? [], StringComparer.Ordinal)
+        && Equals(Look, other.Look);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -739,13 +766,15 @@ public sealed partial record EntityAppearance(int EntityId, string[] Slots) : IS
             hash.Add(slot, StringComparer.Ordinal);
         }
 
+        hash.Add(Look);
         return hash.ToHashCode();
     }
 
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append("EntityId = ").Append(EntityId)
-            .Append(", Slots = [").AppendJoin(", ", Slots ?? []).Append(']');
+            .Append(", Slots = [").AppendJoin(", ", Slots ?? []).Append(']')
+            .Append(", Look = ").Append(Look);
         return true;
     }
 }

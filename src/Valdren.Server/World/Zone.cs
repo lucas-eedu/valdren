@@ -1,5 +1,6 @@
 using Valdren.Server.Network;
 using Valdren.Server.Parties;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
@@ -674,7 +675,8 @@ public sealed partial class Zone
                 entity.Appearance.ToArray(),
                 entity.LearnedSkills.Order(StringComparer.Ordinal).ToArray(),
                 entity.Quests,
-                entity.Inventory)
+                entity.Inventory,
+                entity.Look)
             : null;
         lastCombatAt = entity.LastCombatAt;
         skills = SkillStateOf(entity, _clock.Elapsed);
@@ -1165,7 +1167,7 @@ public sealed partial class Zone
     private static EntitySpawned SpawnedOf(Entity entity) =>
         new(entity.Id, entity.Name, entity.X, entity.Y, entity.Kind, entity.Level);
 
-    private static EntityAppearance AppearanceOf(Entity entity) => new(entity.Id, entity.Appearance.ToArray());
+    private static EntityAppearance AppearanceOf(Entity entity) => new(entity.Id, entity.Appearance.ToArray(), entity.Look);
 
     /// <summary>Copia a aparência em 8 posições: falta ou nulo vira <c>""</c>, o excesso é ignorado.</summary>
     private static string[] NormalizeAppearance(IReadOnlyList<string>? appearance)
@@ -1277,6 +1279,7 @@ public sealed partial class Zone
             Attack = combat?.BasicAttack,
             LastCombatAt = lastCombatAt,
             Appearance = NormalizeAppearance(combat?.Appearance),
+            Look = combat?.LookOrDefault ?? CharacterLookDefaults.Look,
             Quests = combat?.Quests,
             Inventory = combat?.Inventory,
         };
@@ -1401,6 +1404,12 @@ public sealed partial class Zone
         /// <c>EquipmentSlot</c>, <c>""</c> no vazio. Criaturas ficam com tudo vazio e nunca a enviam.
         /// </summary>
         public string[] Appearance { get; set; } = NormalizeAppearance(null);
+
+        /// <summary>
+        /// Aparência escolhida na criação (gênero, pele, penteado e cor do
+        /// cabelo); a padrão quando o jogador entrou sem ela. Não muda com o equipamento.
+        /// </summary>
+        public CharacterLook Look { get; set; } = CharacterLookDefaults.Look;
 
         /// <summary>Dados do NPC; só as entidades de NPC vindas de ponto <c>npc</c> têm.</summary>
         public NpcData? Npc { get; init; }

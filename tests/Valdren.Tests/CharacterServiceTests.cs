@@ -2,6 +2,7 @@ using Npgsql;
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Server.Persistence;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
@@ -95,9 +96,7 @@ public class CharacterServiceTests
     [Fact]
     public async Task Create_ClassWithoutStartingEquipment_IsBornWithNothingEquipped()
     {
-        var stats = new CharacterStats(50, 20, 1, 1, 1, 1, 1000, 1, 10, 10);
-        var data = new GameData([new ClassData("guerreiro", "Guerreiro", "Papel", "Arma", stats, CharacterStats.Zero)], []);
-        var service = new CharacterService(_repository, _saver, data, BirthZone, BirthX, BirthY, _log, () => Now);
+        var service = new CharacterService(_repository, _saver, WarriorOnlyData(), BirthZone, BirthX, BirthY, _log, () => Now);
 
         Assert.True((await service.CreateAsync(7, "Aldric", "guerreiro")).Success);
 
@@ -198,9 +197,7 @@ public class CharacterServiceTests
     [Fact]
     public async Task Create_ClassesComeFromGameData()
     {
-        var stats = new CharacterStats(50, 20, 1, 1, 1, 1, 1000, 1, 10, 10);
-        var data = new GameData([new ClassData("guerreiro", "Guerreiro", "Papel", "Arma", stats, CharacterStats.Zero)], []);
-        var service = new CharacterService(_repository, _saver, data, BirthZone, BirthX, BirthY, _log, () => Now);
+        var service = new CharacterService(_repository, _saver, WarriorOnlyData(), BirthZone, BirthX, BirthY, _log, () => Now);
 
         Assert.Equal(CharacterOutcome.Created(), await service.CreateAsync(7, "Aldric", "guerreiro"));
         Assert.Equal(
@@ -261,8 +258,8 @@ public class CharacterServiceTests
         Assert.Equal(
             new[]
             {
-                new CharacterSummary("Brann", "healer", 1, BirthZone, StartingVisible("cetro-do-templo", "escudo-de-tabuas", "capuz", "tunica", "novico")),
-                new CharacterSummary("Aldric", "dk", 1, BirthZone, StartingVisible("espada-de-desbravador", "escudo-de-tabuas", "elmo", "gibao", "recruta")),
+                new CharacterSummary("Brann", "healer", 1, BirthZone, StartingVisible("cetro-do-templo", "escudo-de-tabuas", "capuz", "tunica", "novico"), DefaultLook),
+                new CharacterSummary("Aldric", "dk", 1, BirthZone, StartingVisible("espada-de-desbravador", "escudo-de-tabuas", "elmo", "gibao", "recruta"), DefaultLook),
             },
             outcome.Characters);
         Assert.Empty((await _service.ListAsync(99)).Characters!);
@@ -672,6 +669,159 @@ public class CharacterServiceTests
             CancellationToken.None));
     }
 
+    private static readonly CharacterLook DefaultLook = CharacterLookDefaults.Look;
+
+    /// <summary>Só a classe guerreiro, sem equipamento inicial, com a aparência real.</summary>
+    private static GameData WarriorOnlyData()
+    {
+        var stats = new CharacterStats(50, 20, 1, 1, 1, 1, 1000, 1, 10, 10);
+        return new GameData(
+            [new ClassData("guerreiro", "Guerreiro", "Papel", "Arma", stats, CharacterStats.Zero)],
+            [],
+            appearance: TestGameData.Real.Appearance);
+    }
+
+    [Fact]
+    public async Task Create_ValidAppearance_SavesTheFourIds()
+    {
+        var look = new CharacterLook("feminino", "pele-escura", "penteado-cacheado", "cabelo-ruivo");
+
+        Assert.Equal(CharacterOutcome.Created(), await _service.CreateAsync(7, "Aldric", "dk", look));
+
+        var character = Assert.Single(_repository.Characters);
+        Assert.Equal(
+            ("feminino", "pele-escura", "penteado-cacheado", "cabelo-ruivo"),
+            (character.GenderId, character.SkinToneId, character.HairstyleId, character.HairColorId));
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidLooks))]
+    public async Task Create_InvalidAppearance_IsRefusedWithoutDatabase(CharacterLook? look)
+    {
+        _repository.FailWith = new NpgsqlException("não devia consultar");
+
+        var outcome = await _service.CreateAsync(7, "Aldric", "dk", look);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidAppearance), outcome);
+        _repository.FailWith = null;
+        Assert.Empty(_repository.Characters);
+        Assert.Empty(_log.ToString());
+    }
+
+    public static TheoryData<CharacterLook?> InvalidLooks => new()
+    {
+        null,
+        new CharacterLook(null!, "pele-clara", "penteado-liso", "cabelo-castanho"),
+        new CharacterLook("masculino", "pele-clara", "penteado-liso", null!),
+        new CharacterLook("masculino", "pele-sumida", "penteado-liso", "cabelo-castanho"),
+        new CharacterLook("masculino", "pele-clara", "", "cabelo-castanho"),
+        new CharacterLook("pele-clara", "masculino", "penteado-liso", "cabelo-castanho"),
+        new CharacterLook("masculino", "pele-clara", "cabelo-castanho", "penteado-liso"),
+        new CharacterLook("Masculino", "pele-clara", "penteado-liso", "cabelo-castanho"),
+        new CharacterLook("masculino", "PELE-CLARA", "penteado-liso", "cabelo-castanho"),
+        new CharacterLook("masculino", "pele-clara", "penteado-liso", "male"),
+    };
+
+    [Fact]
+    public async Task Create_AppearanceIsCheckedAfterClassAndBeforeTheLimit()
+    {
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidClass),
+            await _service.CreateAsync(7, "Aldric", "DK", null));
+
+        foreach (var name in new[] { "Um1", "Dois", "Tres", "Quatro" })
+        {
+            Assert.True((await _service.CreateAsync(7, name, "mago")).Success);
+        }
+
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidAppearance),
+            await _service.CreateAsync(7, "Cinco", "mago", null));
+    }
+
+    [Fact]
+    public async Task Create_GameDataWithoutAppearance_RefusesEveryLook()
+    {
+        var stats = new CharacterStats(50, 20, 1, 1, 1, 1, 1000, 1, 10, 10);
+        var data = new GameData([new ClassData("guerreiro", "Guerreiro", "Papel", "Arma", stats, CharacterStats.Zero)], []);
+        var service = new CharacterService(_repository, _saver, data, BirthZone, BirthX, BirthY, _log, () => Now);
+
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidAppearance),
+            await service.CreateAsync(7, "Aldric", "guerreiro"));
+    }
+
+    [Fact]
+    public async Task List_EachSummaryCarriesTheLookOfItsCharacter()
+    {
+        var other = new CharacterLook("feminino", "pele-oliva", "penteado-chanel", "cabelo-loiro");
+        await _service.CreateAsync(7, "Aldric", "dk");
+        await _service.CreateAsync(7, "Brann", "mago", other);
+
+        var summaries = (await _service.ListAsync(7)).Characters!;
+
+        Assert.Equal([DefaultLook, other], summaries.Select(s => s.Look));
+        Assert.Empty(_log.ToString());
+    }
+
+    [Fact]
+    public async Task Enter_LoadsTheSavedLook()
+    {
+        var look = new CharacterLook("feminino", "pele-morena", "penteado-pajem", "cabelo-grisalho");
+        await _service.CreateAsync(7, "Aldric", "dk", look);
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(look, outcome.Character!.Look);
+    }
+
+    [Fact]
+    public async Task ListAndEnter_IdMissingFromData_BecomesTheDefaultWithOneLogLineEach_WithoutRewritingTheDatabase()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetLook(id, "feminino", "pele-sumida", "penteado-chanel", "cabelo-azul");
+        var expected = new CharacterLook("feminino", "pele-clara", "penteado-chanel", "cabelo-castanho");
+
+        var listed = await _service.ListAsync(7);
+
+        Assert.True(listed.Success);
+        Assert.Equal(expected, Assert.Single(listed.Characters!).Look);
+        var log = _log.ToString();
+        Assert.Contains($"Aparência 'pele-sumida' do personagem {id} trocada pelo padrão: ", log);
+        Assert.Contains($"Aparência 'cabelo-azul' do personagem {id} trocada pelo padrão: ", log);
+        Assert.Equal(2, log.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
+
+        var entered = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(entered.Success);
+        Assert.Equal(expected, entered.Character!.Look);
+        Assert.Equal(4, _log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
+
+        // O banco não é reescrito: os ids salvos continuam lá.
+        var saved = Assert.Single(_repository.Characters);
+        Assert.Equal(("pele-sumida", "cabelo-azul"), (saved.SkinToneId, saved.HairColorId));
+    }
+
+    [Fact]
+    public async Task QueuedRequests_BeginCreate_PassesTheLook()
+    {
+        var commands = new CommandQueue();
+        var requests = new QueuedCharacterRequests(_service, commands, new StringWriter());
+
+        requests.BeginCreate(3, 7, "Aldric", "dk", TestAppearance.Other);
+        var created = await commands.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(created.Character!.Success);
+        Assert.Equal("feminino", Assert.Single(_repository.Characters).GenderId);
+
+        requests.BeginCreate(3, 7, "Brann", "dk", null);
+        var refused = await commands.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidAppearance), refused.Character);
+    }
+
     [Fact]
     public async Task QueuedRequests_WriteOutcomeToQueueAndTurnUnexpectedFailureIntoUnknown()
     {
@@ -679,7 +829,7 @@ public class CharacterServiceTests
         var log = new StringWriter();
         var requests = new QueuedCharacterRequests(_service, commands, log);
 
-        requests.BeginCreate(3, 7, "Aldric", "dk");
+        requests.BeginCreate(3, 7, "Aldric", "dk", DefaultLook);
         var created = await commands.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(IncomingCommand.CharacterCompleted(3, CharacterOutcome.Created()), created);
 

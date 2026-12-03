@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Valdren.Server.Network;
 using Valdren.Server.Persistence;
+using Valdren.Shared.Appearance;
 
 namespace Valdren.Tests.Persistence;
 
@@ -37,8 +40,10 @@ public sealed class MigrationTests
         // A migração da vida e da mana vem depois da dos personagens, a dos
         // itens do inventário depois da vida e da mana, a do equipamento
         // depois da dos itens, a das skills aprendidas depois da do
-        // equipamento, e a das missões é a última, depois da das skills.
-        Assert.Equal("20261202190000_AddCharacterQuests", known[^1]);
+        // equipamento, a das missões depois da das skills, e a da aparência é
+        // a última, depois da das missões.
+        Assert.Equal(AppearanceMigration, known[^1]);
+        Assert.True(known.IndexOf(QuestsMigration) < known.IndexOf(AppearanceMigration));
         Assert.True(
             known.IndexOf("20261202180000_AddCharacterSkills") < known.IndexOf("20261202190000_AddCharacterQuests"));
         Assert.True(
@@ -49,6 +54,62 @@ public sealed class MigrationTests
             known.IndexOf("20261202160000_AddCharacterItems") < known.IndexOf("20261202170000_AddCharacterEquipment"));
         Assert.True(
             known.IndexOf("20261202170000_AddCharacterEquipment") < known.IndexOf("20261202180000_AddCharacterSkills"));
+    }
+
+    private const string QuestsMigration = "20261202190000_AddCharacterQuests";
+    private const string AppearanceMigration = "20261203041014_AddCharacterAppearance";
+
+    [Fact]
+    public async Task AppearanceMigration_OldCharacterGetsTheDefaultLook()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        var factory = DatabaseSetup.CreateFactory(connectionString);
+
+        // Banco só até a migração das missões, com um personagem de antes da aparência.
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            await context.GetService<IMigrator>().MigrateAsync(QuestsMigration);
+            Assert.Equal(QuestsMigration, (await context.Database.GetAppliedMigrationsAsync()).Last());
+        }
+
+        await using (var connection = new NpgsqlConnection(connectionString))
+        {
+            await connection.OpenAsync();
+            await using var insert = connection.CreateCommand();
+            insert.CommandText =
+                "INSERT INTO \"Accounts\" (\"Username\", \"NormalizedUsername\", \"PasswordHash\", \"CreatedAt\") " +
+                "VALUES ('velha', 'VELHA', 'hash', now());" +
+                "INSERT INTO \"Characters\" (\"AccountId\", \"Name\", \"NormalizedName\", \"ClassId\", \"Level\", " +
+                "\"Experience\", \"ZoneId\", \"X\", \"Y\", \"CreatedAt\", \"LastSeenAt\") " +
+                "SELECT \"Id\", 'Velho', 'VELHO', 'dk', 3, 0, 'vila-de-tharn', 1, 2, now(), now() FROM \"Accounts\";";
+            await insert.ExecuteNonQueryAsync();
+        }
+
+        Assert.True(await DatabaseSetup.TryMigrateAsync(connectionString, new StringWriter(), CancellationToken.None));
+
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            var old = await context.Characters.AsNoTracking().SingleAsync(c => c.NormalizedName == "VELHO");
+            Assert.Equal(
+                (CharacterLookDefaults.GenderId, CharacterLookDefaults.SkinToneId, CharacterLookDefaults.HairstyleId, CharacterLookDefaults.HairColorId),
+                (old.GenderId, old.SkinToneId, old.HairstyleId, old.HairColorId));
+        }
+
+        // As quatro colunas são NOT NULL, varchar(64).
+        await using var check = new NpgsqlConnection(connectionString);
+        await check.OpenAsync();
+        var columns = (await ColumnsAsync(check, "Characters"))
+            .Where(c => c.Item1 is "GenderId" or "SkinToneId" or "HairstyleId" or "HairColorId")
+            .ToArray();
+        Assert.Equal(
+            new (string, string, int?, string)[]
+            {
+                ("GenderId", "varchar", 64, "NO"),
+                ("HairColorId", "varchar", 64, "NO"),
+                ("HairstyleId", "varchar", 64, "NO"),
+                ("SkinToneId", "varchar", 64, "NO"),
+            },
+            columns);
     }
 
     [Fact]

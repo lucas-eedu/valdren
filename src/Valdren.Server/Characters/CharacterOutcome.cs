@@ -44,6 +44,10 @@ public enum CharacterRequestKind
 /// <c>data/quests.json</c> e com o progresso normalizado; nulo = nenhuma.
 /// </param>
 /// <param name="CompletedQuests">Ids das missões concluídas, já sem as inexistentes; nulo = nenhuma.</param>
+/// <param name="Look">
+/// Aparência, já com os ids inexistentes em <c>data/appearance.json</c>
+/// trocados pelo padrão; nulo = a aparência padrão.
+/// </param>
 public sealed record LoadedCharacter(
     long Id,
     string Name,
@@ -59,7 +63,8 @@ public sealed record LoadedCharacter(
     IReadOnlyList<EquipmentEntry>? Equipment = null,
     IReadOnlyList<string>? LearnedSkills = null,
     IReadOnlyList<QuestProgressEntry>? ActiveQuests = null,
-    IReadOnlyList<string>? CompletedQuests = null);
+    IReadOnlyList<string>? CompletedQuests = null,
+    CharacterLook? Look = null);
 
 /// <summary>
 /// Resultado de um pedido de personagem, levado do serviço ao ciclo pela fila

@@ -45,7 +45,8 @@ public sealed class AccountRepositoryTests
         Assert.Contains(migrations, m => m.EndsWith("_AddCharacterItems", StringComparison.Ordinal));
         Assert.Contains(migrations, m => m.EndsWith("_AddCharacterEquipment", StringComparison.Ordinal));
         Assert.Contains(migrations, m => m.EndsWith("_AddCharacterSkills", StringComparison.Ordinal));
-        Assert.EndsWith("_AddCharacterQuests", migrations[^1]);
+        Assert.Contains(migrations, m => m.EndsWith("_AddCharacterQuests", StringComparison.Ordinal));
+        Assert.EndsWith("_AddCharacterAppearance", migrations[^1]);
         Assert.False(context.Database.HasPendingModelChanges());
         Assert.Equal(0, await context.Accounts.CountAsync());
     }

@@ -26,13 +26,53 @@ public class GameDataContentTests
         foreach (var file in new[]
         {
             "classes.json", "monsters.json", "levels.json", "skills.json", "items.json", "dialogs.json", "npcs.json",
-            "quests.json",
+            "quests.json", "appearance.json",
         })
         {
             var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, file));
             using var document = System.Text.Json.JsonDocument.Parse(text);
             Assert.True(document.RootElement.GetProperty("provisorio").GetBoolean(), file);
         }
+    }
+
+    /// <summary>
+    /// A aparência **decidida** em 2026-12-02 (#135): 2 gêneros, 4 tons de
+    /// pele, 6 penteados e 6 cores de cabelo, com os valores LPC da tabela de
+    /// <c>docs/arte/licencas.md</c>, e os ids provisórios de
+    /// <c>docs/design/2026-12-03-valores-provisorios-aparencia.md</c>.
+    /// </summary>
+    [Fact]
+    public void Appearance_IsTheDecidedOptionsWithTheLpcValues()
+    {
+        string[] LpcOf(AppearanceOption option) =>
+            TestGameData.Real.Appearance.Where(a => a.Option == option).Select(a => a.Lpc).ToArray();
+
+        Assert.Equal(["male", "female"], LpcOf(AppearanceOption.Gender));
+        Assert.Equal(["light", "olive", "taupe", "brown"], LpcOf(AppearanceOption.SkinTone));
+        Assert.Equal(["plain", "long_straight", "buzzcut", "bob", "curly_short", "page"], LpcOf(AppearanceOption.Hairstyle));
+        Assert.Equal(["black", "dark_brown", "chestnut", "blonde", "redhead", "gray"], LpcOf(AppearanceOption.HairColor));
+        Assert.Equal(18, TestGameData.Real.Appearance.Count);
+        Assert.All(TestGameData.Real.Appearance, a => Assert.False(string.IsNullOrWhiteSpace(a.Name)));
+        Assert.Equal(
+            [
+                "masculino", "feminino",
+                "pele-clara", "pele-oliva", "pele-morena", "pele-escura",
+                "penteado-liso", "penteado-longo", "penteado-raspado", "penteado-chanel", "penteado-cacheado", "penteado-pajem",
+                "cabelo-preto", "cabelo-castanho-escuro", "cabelo-castanho", "cabelo-loiro", "cabelo-ruivo", "cabelo-grisalho",
+            ],
+            TestGameData.Real.Appearance.Select(a => a.Id));
+    }
+
+    [Fact]
+    public void AppearanceDefaults_ExistInTheirOptions()
+    {
+        var data = TestGameData.Real;
+
+        Assert.True(data.IsAppearance(Valdren.Shared.Appearance.CharacterLookDefaults.GenderId, AppearanceOption.Gender));
+        Assert.True(data.IsAppearance(Valdren.Shared.Appearance.CharacterLookDefaults.SkinToneId, AppearanceOption.SkinTone));
+        Assert.True(data.IsAppearance(Valdren.Shared.Appearance.CharacterLookDefaults.HairstyleId, AppearanceOption.Hairstyle));
+        Assert.True(data.IsAppearance(Valdren.Shared.Appearance.CharacterLookDefaults.HairColorId, AppearanceOption.HairColor));
+        Assert.True(Valdren.Shared.Appearance.CharacterLooks.IsValid(Valdren.Shared.Appearance.CharacterLookDefaults.Look, data));
     }
 
     /// <summary>

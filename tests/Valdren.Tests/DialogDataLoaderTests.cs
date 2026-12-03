@@ -67,7 +67,7 @@ public class DialogDataLoaderTests
     public void Specs_AreLoadedLastInOrder()
     {
         Assert.Equal(
-            ["classes", "monsters", "levels", "skills", "items", "dialogs", "npcs", "quests"],
+            ["classes", "monsters", "levels", "skills", "items", "dialogs", "npcs", "quests", "appearance"],
             GameDataLoader.DefaultSpecs.Select(s => s.Collection));
         Assert.Equal("dialogs.json", GameDataLoader.DialogsSpec.FileName);
         Assert.Equal("npcs.json", GameDataLoader.NpcsSpec.FileName);

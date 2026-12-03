@@ -35,6 +35,9 @@ public static class RejectReasonTexts
     /// <summary>O nome de confirmação do apagar não confere com o do personagem.</summary>
     public const string DeleteConfirmationMismatch = "O nome digitado não confere com o do personagem.";
 
+    /// <summary>Aparência da criação inexistente ou incompleta.</summary>
+    public const string InvalidAppearance = "Aparência inválida.";
+
     /// <summary>Usuário ou senha inválidos (inclusive usuário inexistente).</summary>
     public const string InvalidCredentials = "Usuário ou senha inválidos.";
 
@@ -77,6 +80,7 @@ public static class RejectReasonTexts
             RejectReason.CharacterInUse => CharacterInUse,
             RejectReason.CharacterNotFound => CharacterNotFound,
             RejectReason.DeleteConfirmationMismatch => DeleteConfirmationMismatch,
+            RejectReason.InvalidAppearance => InvalidAppearance,
             _ => null,
         };
 

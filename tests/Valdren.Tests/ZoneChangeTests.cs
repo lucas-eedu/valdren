@@ -3,6 +3,7 @@ using Valdren.Server.Network;
 using Valdren.Server.World;
 using Valdren.Shared;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
 namespace Valdren.Tests;
@@ -126,6 +127,24 @@ public class ZoneChangeTests
             _sessions.SentTo(2));
         Assert.Equal(
             new IServerMessage[] { new EntitySpawned(2, "Brann", 1, 2), TestAppearance.Empty(2) }, _sessions.SentTo(1));
+    }
+
+    [Fact]
+    public void ChangingZone_KeepsTheLook()
+    {
+        var (world, _, b) = CreateWorld();
+        Assert.True(TestGameData.Real.TryGetClass("dk", out var cls));
+        var stats = StatCalculator.Compute(cls, 1);
+        var combat = new PlayerCombatant(1, stats, Vitals.FromStats(stats), cls.BasicAttack, cls.Id, Look: TestAppearance.Other);
+        world.Join(1, "Ana", combat);
+        b.Join(2, "Brann");
+        _sessions.Sends.Clear();
+
+        WalkFromAToB(world, 1);
+
+        var expected = new EntityAppearance(1, Valdren.Shared.Items.Equipment.EmptyAppearance(), TestAppearance.Other);
+        Assert.Contains(expected, _sessions.SentTo(1));
+        Assert.Contains(expected, _sessions.SentTo(2));
     }
 
     [Fact]

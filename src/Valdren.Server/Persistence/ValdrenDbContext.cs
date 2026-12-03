@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Valdren.Shared;
+using Valdren.Shared.Appearance;
 
 namespace Valdren.Server.Persistence;
 
@@ -84,6 +85,13 @@ public sealed class ValdrenDbContext : DbContext
     /// </summary>
     public const int ZoneIdMaxLength = 64;
 
+    /// <summary>
+    /// Tamanho máximo das colunas de aparência (gênero, pele, penteado e cor
+    /// do cabelo). PROVISÓRIO: igual ao <see cref="ItemIdMaxLength"/> (ver
+    /// <c>docs/tecnico/banco.md</c>).
+    /// </summary>
+    public const int AppearanceIdMaxLength = 64;
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -105,6 +113,17 @@ public sealed class ValdrenDbContext : DbContext
         character.Property(c => c.NormalizedName).HasMaxLength(CharacterNameRules.MaxLength).IsRequired();
         character.Property(c => c.ClassId).HasMaxLength(ClassIdMaxLength).IsRequired();
         character.Property(c => c.ZoneId).HasMaxLength(ZoneIdMaxLength).IsRequired();
+
+        // Aparência: ids de data/appearance.json; os personagens anteriores às
+        // colunas recebem o padrão na própria migração.
+        character.Property(c => c.GenderId).HasMaxLength(AppearanceIdMaxLength).IsRequired()
+            .HasDefaultValue(CharacterLookDefaults.GenderId);
+        character.Property(c => c.SkinToneId).HasMaxLength(AppearanceIdMaxLength).IsRequired()
+            .HasDefaultValue(CharacterLookDefaults.SkinToneId);
+        character.Property(c => c.HairstyleId).HasMaxLength(AppearanceIdMaxLength).IsRequired()
+            .HasDefaultValue(CharacterLookDefaults.HairstyleId);
+        character.Property(c => c.HairColorId).HasMaxLength(AppearanceIdMaxLength).IsRequired()
+            .HasDefaultValue(CharacterLookDefaults.HairColorId);
         character.Property(c => c.CreatedAt).IsRequired();
         character.Property(c => c.LastSeenAt).IsRequired();
 
