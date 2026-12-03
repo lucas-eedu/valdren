@@ -47,7 +47,7 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 
 ## Aparência do personagem
 
-**Decidido em 2026-12-02 (#135):** na criação, o jogador escolhe nome, classe, **gênero**, **tom de pele** (4), **penteado** (6) e **cor do cabelo** (6), todos com arte LPC. A aparência fica fixa depois da criação; mudar fica para a loja de cosméticos. Não há raças jogáveis nem trilha de evolução de classe na criação. Implementação: #156 (servidor), #157 (tela de criação) e #158 (bonecos no mundo).
+**Decidido em 2026-12-02 (#135):** na criação, o jogador escolhe nome, classe, **gênero**, **tom de pele** (4), **penteado** (6) e **cor do cabelo** (6), todos com arte LPC. A aparência fica fixa depois da criação; mudar fica para a loja de cosméticos. Não há raças jogáveis nem trilha de evolução de classe na criação. Implementação: #155 (servidor), #157 (tela de criação) e #158 (bonecos no mundo).
 
 ## Skills
 

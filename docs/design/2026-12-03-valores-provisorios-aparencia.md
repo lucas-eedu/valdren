@@ -42,5 +42,5 @@ Motivos: os ids têm o prefixo da opção para serem únicos na coleção e leg�
 
 ## Observações para o Lucas
 
-- `docs/design/2026-11-30-base-do-jogo.md`, `docs/design/2026-12-02-valores-provisorios-boneco.md` e `docs/arte/licencas.md` chamam a aparência no servidor de "#156"; a issue é a #155 (a #156 é a tela de seleção). Esses documentos não foram mudados aqui.
+- `docs/design/2026-11-30-base-do-jogo.md`, `docs/design/2026-12-02-valores-provisorios-boneco.md` e `docs/arte/licencas.md` chamam a aparência no servidor de "#156"; a issue é a #155 (a #156 é a tela de seleção). Esses documentos não foram mudados aqui; a referência foi corrigida para #155 na #196.
 - As peças de equipamento de `data/items.json` são variantes `male`. Desde a #158, o boneco feminino veste as variantes `female`/`thin` das roupas e do elmo grande (`LpcPieces.VariantFor`, tabela em `docs/design/2026-12-02-valores-provisorios-boneco.md`). Sobra uma limitação: a frente do escudo continua a `fg/male` no corpo feminino e pode desencaixar um pouco.

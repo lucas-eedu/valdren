@@ -122,7 +122,7 @@ Limitação da arte provisória: o arco não tem animação de andar no material
 
 **Como foi feito.** O gerador do LPC guarda uma imagem-base por peça e troca as cores na hora, por paleta. O Valdren gerou os arquivos já recoloridos: corpo e cabeça saem do tom de pele `light`, e o cabelo sai da paleta base `orange`, trocando cor por cor pelas paletas `palette_definitions/body/body_ulpc.json` e `palette_definitions/hair/hair_ulpc.json` do mesmo commit. A troca só mexe nas cores da paleta; o desenho não muda. Para as animações sem linha própria no `CREDITS.csv` do gerador (por exemplo, `combat_idle` do corpo), a linha copiada é a do `idle.png` da mesma pasta, e a nota diz isso.
 
-**Ids para `data/appearance.json` (#156)**, com as 8 animações em cada pasta (`combat_idle`, `hurt`, `idle`, `shoot`, `slash`, `spellcast`, `thrust` e `walk`):
+**Ids para `data/appearance.json` (#155)**, com as 8 animações em cada pasta (`combat_idle`, `hurt`, `idle`, `shoot`, `slash`, `spellcast`, `thrust` e `walk`):
 
 | Opção | Valores | Pasta |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ Limitação da arte provisória: o arco não tem animação de andar no material
 | Penteado | `plain`, `long_straight`, `buzzcut`, `bob`, `curly_short`, `page` | `aparencia/cabelo/<penteado>/<cor>/` |
 | Cor do cabelo | `black`, `dark_brown`, `chestnut`, `blonde`, `redhead`, `gray` | (idem) |
 
-Os cabelos são os `adult` do LPC e servem nos dois gêneros. Os nomes que aparecem para o jogador (por exemplo, "Castanho" para `chestnut`) ficam para a #156 e a #157.
+Os cabelos são os `adult` do LPC e servem nos dois gêneros. Os nomes que aparecem para o jogador (por exemplo, "Castanho" para `chestnut`) ficaram para a #155 (nomes em `data/appearance.json`) e a #157 (tela de criação).
 
 ### LPC Tile Atlas — terreno (#138, 2026-12-02)
 

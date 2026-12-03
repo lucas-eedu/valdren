@@ -2,7 +2,7 @@
 
 Tarefa 5.3 (#62). Os jogadores deixam de ser um círculo e passam a ser um boneco em camadas: corpo, cabeça e cabelo da aparência escolhida na criação (desde a #158) mais as peças equipadas, montado a partir do `EntityAppearance` (tarefa 5.2: 8 ids na ordem de `EquipmentSlot`; desde a #155, também o `Look`). A arte é a **provisória** do LPC (`client/assets/provisorio/lpc/`, licenças em `docs/arte/licencas.md`). Este documento também fixa o **formato que a arte final precisa seguir**, fechando o risco do boneco em camadas apontado no plano técnico (`docs/tecnico/2026-11-30-como-construir.md`). Monstros e NPCs continuam com o círculo (sprites deles ficam fora desta tarefa).
 
-Os números (tempos, ponto de apoio, peças e cores) são **provisórios**: `docs/design/2026-12-02-valores-provisorios-boneco.md`. O protocolo não muda (versão 11) e o servidor só ganha o campo `visual` no carregador compartilhado de `data/items.json`.
+Os números (tempos, ponto de apoio, peças e cores) são **provisórios**: `docs/design/2026-12-02-valores-provisorios-boneco.md`. A tarefa 5.3 não mudou o protocolo (na época, versão 11; a atual fica em `Protocol.Version`) e o servidor só ganhou o campo `visual` no carregador compartilhado de `data/items.json`.
 
 ## Onde está o código
 

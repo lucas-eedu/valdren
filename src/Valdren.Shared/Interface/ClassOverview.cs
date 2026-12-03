@@ -85,6 +85,10 @@ public static class ClassOverview
             new(AttackIntervalLabel, IntervalText(level1.AttackIntervalMs)),
         ];
 
+        // UnlockedSkills devolve as skills com nível exigido ATÉ o nível dado; o painel
+        // quer só as DO nível inicial. Hoje o carregador já exige requiredLevel >= 1
+        // (StatCalculator.MinLevel), então o filtro é redundante, mas garante o
+        // significado "skills iniciais" mesmo se o nível inicial ou o mínimo mudarem.
         var skills = data.UnlockedSkills(classData.Id, StartingLevel)
             .Where(s => s.RequiredLevel == StartingLevel)
             .Select(s => new ClassSkillLine(s.Name, s.Description))

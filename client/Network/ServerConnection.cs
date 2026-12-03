@@ -27,8 +27,10 @@ public sealed class ServerConnection : IDisposable
     private readonly TimeSpan _connectTimeout;
     private readonly object _passwordLock = new();
 
-    // Guardada só até o LoginRequest sair para a fila (na criação de conta,
-    // depois da confirmação); então é descartada.
+    // Ao entrar, guardada só até o LoginRequest sair para a fila; então é
+    // descartada. Ao criar a conta, segue para o CreateAccountRequest e é
+    // descartada no Dispose: criar não entra, o servidor fecha a conexão e o
+    // jogador entra depois pelo login, numa conexão nova.
     private string? _password;
     private readonly BlockingCollection<byte[]> _sendQueue = new();
     private readonly CancellationTokenSource _cancellation = new();
@@ -42,7 +44,10 @@ public sealed class ServerConnection : IDisposable
     /// <param name="port">Porta do servidor.</param>
     /// <param name="username">Usuário da conta.</param>
     /// <param name="password">Senha da conta; nunca registrada.</param>
-    /// <param name="operation">Entrar ou criar a conta (e depois entrar).</param>
+    /// <param name="operation">
+    /// Entrar ou criar a conta; criar não entra: o servidor fecha a conexão e o
+    /// jogador entra pelo login.
+    /// </param>
     /// <param name="connectTimeout">Prazo para conectar; padrão <see cref="DefaultConnectTimeout"/>.</param>
     public ServerConnection(
         string host,
@@ -128,9 +133,9 @@ public sealed class ServerConnection : IDisposable
 
     /// <summary>
     /// Envia o <see cref="LoginRequest"/> com o usuário e a senha desta conexão
-    /// e descarta a senha. Chamado no <see cref="Start"/> ao entrar e, ao criar
-    /// conta, depois do <see cref="AccountResult"/> de criação com sucesso.
-    /// Sem efeito se a senha já foi usada.
+    /// e descarta a senha. Chamado só no <see cref="Start"/> ao entrar; ao
+    /// criar a conta não há login nesta conexão (o servidor a fecha e o jogador
+    /// entra pelo login). Sem efeito se a senha já foi usada.
     /// </summary>
     public void SendLogin()
     {

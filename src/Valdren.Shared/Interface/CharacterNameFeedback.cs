@@ -28,14 +28,20 @@ public enum NameFeedback
 /// </summary>
 public static class CharacterNameFeedback
 {
-    /// <summary>PROVISÓRIO: texto do nome vazio.</summary>
-    public const string EmptyText = "Use de 3 a 16 letras ou números.";
+    /// <summary>
+    /// PROVISÓRIO: texto do nome vazio. Os limites vêm de
+    /// <see cref="CharacterNameRules.MinLength"/> e <see cref="CharacterNameRules.MaxLength"/>.
+    /// </summary>
+    public static readonly string EmptyText =
+        $"Use de {CharacterNameRules.MinLength} a {CharacterNameRules.MaxLength} letras ou números.";
 
-    /// <summary>PROVISÓRIO: texto do nome curto.</summary>
-    public const string TooShortText = "Nome curto demais: use ao menos 3 caracteres.";
+    /// <summary>PROVISÓRIO: texto do nome curto (limite de <see cref="CharacterNameRules.MinLength"/>).</summary>
+    public static readonly string TooShortText =
+        $"Nome curto demais: use ao menos {CharacterNameRules.MinLength} caracteres.";
 
-    /// <summary>PROVISÓRIO: texto do nome longo.</summary>
-    public const string TooLongText = "Nome longo demais: use até 16 caracteres.";
+    /// <summary>PROVISÓRIO: texto do nome longo (limite de <see cref="CharacterNameRules.MaxLength"/>).</summary>
+    public static readonly string TooLongText =
+        $"Nome longo demais: use até {CharacterNameRules.MaxLength} caracteres.";
 
     /// <summary>PROVISÓRIO: texto do caractere inválido.</summary>
     public const string InvalidCharactersText = "Use só letras sem acento e números, sem espaços.";
