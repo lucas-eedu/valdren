@@ -86,7 +86,7 @@ O cliente é `Valdren.exe` no Windows e `Valdren.app` no macOS, dentro da pasta 
 | Arquivo | Onde | O que tem |
 | --- | --- | --- |
 | `launcher-config.json` | ao lado do executável (vem de `src/Valdren.Launcher/`) | `noticiasUrl`, `servidorHost`, `servidorPorta`, `tempoLimiteStatusMs`, `tempoLimiteNoticiasMs`, `links` (`titulo` e `url`) e `provisorio`. Arquivo ausente ou inválido usa os padrões. |
-| `launcher.json` | `<ApplicationData>/Valdren/` (`Environment.SpecialFolder.ApplicationData`) | `pastaDoJogo`, escolhida em Opções. Sem ela, vale a pasta do próprio launcher. Arquivo ausente ou inválido volta ao padrão. |
+| `launcher.json` | `<ApplicationData>/Valdren/` (`Environment.SpecialFolder.ApplicationData`) | `pastaDoJogo`, escolhida em Opções. Sem ela, vale a pasta padrão `<LocalApplicationData>/Valdren/jogo` (#199). Arquivo ausente ou inválido volta ao padrão. |
 | `noticias-cache.json` | `<ApplicationData>/Valdren/` | Última cópia boa das notícias. |
 
 Os valores provisórios estão resumidos em `docs/design/2026-12-03-valores-provisorios-launcher.md`.
@@ -99,7 +99,7 @@ dotnet run --project src/Valdren.Launcher
 
 Para ver o servidor online, suba o servidor antes (`dotnet run --project src/Valdren.Server`). Para o Jogar habilitar, escolha em Opções a pasta onde está o cliente exportado (`Valdren.exe` ou `Valdren.app`).
 
-Rodando pelo `dotnet run`, a pasta padrão do jogo é a pasta de saída do launcher, onde não há cliente; por isso o Jogar começa desativado com "Escolha a pasta do jogo em Opções".
+Rodando pelo `dotnet run`, a pasta padrão do jogo é `<LocalApplicationData>/Valdren/jogo` (#199), onde não há cliente enquanto a atualização estiver desligada; por isso o Jogar começa desativado com "Escolha a pasta do jogo em Opções".
 
 ## Etapa 2 (#162)
 
