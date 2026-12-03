@@ -28,6 +28,10 @@ namespace Valdren.Shared.Data;
 /// <c>startingEquipment</c>, provisório); nulo é nenhum. Cada item vai no
 /// espaço do próprio <c>slot</c>.
 /// </param>
+/// <param name="Description">
+/// Texto curto da classe na tela de criação (campo <c>description</c>,
+/// opcional e provisório); nulo é sem texto.
+/// </param>
 public sealed record ClassData(
     string Id,
     string Name,
@@ -36,7 +40,8 @@ public sealed record ClassData(
     CharacterStats Level1,
     CharacterStats PerLevel,
     AttackType BasicAttack = AttackType.Physical,
-    IReadOnlyList<string>? StartingEquipment = null)
+    IReadOnlyList<string>? StartingEquipment = null,
+    string? Description = null)
 {
     /// <summary>Igualdade pelo conteúdo, inclusive o da lista do equipamento inicial.</summary>
     public bool Equals(ClassData? other) =>
@@ -48,6 +53,7 @@ public sealed record ClassData(
         && Level1 == other.Level1
         && PerLevel == other.PerLevel
         && BasicAttack == other.BasicAttack
+        && string.Equals(Description, other.Description, StringComparison.Ordinal)
         && (StartingEquipment ?? []).SequenceEqual(other.StartingEquipment ?? [], StringComparer.Ordinal);
 
     /// <inheritdoc />
@@ -61,6 +67,7 @@ public sealed record ClassData(
         hash.Add(Level1);
         hash.Add(PerLevel);
         hash.Add(BasicAttack);
+        hash.Add(Description, StringComparer.Ordinal);
         foreach (var itemId in StartingEquipment ?? [])
         {
             hash.Add(itemId, StringComparer.Ordinal);

@@ -26,9 +26,10 @@ namespace Valdren.Client;
 /// três telas ficam na camada de entrada (<c>EntryLayer</c>, presa à janela e
 /// abaixo do HUD), sobre o fundo animado (<see cref="EntryBackground"/>): o
 /// login tem painel próprio com coluna lateral, centralizado logo abaixo do
-/// logo; a lista de personagens ocupa a camada de entrada em tela cheia, com
-/// os cartões, o boneco no foco de luz e a confirmação de apagar; só a
-/// criação de personagem usa o painel comum do tema, centralizado. O logo
+/// logo; a lista de personagens (com os cartões, o boneco no foco de luz e a
+/// confirmação de apagar) e a criação de personagem (com a classe, o boneco
+/// girando, a aparência e o nome) ocupam a camada de entrada em tela cheia, e
+/// só o login usa a coluna com o logo. O logo
 /// aparece só no login, com o fade de entrada (<see cref="ScreenFade"/>) a
 /// cada troca e o rodapé com a versão do cliente e do protocolo
 /// (<see cref="ClientVersionText"/>); em jogo, a camada some. O último
@@ -160,13 +161,11 @@ public partial class Main : Control
 
     // Caminhos da camada de entrada na cena.
     private const string EntryColumnPath = "EntryLayer/EntryCenter/EntryColumn";
-    private const string EntryPanelPath = EntryColumnPath + "/EntryPanel";
 
     private CanvasLayer _entryLayer = null!;
     private EntryBackground _entryBackground = null!;
     private Control _entryColumn = null!;
     private Control _logo = null!;
-    private Control _entryPanel = null!;
 
     // Usuário do pedido de conta em curso, para o login voltar preenchido
     // depois da criação e para o "Lembrar usuário".
@@ -260,17 +259,16 @@ public partial class Main : Control
         _zoneLighting = new ZoneLighting { Name = "ZoneLighting" };
         _world.AddChild(_zoneLighting);
 
-        // Camada de entrada: fundo animado, logo com o login, painel da criação, seleção em tela cheia e rodapé.
+        // Camada de entrada: fundo animado, logo com o login, seleção e criação em tela cheia e rodapé.
         _entryLayer = GetNode<CanvasLayer>("EntryLayer");
         _entryBackground = GetNode<EntryBackground>("EntryLayer/EntryBackground");
         _entryColumn = GetNode<Control>(EntryColumnPath);
         _logo = GetNode<Control>(EntryColumnPath + "/Logo");
-        _entryPanel = GetNode<Control>(EntryPanelPath);
 
         // O login tem painel próprio (formulário e coluna lateral) logo abaixo do logo.
         _loginScreen = GetNode<LoginScreen>(EntryColumnPath + "/LoginScreen");
         _listScreen = GetNode<CharacterListScreen>("EntryLayer/CharacterListScreen");
-        _createScreen = GetNode<CharacterCreateScreen>(EntryPanelPath + "/CharacterCreateScreen");
+        _createScreen = GetNode<CharacterCreateScreen>("EntryLayer/CharacterCreateScreen");
         GetNode<Label>("EntryLayer/Footer").Text = ClientVersionText.Format(
             ProjectSettings.GetSetting("application/config/version").AsString(), Protocol.Version);
 
@@ -1439,7 +1437,7 @@ public partial class Main : Control
     }
 
     /// <summary>Criar escolhido: um pedido por vez, com a criação travada.</summary>
-    private void RequestCreate(string name, string classId)
+    private void RequestCreate(string name, string classId, CharacterLook look)
     {
         if (_connection is null)
         {
@@ -1449,14 +1447,14 @@ public partial class Main : Control
         _requestedCreateName = name;
         _createScreen.SetBusy(true);
         _createScreen.SetNotice(PlayerMessages.Waiting);
-        // Aparência padrão até a tela de criação com a escolha (#157).
-        _connection.Send(new CreateCharacterRequest(name, classId, Valdren.Shared.Appearance.CharacterLookDefaults.Look));
+        _connection.Send(new CreateCharacterRequest(name, classId, look));
     }
 
     /// <summary>
     /// Resposta a um pedido de personagem. Criação aceita volta à lista
     /// refeita, com o personagem novo selecionado; criação recusada fica na
-    /// criação com o motivo. Apagar recusado mostra o motivo no diálogo, que
+    /// criação com o motivo: nome em uso ou inválido junto do campo do nome,
+    /// os outros motivos no aviso geral. Apagar recusado mostra o motivo no diálogo, que
     /// continua aberto; aceito, fecha o diálogo, mostra o aviso e espera o
     /// <see cref="CharacterList"/> que o servidor manda em seguida, com a tela
     /// travada. Entrada recusada fica na lista com o motivo; aceita, espera o
@@ -1494,7 +1492,16 @@ public partial class Main : Control
                 return;
             }
 
-            _createScreen.SetNotice(RejectReasonTexts.For(result.Reason));
+            if (result.Reason is RejectReason.NameInUse or RejectReason.InvalidName)
+            {
+                _createScreen.SetNotice(string.Empty);
+                _createScreen.ShowNameRejected(RejectReasonTexts.For(result.Reason));
+            }
+            else
+            {
+                _createScreen.SetNotice(RejectReasonTexts.For(result.Reason));
+            }
+
             _createScreen.SetBusy(false);
             return;
         }
@@ -1509,29 +1516,25 @@ public partial class Main : Control
 
     /// <summary>
     /// Deixa visível só a tela indicada (ou nenhuma, com <c>null</c>, e então
-    /// a camada de entrada some). O login mostra a coluna com o logo e o
-    /// próprio painel; a lista ocupa a tela cheia, sem a coluna (sem logo e
-    /// sem painel); a criação mostra a coluna sem o logo, com o painel comum.
+    /// a camada de entrada some). Só o login usa a coluna com o logo e o
+    /// próprio painel; a lista e a criação ocupam a tela cheia, sem a coluna.
     /// O fundo é o da entrada no login e o da seleção na lista e na criação. A
     /// tela que acabou de aparecer entra com fade; a coluna também, quando
     /// volta a aparecer (a camada estava oculta, no início ou ao sair do jogo,
-    /// ou a tela anterior era a lista).
+    /// ou a tela anterior era a lista ou a criação).
     /// </summary>
     private void ShowOnly(Control? screen)
     {
         var layerWasVisible = _entryLayer.Visible && _shownScreen is not null;
-        var columnWasVisible = layerWasVisible && _shownScreen != _listScreen;
+        var columnWasVisible = layerWasVisible && _shownScreen == _loginScreen;
 
         _loginScreen.Visible = screen == _loginScreen;
         _listScreen.Visible = screen == _listScreen;
         _createScreen.Visible = screen == _createScreen;
 
         _entryLayer.Visible = screen is not null;
-        _entryColumn.Visible = screen is not null && screen != _listScreen;
+        _entryColumn.Visible = screen == _loginScreen;
         _logo.Visible = screen == _loginScreen;
-
-        // O login tem painel próprio e a lista ocupa a tela cheia; o painel comum é só da criação.
-        _entryPanel.Visible = screen == _createScreen;
         _entryBackground.SetScene(screen == _loginScreen ? EntryScene.Entrance : EntryScene.Selection);
 
         if (screen is not null && screen != _shownScreen)

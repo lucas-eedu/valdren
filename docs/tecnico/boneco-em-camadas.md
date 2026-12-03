@@ -77,7 +77,7 @@ As peças antigas de corpo, cabeça e cabelo (`body/bodies/*`, `head/heads/*`, `
 
 A ordem de desenho de cada direção sai de `LayerOrder`; dentro da mesma posição, vale a ordem da peça (a flecha fica na frente do arco). O boneco é refeito na hora a cada `EntityAppearance` (espaços e `Look`), para o próprio jogador e para os outros; a aparência que chega antes do boneco é guardada inteira e aplicada quando ele é criado. Na troca de zona e na volta ao login, bonecos e aparências guardadas são limpos.
 
-**Um só código de montagem no cliente:** `CharacterLayers.Compose` e `LpcTextures.Get` só são chamados em `client/LayeredCharacter.cs`. As telas de seleção e de criação (#156, #157), quando desenharem o boneco, usam um `LayeredCharacter` (um `Node2D` filho de um `Control`, com a origem nos pés) com `SetAppearance(VisibleEquipment, Look)` na seleção ou com o set inicial da classe e o `Look` escolhido na criação, sem montar camadas por conta própria.
+**Um só código de montagem no cliente:** `CharacterLayers.Compose` e `LpcTextures.Get` só são chamados em `client/LayeredCharacter.cs`. As telas de seleção e de criação (#156, #157) já desenham o boneco com um `LayeredCharacter` (um `Node2D` filho de um `Control`, com a origem nos pés): a seleção com `SetAppearance(VisibleEquipment, Look)` do `CharacterSummary`, e a criação com `SetAppearance(StartingAppearance.Slots(classe), look)`, isto é, o set inicial da classe marcada e o `Look` escolhido, sem montar camadas por conta própria.
 
 ## Direção
 

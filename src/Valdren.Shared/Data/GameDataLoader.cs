@@ -49,7 +49,8 @@ public static class GameDataLoader
     /// campos inteiros dos atributos (valor no nível 1 e ganho por nível).
     /// Mínimos: vida, mana e alcance ≥ 1, intervalo do ataque ≥ 100 ms, os
     /// demais (inclusive todos os ganhos por nível) ≥ 0. Opcional:
-    /// <c>startingEquipment</c>, lista de ids de <c>items.json</c> que o
+    /// <c>description</c> (texto curto da classe na tela de criação; não
+    /// vazio se presente) e <c>startingEquipment</c>, lista de ids de <c>items.json</c> que o
     /// personagem novo já nasce vestindo; validações extras (ver
     /// <c>docs/tecnico/formato-de-dados.md</c>): cada item é
     /// <c>equipamento</c>, permite a classe e exige o nível 1; no máximo um
@@ -62,6 +63,7 @@ public static class GameDataLoader
             new DataFieldSpec("role", DataFieldKind.Text),
             new DataFieldSpec("weapon", DataFieldKind.Text),
             new DataFieldSpec("basicAttack", DataFieldKind.Choice, AllowedValues: AttackTypeNames),
+            new DataFieldSpec(ClassDescriptionField, DataFieldKind.Text, Required: false),
             new DataFieldSpec(
                 StartingEquipmentField, DataFieldKind.ReferenceList, Required: false, ReferencedCollection: "items"),
             .. StatField("maxHp", 1),
@@ -614,7 +616,8 @@ public static class GameDataLoader
                 (AttackType)IndexOf(AttackTypeNames, i.Text("basicAttack")),
                 i.Values.TryGetValue(StartingEquipmentField, out var starting)
                     ? starting.EnumerateArray().Select(e => e.GetString()!).ToArray()
-                    : null))
+                    : null,
+                i.Values.ContainsKey(ClassDescriptionField) ? i.Text(ClassDescriptionField) : null))
             : [];
         var monsters = collections.TryGetValue(MonstersSpec.Collection, out var monsterItems)
             ? monsterItems.Select(ReadMonster)
@@ -1824,6 +1827,9 @@ public static class GameDataLoader
     }
 
     private const string StartingEquipmentField = "startingEquipment";
+
+    /// <summary>Campo opcional com o texto curto da classe (tela de criação).</summary>
+    private const string ClassDescriptionField = "description";
 
     /// <summary>
     /// Validações do <c>startingEquipment</c> das classes depois das
