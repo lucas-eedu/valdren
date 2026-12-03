@@ -853,6 +853,119 @@ public class QuestTests
         Assert.True(tightLog.IsActive("teste-coletar"));
     }
 
+    // Item de missão como recompensa (#131)
+
+    /// <summary>
+    /// Os dados de teste com a <c>teste-falar</c> dando 1 carta do comprador
+    /// (item <c>missao</c>, coletado pela <c>teste-carta</c>).
+    /// </summary>
+    private static readonly Lazy<GameData> QuestItemRewardData = new(() =>
+    {
+        var files = TestQuests.Files();
+        var root = System.Text.Json.Nodes.JsonNode.Parse(files["quests.json"])!.AsObject();
+        var quest = root["quests"]!.AsArray().Single(q => (string?)q!["id"] == "teste-falar")!;
+        quest["rewards"] = System.Text.Json.Nodes.JsonNode.Parse(
+            $$"""{ "experience": 600, "items": [ { "itemId": "{{Letter}}", "quantity": 1 } ] }""");
+        files["quests.json"] = root.ToJsonString();
+        var result = GameDataLoader.Load(files);
+        return result.Data ?? throw new InvalidOperationException(string.Join(Environment.NewLine, result.Errors));
+    });
+
+    private static PlayerCombatant QuestItemPlayer(QuestLog log, Inventory inventory)
+    {
+        Assert.True(QuestItemRewardData.Value.TryGetClass("dk", out var cls));
+        var stats = StatCalculator.Compute(cls, 1);
+        return new PlayerCombatant(1, stats, Vitals.FromStats(stats), cls.BasicAttack, cls.Id, Quests: log, Inventory: inventory);
+    }
+
+    [Fact]
+    public void Deliver_QuestItemReward_EntersTheInventory()
+    {
+        var zone = CreateZone(data: QuestItemRewardData.Value);
+        var log = new QuestLog([new QuestProgressEntry("teste-falar", [1])]);
+        var inventory = new Inventory(QuestItemRewardData.Value);
+        zone.JoinAt(1, "Ana", 19, 10, QuestItemPlayer(log, inventory));
+        var giver = Giver(zone);
+        zone.Interact(1, giver);
+        _sessions.Sends.Clear();
+
+        Assert.True(zone.DeliverQuest(1, giver, "teste-falar"));
+
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new InventorySlotChanged(0, Letter, 1),
+                new QuestCompleted("teste-falar"),
+                new DialogClosed(giver),
+            },
+            _sessions.SentTo(1).Where(m => m is not NpcQuestMarker).ToArray());
+        Assert.Equal(1, inventory.CountOf(Letter));
+        var reward = Assert.Single(zone.TakeQuestRewards());
+        Assert.Equal(600L, reward.Experience);
+        Assert.Equal([new QuestRewardItemData(Letter, 1)], reward.Items);
+        Assert.True(log.IsCompleted("teste-falar"));
+    }
+
+    [Fact]
+    public void Deliver_QuestItemReward_InventoryFull_IsRefusedAndNothingChanges()
+    {
+        var zone = CreateZone(data: QuestItemRewardData.Value);
+        Assert.True(Inventory.TryFromEntries(FullOfCloaksExcept(), QuestItemRewardData.Value, out var inventory, out _));
+        var log = new QuestLog([new QuestProgressEntry("teste-falar", [1])]);
+        zone.JoinAt(1, "Ana", 19, 10, QuestItemPlayer(log, inventory));
+        var giver = Giver(zone);
+        Advance(zone);
+        zone.Interact(1, giver);
+        var before = inventory.ToEntries();
+        var markerBefore = zone.MarkerSentTo(1, giver);
+        _sessions.Sends.Clear();
+
+        Assert.False(zone.DeliverQuest(1, giver, "teste-falar"));
+
+        Assert.Equal(
+            new IServerMessage[] { new QuestRejected("teste-falar", QuestRejectReason.InventoryFull) },
+            _sessions.SentTo(1).ToArray());
+        Assert.Equal(before, inventory.ToEntries());
+        Assert.True(log.IsActive("teste-falar"));
+        Assert.False(log.IsCompleted("teste-falar"));
+        Assert.Equal([1], Progress(log, "teste-falar"));
+        Assert.True(zone.TryGetOpenDialog(1, out _));
+        Assert.Equal(markerBefore, zone.MarkerSentTo(1, giver));
+        Assert.Empty(zone.TakeQuestRewards());
+        Advance(zone);
+        Assert.Empty(zone.QuestSaveSessions);
+    }
+
+    /// <summary>
+    /// O item que entra como recompensa é recontado no <c>coletar</c> das
+    /// outras missões ativas: a <c>teste-carta</c> recebe o progresso.
+    /// </summary>
+    [Fact]
+    public void Deliver_QuestItemReward_RecountsTheCollectOfOtherActiveQuests()
+    {
+        var zone = CreateZone(data: QuestItemRewardData.Value);
+        var log = new QuestLog(
+            [new QuestProgressEntry("teste-falar", [1]), new QuestProgressEntry("teste-carta", [0])]);
+        var inventory = new Inventory(QuestItemRewardData.Value);
+        zone.JoinAt(1, "Ana", 19, 10, QuestItemPlayer(log, inventory));
+        var giver = Giver(zone);
+        zone.Interact(1, giver);
+        _sessions.Sends.Clear();
+
+        Assert.True(zone.DeliverQuest(1, giver, "teste-falar"));
+
+        Assert.Equal(
+            new IServerMessage[]
+            {
+                new InventorySlotChanged(0, Letter, 1),
+                new QuestProgress("teste-carta", 0, 1),
+                new QuestCompleted("teste-falar"),
+                new DialogClosed(giver),
+            },
+            _sessions.SentTo(1).Where(m => m is not NpcQuestMarker).ToArray());
+        Assert.Equal([1], Progress(log, "teste-carta"));
+    }
+
     [Fact]
     public void Repeatable_CanBeAcceptedAgainAfterDelivery()
     {
@@ -1327,6 +1440,28 @@ public class QuestTests
             Assert.Single(_sessions.SentTo(1).OfType<QuestRewarded>()));
         Assert.True(harness.Step.Online.TryGet(1, out var character));
         Assert.Equal((1, 1, 0), (character.Inventory.CountOf(Shield), character.Inventory.CountOf(ArcherJerkin), character.Inventory.CountOf(DkMail)));
+    }
+
+    /// <summary>Item de missão na recompensa (#131): entra e vem no <see cref="QuestRewarded"/>.</summary>
+    [Fact]
+    public void Deliver_QuestItemReward_QuestRewardedListsTheItem()
+    {
+        var zone = CreateZone(data: QuestItemRewardData.Value);
+        var harness = Harness(zone, QuestItemRewardData.Value);
+        Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-falar", [1])]);
+        var giver = Giver(zone);
+        var choice = OpenAndFind(harness, giver, "Entregar falar.");
+
+        Send(harness, 1, new ChooseDialogOption(choice));
+        Run(harness);
+
+        Assert.Equal(
+            new QuestRewarded("teste-falar", 600, [new QuestRewardItemState(Letter, 1)]),
+            Assert.Single(_sessions.SentTo(1).OfType<QuestRewarded>()));
+        Assert.Contains(new InventorySlotChanged(0, Letter, 1), _sessions.SentTo(1));
+        Assert.True(harness.Step.Online.TryGet(1, out var character));
+        Assert.Equal(1, character.Inventory.CountOf(Letter));
+        Assert.Equal([new InventoryEntry(0, Letter, 1)], harness.Saver.Submitted[^1].Inventory);
     }
 
     [Fact]

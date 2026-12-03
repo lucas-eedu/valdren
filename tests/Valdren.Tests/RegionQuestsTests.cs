@@ -270,8 +270,11 @@ public class RegionQuestsTests
     }
 
     /// <summary>
-    /// Cada item de <c>coletar</c> aparece numa só missão real, e todo ponto
-    /// <c>coleta</c> das zonas é de um item coletado por alguma missão real.
+    /// Cada item de <c>coletar</c> aparece numa só missão real, salvo o
+    /// encadeamento da carta de Brask (#131: a <c>o-meio-nome</c> a dá de
+    /// recompensa e a <c>as-marcas-da-carta</c>, que exige a anterior, a
+    /// coleta de novo), e todo ponto <c>coleta</c> das zonas é de um item
+    /// coletado por alguma missão real.
     /// </summary>
     [Fact]
     public void CollectItems_AreUsedByOneQuest_AndEveryGatherPointServesOne()
@@ -280,7 +283,15 @@ public class RegionQuestsTests
             .SelectMany(q => q.Objectives.Where(o => o.Type == QuestObjectiveType.Collect).Select(o => (Quest: q.Id, Item: o.ItemId!)))
             .ToArray();
 
-        Assert.All(collected.GroupBy(c => c.Item), g => Assert.Single(g.Select(c => c.Quest).Distinct()));
+        var shared = collected.GroupBy(c => c.Item).Where(g => g.Select(c => c.Quest).Distinct().Count() > 1).ToArray();
+        var letter = Assert.Single(shared);
+        Assert.Equal("carta-de-brask", letter.Key);
+        Assert.Equal(["o-meio-nome", "as-marcas-da-carta"], letter.Select(c => c.Quest));
+        Assert.True(TestGameData.Real.TryGetQuest("o-meio-nome", out var first));
+        Assert.True(TestGameData.Real.TryGetQuest("as-marcas-da-carta", out var second));
+        Assert.Equal(["o-meio-nome"], second.RequiredQuests);
+        Assert.False(first.IsRepeatable);
+        Assert.Contains(first.RewardsOrNone.Items, i => i.ItemId == letter.Key && i.ClassId is null);
         Assert.All(collected, c =>
         {
             Assert.True(TestGameData.Real.TryGetItem(c.Item, out var item), c.Item);

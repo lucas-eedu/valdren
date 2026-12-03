@@ -149,7 +149,10 @@
           ]
         }
       ],
-      "rewards": { "experience": 1400 }
+      "rewards": {
+        "experience": 1400,
+        "items": [{ "itemId": "carta-de-brask", "quantity": 1 }]
+      }
     },
     {
       "id": "as-marcas-da-carta",
@@ -157,13 +160,21 @@
       "category": "principal",
       "offerText": "Leve a carta ao Velho Tobias e mostre a ele as marcas da margem. Se alguém em Tharn ainda as reconhece, é ele. Não fale disto com mais ninguém: quem paga por pedra do reino pode ter ouvidos dentro da paliçada.",
       "progressText": "O Velho Tobias, na casa do canto sudeste da vila. Mostre a ele as marcas da carta.",
-      "completionText": "Deixe eu ver de perto. Esta marca eu conheço desde menino: os pedreiros do rei a gravavam nas pedras da torre de vigia das colinas. Foi de lá que os guardas acenderam o alarme na Noite das Cinzas. Alguém está desmontando aquela torre pedra por pedra, e alguém paga por isso. Quem, eu não sei. Leve a carta de volta à Capitã.",
+      "completionText": "Deixe eu ver de perto. Esta marca eu conheço desde menino: os pedreiros do rei a gravavam nas pedras da torre de vigia das colinas. Foi de lá que os guardas acenderam o alarme na Noite das Cinzas. Alguém está desmontando aquela torre pedra por pedra, e alguém paga por isso. Quem, eu não sei. Deixe a carta comigo. Guardo o que esta vila já esqueceu, e isto também vou guardar. Diga à Capitã o que eu disse.",
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "velho-tobias",
       "minLevel": 5,
       "requiredQuests": ["o-meio-nome"],
       "objectives": [
-        { "type": "falar", "npcId": "velho-tobias" }
+        { "type": "falar", "npcId": "velho-tobias" },
+        {
+          "type": "coletar",
+          "itemId": "carta-de-brask",
+          "count": 1,
+          "drops": [
+            { "monsterId": "brask-o-meio-nome", "chancePercent": 100 }
+          ]
+        }
       ],
       "rewards": { "experience": 900 }
     },

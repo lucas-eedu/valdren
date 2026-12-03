@@ -72,7 +72,15 @@ public class MainQuestsAct2Tests
             Assert.Equal(minLevel, quest.MinLevel);
             Assert.InRange(quest.MinLevel, 4, 7);
             Assert.Equal(experience, quest.RewardsOrNone.Experience);
-            Assert.Empty(quest.RewardsOrNone.Items);
+            if (id == "o-meio-nome")
+            {
+                // A carta volta ao jogador para ser levada ao Tobias (#131).
+                Assert.Equal([new QuestRewardItemData(Letter, 1)], quest.RewardsOrNone.Items);
+            }
+            else
+            {
+                Assert.Empty(quest.RewardsOrNone.Items);
+            }
         }
 
         Assert.Equal(3760, Act.Sum(a => a.Experience));
@@ -98,9 +106,12 @@ public class MainQuestsAct2Tests
         var drop = Assert.Single(brask[1].DropsOrEmpty);
         Assert.Equal((Brask, 100), (drop.MonsterId, drop.ChancePercent));
 
-        Assert.Equal(
-            [new QuestObjectiveData(QuestObjectiveType.Talk, NpcId: Tobias)],
-            Quest("as-marcas-da-carta").Objectives);
+        var marks = Quest("as-marcas-da-carta").Objectives;
+        Assert.Equal(2, marks.Count);
+        Assert.Equal(new QuestObjectiveData(QuestObjectiveType.Talk, NpcId: Tobias), marks[0]);
+        Assert.Equal((QuestObjectiveType.Collect, Letter, 1), (marks[1].Type, marks[1].ItemId, marks[1].Count));
+        var recovery = Assert.Single(marks[1].DropsOrEmpty);
+        Assert.Equal((Brask, 100), (recovery.MonsterId, recovery.ChancePercent));
 
         Assert.Equal(
             [QuestObjectiveType.Talk, QuestObjectiveType.Defeat, QuestObjectiveType.Collect, QuestObjectiveType.GoTo, QuestObjectiveType.Boss],
@@ -111,21 +122,35 @@ public class MainQuestsAct2Tests
     }
 
     /// <summary>
-    /// A carta é item de missão não empilhável, coletada só pela
-    /// <c>o-meio-nome</c> e recompensa de nenhuma missão.
+    /// A carta é item de missão não empilhável, coletada pela
+    /// <c>o-meio-nome</c> e pela <c>as-marcas-da-carta</c> e recompensa só
+    /// da <c>o-meio-nome</c> (#131).
     /// </summary>
     [Fact]
-    public void Act2_TheLetterIsAQuestItemOfASingleQuest()
+    public void Act2_TheLetterIsCollectedByTheChainAndRewardedOnlyByTheMiddleName()
     {
         Assert.True(TestGameData.Real.TryGetItem(Letter, out var item));
         Assert.Equal(("Carta de Brask", ItemType.Quest, false, 1), (item.Name, item.Type, item.Stackable, item.MaxStack));
 
         Assert.Equal(
-            ["o-meio-nome"],
+            ["o-meio-nome", "as-marcas-da-carta"],
             TestGameData.Real.Quests
                 .Where(q => q.Objectives.Any(o => o.Type == QuestObjectiveType.Collect && o.ItemId == Letter))
                 .Select(q => q.Id));
-        Assert.DoesNotContain(TestGameData.Real.Quests.SelectMany(q => q.RewardsOrNone.Items), i => i.ItemId == Letter);
+        Assert.Equal(
+            ["o-meio-nome"],
+            TestGameData.Real.Quests
+                .Where(q => q.RewardsOrNone.Items.Any(i => i.ItemId == Letter))
+                .Select(q => q.Id));
+    }
+
+    [Fact]
+    public void Act2_TobiasKeepsTheLetter()
+    {
+        var marks = Quest("as-marcas-da-carta");
+
+        Assert.DoesNotContain("Leve a carta de volta", marks.CompletionText, StringComparison.Ordinal);
+        Assert.Contains("Deixe a carta comigo.", marks.CompletionText, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -255,8 +280,14 @@ public class MainQuestsAct2Tests
         run.GoToVila();
         run.Choose(Mareth, "Brask caiu. Ele levava isto.");
 
-        // 8. As Marcas da Carta: a Capitã manda mostrar a carta ao Tobias.
+        // A Capitã lê a carta e a devolve.
+        Assert.Equal(1, run.Inventory.CountOf(Letter));
+
+        // 8. As Marcas da Carta: a Capitã manda mostrar a carta ao Tobias. O
+        // coletar já vem completo pelo inventário; a carta fica com o Tobias.
         run.Choose(Mareth, "O que fazemos com a carta?");
+        Assert.True(run.Log.TryGetProgress("as-marcas-da-carta", out var marks));
+        Assert.Equal([0, 1], marks);
         run.Choose(Tobias, "A Capitã mandou mostrar esta carta.");
 
         Assert.Equal(
@@ -265,8 +296,48 @@ public class MainQuestsAct2Tests
         Assert.Equal(0, run.Log.ActiveCount);
         Assert.Equal(0, run.Inventory.CountOf(Letter));
 
-        // As recompensas, na ordem das entregas: só experiência.
+        // As recompensas, na ordem das entregas: a carta só na o-meio-nome.
         Assert.Equal(Act.Select(a => (a.Id, a.Experience)), run.Rewards.Select(r => (r.QuestId, r.Experience)));
-        Assert.All(run.Rewards, r => Assert.Empty(r.Items));
+        Assert.Equal(
+            Act.Select(a => a.Id == "o-meio-nome" ? 1 : 0),
+            run.Rewards.Select(r => r.Items.Count(i => i.ItemId == Letter)));
+        Assert.All(run.Rewards.Where(r => r.QuestId != "o-meio-nome"), r => Assert.Empty(r.Items));
+    }
+
+    /// <summary>
+    /// Quem abandona a <c>as-marcas-da-carta</c> perde a carta (o abandono
+    /// tira os itens de <c>coletar</c>) e, como a <c>o-meio-nome</c> não se
+    /// repete, recupera a carta derrubando o Brask de novo com a missão aceita.
+    /// </summary>
+    [Fact]
+    public void Act2_AbandoningTheMarks_TheBraskDropsTheLetterAgain()
+    {
+        string[] done = [.. Act1, "olhos-sobre-o-vau", "o-acampamento-do-vau", "o-meio-nome"];
+        var run = new QuestWalkthrough("dk", [Vila, Vau], new QuestLog(completed: done), level: 15);
+        Assert.True(run.Inventory.TryAdd(Letter, 1).Success);
+
+        run.Choose(Mareth, "O que fazemos com a carta?");
+        Assert.True(run.Log.TryGetProgress("as-marcas-da-carta", out var before));
+        Assert.Equal([0, 1], before);
+
+        run.Abandon("as-marcas-da-carta");
+        Assert.Equal(0, run.Inventory.CountOf(Letter));
+
+        run.Choose(Mareth, "O que fazemos com a carta?");
+        Assert.True(run.Log.TryGetProgress("as-marcas-da-carta", out var again));
+        Assert.Equal([0, 0], again);
+
+        run.GoToVau();
+        run.Kill(Brask);
+        Assert.Equal(1, run.Inventory.CountOf(Letter));
+        Assert.True(run.Log.TryGetProgress("as-marcas-da-carta", out var recovered));
+        Assert.Equal([0, 1], recovered);
+
+        run.GoToVila();
+        run.Choose(Tobias, "A Capitã mandou mostrar esta carta.");
+
+        Assert.True(run.Log.IsCompleted("as-marcas-da-carta"));
+        Assert.Equal(0, run.Log.ActiveCount);
+        Assert.Equal(0, run.Inventory.CountOf(Letter));
     }
 }
