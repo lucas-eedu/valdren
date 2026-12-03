@@ -185,7 +185,18 @@ Mesma configuração e mesma semente geram exatamente os mesmos bytes, em Window
 
 - O penhasco usa arte provisória (o `cascalho_escuro`): o atlas não tem bloco de penhasco catalogado.
 - Sem iluminação: o gerador não grava `luz_ambiente` nem pontos `luz`.
-- **Carimbos reais: só rascunhos (2026-12-03).** `tools/carimbos/` tem cinco rascunhos gerados por script, com a propriedade `rascunho` = `true`, para o dono ajustar no Tiled: `palicada-portao` (14×3), `praca` (12×10), `casa-madeira-1` (6×8), `ponte-madeira-horizontal` (8×5, vão 6) e `ponte-madeira-vertical` (4×8, vão 6). Prévias, com a colisão em vermelho, em `docs/arte/imagens/carimbos/`. Eles usam os tilesets da vila de madeira (`lpc-vila-cercas`, `lpc-vila-decoracoes` e `lpc-casas`), que o gerador aceita desde a #202 (`firstgid` 3073, 3585 e 4609 no mapa gerado); por isso eles já podem ser citados numa zona. Acampamento, santuário, moinho, torre e as casas especiais (templo, forja, posto) continuam com o dono.
+- **Carimbos reais: rascunhos (2026-12-03).** `tools/carimbos/` tem 30 rascunhos gerados por script, com a propriedade `rascunho` = `true`, feitos de forma autônoma a pedido do dono (ele revisa no fim). Prévias, com a colisão em vermelho, em `docs/arte/imagens/carimbos/<nome>.png`. Os que usam `lpc-fazenda` (moinho, cerca caída, celeiro, lavoura, cemitério) só são aceitos pelo gerador depois da #206.
+
+  | Zona | Carimbos |
+  | --- | --- |
+  | Vila de Tharn (#146) | `palicada-portao`, `praca`, `casa-madeira-1`, `casa-madeira-2`, `templo-doran`, `forja-olna`, `posto-capita`, `casa-tobias`, `mestre-dk`, `mestre-arqueiro`, `mestre-mago`, `mestre-healer`, `tendas-desbravadores`, `barracas-desbravadores`, `cais` |
+  | Pastos do Moinho (#147) | `moinho-abandonado`, `cerca-caida`, `carroca-roubada`, `ponte-madeira-horizontal`, `ponte-madeira-vertical` |
+  | Vau do Tharn (#148) | `ponte-quebrada`, `acampamento-brask` |
+  | Colinas do Vigia (#149) | `torre-ruina`, `rastros-culto`, `toca-lobos` |
+  | Granjas Queimadas (#150) | `granja-queimada`, `celeiro-queimado`, `espantalho-lavoura`, `cemiterio` |
+  | Orla da Mata (#151) | `santuario-arauto` |
+
+  Ainda faltam peças sem arte catalogada: o penhasco dos platôs (o topo segue com `cascalho_escuro`), ossos para os rastros do culto e raízes ou troncos caídos para a mata.
 - **Pontes.** O `ponte_madeira` do catálogo (arco, em `y = 528`) não está na grade de 32 px e não vira tiles. Os rascunhos de ponte usam as tábuas de cais do `lpc-terreno.png` (tabuleiro 589/621/653 e 656-658, guarda-corpos 590/622/654 e 624-626), que estão na grade. Ainda sem citá-los em `pontes`, o gerador abre um vau de `areia` e avisa na saída padrão.
 - **Objetos fora da grade de 32 px não são usados**: `pinheiro_tronco`, `arbusto_grande`, `pedra_grande`, `porta_madeira`, `ponte_madeira` e `parede_tijolo` (região em `y = 528`). Nem os com `licencaConferida: false`. Para o gerador usá-los, é preciso recortar ou recatalogar na grade (tarefa de arte, ver `docs/arte/objetos-do-mundo.md`).
 - As zonas do jogo continuam as do rascunho até as #146 a #151.

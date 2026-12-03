@@ -168,6 +168,17 @@ Trazido para os carimbos das zonas refeitas (#146 a #151), no lugar de `cerca_ma
 
 As pontes de tábua dos carimbos de ponte vêm do `lpc-terreno.png` que já estava no repositório (base de Sharm), nas regiões da grade de 32 px; a `ponte_madeira` do catálogo (arco, fora da grade) continua sem uso.
 
+### LPC — fazenda: celeiros, silos, moinho e cercas (2026-12-03)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `data/tilesets/lpc-fazenda.png` e `.tsj`; créditos em `data/tilesets/CREDITS.csv` e `lpc-fazenda-CREDITS.txt` |
+| Origem | [[LPC] Farm](https://opengameart.org/content/lpc-farm), de bluecarrot16, Wolthera van Hövell tot Westerflier (TheraHedwig) e Ivan Voirol, no OpenGameArt |
+| Baixado em | 2026-12-03 |
+| Licença usada | CC-BY 4.0 (aceita pela regra geral; não precisa da exceção CC-BY-SA) |
+| Alteração | Montagem: o `barn.png` inteiro (fileiras 0 a 47) e, nas fileiras 48 a 51, o primeiro quadro do `blade.png` (pás de moinho de 128×128), usado parado no moinho abandonado dos Pastos. O desenho não muda |
+| Uso | Moinho dos Pastos (#147), celeiros e cercas das Granjas (#150), feno e cercas da Vila |
+
 ### Interface: kit Kenney, fontes, logo e cenas (#140, 2026-12-02)
 
 | Campo | Valor |
