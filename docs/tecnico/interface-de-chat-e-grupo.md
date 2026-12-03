@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: tarefa 7.3 (issue #71), que fecha o marco 7 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`. Chat local e de grupo e grupo de até 5 jogadores são **decididos** no design da base (`docs/design/2026-11-30-base-do-jogo.md`, Multijogador). Posições, cores, teclas e textos são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-interface-de-chat-e-grupo.md`.
 
-O servidor e o protocolo **não mudam** (versão 17): o cliente usa só o que as tarefas 7.1 (`docs/tecnico/chat.md`) e 7.2 (`docs/tecnico/grupo.md`) já enviam. Regra herdada da interface de missões: **o cliente não deduz**, só mostra o que o servidor mandou. A lógica testável fica em `Valdren.Shared` (sem Godot, com testes); as cenas do Godot só desenham e avisam a cena principal (`client/Main.cs`) por eventos.
+O servidor e o protocolo **não mudaram** nesta tarefa (o protocolo estava na versão 17; hoje está na 20): o cliente usa só o que as tarefas 7.1 (`docs/tecnico/chat.md`) e 7.2 (`docs/tecnico/grupo.md`) já enviam. Regra herdada da interface de missões: **o cliente não deduz**, só mostra o que o servidor mandou. A lógica testável fica em `Valdren.Shared` (sem Godot, com testes); as cenas do Godot só desenham e avisam a cena principal (`client/Main.cs`) por eventos.
 
 ## Peças
 

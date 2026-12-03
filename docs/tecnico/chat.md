@@ -58,9 +58,9 @@ Depois do `PartyState` ou do `PartyLeft` de cada mudança, o `PartyManager` envi
 
 Grupo desfeito não tem texto de liderança. As mensagens de sistema não passam pelo limite. Ver também `docs/tecnico/grupo.md`.
 
-## Protocolo, versão 17
+## Protocolo (entrou na versão 17)
 
-`Protocol.Version` subiu de 16 para **17**. Nenhuma tag antiga mudou. O `HandshakeGate` já deixa passar as mensagens de jogo dentro do jogo, sem mudança.
+Quando o chat entrou, `Protocol.Version` subiu de 16 para **17**; hoje o protocolo está na versão 20, e a limpeza da #130 não o muda. Nenhuma tag antiga mudou. O `HandshakeGate` já deixa passar as mensagens de jogo dentro do jogo, sem mudança.
 
 | Mensagem | Tag | Direção | Conteúdo |
 | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ O `SendChatMessage` é tratado com os outros comandos, na ordem da fila, antes d
 - `tests/Valdren.Tests/ChatManagerTests.cs` (`ChatManager` com `FakeClock`, diretório e grupos falsos): carimbo de nome e entidade, local para quem está perto, grupo na ordem do grupo, sem grupo, vazio (inclusive só com caracteres invisíveis) ignorado sem resposta e sem contar, 200 letras com caracteres invisíveis no meio entregues, cada recusa só a quem mandou e sem contar no limite, limite somando os dois canais e por sessão, sessão fora do jogo, `Remove`.
 - `tests/Valdren.Tests/ChatStepTests.cs` (zona e `GameStep` sem rede): `Zone.PlayerSessionsNear` (20 entra, 21 não, diagonal, ordem por entidade), local a 20 tiles entra e a 21 e em outra zona não, grupo com membros em zonas diferentes, `NotInParty`, a 6.ª mensagem no mesmo passo recusada com `RateLimited` só para quem mandou, `TooLong` e `InvalidChannel`, sessão fora do jogo, desconexão limpando o limite e a mensagem de sistema do aceite pelo passo.
 - `tests/Valdren.Tests/PartyManagerTests.cs`: as asserções de mensagens `Party*` ignoram o `ChatMessageReceived`; testes das mensagens de sistema (aceite, recusa sem texto, saída, saída do líder com nova liderança, desfazer, expulsão, promoção, desconexão com o nome guardado, estado periódico sem texto).
-- `MessageCodecTests` (tags 23, 144 e 145, ida e volta, enums) e `ProtocolTests` (versão 17).
+- `MessageCodecTests` (tags 23, 144 e 145, ida e volta, enums) e `ProtocolTests` (versão atual do protocolo, hoje 20).
 
 ## O que fica fora
 
