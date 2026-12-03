@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: tarefa 7.3 (issue #71), que fecha o marco 7 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`. Chat local e de grupo e grupo de até 5 jogadores são **decididos** no design da base (`docs/design/2026-11-30-base-do-jogo.md`, Multijogador). Posições, cores, teclas e textos são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-interface-de-chat-e-grupo.md`.
 
-O servidor e o protocolo **não mudam** (versão 17): o cliente usa só o que as tarefas 7.1 (`docs/tecnico/chat.md`) e 7.2 (`docs/tecnico/grupo.md`) já enviam. Regra herdada da interface de missões: **o cliente não deduz**, só mostra o que o servidor mandou. A lógica testável fica em `Valdren.Shared` (sem Godot, com testes); as cenas do Godot só desenham e avisam a cena principal (`client/Main.cs`) por eventos.
+O servidor e o protocolo **não mudaram** nesta tarefa (o protocolo estava na versão 17; hoje está na 20): o cliente usa só o que as tarefas 7.1 (`docs/tecnico/chat.md`) e 7.2 (`docs/tecnico/grupo.md`) já enviam. Regra herdada da interface de missões: **o cliente não deduz**, só mostra o que o servidor mandou. A lógica testável fica em `Valdren.Shared` (sem Godot, com testes); as cenas do Godot só desenham e avisam a cena principal (`client/Main.cs`) por eventos.
 
 ## Peças
 
@@ -41,7 +41,7 @@ O chat e o quadro ficam na camada do HUD; o convite, na camada das janelas. As t
 
 **O que vira linha.** `ChatMessageReceived` (local, grupo ou sistema, pelo `ChatLine.FromMessage`; canal desconhecido vira local); `ChatRejected`, `PartyRejected`, `PartyInviteAnswered` e `PartyLeft` como aviso, com os textos de `ChatClientTexts`; o convite recebido como linha de sistema; os avisos dos comandos, do convite enviado e do membro longe. Cada tipo tem a sua cor.
 
-**Sem BBCode e sem quebra.** O histórico é um `RichTextLabel` com `BbcodeEnabled` falso, e o texto entra só com `PushColor`, `AddText`, `Pop` e `Newline`, nunca com `AppendText`: nome ou texto de jogador nunca vira formatação. Antes de entrar, nome e texto passam por `ChatDisplay.Sanitize`, que troca por espaço todo `char.IsControl` e os separadores U+2028 e U+2029, para nenhuma linha quebrar. Essa limpeza é só de exibição; nada mais é removido. U+202E (inversão de direção) e os caracteres de largura zero (U+200B a U+200D, U+2060) continuam visíveis até a decisão do Lucas sobre a limpeza no servidor (`ChatRules.Clean` não muda nesta tarefa).
+**Sem BBCode e sem quebra.** O histórico é um `RichTextLabel` com `BbcodeEnabled` falso, e o texto entra só com `PushColor`, `AddText`, `Pop` e `Newline`, nunca com `AppendText`: nome ou texto de jogador nunca vira formatação. Antes de entrar, nome e texto passam por `ChatDisplay.Sanitize`, que troca por espaço todo `char.IsControl` e os separadores U+2028 e U+2029, para nenhuma linha quebrar. Essa limpeza é só de exibição; nada mais é removido. Desde a #130, o servidor (`ChatRules.Clean`) já remove os caracteres invisíveis e de direção (controles bidirecionais, como U+202E, largura zero e os separadores U+2028 e U+2029; lista em `docs/tecnico/chat.md`); a exibição continua trocando os controles e U+2028/U+2029 por espaço, como defesa.
 
 **Histórico.** `ChatLog` guarda as últimas 100 linhas; a 101.ª tira a mais antiga. A janela se refaz a cada linha nova e rola até o fim. O histórico não pega o clique do mundo.
 
@@ -77,5 +77,4 @@ As cenas do Godot não têm teste automático: o roteiro manual está no PR da t
 
 - Abas e filtros de canal, rolagem do histórico com o mouse e redimensionar a janela.
 - Emojis, links de item no chat e sussurro (e outros canais: global, guilda, comércio).
-- Limpeza de U+202E e dos caracteres de largura zero (decisão do Lucas, no servidor).
 - Confirmação antes de expulsar ou sair do grupo.

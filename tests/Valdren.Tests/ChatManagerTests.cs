@@ -33,6 +33,9 @@ public class ChatManagerTests
     private static ChatMessageReceived From(long sessionId, string name, ChatChannel channel, string text) =>
         new(channel, false, Entity(sessionId), name, text);
 
+    /// <summary>Texto a partir de pontos de código, para escrever os invisíveis sem colá-los no fonte.</summary>
+    private static string Chars(params int[] codes) => new(Array.ConvertAll(codes, c => (char)c));
+
     [Fact]
     public void Local_StampsNameAndEntityAndGoesToWhoIsNear()
     {
@@ -95,6 +98,19 @@ public class ChatManagerTests
     [InlineData("\r\n\t")]
     public void Empty_IsIgnoredWithoutAnswerAndDoesNotCount(string? text)
     {
+        AssertIgnoredWithoutAnswerAndDoesNotCount(text);
+    }
+
+    [Theory]
+    [InlineData(0x200B, 0x202E, 0xFEFF)]
+    [InlineData(0x20, 0x2066, 0x20, 0x2028, 0x20, 0x200D, 0x20)]
+    public void OnlyInvisible_IsIgnoredLikeEmpty(params int[] codes)
+    {
+        AssertIgnoredWithoutAnswerAndDoesNotCount(Chars(codes));
+    }
+
+    private void AssertIgnoredWithoutAnswerAndDoesNotCount(string? text)
+    {
         _directory.Near[1] = [1];
 
         for (var i = 0; i < 10; i++)
@@ -143,6 +159,19 @@ public class ChatManagerTests
 
         // 200 letras com controles e espaços nas pontas: depois da limpeza, 200.
         Assert.True(_chat.Send(1, ChatChannel.Local, "  " + new string('a', 100) + "\n" + new string('a', 100) + "  "));
+    }
+
+    [Fact]
+    public void TooLong_CountsAfterRemovingInvisible()
+    {
+        _directory.Near[1] = [1];
+
+        // 200 letras com caracteres invisíveis e de direção no meio: depois da limpeza, 200.
+        var text = Chars(0x200B) + new string('a', 100) + Chars(0x202E, 0x2066, 0xFEFF, 0x2028)
+            + new string('a', 100) + Chars(0x2029);
+
+        Assert.True(_chat.Send(1, ChatChannel.Local, text));
+        Assert.Equal([From(1, "Ana", ChatChannel.Local, new string('a', 200))], _sessions.SentTo(1));
     }
 
     [Fact]

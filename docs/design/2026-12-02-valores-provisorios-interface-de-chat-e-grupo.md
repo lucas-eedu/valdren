@@ -28,7 +28,7 @@ O que já é **decidido** e não muda aqui: chat local e de grupo e grupo de at�
 | Formato grupo | "[Grupo] <nome>: <texto>" | Identifica o canal além da cor. |
 | Formato sistema | "[Grupo] <texto>" | As mensagens de sistema atuais são todas do grupo. |
 | Formato aviso | "<texto>" | Já vem completo. |
-| Limpeza de exibição | `char.IsControl`, U+2028 e U+2029 viram espaço; nada mais é removido | Pedido mínimo; a limpeza do servidor fica com o Lucas. |
+| Limpeza de exibição | `char.IsControl`, U+2028 e U+2029 viram espaço; nada mais é removido | Pedido mínimo; o servidor já remove os caracteres invisíveis e de direção (#130), e a troca aqui fica como defesa na exibição. |
 | Quadro: o próprio | Aparece na ordem do grupo, marcado "(você)" | Mostra se o próprio é o líder. |
 | Quadro: líder | "(líder)" depois do nome | Texto evita arte. |
 | Quadro: outra zona | "em <zona>" e linha esmaecida (alfa 0,5) | O estado traz a zona de cada membro. |

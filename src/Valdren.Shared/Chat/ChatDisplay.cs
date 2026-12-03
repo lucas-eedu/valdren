@@ -5,9 +5,10 @@ namespace Valdren.Shared.Chat;
 
 /// <summary>
 /// Texto mostrado de cada linha do chat. A limpeza daqui é só de exibição:
-/// nada mais do que quebras é tirado (a limpeza do servidor, em
-/// <see cref="ChatRules.Clean"/>, não muda). U+202E e os caracteres de largura
-/// zero continuam visíveis até a decisão do dono (ver
+/// nada mais do que quebras é tirado. O servidor, em
+/// <see cref="ChatRules.Clean"/>, já remove os controles e os caracteres
+/// invisíveis e de direção (#130); a troca de U+2028 e U+2029 por espaço fica
+/// aqui como defesa na exibição (ver
 /// <c>docs/tecnico/interface-de-chat-e-grupo.md</c>).
 /// </summary>
 public static class ChatDisplay
