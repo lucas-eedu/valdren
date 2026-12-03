@@ -15,7 +15,9 @@ namespace Valdren.Client;
 /// sólida desenhado em código, que pisca ao levar dano e avança ao atacar; o
 /// item de coleta tem cor própria. Acima do nome do NPC fica o marcador de
 /// missão recebido do servidor ("!" ou "?", ver
-/// <c>docs/tecnico/interface-de-missoes.md</c>).
+/// <c>docs/tecnico/interface-de-missoes.md</c>). O nome e o marcador de missão
+/// ficam com <see cref="NameZIndex"/>, por cima da camada <c>acima</c> da zona;
+/// o boneco em si entra no Y-sort com as células da camada <c>objetos</c>.
 /// Valores provisórios em
 /// <c>docs/design/2026-12-02-valores-provisorios-interface-de-combate.md</c> e
 /// <c>docs/design/2026-12-02-valores-provisorios-boneco.md</c> e
@@ -86,6 +88,14 @@ public partial class EntityAvatar : Node2D
     /// PROVISÓRIO: ajuste de interface.
     /// </summary>
     public const double WalkGraceSeconds = 0.06;
+
+    /// <summary>
+    /// <c>ZIndex</c> do nome e do marcador de missão: legíveis por cima da
+    /// camada <c>acima</c> (<see cref="ZoneView.AboveZIndex"/>, 5) e da mira de
+    /// área (6), abaixo dos números de dano (<see cref="FloatingNumber"/>, 10).
+    /// PROVISÓRIO.
+    /// </summary>
+    public const int NameZIndex = 7;
 
     /// <summary>Espaço entre o alto do desenho e a base do nome, em pixels. PROVISÓRIO.</summary>
     private const float NameGap = 28f;
@@ -186,6 +196,7 @@ public partial class EntityAvatar : Node2D
             HorizontalAlignment = HorizontalAlignment.Center,
             Size = new Vector2(ZoneView.TileSize * 6, 0),
             MouseFilter = Control.MouseFilterEnum.Ignore,
+            ZIndex = NameZIndex,
         };
         _nameLabel.Position = new Vector2(-_nameLabel.Size.X / 2f, -TopHeight - NameGap);
         if (isSelf)
@@ -273,6 +284,7 @@ public partial class EntityAvatar : Node2D
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Size = new Vector2(ZoneView.TileSize * 2, 0),
                 MouseFilter = Control.MouseFilterEnum.Ignore,
+                ZIndex = NameZIndex,
             };
             _questMarkerLabel.AddThemeColorOverride("font_color", QuestMarkerColor);
             _questMarkerLabel.AddThemeFontSizeOverride("font_size", QuestMarkerFontSize);
