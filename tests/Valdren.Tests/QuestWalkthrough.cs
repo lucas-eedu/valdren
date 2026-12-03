@@ -139,8 +139,8 @@ internal sealed class QuestWalkthrough
         Assert.Fail($"Nenhum tile livre em volta de ({x}, {y}) em '{_current.ZoneId}'.");
     }
 
-    /// <summary>Vai aos Pastos pela chegada da saída norte da Vila, no tile (79, 155).</summary>
-    public void GoToPastos() => MoveTo(ZoneOf(Pastos), 79, 155);
+    /// <summary>Vai aos Pastos (gerador v2, 96×96, desde a #147) pela chegada da saída norte da Vila, no tile (47, 91).</summary>
+    public void GoToPastos() => MoveTo(ZoneOf(Pastos), 47, 91);
 
     /// <summary>Vai ao Vau (gerador v2, 96×96, desde a #148) pela chegada da saída norte dos Pastos, no tile (63, 91).</summary>
     public void GoToVau() => MoveTo(ZoneOf(Vau), 63, 91);

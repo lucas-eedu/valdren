@@ -192,9 +192,13 @@ public class VilaDeTharnZoneTests
         var exit = Assert.Single(Layer(document, TmjZoneReader.ExitsLayer).GetProperty("objects").EnumerateArray());
         Assert.Equal("saida_norte", exit.GetProperty("name").GetString());
 
+        // A chegada nos Pastos fica na frente da saída do sul deles (gerador v2 desde a #147).
         var map = LoadCombined(Vila);
         var parsed = Assert.Single(map.Exits);
-        Assert.Equal((0, Pastos, 79, 155), (parsed.Y, parsed.DestinationZone, parsed.DestinationX, parsed.DestinationY));
+        var back = Assert.Single(LoadCombined(Pastos).Exits, e => e.DestinationZone == Vila);
+        Assert.Equal((0, Pastos), (parsed.Y, parsed.DestinationZone));
+        Assert.InRange(parsed.DestinationX, back.X, back.X + back.Width - 1);
+        Assert.InRange(back.Y - parsed.DestinationY, 2, 4);
     }
 
     [Fact]

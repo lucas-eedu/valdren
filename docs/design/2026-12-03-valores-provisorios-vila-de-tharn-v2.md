@@ -14,7 +14,7 @@ Trocar qualquer valor é editar a configuração e rodar o gerador de novo. Subs
 
 - Zona de 96×96 tiles (#137), feita pelo gerador v2 com os carimbos de `tools/carimbos/` (decisão do dono na issue: os rascunhos são usados como estão).
 - A Vila é zona segura (`segura = true`), sem monstros, com o renascimento e os nove NPCs (`docs/design/2026-12-01-regiao-campos-de-tharn.md`, seção 3).
-- Os pontos mantêm nomes, tipos e ids; a única saída continua `saida_norte`, para os Pastos do Moinho, chegando em (79, 155).
+- Os pontos mantêm nomes, tipos e ids; a única saída continua `saida_norte`, para os Pastos do Moinho, chegando em (47, 91) desde a #147 (antes (79, 155), no rascunho de 160×160).
 - Nenhum carimbo com `lpc-fazenda` (depende da #206).
 
 ## Valores
@@ -22,8 +22,8 @@ Trocar qualquer valor é editar a configuração e rodar o gerador de novo. Subs
 | Valor | Proposta | Motivo |
 | --- | --- | --- |
 | Semente | `146` | Só precisa ser fixa para o mapa sair sempre igual. |
-| Saída norte | `saida_norte` em (46, 0), 4×1, para `pastos-do-moinho`, destino (79, 155) | Mesmo nome, destino e largura de antes, centrada no mapa novo. |
-| Chegada vinda dos Pastos | (47, 3), destino da `saida_sul` dos Pastos | Logo ao sul da saída, no caminho de terra; antes era (79, 4). |
+| Saída norte | `saida_norte` em (46, 0), 4×1, para `pastos-do-moinho`, destino (47, 91) | Mesmo nome e largura de antes, centrada no mapa novo. O destino passou de (79, 155) para (47, 91) com os Pastos do gerador v2 (#147): 4 tiles ao norte da `saida_sul` deles (ver `2026-12-03-valores-provisorios-pastos-do-moinho-v2.md`). |
+| Chegada vinda dos Pastos | (47, 3), destino da `saida_sul` dos Pastos, gravado em `data/geracao/zonas/pastos-do-moinho.json` desde a #147 | Logo ao sul da saída, no caminho de terra; antes era (79, 4). |
 | Rio | `rio` com os pontos (8, −4), (8, 40), (10, 60), (−4, 72), larguras padrão de `terreno.json` | Desce pela borda oeste e sai por ela, com uma curva que deixa água ao norte da margem sul, que é o lado da água do `cais`. |
 | Paliçada (contorno) | de (20, 12) a (75, 64): estacas na coluna 21 (oeste) e 74 (leste), trechos horizontais nas fileiras 12–13 (norte) e 62–63 (sul) | Vila pequena e fechada; o acampamento e o cais ficam do lado de fora. |
 | Trechos do norte | `palicada-trecho-horizontal` em x = 21, 29, 37 e 51, 59, 67 (y = 12) | Seis trechos de 8 tiles; o vão de 6 tiles (colunas 45 a 50) é o portão principal, alinhado com a saída. |

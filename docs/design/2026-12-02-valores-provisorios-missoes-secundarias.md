@@ -89,6 +89,9 @@ Todos em tile livre, fora de saída e alcançáveis da chegada da zona (conferid
 | --- | --- | --- | --- | --- | --- |
 | Pastos do Moinho | coleta | `erva-de-cicatriz` | (90, 50), (115, 50), (90, 75), (115, 75) | 45 s | em volta do cercado do moinho, por fora |
 | Pastos do Moinho | local | `moinho-abandonado` | (102, 68) | raio 3 | dentro do cercado, ao sul do moinho |
+
+> **Nota (2026-12-03, issue #147):** as posições dos Pastos acima são do rascunho de 160×160. Os Pastos agora saem do gerador v2 (96×96), com o carimbo `moinho-abandonado` e sem cercado; as ervas e o local do moinho mudaram de lugar (mesmos ids, raio e reaparecimento). Ver `docs/design/2026-12-03-valores-provisorios-pastos-do-moinho-v2.md`.
+
 | Vau do Tharn | local | `ponte-do-tharn` | (80, 86) | raio 2 | tabuleiro sul da ponte quebrada |
 | Vau do Tharn | coleta | `junco-do-vau` | (34, 72), (45, 76), (34, 84), (45, 88) | 30 s | no vau raso |
 | Colinas do Vigia | coleta | `insignia-do-vigia` | (40, 100) | 30 s | na trilha, ao pé da rampa sul da elevação, fora da torre |

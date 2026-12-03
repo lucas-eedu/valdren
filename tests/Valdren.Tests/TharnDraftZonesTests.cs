@@ -5,17 +5,18 @@ using Valdren.Shared.World;
 namespace Valdren.Tests;
 
 /// <summary>
-/// Confere as zonas dos Campos de Tharn entre si e os rascunhos provisórios de
-/// duas delas (Pastos do Moinho e Granjas Queimadas, gerados por
-/// <c>tools/gerar-zonas-rascunho.cs</c>, com o tileset provisório), copiados de
-/// <c>data/</c> para a saída dos testes. A Vila de Tharn (desde a #146), o Vau
+/// Confere as zonas dos Campos de Tharn entre si e o rascunho provisório que
+/// sobrou (Granjas Queimadas, gerado por <c>tools/gerar-zonas-rascunho.cs</c>,
+/// com o tileset provisório), copiados de <c>data/</c> para a saída dos testes.
+/// A Vila de Tharn (desde a #146), os Pastos do Moinho (desde a #147), o Vau
 /// do Tharn (desde a #148), as Colinas do Vigia (desde a #149) e a Orla da Mata
 /// (desde a #151) vêm do gerador v2 e entram aqui só nos testes entre zonas
 /// (saídas casadas, chegada livre, saídas livres, colisão desenhada e zona
 /// segura); os testes
 /// específicos da Vila ficam em
-/// <see cref="VilaDeTharnZoneTests"/>, e os do Vau, das Colinas, das Granjas e
-/// da Orla em <see cref="VauDoTharnZoneTests"/>, <see cref="ColinasDoVigiaZoneTests"/>,
+/// <see cref="VilaDeTharnZoneTests"/>, e os dos Pastos, do Vau, das Colinas, das
+/// Granjas e da Orla em <see cref="PastosDoMoinhoZoneTests"/>,
+/// <see cref="VauDoTharnZoneTests"/>, <see cref="ColinasDoVigiaZoneTests"/>,
 /// <see cref="GranjasQueimadasZoneTests"/> e <see cref="OrlaDaMataZoneTests"/>.
 /// </summary>
 public class TharnDraftZonesTests
@@ -43,7 +44,6 @@ public class TharnDraftZonesTests
         Assert.Single(map.Exits, e => e.DestinationZone == zone);
 
     [Theory]
-    [InlineData(Pastos)]
     [InlineData(Granjas)]
     public void Zone_LoadsWith160x160Grid(string name)
     {
@@ -66,7 +66,6 @@ public class TharnDraftZonesTests
     }
 
     [Theory]
-    [InlineData(Pastos)]
     [InlineData(Granjas)]
     public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)
     {
@@ -91,7 +90,6 @@ public class TharnDraftZonesTests
     }
 
     [Theory]
-    [InlineData(Pastos)]
     [InlineData(Granjas)]
     public void DrawnGids_AllExistInProvisionalTileset(string name)
     {
@@ -159,7 +157,7 @@ public class TharnDraftZonesTests
     }
 
     /// <summary>
-    /// O tileset provisório (usado pelos Pastos e pelas Granjas) continua com os
+    /// O tileset provisório (usado pelas Granjas) continua com os
     /// sete tiles, o de árvore no fim, e os nomes e cores de antes. Veio de
     /// <c>OrlaDaMataZoneTests</c> quando a Orla passou ao gerador v2 (#151).
     /// </summary>
@@ -194,53 +192,6 @@ public class TharnDraftZonesTests
             var offset = 1 + (i * 32 + 16) * 3;
             Assert.Equal(colors[i], row[offset..(offset + 3)]);
         }
-    }
-
-    [Fact]
-    public void Pastos_HasMillAndFencesWithCollision()
-    {
-        var gid = CollisionGids(Pastos);
-
-        for (var y = 60; y <= 65; y++)
-        {
-            for (var x = 100; x <= 105; x++)
-            {
-                Assert.Equal(4u, gid[y, x]);
-            }
-        }
-
-        Assert.Equal(5u, gid[40, 20]);
-        Assert.Equal(0u, gid[40, 39]);
-        Assert.Equal(5u, gid[90, 120]);
-        Assert.Equal(0u, gid[109, 120]);
-        Assert.Equal(5u, gid[120, 70]);
-        Assert.Equal(0u, gid[120, 49]);
-    }
-
-    [Fact]
-    public void Pastos_HasSouthExitToVilaAndNorthExitToVau()
-    {
-        var map = Load(Pastos);
-
-        Assert.Equal(2, map.Exits.Count);
-
-        var south = ExitTo(map, Vila);
-        Assert.Equal(ZoneSize, south.Y + south.Height);
-
-        var north = ExitTo(map, Vau);
-        Assert.Equal(0, north.Y);
-        Assert.Equal((63, 91), (north.DestinationX, north.DestinationY));
-    }
-
-    [Fact]
-    public void Pastos_NoExitIsReservedAndVauFileExists()
-    {
-        var reserved = ReservedByDestination(Pastos);
-
-        Assert.Equal(2, reserved.Count);
-        Assert.Contains(Vau, reserved.Keys);
-        Assert.All(reserved, pair => Assert.False(pair.Value, $"Saída dos Pastos para '{pair.Key}' marcada como reservada."));
-        Assert.True(File.Exists(ZonePath(Vau)));
     }
 
     /// <summary>
@@ -371,252 +322,6 @@ public class TharnDraftZonesTests
         }
     }
 
-    [Fact]
-    public void Pastos_ArrivalConnectsToBothExits()
-    {
-        var pastos = Load(Pastos);
-        var arrival = ExitTo(Load(Vila), Pastos);
-
-        var reachable = Reachable(pastos.Grid, arrival.DestinationX, arrival.DestinationY);
-
-        foreach (var exit in pastos.Exits)
-        {
-            Assert.True(TouchesExit(reachable, exit), $"Sem caminho livre da chegada até a saída para '{exit.DestinationZone}'.");
-        }
-    }
-
-    [Fact]
-    public void Pastos_HasNoNpcPoint()
-    {
-        Assert.DoesNotContain(Load(Pastos).Points, p => p.Type == ZonePointType.Npc);
-    }
-
-    /// <summary>
-    /// Os 12 pontos de monstro da distribuição da tarefa 8.1e, na ordem dos ids
-    /// de objeto (valores provisórios de
-    /// <c>docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md</c>).
-    /// </summary>
-    [Fact]
-    public void Pastos_HasTheTwelveMonsterPoints()
-    {
-        var points = Load(Pastos).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
-
-        Assert.Equal(
-            new[]
-            {
-                new ZonePoint(110, 142, ZonePointType.Monster, "coelho-de-chifre", 3, 3, 1),
-                new ZonePoint(30, 140, ZonePointType.Monster, "coelho-de-chifre", 3, 3, 1),
-                new ZonePoint(130, 125, ZonePointType.Monster, "coelho-de-chifre", 3, 3, 2),
-                new ZonePoint(20, 110, ZonePointType.Monster, "coelho-de-chifre", 2, 3, 2),
-                new ZonePoint(40, 85, ZonePointType.Monster, "javali-do-campo", 2, 3, 2),
-                new ZonePoint(60, 100, ZonePointType.Monster, "javali-do-campo", 2, 3, 2),
-                new ZonePoint(125, 70, ZonePointType.Monster, "javali-do-campo", 2, 3, 3),
-                new ZonePoint(140, 100, ZonePointType.Monster, "javali-do-campo", 2, 3, 3),
-                new ZonePoint(30, 25, ZonePointType.Monster, "saqueador", 2, 2, 2),
-                new ZonePoint(60, 20, ZonePointType.Monster, "saqueador", 3, 2, 2),
-                new ZonePoint(110, 25, ZonePointType.Monster, "saqueador", 2, 2, 3),
-                new ZonePoint(130, 40, ZonePointType.Monster, "saqueador", 3, 2, 3),
-            },
-            points);
-    }
-
-    [Fact]
-    public void Pastos_MonsterPoints_FollowTheRegionLayout()
-    {
-        var points = Load(Pastos).Points.Where(p => p.Type == ZonePointType.Monster).ToArray();
-
-        Assert.All(points, p =>
-        {
-            Assert.NotNull(p.Level);
-            Assert.InRange(p.Level!.Value, 1, 3);
-            switch (p.Id)
-            {
-                case "coelho-de-chifre":
-                    Assert.True(p.Y >= 105, $"Coelhos em ({p.X}, {p.Y}) fora do sul dos Pastos.");
-                    break;
-                case "javali-do-campo":
-                    Assert.True(p.Y is >= 60 and <= 110, $"Javalis em ({p.X}, {p.Y}) fora do meio dos Pastos.");
-                    break;
-                case "saqueador":
-                    Assert.True(p.Y <= 45, $"Saqueadores em ({p.X}, {p.Y}) fora do norte dos Pastos.");
-                    Assert.InRange(p.Quantity, 2, 3);
-                    break;
-                default:
-                    Assert.Fail($"Monstro '{p.Id}' fora dos monstros dos Pastos.");
-                    break;
-            }
-        });
-    }
-
-    /// <summary>
-    /// Pontos das missões da região nos Pastos (tarefa 8.5, valores de
-    /// <c>docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md</c>):
-    /// quatro ervas-de-cicatriz em volta do cercado do moinho, por fora, e o
-    /// local do moinho dentro do cercado, em tiles livres, fora de saída e
-    /// alcançáveis da chegada da Vila.
-    /// </summary>
-    [Fact]
-    public void Pastos_HasTheHerbsAroundTheMillAndTheMillLocal()
-    {
-        var map = Load(Pastos);
-        var points = map.Points
-            .Where(p => p.Type is ZonePointType.Local or ZonePointType.Gather)
-            .Where(p => p.Id is "erva-de-cicatriz" or "moinho-abandonado")
-            .ToArray();
-
-        Assert.Equal(
-            new[]
-            {
-                new ZonePoint(90, 50, ZonePointType.Gather, "erva-de-cicatriz", RespawnSeconds: 45),
-                new ZonePoint(115, 50, ZonePointType.Gather, "erva-de-cicatriz", RespawnSeconds: 45),
-                new ZonePoint(90, 75, ZonePointType.Gather, "erva-de-cicatriz", RespawnSeconds: 45),
-                new ZonePoint(115, 75, ZonePointType.Gather, "erva-de-cicatriz", RespawnSeconds: 45),
-                new ZonePoint(102, 68, ZonePointType.Local, "moinho-abandonado", Radius: 3),
-            },
-            points);
-
-        static bool InsidePen(int x, int y) => x is > 94 and < 111 && y is > 54 and < 71;
-        Assert.All(points.Take(4), p => Assert.False(InsidePen(p.X, p.Y), $"Erva em ({p.X}, {p.Y}) dentro do cercado."));
-        Assert.True(InsidePen(points[4].X, points[4].Y), "O local do moinho fora do cercado.");
-
-        var reachable = Reachable(map.Grid, 79, 155);
-        Assert.All(points, p =>
-        {
-            Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto em ({p.X}, {p.Y}) bloqueado.");
-            Assert.True(reachable[p.Y, p.X], $"Ponto em ({p.X}, {p.Y}) fora de alcance.");
-            Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(p.X, p.Y, e) >= 1, $"Ponto em ({p.X}, {p.Y}) dentro de saída."));
-        });
-    }
-
-    /// <summary>
-    /// Pontos das missões principais do ato 1 nos Pastos (tarefa 8.4a, valores
-    /// de <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-1.md</c>):
-    /// a carroça roubada (bloco de madeira) a noroeste, o local dela e quatro
-    /// pedras trabalhadas em volta, em tiles livres, fora de saída, alcançáveis
-    /// da chegada da Vila e sem sobrepor nenhum outro ponto.
-    /// </summary>
-    [Fact]
-    public void Pastos_HasTheStolenCartWithItsLocalAndTheWorkedStones()
-    {
-        var map = Load(Pastos);
-        var points = map.Points.Where(p => p.Id is "carroca-roubada" or "pedra-trabalhada").ToArray();
-
-        Assert.Equal(
-            new[]
-            {
-                new ZonePoint(45, 30, ZonePointType.Local, "carroca-roubada", Radius: 3),
-                new ZonePoint(42, 27, ZonePointType.Gather, "pedra-trabalhada", RespawnSeconds: 30),
-                new ZonePoint(49, 27, ZonePointType.Gather, "pedra-trabalhada", RespawnSeconds: 30),
-                new ZonePoint(42, 30, ZonePointType.Gather, "pedra-trabalhada", RespawnSeconds: 30),
-                new ZonePoint(49, 30, ZonePointType.Gather, "pedra-trabalhada", RespawnSeconds: 30),
-            },
-            points);
-
-        // A carroça: bloco de madeira de 4 × 2 tiles, ao norte da cerca caída da fileira 40.
-        var gid = CollisionGids(Pastos);
-        for (var x = 44; x <= 47; x++)
-        {
-            for (var y = 27; y <= 28; y++)
-            {
-                Assert.True(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) da carroça livre.");
-                Assert.Equal(5u, gid[y, x]);
-            }
-        }
-
-        var reachable = Reachable(map.Grid, 79, 155);
-        Assert.All(points, p =>
-        {
-            Assert.False(map.Grid.IsBlocked(p.X, p.Y), $"Ponto em ({p.X}, {p.Y}) bloqueado.");
-            Assert.True(reachable[p.Y, p.X], $"Ponto em ({p.X}, {p.Y}) fora de alcance.");
-            Assert.All(map.Exits, e => Assert.True(ChebyshevToRect(p.X, p.Y, e) >= 1, $"Ponto em ({p.X}, {p.Y}) dentro de saída."));
-            Assert.Single(map.Points, o => o.X == p.X && o.Y == p.Y);
-        });
-    }
-
-    [Fact]
-    public void Pastos_MillHasABrokenPenWithFourOpenings()
-    {
-        var gid = CollisionGids(Pastos);
-
-        static bool IsOpening(int x, int y) =>
-            (x is >= 100 and <= 103 && (y == 54 || y == 71))
-            || (y is >= 61 and <= 64 && (x == 94 || x == 111));
-
-        for (var i = 0; i <= 17; i++)
-        {
-            foreach (var (x, y) in new[] { (94 + i, 54), (94 + i, 71), (94, 54 + i), (111, 54 + i) })
-            {
-                Assert.True(
-                    gid[y, x] == (IsOpening(x, y) ? 0u : 5u),
-                    $"Tile ({x}, {y}) do cercado do moinho com gid {gid[y, x]}.");
-            }
-        }
-
-        // Entre o cercado e o moinho fica um corredor livre.
-        for (var x = 95; x <= 110; x++)
-        {
-            Assert.Equal(0u, gid[55, x]);
-            Assert.Equal(0u, gid[70, x]);
-        }
-    }
-
-    [Fact]
-    public void Pastos_MonsterPoints_MatchDataAndHaveFreeTilesInRadius()
-    {
-        var map = Load(Pastos);
-        var wanderExtra = new Valdren.Server.World.MonsterAiOptions().WanderExtraRadiusTiles;
-
-        foreach (var point in map.Points.Where(p => p.Type == ZonePointType.Monster))
-        {
-            Assert.True(TestGameData.Real.TryGetMonster(point.Id, out var monster), $"Id '{point.Id}' fora de data/monsters.json.");
-            Assert.NotNull(point.Level);
-            Assert.InRange(point.Level!.Value, monster.MinLevel, monster.MaxLevel);
-
-            // Todo o raio de vagar é livre e fora das saídas.
-            var reach = point.Radius + wanderExtra;
-            for (var y = point.Y - reach; y <= point.Y + reach; y++)
-            {
-                for (var x = point.X - reach; x <= point.X + reach; x++)
-                {
-                    Assert.False(map.Grid.IsBlocked(x, y), $"Tile ({x}, {y}) do ponto de '{point.Id}' está bloqueado.");
-                    Assert.DoesNotContain(map.Exits, e => ChebyshevToRect(x, y, e) == 0);
-                }
-            }
-        }
-    }
-
-    [Fact]
-    public void Pastos_SaqueadoresComeInGroupsOfTwoOrThree()
-    {
-        var groups = Load(Pastos).Points.Where(p => p.Type == ZonePointType.Monster && p.Id == "saqueador").ToArray();
-
-        Assert.NotEmpty(groups);
-        Assert.All(groups, p => Assert.InRange(p.Quantity, 2, 3));
-    }
-
-    [Fact]
-    public void Pastos_MonsterPoints_AreOutsideTheAreaOfInterestOfTheArrival()
-    {
-        var map = Load(Pastos);
-        var arrival = ExitTo(Load(Vila), Pastos);
-        var sectors = new Valdren.Server.World.SectorGrid(map.Grid.Width, map.Grid.Height, Valdren.Server.World.ZoneOptions.DefaultSectorSize);
-        var wanderExtra = new Valdren.Server.World.MonsterAiOptions().WanderExtraRadiusTiles;
-
-        foreach (var point in map.Points.Where(p => p.Type == ZonePointType.Monster))
-        {
-            var reach = point.Radius + wanderExtra;
-            for (var y = point.Y - reach; y <= point.Y + reach; y++)
-            {
-                for (var x = point.X - reach; x <= point.X + reach; x++)
-                {
-                    Assert.False(
-                        sectors.IsInRange(arrival.DestinationX, arrival.DestinationY, x, y),
-                        $"Tile ({x}, {y}) do ponto de '{point.Id}' fica na área de interesse da chegada.");
-                }
-            }
-        }
-    }
-
     private static int ReadBigEndian(byte[] bytes, int offset) =>
         (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
 
@@ -657,68 +362,5 @@ public class TharnDraftZonesTests
         var dx = Math.Max(Math.Max(rect.X - x, 0), x - (rect.X + rect.Width - 1));
         var dy = Math.Max(Math.Max(rect.Y - y, 0), y - (rect.Y + rect.Height - 1));
         return Math.Max(dx, dy);
-    }
-
-    /// <summary>Tiles alcançáveis a partir de um tile livre, andando em 4 direções.</summary>
-    private static bool[,] Reachable(ZoneGrid grid, int startX, int startY)
-    {
-        Assert.False(grid.IsBlocked(startX, startY));
-
-        var seen = new bool[grid.Height, grid.Width];
-        var queue = new Queue<(int X, int Y)>();
-        seen[startY, startX] = true;
-        queue.Enqueue((startX, startY));
-
-        while (queue.Count > 0)
-        {
-            var (x, y) = queue.Dequeue();
-            foreach (var (nx, ny) in new[] { (x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1) })
-            {
-                if (nx < 0 || ny < 0 || nx >= grid.Width || ny >= grid.Height || seen[ny, nx] || grid.IsBlocked(nx, ny))
-                {
-                    continue;
-                }
-
-                seen[ny, nx] = true;
-                queue.Enqueue((nx, ny));
-            }
-        }
-
-        return seen;
-    }
-
-    private static bool TouchesExit(bool[,] reachable, ZoneExit exit)
-    {
-        for (var y = exit.Y; y < exit.Y + exit.Height; y++)
-        {
-            for (var x = exit.X; x < exit.X + exit.Width; x++)
-            {
-                if (reachable[y, x])
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>GIDs da camada <c>colisao</c>, indexados por [fileira, coluna].</summary>
-    private static uint[,] CollisionGids(string name)
-    {
-        using var document = JsonDocument.Parse(File.ReadAllText(ZonePath(name)));
-        var layer = document.RootElement.GetProperty("layers").EnumerateArray()
-            .Single(l => l.GetProperty("name").GetString() == TmjZoneReader.CollisionLayer);
-
-        var result = new uint[ZoneSize, ZoneSize];
-        var i = 0;
-        foreach (var tile in layer.GetProperty("data").EnumerateArray())
-        {
-            result[i / ZoneSize, i % ZoneSize] = tile.GetUInt32();
-            i++;
-        }
-
-        Assert.Equal(ZoneSize * ZoneSize, i);
-        return result;
     }
 }

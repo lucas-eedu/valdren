@@ -4,6 +4,8 @@ Data: 2026-12-02
 
 > **Nota (2026-12-03, issue #146):** o traçado da Vila de Tharn abaixo foi substituído pelo de `docs/design/2026-12-03-valores-provisorios-vila-de-tharn-v2.md`: a Vila agora sai do gerador v2, com 96×96 tiles, e não é mais gravada pelo script de rascunho. O traçado dos Pastos continua valendo, com uma mudança: a `saida_sul` chega na Vila nova em (47, 3), logo ao sul da saída norte dela, no lugar de (79, 4).
 
+> **Nota (2026-12-03, issue #147):** o traçado dos Pastos do Moinho abaixo também foi substituído, pelo de `docs/design/2026-12-03-valores-provisorios-pastos-do-moinho-v2.md`: os Pastos agora saem do gerador v2, com 96×96 tiles, e não são mais gravados pelo script de rascunho. Os nomes e ids dos pontos e das saídas, as quantidades, os raios, os níveis e os reaparecimentos continuam valendo; as posições, o moinho, as cercas e a carroça mudaram.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.1e (issue #76). Tudo aqui é disposição de mapa (posições, tamanhos e quantidades), gravada por `tools/gerar-zonas-rascunho.cs` em `data/zones/vila-de-tharn.tmj` e `data/zones/pastos-do-moinho.tmj`. Os dois mapas levam a propriedade `provisorio`; trocar qualquer valor é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). A arte continua provisória, de cor sólida, com o mesmo tileset provisório (`data/tilesets/provisorio.png`; tinha cinco cores na tarefa 8.1e e hoje tem 7 tiles). Retângulos em tiles, inclusivos.
 
 ## O que é decidido e não muda aqui
