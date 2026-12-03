@@ -127,8 +127,12 @@ public sealed record AreaConfig(
     }
 }
 
-/// <summary>Carimbo colado na zona, com o canto superior esquerdo em (x, y).</summary>
-public sealed record StampPlacement(string File, int X, int Y);
+/// <summary>
+/// Carimbo colado na zona, com o canto superior esquerdo em (x, y). Com
+/// <paramref name="OverWater"/> (<c>sobreAgua</c>), a reserva do carimbo não
+/// tira a água: rios e lagos seguem como se o carimbo não existisse.
+/// </summary>
+public sealed record StampPlacement(string File, int X, int Y, bool OverWater = false);
 
 /// <summary>Ponto (x, y) em tiles, com fração.</summary>
 public readonly record struct Vec(double X, double Y);
@@ -359,7 +363,8 @@ public static class ZoneGenConfig
             var name = RequireStampName(f, item, $"{where}.arquivo");
             var x = f.RequireInt(item, "x", $"{where}.x", 0, width - 1);
             var y = f.RequireInt(item, "y", $"{where}.y", 0, height - 1);
-            stamps.Add(new StampPlacement(name, x, y));
+            var overWater = f.OptionalBool(item, "sobreAgua", $"{where}.sobreAgua") ?? false;
+            stamps.Add(new StampPlacement(name, x, y, overWater));
         }
 
         var vegetation = root.TryGetProperty("vegetacao", out var veg) && veg.ValueKind != JsonValueKind.Null

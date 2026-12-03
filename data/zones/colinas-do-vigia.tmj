@@ -535,7 +535,7 @@
             {
               "name": "destino_x",
               "type": "int",
-              "value": 40
+              "value": 15
             },
             {
               "name": "destino_y",

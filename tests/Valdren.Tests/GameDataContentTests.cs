@@ -902,7 +902,7 @@ public class GameDataContentTests
                     "brask-o-meio-nome", "Brask, o Meio-Nome", 5, 5, MonsterBehavior.Aggressive,
                     new CharacterStats(260, 1, 22, 0, 12, 6, 1600, 1, 0, 0),
                     CharacterStats.Zero,
-                    AttackType.Physical, 300, 5, 8, 120000, 150, 0, Boss: true),
+                    AttackType.Physical, 300, 5, 6, 120000, 150, 0, Boss: true),
                 new MonsterData(
                     "arauto-cinzento", "Arauto Cinzento", 10, 10, MonsterBehavior.Aggressive,
                     new CharacterStats(1200, 1, 0, 50, 22, 26, 2000, 3, 0, 0),
@@ -932,7 +932,8 @@ public class GameDataContentTests
         Assert.Equal(
             [new BossPhaseData(50, "saqueador", 2, 5, "furia-do-meio-nome")],
             brask.PhaseList);
-        Assert.Equal(8, brask.ChaseRadiusTiles);
+        // 6 desde a issue #148: o quadrado de perseguição cabe no carimbo do acampamento.
+        Assert.Equal(6, brask.ChaseRadiusTiles);
 
         Assert.True(TestGameData.Real.TryGetMonster("arauto-cinzento", out var herald));
         Assert.Equal(
@@ -970,9 +971,15 @@ public class GameDataContentTests
         Assert.Equal(550, guardian.StepDurationMs);
         Assert.True(guardian.StepDurationMs > raider.StepDurationMs);
         Assert.Equal(6, guardian.ChaseRadiusTiles);
+        // Desde a issue #148, a regra "persegue mais longe que o Guardião" vale só
+        // para os monstros comuns; os chefes perseguem pelo menos tanto quanto ele
+        // (o Brask, com 6, não sai do acampamento do Vau).
         Assert.All(
-            TestGameData.Real.Monsters.Where(m => m.Id != guardian.Id),
+            TestGameData.Real.Monsters.Where(m => !m.Boss && m.Id != guardian.Id),
             m => Assert.True(m.ChaseRadiusTiles > guardian.ChaseRadiusTiles, m.Id));
+        Assert.All(
+            TestGameData.Real.Monsters.Where(m => m.Boss),
+            m => Assert.True(m.ChaseRadiusTiles >= guardian.ChaseRadiusTiles, m.Id));
         Assert.All(
             TestGameData.Real.Monsters.Where(m => !m.Boss && m.Id != guardian.Id),
             m => Assert.True(

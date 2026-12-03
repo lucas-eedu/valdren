@@ -142,13 +142,13 @@ internal sealed class QuestWalkthrough
     /// <summary>Vai aos Pastos pela chegada da saída norte da Vila, no tile (79, 155).</summary>
     public void GoToPastos() => MoveTo(ZoneOf(Pastos), 79, 155);
 
-    /// <summary>Vai ao Vau pela chegada da saída norte dos Pastos, no tile (80, 155).</summary>
-    public void GoToVau() => MoveTo(ZoneOf(Vau), 80, 155);
+    /// <summary>Vai ao Vau (gerador v2, 96×96, desde a #148) pela chegada da saída norte dos Pastos, no tile (63, 91).</summary>
+    public void GoToVau() => MoveTo(ZoneOf(Vau), 63, 91);
 
-    /// <summary>Vai às Colinas pela chegada da saída norte-oeste do Vau, no tile (120, 155).</summary>
+    /// <summary>Vai às Colinas pela chegada da saída do Vau para as Colinas (no noroeste dele), no tile (120, 155).</summary>
     public void GoToColinas() => MoveTo(ZoneOf(Colinas), 120, 155);
 
-    /// <summary>Vai às Granjas pela chegada da saída norte-leste do Vau, no tile (40, 155).</summary>
+    /// <summary>Vai às Granjas pela chegada da saída do Vau para as Granjas (no nordeste dele), no tile (40, 155).</summary>
     public void GoToGranjas() => MoveTo(ZoneOf(Granjas), 40, 155);
 
     /// <summary>Vai à Orla pela chegada da saída norte das Colinas, no tile (40, 155).</summary>
