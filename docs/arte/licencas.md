@@ -132,3 +132,13 @@ Os cabelos são os `adult` do LPC e servem nos dois gêneros. Os nomes que apare
 | Baixado em | 2026-12-02 |
 | Licença usada | CC-BY-SA 3.0 (exceção da arte do mundo, acima). Autores no `data/tilesets/lpc-tile-atlas-ATTRIBUTION.txt` (o `Attribution.txt` do pacote) e em `data/tilesets/CREDITS.csv` |
 | Cuidado | Segundo o `Attribution.txt`, as contribuições de Casper Nilsson e de Daniel Eddeland (trigo, lavouras, cercas, milho, tomate) são só GPL 3.0, e a de Johann CHARLOT é LGPL 3. As lavouras, o trigo e as plantas do atlas ficam **sem uso** até alguém conferir peça por peça. Os blocos de `lpc-terreno-blocos.json` são da base de Lanea Zimmerman (Sharm) e das entradas de terreno do LPC |
+
+### LPC Tile Atlas2 — objetos do mundo (#139, 2026-12-02)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `data/tilesets/lpc-construcoes.png` (`build_atlas.png`) e `lpc-objetos-diversos.png` (`obj_misk_atlas.png`), sem alteração, com os `.tsj` e o catálogo `lpc-objetos.json` |
+| Origem | [LPC Tile Atlas2](https://opengameart.org/content/lpc-tile-atlas2), OpenGameArt, adrix89 |
+| Baixado em | 2026-12-02 |
+| Licença usada | CC-BY-SA 3.0 (exceção da arte do mundo). Autores em `data/tilesets/lpc-tile-atlas2-ATTRIBUTION.txt` e `data/tilesets/CREDITS.csv` |
+| Cuidado | As contribuições de Daniel Eddeland (cercas, sacos, objetos de vila e mercado) e de Casper Nilsson são só GPL 3.0. No catálogo, os objetos com licença não conferida têm `licencaConferida: false` e não são usados (ver `docs/arte/objetos-do-mundo.md`) |
