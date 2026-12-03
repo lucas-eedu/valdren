@@ -30,11 +30,14 @@
     <None Include="..\..\data\tilesets\*.tsj" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Dados do jogo (classes, monstros), conferidos pelos testes de dados. -->
     <None Include="..\..\data\*.json" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Notícias padrão do launcher, lidas pelos testes do quadro de notícias. -->
+    <None Include="..\..\data\launcher\noticias-padrao.json" Link="data\launcher\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Valdren.Shared\Valdren.Shared.csproj" />
     <ProjectReference Include="..\..\src\Valdren.Server\Valdren.Server.csproj" />
+    <ProjectReference Include="..\..\src\Valdren.Launcher.Core\Valdren.Launcher.Core.csproj" />
   </ItemGroup>
 
 </Project>

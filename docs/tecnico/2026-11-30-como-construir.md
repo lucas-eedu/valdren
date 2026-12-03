@@ -96,6 +96,8 @@ Se o custo de aprender C# pesar mais, o **caminho B** mantém o servidor em Type
 
 Proposta: launcher próprio em **.NET**, com **Avalonia** (interface multiplataforma em C#) e **Velopack** (instalador e atualizador de apps .NET para Windows, macOS e Linux). Ele se atualiza com o Velopack e atualiza o jogo por um manifesto de arquivos com hash. Assim o projeto inteiro fica em C#. Alternativas: Tauri (interface em TypeScript, núcleo em Rust) ou o launcher feito no próprio Godot.
 
+**Decidido em 2026-12-03 (#159):** a interface do launcher é em **Avalonia** 11.3.23, num app .NET `net11.0` separado do cliente (`src/Valdren.Launcher`), com a lógica em `src/Valdren.Launcher.Core`. Detalhes em `docs/tecnico/2026-12-03-launcher-etapa-1.md`. O **Velopack** continua como proposta para a etapa 2 (#162).
+
 ## Infraestrutura inicial (proposta)
 
 | Item | Proposta |

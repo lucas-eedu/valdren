@@ -78,8 +78,10 @@ public static class Protocol
     /// (<c>CreateCharacterRequest</c>), no <c>CharacterSummary</c> e no
     /// <c>EntityAppearance</c>, e <c>RejectReason</c> ganha
     /// <c>InvalidAppearance</c> (13).
+    /// Versão 21: entram <c>StatusRequest</c> (tag 25) e <c>ServerStatusReply</c>
+    /// (146), consulta do launcher.
     /// </summary>
-    public const int Version = 20;
+    public const int Version = 21;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

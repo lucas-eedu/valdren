@@ -36,6 +36,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(22, typeof(PartyPromote))]
 [MemoryPackUnion(23, typeof(SendChatMessage))]
 [MemoryPackUnion(24, typeof(DeleteCharacterRequest))]
+[MemoryPackUnion(25, typeof(StatusRequest))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -82,6 +83,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(143, typeof(PartyLeft))]
 [MemoryPackUnion(144, typeof(ChatMessageReceived))]
 [MemoryPackUnion(145, typeof(ChatRejected))]
+[MemoryPackUnion(146, typeof(ServerStatusReply))]
 public partial interface IMessage
 {
 }
@@ -1541,3 +1543,27 @@ public sealed partial record ChatMessageReceived(
 /// <param name="Reason">Motivo.</param>
 [MemoryPackable]
 public sealed partial record ChatRejected(ChatRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Consulta leve do launcher: mandada como primeira e única mensagem de uma
+/// conexão nova, sem <see cref="ClientHello"/> e sem login. A resposta é um
+/// <see cref="ServerStatusReply"/>, e o servidor encerra a sessão em seguida.
+/// </summary>
+/// <remarks>
+/// CONGELADA: a tag (25) e os campos (nenhum) nunca mudam, porque um launcher
+/// de uma versão precisa consultar um servidor de outra.
+/// </remarks>
+[MemoryPackable]
+public sealed partial record StatusRequest : IClientMessage;
+
+/// <summary>
+/// Resposta ao <see cref="StatusRequest"/>: o servidor está no ar e fala a
+/// versão de protocolo indicada.
+/// </summary>
+/// <remarks>
+/// CONGELADA: a tag (146) e os campos nunca mudam, porque um launcher de uma
+/// versão precisa ler a resposta de um servidor de outra.
+/// </remarks>
+/// <param name="ProtocolVersion">Versão do protocolo do servidor.</param>
+[MemoryPackable]
+public sealed partial record ServerStatusReply(int ProtocolVersion) : IServerMessage;

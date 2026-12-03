@@ -157,6 +157,62 @@ public class HandshakeGateTests
         Assert.Empty(_authenticator.Requests);
     }
 
+    [Fact]
+    public void StatusRequest_OnNewSession_RepliesVersionAndCloses()
+    {
+        Connect(1);
+
+        Assert.True(Receive(1, new StatusRequest()));
+
+        var sent = Assert.Single(_sessions.SendAndDisconnects);
+        Assert.Equal(1, sent.SessionId);
+        Assert.Equal(new ServerStatusReply(Protocol.Version), sent.Message);
+        Assert.Empty(_sessions.Sends);
+        Assert.Empty(_sessions.Disconnects);
+        Assert.Equal(HandshakeState.Closing, StateOf(1));
+        Assert.Empty(_authenticator.Requests);
+        Assert.Empty(_characters.Requests);
+        Assert.True(_gate.TryGetFailedLogins(1, out var failed));
+        Assert.Equal(0, failed);
+        Assert.Equal(0, _gate.InGameCount);
+    }
+
+    [Fact]
+    public void StatusRequest_AfterHello_Closes()
+    {
+        Connect(1);
+        Hello(1);
+
+        Assert.True(Receive(1, new StatusRequest()));
+
+        AssertClosedWithoutReply(1);
+        Assert.Empty(_sessions.Sends);
+        Assert.Empty(_authenticator.Requests);
+    }
+
+    [Fact]
+    public void StatusRequest_WhileSelectingCharacter_Closes()
+    {
+        LogIn(1, 10, "Aldric");
+
+        Assert.True(Receive(1, new StatusRequest()));
+
+        AssertClosedWithoutReply(1);
+        Assert.Empty(_characters.Requests);
+    }
+
+    [Fact]
+    public void StatusRequest_InGame_Closes()
+    {
+        EnterGame(1, 10, "Aldric");
+        Assert.Equal(1, _gate.InGameCount);
+
+        Assert.True(Receive(1, new StatusRequest()));
+
+        AssertClosedWithoutReply(1);
+        Assert.Equal(0, _gate.InGameCount);
+    }
+
     [Theory]
     [MemberData(nameof(NonAccountMessages))]
     public void OtherMessageWhileAwaitingLogin_Closes(IMessage message)

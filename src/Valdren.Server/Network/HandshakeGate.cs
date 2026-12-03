@@ -304,7 +304,8 @@ public sealed class HandshakeGate
 
     private static bool IsEntryMessage(IMessage? message) =>
         message is ClientHello or CreateAccountRequest or LoginRequest
-            or ListCharactersRequest or CreateCharacterRequest or EnterWorldRequest or DeleteCharacterRequest;
+            or ListCharactersRequest or CreateCharacterRequest or EnterWorldRequest or DeleteCharacterRequest
+            or StatusRequest;
 
     private bool HandleMessage(long sessionId, IMessage? message)
     {
@@ -355,6 +356,16 @@ public sealed class HandshakeGate
 
     private void HandleAwaitingHello(long sessionId, Entry entry, IMessage? message)
     {
+        if (message is StatusRequest)
+        {
+            // Consulta do launcher: responde a versão e encerra, sem login,
+            // sem banco e sem contar como tentativa de login.
+            entry.State = HandshakeState.Closing;
+            _sessions.SendAndDisconnect(
+                sessionId, new ServerStatusReply(Protocol.Version), "consulta de status respondida");
+            return;
+        }
+
         if (message is not ClientHello hello)
         {
             Close(sessionId, entry, "mensagem antes do ClientHello");
