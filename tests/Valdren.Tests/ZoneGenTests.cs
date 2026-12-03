@@ -563,7 +563,7 @@ public sealed class ZoneGenTests
         var path = Path.Combine(Root, "data", "geracao", "terreno.json");
         var text = File.ReadAllText(path).Replace("\"blocoPlato\": \"cascalho_escuro\"", "\"blocoPlato\": \"neve\"", StringComparison.Ordinal);
         var blocks = TerrainBlocks.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-terreno-blocos.json")), "blocos");
-        var objects = WorldObjectCatalog.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-objetos.json")), "objetos");
+        var objects = WorldObjectCatalog.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-objetos.json")), "objetos", GeneratorTilesets.Load(Root));
 
         var ex = Assert.Throws<ConfigException>(() => ZoneGenConfig.ParseTerrain(text, path, blocks, objects));
 
@@ -576,7 +576,7 @@ public sealed class ZoneGenTests
     {
         var terrainPath = Path.Combine(Root, "data", "geracao", "terreno.json");
         var blocks = TerrainBlocks.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-terreno-blocos.json")), "blocos");
-        var objects = WorldObjectCatalog.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-objetos.json")), "objetos");
+        var objects = WorldObjectCatalog.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-objetos.json")), "objetos", GeneratorTilesets.Load(Root));
         var terrain = ZoneGenConfig.ParseTerrain(File.ReadAllText(terrainPath), terrainPath, blocks, objects);
         const string json = """
             {
@@ -1102,16 +1102,19 @@ public sealed class ZoneGenTests
     // ------------------------------------------------------------ tilesets da vila de madeira (issue #202)
 
     [Fact]
-    public void Gerador_conhece_os_seis_tilesets_com_firstgid_e_colunas_fixos()
+    public void Gerador_conhece_os_sete_tilesets_de_gerador_json_com_firstgid_e_colunas()
     {
+        var list = GeneratorTilesets.Load(Root);
         Assert.Equal(
-            new[] { "lpc-terreno.tsj", "lpc-construcoes.tsj", "lpc-objetos-diversos.tsj", "lpc-vila-cercas.tsj", "lpc-vila-decoracoes.tsj", "lpc-casas.tsj" },
-            GeneratedTilesets.Files);
-        Assert.Equal(new[] { 1, 1025, 2049, 3073, 3585, 4609 }, GeneratedTilesets.FirstGids);
+            new[] { "lpc-terreno.tsj", "lpc-construcoes.tsj", "lpc-objetos-diversos.tsj", "lpc-vila-cercas.tsj", "lpc-vila-decoracoes.tsj", "lpc-casas.tsj", "lpc-fazenda.tsj" },
+            list.Items.Select(t => t.File));
+        Assert.Equal(new[] { 1, 1025, 2049, 3073, 3585, 4609, 5153 }, list.Items.Select(t => t.FirstGid));
+        Assert.Equal(new[] { true, true, true, false, false, false, false }, list.Items.Select(t => t.Always));
 
         var tilesets = ZoneGenCli.LoadTilesets(Root);
-        Assert.Equal(6, tilesets.Count);
-        Assert.Equal(new[] { 32, 32, 32, 16, 16, 16 }, tilesets.Select(t => t.Columns));
+        Assert.Equal(7, tilesets.Count);
+        Assert.Equal(new[] { 32, 32, 32, 16, 16, 16, 32 }, tilesets.Select(t => t.Columns));
+        Assert.Equal(new[] { 32, 32, 32, 16, 16, 16, 32 }, list.Items.Select(t => t.Columns));
     }
 
     [Theory]
@@ -1124,7 +1127,8 @@ public sealed class ZoneGenTests
         {
             var tilesetsDir = Path.Combine(dir, "data", "tilesets");
             Directory.CreateDirectory(tilesetsDir);
-            foreach (var name in GeneratedTilesets.Files)
+            File.Copy(GeneratorTilesets.PathIn(Root), GeneratorTilesets.PathIn(dir));
+            foreach (var name in GeneratorTilesets.Load(Root).Items.Select(t => t.File))
             {
                 var text = File.ReadAllText(Path.Combine(Root, "data", "tilesets", name));
                 if (name == file && label == "colunas")
@@ -1232,6 +1236,218 @@ public sealed class ZoneGenTests
         {
             Directory.Delete(dir, recursive: true);
         }
+    }
+
+    // ------------------------------------------------------------ lista de tilesets em gerador.json (issue #206)
+
+    private static List<(int FirstGid, string Source)> TilesetsOf(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.GetProperty("tilesets").EnumerateArray()
+            .Select(t => (t.GetProperty("firstgid").GetInt32(), t.GetProperty("source").GetString()!))
+            .ToList();
+    }
+
+    private static List<uint> TileLayerGids(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var gids = new List<uint>();
+        foreach (var layer in document.RootElement.GetProperty("layers").EnumerateArray())
+        {
+            if (layer.GetProperty("type").GetString() == "tilelayer")
+            {
+                gids.AddRange(layer.GetProperty("data").EnumerateArray().Select(v => v.GetUInt32()));
+            }
+        }
+
+        return gids;
+    }
+
+    /// <summary>
+    /// Raiz temporária com o que o gerador lê de <c>data/</c> (os <c>.tsj</c>,
+    /// <c>gerador.json</c> com <paramref name="editList"/> aplicado, blocos,
+    /// catálogo de objetos e <c>terreno.json</c>).
+    /// </summary>
+    private static string NewRootWithList(string dir, Func<string, string> editList)
+    {
+        var root = Path.Combine(dir, "raiz");
+        var tilesetsDir = Path.Combine(root, "data", "tilesets");
+        Directory.CreateDirectory(tilesetsDir);
+        Directory.CreateDirectory(Path.Combine(root, "data", "geracao"));
+        foreach (var name in GeneratorTilesets.Load(Root).Items.Select(t => t.File))
+        {
+            File.Copy(Path.Combine(Root, "data", "tilesets", name), Path.Combine(tilesetsDir, name));
+        }
+
+        foreach (var name in new[] { "lpc-terreno-blocos.json", "lpc-objetos.json" })
+        {
+            File.Copy(Path.Combine(Root, "data", "tilesets", name), Path.Combine(tilesetsDir, name));
+        }
+
+        File.Copy(Path.Combine(Root, "data", "geracao", "terreno.json"), Path.Combine(root, "data", "geracao", "terreno.json"));
+        File.WriteAllText(GeneratorTilesets.PathIn(root), editList(File.ReadAllText(GeneratorTilesets.PathIn(Root))));
+        return root;
+    }
+
+    [Fact]
+    public void Carimbo_com_lpc_fazenda_cola_os_gids_remapeados_e_lista_o_tileset()
+    {
+        var inputs = LoadCase("carimbo-fazenda.json");
+        var zone = Generate(inputs);
+        var json = TmjWriter.Write(zone);
+        Reread(json, "carimbo-fazenda");
+
+        // No carimbo: fazenda firstgid 1, terreno 1665. Ids locais: grama 181, fazenda 40 e 1663.
+        Assert.Equal(1u + 181, zone.Ground[Index(zone, 10, 20)]);
+        Assert.Equal(5153u + 40, zone.Objects[Index(zone, 10, 21)]);
+        Assert.Equal(5153u + 1663, zone.Objects[Index(zone, 11, 21)]);
+        Assert.Equal(
+            new[]
+            {
+                (1, "../tilesets/lpc-terreno.tsj"),
+                (1025, "../tilesets/lpc-construcoes.tsj"),
+                (2049, "../tilesets/lpc-objetos-diversos.tsj"),
+                (5153, "../tilesets/lpc-fazenda.tsj"),
+            },
+            TilesetsOf(json));
+    }
+
+    [Fact]
+    public void Rascunho_moinho_abandonado_e_colado_pela_linha_de_comando()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, "moinho.tmj");
+            var stamps = Path.Combine(RepositoryRoot(), "tools", "carimbos");
+
+            var run = RunCli(Root, "teste", "--config", Path.Combine(CasesDir, "carimbo-moinho.json"), "--saida", target, "--carimbos", stamps);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            var json = File.ReadAllText(target);
+            Assert.Contains((5153, "../tilesets/lpc-fazenda.tsj"), TilesetsOf(json));
+            Assert.Contains(TileLayerGids(json), g => g >= 5153);
+            Reread(json, "teste");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Tileset_a_mais_em_gerador_json_entra_no_mapa_sem_mudar_codigo()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            // Cópia do lpc-fazenda com outro nome, no primeiro firstgid livre depois dele (5153 + 1664).
+            var root = NewRootWithList(dir, text => text.Replace(
+                "{ \"arquivo\": \"lpc-fazenda.tsj\", \"firstgid\": 5153, \"colunas\": 32, \"sempre\": false }",
+                "{ \"arquivo\": \"lpc-fazenda.tsj\", \"firstgid\": 5153, \"colunas\": 32, \"sempre\": false },\n    { \"arquivo\": \"fazenda-copia.tsj\", \"firstgid\": 6817, \"colunas\": 32, \"sempre\": false }",
+                StringComparison.Ordinal));
+            File.Copy(Path.Combine(Root, "data", "tilesets", "lpc-fazenda.tsj"), Path.Combine(root, "data", "tilesets", "fazenda-copia.tsj"));
+            var stampsDir = Path.Combine(dir, "carimbos");
+            Directory.CreateDirectory(stampsDir);
+            var stamp = File.ReadAllText(Path.Combine(StampsDir, "teste-fazenda.tmj"));
+            File.WriteAllText(Path.Combine(stampsDir, "teste-fazenda.tmj"), stamp.Replace("lpc-fazenda.tsj", "fazenda-copia.tsj", StringComparison.Ordinal));
+            var target = Path.Combine(dir, "saida.tmj");
+
+            var run = RunCli(root, "teste", "--config", Path.Combine(CasesDir, "carimbo-fazenda.json"), "--saida", target, "--carimbos", stampsDir);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            var json = File.ReadAllText(target);
+            Assert.Equal(
+                new[]
+                {
+                    (1, "../tilesets/lpc-terreno.tsj"),
+                    (1025, "../tilesets/lpc-construcoes.tsj"),
+                    (2049, "../tilesets/lpc-objetos-diversos.tsj"),
+                    (6817, "../tilesets/fazenda-copia.tsj"),
+                },
+                TilesetsOf(json));
+            Assert.Contains(6817u + 40, TileLayerGids(json));
+            Assert.Contains(6817u + 1663, TileLayerGids(json));
+            ZoneGenCli.Verify(json, "teste", root);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("firstgid", "\"lpc-vila-decoracoes.tsj\", \"firstgid\": 3585", "\"lpc-vila-decoracoes.tsj\", \"firstgid\": 3000", "'tilesets[4].firstgid'")]
+    [InlineData("colunas", "\"lpc-casas.tsj\", \"firstgid\": 4609, \"colunas\": 16", "\"lpc-casas.tsj\", \"firstgid\": 4609, \"colunas\": 8", "'tilesets[5].colunas'")]
+    [InlineData("ausente", "\"lpc-fazenda.tsj\"", "\"lpc-celeiro.tsj\"", "'tilesets[6].arquivo'")]
+    public void Lista_invalida_em_gerador_json_e_recusada_com_codigo_2(string label, string from, string to, string field)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var root = NewRootWithList(dir, text => text.Replace(from, to, StringComparison.Ordinal));
+            var target = Path.Combine(dir, "saida.tmj");
+
+            var run = RunCli(root, "teste", "--config", Path.Combine(CasesDir, "carimbo-vila.json"), "--saida", target, "--carimbos", StampsDir);
+
+            Assert.True(run.Code == ZoneGenCli.ExitConfig, $"{label}: código {run.Code}, {run.Err}");
+            Assert.Contains(GeneratorTilesets.PathIn(root), run.Err, StringComparison.Ordinal);
+            Assert.Contains(field, run.Err, StringComparison.Ordinal);
+            if (label == "colunas")
+            {
+                Assert.Contains("colunas", run.Err, StringComparison.Ordinal);
+                Assert.Contains(Path.Combine(root, "data", "tilesets", "lpc-casas.tsj"), run.Err, StringComparison.Ordinal);
+            }
+            else if (label == "ausente")
+            {
+                Assert.Contains(Path.Combine(root, "data", "tilesets", "lpc-celeiro.tsj"), run.Err, StringComparison.Ordinal);
+            }
+
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Gerador_json_ausente_da_codigo_1_citando_o_caminho()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var root = NewRootWithList(dir, text => text);
+            File.Delete(GeneratorTilesets.PathIn(root));
+            var target = Path.Combine(dir, "saida.tmj");
+
+            var run = RunCli(root, "teste", "--config", Path.Combine(CasesDir, "carimbo-vila.json"), "--saida", target, "--carimbos", StampsDir);
+
+            Assert.Equal(ZoneGenCli.ExitIo, run.Code);
+            Assert.Contains(GeneratorTilesets.PathIn(root), run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{ "tilesets": [] }""", "'tilesets'")]
+    [InlineData("""{ "tilesets": [ { "arquivo": "lpc-terreno.tsj", "firstgid": 2, "colunas": 32, "sempre": true } ] }""", "'tilesets[0].firstgid'")]
+    [InlineData("""{ "tilesets": [ { "arquivo": "../lpc-terreno.tsj", "firstgid": 1, "colunas": 32, "sempre": true } ] }""", "'tilesets[0].arquivo'")]
+    [InlineData("""{ "tilesets": [ { "arquivo": "lpc-terreno.png", "firstgid": 1, "colunas": 32, "sempre": true } ] }""", "'tilesets[0].arquivo'")]
+    [InlineData("""{ "tilesets": [ { "arquivo": "a.tsj", "firstgid": 1, "colunas": 32, "sempre": true }, { "arquivo": "a.tsj", "firstgid": 9, "colunas": 32, "sempre": true } ] }""", "'tilesets[1].arquivo'")]
+    [InlineData("""{ "tilesets": [ { "arquivo": "a.tsj", "firstgid": 1, "colunas": 0, "sempre": true } ] }""", "'tilesets[0].colunas'")]
+    [InlineData("""{ "tilesets": [ { "arquivo": "a.tsj", "firstgid": 1, "colunas": 32, "sempre": "sim" } ] }""", "'tilesets[0].sempre'")]
+    [InlineData("""{ "tilesets": [ { "arquivo": "a.tsj", "firstgid": 1, "colunas": 32 } ] }""", "'tilesets[0].sempre'")]
+    public void Gerador_json_fora_do_formato_e_recusado_citando_o_campo(string json, string field)
+    {
+        var ex = Assert.Throws<ConfigException>(() => GeneratorTilesets.Parse(json, "gerador.json"));
+
+        Assert.Contains("gerador.json", ex.Message, StringComparison.Ordinal);
+        Assert.Contains(field, ex.Message, StringComparison.Ordinal);
     }
 
     // ------------------------------------------------------------ zona segura (issue #146)

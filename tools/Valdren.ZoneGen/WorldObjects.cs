@@ -4,55 +4,20 @@ using Valdren.Shared.World;
 namespace Valdren.ZoneGen;
 
 /// <summary>
-/// Os tilesets do gerador, sempre nesta ordem, com os <c>firstgid</c> fixos,
-/// e a conversão entre GID e tile. Os três primeiros (LPC de 32 colunas)
-/// entram em todo mapa gerado; os três da vila de madeira (16 colunas) só
-/// entram quando algum tile deles é usado, sempre com o mesmo <c>firstgid</c>.
+/// Constantes e grade combinada do gerador. A lista dos tilesets (arquivos,
+/// <c>firstgid</c>, colunas e quais entram sempre) vem de
+/// <c>data/tilesets/gerador.json</c>, lida por <see cref="GeneratorTilesets"/>.
 /// </summary>
 public static class GeneratedTilesets
 {
     /// <summary>Tamanho do tile, em pixels.</summary>
     public const int TileSize = 32;
 
-    /// <summary>Quantos tilesets, a partir do primeiro, entram em todo mapa gerado.</summary>
-    public const int AlwaysListed = 3;
-
-    /// <summary>Arquivos dos tilesets, em <c>data/tilesets/</c>.</summary>
-    public static readonly IReadOnlyList<string> Files = new[]
-    {
-        "lpc-terreno.tsj", "lpc-construcoes.tsj", "lpc-objetos-diversos.tsj",
-        "lpc-vila-cercas.tsj", "lpc-vila-decoracoes.tsj", "lpc-casas.tsj",
-    };
-
-    /// <summary><c>firstgid</c> de cada tileset no mapa gerado.</summary>
-    public static readonly IReadOnlyList<int> FirstGids = new[] { 1, 1025, 2049, 3073, 3585, 4609 };
-
-    /// <summary>Colunas do atlas de cada tileset, conferidas ao carregar os <c>.tsj</c>.</summary>
-    public static readonly IReadOnlyList<int> Columns = new[] { 32, 32, 32, 16, 16, 16 };
-
-    /// <summary>GID do tile <paramref name="localId"/> do tileset <paramref name="index"/>.</summary>
-    public static uint Gid(int index, int localId) => (uint)(FirstGids[index] + localId);
-
-    /// <summary>Tileset e id local de um GID não vazio, sem bits de espelhamento.</summary>
-    public static (int Index, int LocalId) Split(uint gid)
-    {
-        var clean = (int)(gid & ZoneAssets.GidMask);
-        for (var i = FirstGids.Count - 1; i >= 0; i--)
-        {
-            if (clean >= FirstGids[i])
-            {
-                return (i, clean - FirstGids[i]);
-            }
-        }
-
-        throw new ArgumentOutOfRangeException(nameof(gid));
-    }
-
     /// <summary>
     /// Grade combinada, como o <see cref="ZoneCollision"/> monta no servidor:
     /// a camada <c>colisao</c> e os tiles com <c>colide</c> das camadas de desenho.
     /// </summary>
-    public static Mask Blocked(int width, int height, IReadOnlyList<ZoneTileset> tilesets, uint[] collision, params uint[][] layers)
+    public static Mask Blocked(int width, int height, GeneratorTilesets list, IReadOnlyList<ZoneTileset> tilesets, uint[] collision, params uint[][] layers)
     {
         var blocked = new Mask(width, height);
         for (var y = 0; y < height; y++)
@@ -66,7 +31,7 @@ public static class GeneratedTilesets
                     var gid = layers[k][i];
                     if (gid != 0)
                     {
-                        var (index, local) = Split(gid);
+                        var (index, local) = list.Split(gid);
                         value = tilesets[index].Collides(local);
                     }
                 }
@@ -84,7 +49,7 @@ public sealed record ObjectCell(int Dx, int Dy, int LocalId, uint Gid, bool IsBa
 
 /// <summary>Objeto do catálogo <c>lpc-objetos.json</c>.</summary>
 /// <param name="Name">Nome do objeto.</param>
-/// <param name="TilesetIndex">Índice do tileset em <see cref="GeneratedTilesets.Files"/>.</param>
+/// <param name="TilesetIndex">Índice do tileset na lista do gerador (<see cref="GeneratorTilesets"/>).</param>
 /// <param name="LicenseChecked">Valor de <c>licencaConferida</c>.</param>
 /// <param name="OnGrid">Região (x, y, w, h) alinhada à grade de 32 px.</param>
 /// <param name="Cells">Células, em ordem de linha (vazio fora da grade).</param>
@@ -107,10 +72,12 @@ public sealed record WorldObject(string Name, int TilesetIndex, bool LicenseChec
 public sealed class WorldObjectCatalog
 {
     private readonly List<WorldObject> _objects;
+    private readonly GeneratorTilesets _list;
 
-    private WorldObjectCatalog(List<WorldObject> objects)
+    private WorldObjectCatalog(List<WorldObject> objects, GeneratorTilesets list)
     {
         _objects = objects;
+        _list = list;
     }
 
     /// <summary>Objetos na ordem do arquivo.</summary>
@@ -165,7 +132,7 @@ public sealed class WorldObjectCatalog
             {
                 if (!tilesets[obj.TilesetIndex].Collides(cell.LocalId))
                 {
-                    problems.Add($"o objeto '{obj.Name}' tem a célula da base no tile {cell.LocalId} de '{GeneratedTilesets.Files[obj.TilesetIndex]}' sem a propriedade 'colide'.");
+                    problems.Add($"o objeto '{obj.Name}' tem a célula da base no tile {cell.LocalId} de '{_list.Items[obj.TilesetIndex].File}' sem a propriedade 'colide'.");
                 }
             }
         }
@@ -173,9 +140,9 @@ public sealed class WorldObjectCatalog
         return problems;
     }
 
-    /// <summary>Lê o catálogo.</summary>
+    /// <summary>Lê o catálogo, com os tilesets da lista do gerador.</summary>
     /// <exception cref="ConfigException">Arquivo fora do formato esperado.</exception>
-    public static WorldObjectCatalog Parse(string json, string file)
+    public static WorldObjectCatalog Parse(string json, string file, GeneratorTilesets list)
     {
         JsonDocument document;
         try
@@ -205,10 +172,10 @@ public sealed class WorldObjectCatalog
                 var key = f.RequireString(item, "tileset", $"{where}.tileset");
                 var tilesetFile = f.OptionalString(tilesets, key, $"tilesets.{key}")
                     ?? throw new ConfigException(file, $"o campo '{where}.tileset' é '{key}', que não está em 'tilesets'.");
-                var index = IndexOf(GeneratedTilesets.Files, tilesetFile);
+                var index = list.IndexOf(tilesetFile);
                 if (index < 0)
                 {
-                    throw new ConfigException(file, $"o campo 'tilesets.{key}' é '{tilesetFile}', que não é um dos tilesets do gerador ({string.Join(", ", GeneratedTilesets.Files)}).");
+                    throw new ConfigException(file, $"o campo 'tilesets.{key}' é '{tilesetFile}', que não é um dos tilesets do gerador ({list.FileNames}).");
                 }
 
                 var x = f.RequireInt(item, "x", $"{where}.x", 0);
@@ -221,7 +188,7 @@ public sealed class WorldObjectCatalog
                 var onGrid = x % GeneratedTilesets.TileSize == 0 && y % GeneratedTilesets.TileSize == 0
                     && w % GeneratedTilesets.TileSize == 0 && h % GeneratedTilesets.TileSize == 0;
                 var cells = onGrid
-                    ? CellsOf(index, x, y, w, h, baseRect, aboveRect)
+                    ? CellsOf(list, index, x, y, w, h, baseRect, aboveRect)
                     : new List<ObjectCell>();
                 if (objects.Exists(o => o.Name == name))
                 {
@@ -231,7 +198,7 @@ public sealed class WorldObjectCatalog
                 objects.Add(new WorldObject(name, index, license, onGrid, cells));
             }
 
-            return new WorldObjectCatalog(objects);
+            return new WorldObjectCatalog(objects, list);
         }
     }
 
@@ -240,7 +207,7 @@ public sealed class WorldObjectCatalog
     /// menos metade da célula; vai para <c>acima</c> se está inteira dentro de
     /// <c>acima</c> e não é da base; senão, para <c>objetos</c>.
     /// </summary>
-    private static List<ObjectCell> CellsOf(int index, int x, int y, int w, int h, Rect? baseRect, Rect? aboveRect)
+    private static List<ObjectCell> CellsOf(GeneratorTilesets list, int index, int x, int y, int w, int h, Rect? baseRect, Rect? aboveRect)
     {
         const int Tile = GeneratedTilesets.TileSize;
         var cells = new List<ObjectCell>();
@@ -260,8 +227,8 @@ public sealed class WorldObjectCatalog
 
                 var above = !isBase && aboveRect is { } a
                     && cx >= a.X && cx + Tile <= a.X + a.W && cy >= a.Y && cy + Tile <= a.Y + a.H;
-                var local = (((y / Tile) + row) * GeneratedTilesets.Columns[index]) + (x / Tile) + col;
-                cells.Add(new ObjectCell(col, row, local, GeneratedTilesets.Gid(index, local), isBase, above));
+                var local = (((y / Tile) + row) * list.Items[index].Columns) + (x / Tile) + col;
+                cells.Add(new ObjectCell(col, row, local, list.Gid(index, local), isBase, above));
             }
         }
 
@@ -281,19 +248,6 @@ public sealed class WorldObjectCatalog
             f.RequireInt(value, "y", $"{where}.y", 0),
             f.RequireInt(value, "w", $"{where}.w", 1),
             f.RequireInt(value, "h", $"{where}.h", 1));
-    }
-
-    private static int IndexOf(IReadOnlyList<string> list, string value)
-    {
-        for (var i = 0; i < list.Count; i++)
-        {
-            if (list[i] == value)
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 
     private readonly record struct Rect(int X, int Y, int W, int H);

@@ -28,10 +28,11 @@ public static class Stamps
     /// <summary>
     /// Lê o carimbo <paramref name="name"/> da pasta. Recusa (código 2) arquivo
     /// ausente, mapa fora do formato, tileset que não é um dos tilesets do
-    /// gerador (<see cref="GeneratedTilesets.Files"/>) e GID com espelhamento.
+    /// gerador (<paramref name="list"/>, lida de <c>data/tilesets/gerador.json</c>)
+    /// e GID com espelhamento.
     /// </summary>
     /// <exception cref="ConfigException">Carimbo ausente ou inválido (cita o arquivo do carimbo).</exception>
-    public static Stamp Load(string folder, string name, IReadOnlyList<ZoneTileset> tilesets)
+    public static Stamp Load(string folder, string name, GeneratorTilesets list, IReadOnlyList<ZoneTileset> tilesets)
     {
         var path = System.IO.Path.Combine(folder, name + ".tmj");
         string text;
@@ -44,12 +45,12 @@ public static class Stamps
             throw new ConfigException(path, $"não foi possível ler o carimbo '{name}' (a pasta de carimbos é '{folder}'; use --carimbos para trocá-la): {ex.Message}");
         }
 
-        return Parse(text, path, name, tilesets);
+        return Parse(text, path, name, list, tilesets);
     }
 
     /// <summary>Lê o texto de um carimbo.</summary>
     /// <exception cref="ConfigException">Carimbo inválido.</exception>
-    public static Stamp Parse(string json, string path, string name, IReadOnlyList<ZoneTileset> tilesets)
+    public static Stamp Parse(string json, string path, string name, GeneratorTilesets list, IReadOnlyList<ZoneTileset> tilesets)
     {
         JsonDocument document;
         try
@@ -90,20 +91,12 @@ public static class Stamps
                 f.RequireObject(item, where);
                 var firstGid = f.RequireInt(item, "firstgid", $"{where}.firstgid", 1);
                 var source = f.OptionalString(item, "source", $"{where}.source")
-                    ?? throw new ConfigException(path, $"o campo '{where}' é um tileset embutido; use um dos tilesets externos do gerador em data/tilesets/ ({string.Join(", ", GeneratedTilesets.Files)}).");
+                    ?? throw new ConfigException(path, $"o campo '{where}' é um tileset embutido; use um dos tilesets externos do gerador em data/tilesets/ ({list.FileNames}).");
                 var fileName = source[(Math.Max(source.LastIndexOf('/'), source.LastIndexOf('\\')) + 1)..];
-                var index = -1;
-                for (var k = 0; k < GeneratedTilesets.Files.Count; k++)
-                {
-                    if (GeneratedTilesets.Files[k] == fileName)
-                    {
-                        index = k;
-                    }
-                }
-
+                var index = list.IndexOf(fileName);
                 if (index < 0)
                 {
-                    throw new ConfigException(path, $"o campo '{where}.source' é '{source}', que não é um dos tilesets do gerador em data/tilesets/ ({string.Join(", ", GeneratedTilesets.Files)}).");
+                    throw new ConfigException(path, $"o campo '{where}.source' é '{source}', que não é um dos tilesets do gerador em data/tilesets/ ({list.FileNames}).");
                 }
 
                 refs.Add((firstGid, index));
@@ -163,7 +156,7 @@ public static class Stamps
                             throw new ConfigException(path, $"o tile ({x}, {y}) da camada '{layerName}' está espelhado ou girado; o cliente não desenha tiles espelhados, use o tile sem espelhamento.");
                         }
 
-                        tiles[cell] = Remap(gid, refs, tilesets, path, layerName, x, y);
+                        tiles[cell] = Remap(gid, refs, list, tilesets, path, layerName, x, y);
                     }
 
                     cell++;
@@ -181,7 +174,7 @@ public static class Stamps
         }
     }
 
-    private static uint Remap(uint gid, List<(int FirstGid, int Index)> refs, IReadOnlyList<ZoneTileset> tilesets, string path, string layer, int x, int y)
+    private static uint Remap(uint gid, List<(int FirstGid, int Index)> refs, GeneratorTilesets list, IReadOnlyList<ZoneTileset> tilesets, string path, string layer, int x, int y)
     {
         for (var k = refs.Count - 1; k >= 0; k--)
         {
@@ -191,10 +184,10 @@ public static class Stamps
                 var index = refs[k].Index;
                 if (local >= tilesets[index].TileCount)
                 {
-                    throw new ConfigException(path, $"o tile ({x}, {y}) da camada '{layer}' usa o GID {gid}, fora do tileset '{GeneratedTilesets.Files[index]}'.");
+                    throw new ConfigException(path, $"o tile ({x}, {y}) da camada '{layer}' usa o GID {gid}, fora do tileset '{list.Items[index].File}'.");
                 }
 
-                return GeneratedTilesets.Gid(index, local);
+                return list.Gid(index, local);
             }
         }
 
