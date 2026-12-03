@@ -28,6 +28,17 @@ namespace Valdren.Shared.World;
 /// <param name="Ground2">GIDs da camada opcional <c>chao_2</c>; <c>null</c> se o mapa não a tem.</param>
 /// <param name="Objects">GIDs da camada opcional <c>objetos</c>; <c>null</c> se o mapa não a tem.</param>
 /// <param name="Above">GIDs da camada opcional <c>acima</c>; <c>null</c> se o mapa não a tem.</param>
+/// <param name="AmbientLight">
+/// Propriedade <c>luz_ambiente</c> do mapa (tipo <c>color</c> no Tiled): a cor
+/// que multiplica o mundo no cliente. <c>null</c> quando ausente ou vazia: luz
+/// de dia, sem escurecimento. O servidor não a usa.
+/// </param>
+/// <param name="Lights">
+/// Pontos <c>tipo = luz</c> da camada <c>pontos</c>, na ordem do arquivo;
+/// <c>null</c> é lista vazia (ver <see cref="LightPoints"/>). Esses pontos não
+/// entram em <see cref="Points"/>. As luzes dos tiles com <c>luz</c> ficam de
+/// fora: quem as junta é <see cref="ZoneLights.Collect"/>.
+/// </param>
 public sealed record ZoneMap(
     ZoneGrid Grid,
     IReadOnlyList<ZoneExit> Exits,
@@ -38,8 +49,15 @@ public sealed record ZoneMap(
     bool IsSafe = false,
     ZoneTileLayer? Ground2 = null,
     ZoneTileLayer? Objects = null,
-    ZoneTileLayer? Above = null)
+    ZoneTileLayer? Above = null,
+    ZoneColor? AmbientLight = null,
+    IReadOnlyList<ZoneLight>? Lights = null)
 {
+    private static readonly IReadOnlyList<ZoneLight> NoLights = Array.Empty<ZoneLight>();
+
+    /// <summary>Pontos <c>tipo = luz</c> do mapa (<see cref="Lights"/>), vazia em vez de <c>null</c>.</summary>
+    public IReadOnlyList<ZoneLight> LightPoints => Lights ?? NoLights;
+
     /// <summary>
     /// Camadas de desenho presentes, com o nome, na ordem de desenho
     /// (<c>chao</c>, <c>chao_2</c>, <c>decoracao</c>, <c>objetos</c>, <c>acima</c>).

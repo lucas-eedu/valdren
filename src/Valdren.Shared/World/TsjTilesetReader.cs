@@ -7,7 +7,8 @@ namespace Valdren.Shared.World;
 /// (JSON). Aceita só tileset de uma imagem em grade com tiles de 32×32 px e
 /// recusa o resto com <see cref="ZoneFormatException"/>, cuja mensagem cita o
 /// arquivo (ver <c>docs/tecnico/formato-de-zona.md</c>). Da lista opcional
-/// <c>tiles</c>, lê a propriedade <c>colide</c> e a animação de cada tile.
+/// <c>tiles</c>, lê as propriedades <c>colide</c>, <c>luz</c> e <c>luz_raio</c>
+/// e a animação de cada tile.
 /// </summary>
 public static class TsjTilesetReader
 {
@@ -17,6 +18,19 @@ public static class TsjTilesetReader
     /// ausente é <c>false</c>).
     /// </summary>
     public const string CollidesProperty = "colide";
+
+    /// <summary>
+    /// Propriedade dos tiles que faz o tile ser uma fonte de luz, com a cor
+    /// dela (tipo <c>color</c> no Tiled; ausente ou vazia, o tile não ilumina).
+    /// </summary>
+    public const string LightProperty = "luz";
+
+    /// <summary>
+    /// Propriedade opcional dos tiles com <c>luz</c>: o raio da luz, em tiles
+    /// (tipo <c>int</c>, ≥ 1; ausente é <see cref="ZoneLights.DefaultRadiusTiles"/>).
+    /// Sem <c>luz</c>, é ignorada.
+    /// </summary>
+    public const string LightRadiusProperty = "luz_raio";
 
     /// <summary>Lê o arquivo <c>.tsj</c> do caminho informado.</summary>
     /// <param name="path">Caminho do arquivo; também vai nas mensagens de erro.</param>
@@ -105,30 +119,33 @@ public static class TsjTilesetReader
                 $"{tileCount} tiles em {columns} colunas precisam de uma imagem de pelo menos {neededWidth}×{neededHeight} px, mas 'imagewidth'×'imageheight' é {imageWidth}×{imageHeight}.");
         }
 
-        var (colliding, animations) = ReadTiles(root, tileCount, source);
+        var (colliding, animations, lights) = ReadTiles(root, tileCount, source);
 
         return new ZoneTileset(image, imageWidth, imageHeight, columns, tileCount, tileWidth, tileHeight, margin, spacing)
         {
             CollidingTiles = colliding,
             Animations = animations,
+            LightTiles = lights,
         };
     }
 
     /// <summary>
-    /// Lê a lista opcional <c>tiles</c>: a propriedade <c>colide</c> (tipo
-    /// <c>bool</c>) e a animação de cada tile. As outras propriedades e campos
+    /// Lê a lista opcional <c>tiles</c>: as propriedades <c>colide</c> (tipo
+    /// <c>bool</c>), <c>luz</c> (tipo <c>color</c>) e <c>luz_raio</c> (tipo
+    /// <c>int</c>) e a animação de cada tile. As outras propriedades e campos
     /// dos tiles são ignorados.
     /// </summary>
-    private static (HashSet<int> Colliding, Dictionary<int, IReadOnlyList<ZoneTileFrame>> Animations) ReadTiles(
+    private static (HashSet<int> Colliding, Dictionary<int, IReadOnlyList<ZoneTileFrame>> Animations, Dictionary<int, ZoneTileLight> Lights) ReadTiles(
         JsonElement root, int tileCount, string source)
     {
         ZoneFormatException Error(string problem) => new(source, problem);
 
         var colliding = new HashSet<int>();
         var animations = new Dictionary<int, IReadOnlyList<ZoneTileFrame>>();
+        var lights = new Dictionary<int, ZoneTileLight>();
         if (!root.TryGetProperty("tiles", out var tiles) || tiles.ValueKind == JsonValueKind.Null)
         {
-            return (colliding, animations);
+            return (colliding, animations, lights);
         }
 
         if (tiles.ValueKind != JsonValueKind.Array)
@@ -172,10 +189,105 @@ public static class TsjTilesetReader
                 animations[id] = frames;
             }
 
+            if (ReadLight(tile, label, source) is { } light)
+            {
+                lights[id] = light;
+            }
+
             index++;
         }
 
-        return (colliding, animations);
+        return (colliding, animations, lights);
+    }
+
+    /// <summary>
+    /// Propriedades <c>luz</c> (tipo <c>color</c>) e <c>luz_raio</c> (tipo
+    /// <c>int</c>, ≥ 1) do tile; sem <c>luz</c> (ou com ela vazia), <c>null</c>
+    /// e <c>luz_raio</c> é ignorada.
+    /// </summary>
+    private static ZoneTileLight? ReadLight(JsonElement tile, string label, string source)
+    {
+        ZoneFormatException Error(string problem) => new(source, problem);
+
+        if (!tile.TryGetProperty("properties", out var properties) || properties.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        JsonElement? lightProperty = null;
+        JsonElement? radiusProperty = null;
+        foreach (var property in properties.EnumerateArray())
+        {
+            if (property.ValueKind != JsonValueKind.Object
+                || !property.TryGetProperty("name", out var name)
+                || name.ValueKind != JsonValueKind.String)
+            {
+                throw Error($"{label} tem uma propriedade sem nome.");
+            }
+
+            switch (name.GetString())
+            {
+                case LightProperty:
+                    lightProperty = property;
+                    break;
+                case LightRadiusProperty:
+                    radiusProperty = property;
+                    break;
+            }
+        }
+
+        if (lightProperty is not { } lightElement)
+        {
+            return null;
+        }
+
+        if (!lightElement.TryGetProperty("type", out var type)
+            || type.ValueKind != JsonValueKind.String
+            || type.GetString() != "color")
+        {
+            var actual = lightElement.TryGetProperty("type", out var t) ? Describe(t) : "(sem tipo)";
+            throw Error($"{label} tem a propriedade '{LightProperty}' do tipo {actual}, mas o esperado é 'color'.");
+        }
+
+        if (!lightElement.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.String)
+        {
+            var actual = lightElement.TryGetProperty("value", out var v) ? Describe(v) : "(sem valor)";
+            throw Error($"{label} tem a propriedade '{LightProperty}' igual a {actual}, mas o esperado é uma cor '#RRGGBB' ou '#AARRGGBB'.");
+        }
+
+        var text = value.GetString()!;
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        if (!ZoneColor.TryParseTiled(text, out var color))
+        {
+            throw Error($"{label} tem a propriedade '{LightProperty}' igual a '{text}', mas o esperado é uma cor '#RRGGBB' ou '#AARRGGBB' em hexadecimal.");
+        }
+
+        var radius = ZoneLights.DefaultRadiusTiles;
+        if (radiusProperty is { } radiusElement)
+        {
+            if (!radiusElement.TryGetProperty("type", out var radiusType)
+                || radiusType.ValueKind != JsonValueKind.String
+                || radiusType.GetString() != "int")
+            {
+                var actual = radiusElement.TryGetProperty("type", out var t) ? Describe(t) : "(sem tipo)";
+                throw Error($"{label} tem a propriedade '{LightRadiusProperty}' do tipo {actual}, mas o esperado é 'int'.");
+            }
+
+            if (!radiusElement.TryGetProperty("value", out var radiusValue)
+                || radiusValue.ValueKind != JsonValueKind.Number
+                || !radiusValue.TryGetInt32(out radius)
+                || radius < 1)
+            {
+                var actual = radiusElement.TryGetProperty("value", out var v) ? Describe(v) : "(sem valor)";
+                throw Error($"{label} tem a propriedade '{LightRadiusProperty}' igual a {actual}, mas o esperado é um inteiro maior ou igual a 1.");
+            }
+        }
+
+        return new ZoneTileLight(color, radius);
     }
 
     /// <summary>Propriedade <c>colide</c> do tile (tipo <c>bool</c>); ausente é <c>false</c>.</summary>

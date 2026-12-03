@@ -1,0 +1,31 @@
+# Valores provisórios da iluminação das zonas
+
+Data: 2026-12-03
+
+Status: **proposta provisória, a revisar pelo Lucas.** Valores da issue #143 (luz ambiente por zona, fontes de luz do Tiled e dos tiles, luz do jogador no escuro). Nenhum é número de balanceamento nem texto de jogo. Ficam em constantes marcadas `PROVISÓRIO` em `src/Valdren.Shared/World/ZoneLights.cs` e `client/ZoneLighting.cs`, e no `data/tilesets/lpc-construcoes.tsj` (tile da chama da tocha). O formato está em `docs/tecnico/formato-de-zona.md`.
+
+## Valores
+
+| Valor | Proposta | Onde | Motivo |
+| --- | --- | --- | --- |
+| Formato das propriedades | mapa `luz_ambiente` (color); ponto `tipo = luz` com `raio` (int, tiles) e `cor` (color); tile `luz` (color) e `luz_raio` (int, tiles) | `TmjZoneReader`, `TsjTilesetReader` | Nomes da issue; seguem o padrão em português minúsculo do formato. `raio` já existe nos pontos com o mesmo sentido de "em tiles". Trocar depois é renomear constante e propriedade no Tiled |
+| Alfa da cor do Tiled | ignorado | `ZoneColor.TryParseTiled` | O Tiled grava `#AARRGGBB`; a intensidade fica na energia da luz, mais simples de ajustar |
+| Raio padrão do ponto `luz` | 4 tiles | `ZoneLights.DefaultRadiusTiles` | Ilumina uma clareira pequena em volta de um braseiro |
+| Raio padrão do tile com `luz` sem `luz_raio` | 4 tiles (o mesmo do ponto) | `ZoneLights.DefaultRadiusTiles` | Um valor só para os dois casos; a tocha declara o dela |
+| Cor padrão do ponto `luz` | `#FFB45A` (laranja quente) | `ZoneLights.DefaultColor` | Cor de fogo, o caso comum (fogueiras, braseiros, tochas) |
+| Luz da `tocha` (tile da chama, id 733) | `luz` `#FFB45A`, `luz_raio` 3 | `data/tilesets/lpc-construcoes.tsj` | Tocha ilumina menos que fogueira |
+| Energia de cada luz | 1,0 | `ZoneLighting.LightEnergy` | Valor neutro do Godot |
+| Oscilação | energia × (1 + 0,08 × média de dois senos de 1,3 Hz e 2,9 Hz), fase pela posição; escala da textura ± 2% | `ZoneLights.Flicker`, `FlickerScale` | "Leve oscilação" da issue: perceptível, sem piscar; fase diferente evita todas as chamas em sincronia |
+| Limiar de zona escura | luminância da `luz_ambiente` abaixo de 0,5 | `ZoneLights.DarkLuminanceThreshold` | Abaixo da metade da luz de dia o jogador já perde o entorno |
+| Luz do jogador | raio 3 tiles, cor `#FFF0D2` (branco quente), energia 0,6, sem oscilação | `ZoneLighting.PlayerLight*` | "Luz fraca para nunca ficar sem ver": mostra o boneco e os tiles vizinhos sem apagar o clima |
+| Limite de luzes de zona ativas | 30 (mais a do jogador) | `ZoneLighting.MaxZoneLights` | Meta de desempenho da issue; mantém o total baixo para o renderizador de compatibilidade |
+| Margem da escolha das luzes visíveis | retângulo da câmera aumentado pelo raio de cada luz | `ZoneLights.SelectVisible` | Luz fora da tela mas cujo brilho entra nela continua acesa |
+| Textura da luz | `GradientTexture2D` radial de 256 px, branco no centro a transparente na borda | `ZoneLighting.TextureSize` | Gerada em código, sem arquivo de arte nem licença |
+| Legibilidade no escuro | nomes, marcadores de missão, números de dano e mira com `SelfModulate` = 1 ÷ cor ambiente, por canal, com teto 8, e fora das luzes (`LightMask` 0) | `ZoneLights.ReadabilityCompensation`, `MaxReadabilityCompensation` | Desfaz o escurecimento do `CanvasModulate` só nesses nós; o teto 8 cobre um canal da luz ambiente de até 32/255 |
+
+## O que fica de fora
+
+- Ciclo de dia e noite: a `luz_ambiente` é fixa por zona.
+- Aplicar `luz_ambiente` e pontos `luz` nas zonas do jogo (issues de zona refeita, como a #151, da Orla da Mata).
+- Sombras projetadas.
+- Arte de fogueira (entra com `luz` no tile quando houver).

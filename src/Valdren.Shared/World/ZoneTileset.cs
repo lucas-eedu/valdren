@@ -27,6 +27,7 @@ public sealed record ZoneTileset(
     private static readonly IReadOnlySet<int> NoTiles = new HashSet<int>();
     private static readonly IReadOnlyDictionary<int, IReadOnlyList<ZoneTileFrame>> NoAnimations =
         new Dictionary<int, IReadOnlyList<ZoneTileFrame>>();
+    private static readonly IReadOnlyDictionary<int, ZoneTileLight> NoLights = new Dictionary<int, ZoneTileLight>();
 
     /// <summary>
     /// Ids locais dos tiles com a propriedade <c>colide</c> igual a <c>true</c>:
@@ -41,6 +42,13 @@ public sealed record ZoneTileset(
     /// </summary>
     public IReadOnlyDictionary<int, IReadOnlyList<ZoneTileFrame>> Animations { get; init; } = NoAnimations;
 
+    /// <summary>
+    /// Luz dos tiles com a propriedade <c>luz</c> (e a opcional
+    /// <c>luz_raio</c>), por id local. Vazio por padrão. Só o cliente usa
+    /// (<see cref="ZoneLights.Collect"/>).
+    /// </summary>
+    public IReadOnlyDictionary<int, ZoneTileLight> LightTiles { get; init; } = NoLights;
+
     /// <summary>Quantidade de fileiras de tiles no atlas.</summary>
     public int Rows => (TileCount + Columns - 1) / Columns;
 
@@ -49,8 +57,9 @@ public sealed record ZoneTileset(
     public bool Collides(int localId) => CollidingTiles.Contains(localId);
 
     /// <summary>
-    /// Igualdade por valor, inclusive dos tiles com <c>colide</c> e das
-    /// animações (comparadas pelo conteúdo, não pela referência das coleções).
+    /// Igualdade por valor, inclusive dos tiles com <c>colide</c>, das
+    /// animações e das luzes dos tiles (comparadas pelo conteúdo, não pela
+    /// referência das coleções).
     /// </summary>
     /// <param name="other">Tileset a comparar.</param>
     public bool Equals(ZoneTileset? other)
@@ -71,7 +80,8 @@ public sealed record ZoneTileset(
             || Margin != other.Margin
             || Spacing != other.Spacing
             || !CollidingTiles.SetEquals(other.CollidingTiles)
-            || Animations.Count != other.Animations.Count)
+            || Animations.Count != other.Animations.Count
+            || LightTiles.Count != other.LightTiles.Count)
         {
             return false;
         }
@@ -79,6 +89,14 @@ public sealed record ZoneTileset(
         foreach (var (id, frames) in Animations)
         {
             if (!other.Animations.TryGetValue(id, out var otherFrames) || !frames.SequenceEqual(otherFrames))
+            {
+                return false;
+            }
+        }
+
+        foreach (var (id, light) in LightTiles)
+        {
+            if (!other.LightTiles.TryGetValue(id, out var otherLight) || light != otherLight)
             {
                 return false;
             }
@@ -102,6 +120,7 @@ public sealed record ZoneTileset(
         hash.Add(Spacing);
         hash.Add(CollidingTiles.Count);
         hash.Add(Animations.Count);
+        hash.Add(LightTiles.Count);
         return hash.ToHashCode();
     }
 

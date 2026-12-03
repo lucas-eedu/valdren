@@ -22,8 +22,11 @@ A lista `properties` do mapa é opcional. Propriedades desconhecidas (como `prov
 | Propriedade | Tipo no Tiled | Obrigatória | Para que serve |
 | --- | --- | --- | --- |
 | `segura` | `bool` | não; ausente é `false` | zona segura, **sem combate**: escolher alvo vale, mas nenhum ataque acontece (`ZoneMap.IsSafe`, `Zone.IsSafe`) |
+| `luz_ambiente` | `color` | não; ausente ou vazia é luz de dia | cor que multiplica o mundo no cliente (iluminação da zona, issue #143); o servidor não a usa (`ZoneMap.AmbientLight`) |
 
 `segura` com tipo diferente de `bool` (inclusive sem tipo) ou com valor que não seja `true`/`false` é recusada com `ZoneFormatException` que cita o arquivo. No Tiled: Mapa > Propriedades do mapa, adicionar propriedade do tipo **bool** com o nome `segura`. Das zonas atuais, só a Vila de Tharn é segura (**decidido** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`).
+
+`luz_ambiente` precisa ser do tipo `color` (no Tiled: Mapa > Propriedades do mapa, adicionar propriedade do tipo **color**). O Tiled grava a cor como `#AARRGGBB`; o leitor aceita também `#RRGGBB`, em hexadecimal, e **ignora o alfa** (a intensidade fica na energia das luzes). Valor vazio (`""`, cor "não definida" no Tiled) vale como ausente: `ZoneMap.AmbientLight` é `null` e o cliente não escurece nada. Tipo diferente de `color` (inclusive sem tipo) ou valor fora dos dois formatos é recusado com `ZoneFormatException` que cita o arquivo e a propriedade. O nome é **proposta** (valor provisório, `docs/design/2026-12-03-valores-provisorios-iluminacao.md`). Nenhuma zona de `data/zones/` tem `luz_ambiente` ainda: aplicar a luz nas zonas é das issues de zona refeita (como a #151, da Orla da Mata).
 
 O leitor não fixa o tamanho da zona, mas as zonas do jogo passam a ter 96×96 tiles (decidido em 2026-12-02, `docs/proximos-passos.md`; as zonas atuais ainda têm 160×160 até serem refeitas); os mapas de teste são menores.
 
@@ -94,20 +97,21 @@ Lido pelo `TsjTilesetReader` (`src/Valdren.Shared/World/TsjTilesetReader.cs`); f
 
 Os tiles, nas colunas e fileiras declaradas, com margem e espaçamento, precisam caber na imagem. O id local `n` fica na coluna `n % columns` e na fileira `n / columns` do atlas. Outros campos (`name`, `properties` do tileset, `wangsets`) são ignorados.
 
-#### Lista `tiles`: propriedade `colide` e animação
+#### Lista `tiles`: propriedades `colide`, `luz` e `luz_raio` e animação
 
 Cada item da lista `tiles` descreve um tile do tileset:
 
 | Campo do item | Valor aceito |
 | --- | --- |
 | `id` | inteiro de 0 a `tilecount − 1`, sem repetir entre os itens |
-| `properties` | lista opcional; só a propriedade `colide` é lida, as outras (como `nome`) são ignoradas |
+| `properties` | lista opcional; só as propriedades `colide`, `luz` e `luz_raio` são lidas, as outras (como `nome` e `nota`) são ignoradas |
 | `animation` | lista opcional e não vazia de quadros `{ "tileid": …, "duration": … }`: `tileid` de 0 a `tilecount − 1` e `duration` inteiro maior que zero, em milissegundos |
 
 - **`colide`** (tipo `bool` no Tiled; ausente é `false`): o tile bloqueia a passagem em qualquer camada de desenho em que for usado. Tipo diferente de `bool` (inclusive sem tipo) ou valor que não seja `true`/`false` é recusado com `ZoneFormatException` que cita o arquivo e o id do tile, por exemplo "o tile de id 2 tem a propriedade 'colide' do tipo \"string\", mas o esperado é 'bool'.". No Tiled: no editor do tileset, selecionar o tile e adicionar propriedade do tipo **bool** com o nome `colide`. Os ids ficam em `ZoneTileset.CollidingTiles` (`ZoneTileset.Collides(id)`).
 - **`animation`**: os quadros ficam em `ZoneTileset.Animations`, por id do tile animado, na ordem do arquivo (`ZoneTileFrame(LocalId, DurationMs)`). Lista vazia, `tileid` fora do tileset ou `duration` menor ou igual a zero é recusado citando o arquivo e o tile. O servidor não usa as animações. O cliente as anima por tiras (`ZoneTileAnimations`): cada tile animado ganha uma fonte de atlas própria com os quadros lado a lado e as durações do Tiled, e os tiles usados como quadro continuam podendo ser postos sozinhos no mapa.
+- **`luz`** (tipo `color`) e **`luz_raio`** (tipo `int`, ≥ 1, opcional; ausente é 4 tiles, **provisório**): o tile é uma fonte de luz, com essa cor (mesmos formatos e alfa ignorado de `luz_ambiente`) e esse raio em tiles. Cada célula com o tile, em qualquer camada de desenho, vira uma luz no centro dela (`ZoneLights.Collect`; tile espelhado também conta). `luz` vazia vale como ausente; `luz_raio` sem `luz` é ignorada. Tipo ou valor errado é recusado citando o arquivo e o id do tile, por exemplo "o tile de id 3 tem a propriedade 'luz_raio' igual a 0, mas o esperado é um inteiro maior ou igual a 1.". Ficam em `ZoneTileset.LightTiles`, comparadas na igualdade do `ZoneTileset`. O servidor não as usa. No Tiled: no editor do tileset, selecionar o tile e adicionar as propriedades do tipo **color** e **int**.
 
-Os quatro `.tsj` de `data/tilesets/` (`provisorio.tsj`, `lpc-terreno.tsj`, `lpc-construcoes.tsj`, `lpc-objetos-diversos.tsj`) são aceitos; o `lpc-terreno.tsj` é o que tem tiles com `colide`.
+Os quatro `.tsj` de `data/tilesets/` (`provisorio.tsj`, `lpc-terreno.tsj`, `lpc-construcoes.tsj`, `lpc-objetos-diversos.tsj`) são aceitos; o `lpc-terreno.tsj` é o que tem tiles com `colide`. No `lpc-construcoes.tsj`, o tile da chama da `tocha` (id 733, coluna 29 e fileira 22 do atlas; a haste fica no tile de baixo, id 765) tem `luz` `#FFB45A` e `luz_raio` 3, **provisórios**; a fogueira entra quando houver arte dela.
 
 ## Colisão
 
@@ -134,10 +138,21 @@ Cada objeto precisa ser um **ponto** (`"point": true`; ferramenta "Inserir ponto
 
 | Propriedade | Tipo no Tiled | Obrigatória | Valores |
 | --- | --- | --- | --- |
-| `tipo` | `string` | sim | `entrada`, `renascimento`, `monstro`, `npc`, `local`, `coleta` |
-| `id` | `string` | sim para `monstro`, `npc`, `local` e `coleta`; opcional para `entrada` e `renascimento` | identificador do conteúdo (monstro, NPC, lugar de missão ou item de coleta); em `local` e `coleta`, na convenção de id de `data/` |
+| `tipo` | `string` | sim | `entrada`, `renascimento`, `monstro`, `npc`, `local`, `coleta`, `luz` |
+| `id` | `string` | sim para `monstro`, `npc`, `local` e `coleta`; opcional para `entrada` e `renascimento`; não lido em `luz` | identificador do conteúdo (monstro, NPC, lugar de missão ou item de coleta); em `local` e `coleta`, na convenção de id de `data/` |
 
 Quando `id` falta (ou está vazio) em `entrada` ou `renascimento`, o resultado traz `null`.
+
+### Pontos `luz` (iluminação)
+
+O ponto `tipo = luz` (issue #143) é uma fonte de luz desenhada só pelo cliente: fogueira, braseiro, lampião. Ele **não** entra em `ZoneMap.Points` (o servidor e os testes de conteúdo não o veem) e vai para `ZoneMap.Lights` (`ZoneMap.LightPoints`, nunca nula) como `ZoneLight`, com a posição em **pixels**, como está no arquivo (sem virar tile), na ordem do arquivo. Não exige `id`.
+
+| Propriedade | Tipo no Tiled | Obrigatória | Valores |
+| --- | --- | --- | --- |
+| `raio` | `int` | não; ausente é 4 (**provisório**) | raio da luz em tiles (≥ 1); o cliente desenha raio × 32 px |
+| `cor` | `color` | não; ausente ou vazia é `#FFB45A`, laranja de fogo (**provisório**) | cor da luz, `#RRGGBB` ou `#AARRGGBB` (alfa ignorado) |
+
+`raio` de outro tipo ou menor que 1, ou `cor` de outro tipo ou fora do formato, é recusado com `ZoneFormatException` que cita o arquivo e o objeto, por exemplo "o objeto 'tocha' (id 7) da camada 'pontos' tem a propriedade 'raio' igual a 0, mas o esperado é um inteiro maior ou igual a 1.". O mapa de teste `tests/Valdren.Tests/Zones/luzes.tmj` tem `luz_ambiente` e dois pontos `luz` (um com `raio` e `cor`, outro sem).
 
 ### Propriedades dos pontos `monstro`
 
@@ -218,6 +233,7 @@ Cada ponto `coleta` vira uma entidade `Gatherable` (tipo 3) parada no tile do po
 - **Cliente**: os `.tmj` de `data/zones/` e os `.tsj` e `.png` de `data/tilesets/` entram no assembly do cliente como **recursos embutidos** (`EmbeddedResource` em `client/Valdren.Client.csproj`, nome lógico igual ao caminho relativo, por exemplo `data/zones/vila-de-tharn.tmj`). Assim funcionam no editor e no export, sem cópia manual e sem duplicar arquivos em `client/`. Ao receber o `ServerWelcome`, o `ZoneView` confere o id, lê o mapa e os tilesets com os mesmos leitores do servidor, monta um `TileSet` em tempo de execução (um `TileSetAtlasSource` por tileset, tile 32×32, PNG carregado com `Image.LoadPngFromBuffer`) e desenha um `TileMapLayer` por camada presente, com filtro de textura nearest, nesta ordem de filhos: `chao`, `chao_2` e `decoracao` com `ZIndex` −1 (por baixo de tudo); `objetos` com Y-sort e `ZIndex` 0, na mesma ordenação dos bonecos (`World`, `World/ZoneView` e `World/Avatars` têm `y_sort_enabled`; a célula conta pelo centro do tile e o boneco pela própria posição Y, e no empate o boneco fica na frente, `ZoneDepth`); `acima` com `ZIndex` 5, por cima dos bonecos e abaixo da mira de área (6), dos nomes e marcadores de missão (7) e dos números de dano (10). Quando o próprio jogador está embaixo do `acima` (tile dele ou o de cima com tile na camada, `ZoneDepth.IsUnderAbove`), um shader deixa a camada semitransparente num círculo em volta dele, com transição suave, e ela volta a ficar opaca quando ele sai. Camada opcional ausente não cria nó. Os tiles animados são desenhados por tiras (ver `animation` em "Tilesets"). Os tilesets são lidos pelo mesmo `ZoneTilesetLoader` do servidor, e a grade guardada (usada pelo minimapa e pela câmera) é a combinada pelo `ZoneCollision`, igual à do servidor. Os bits de espelhamento continuam ignorados. Valores provisórios em `docs/design/2026-12-03-valores-provisorios-terreno-no-cliente.md`. Id inválido, recurso ausente ou arquivo fora do formato volta à tela inicial com o aviso "Não foi possível carregar a zona." e registra o detalhe no log.
 - **Cliente, troca de zona**: ao receber o `ZoneChange`, o cliente mostra uma tela de carregamento (texto "Carregando a zona...", duração mínima **provisória** de 0,3 s), apaga todos os bonecos da zona anterior (inclusive o próprio; o `EntitySpawned` seguinte o recria com a câmera), zera a direção enviada e monta a nova zona pelo `ZoneView`. Enquanto a tela de carregamento está visível, o cliente não envia `MoveIntent`. Falha ao carregar a nova zona volta à tela inicial com "Não foi possível carregar a zona.".
 - **Cliente, câmera e minimapa**: a câmera fica presa ao próprio boneco, segue com suavização (velocidade **provisória** 8) e tem limites iguais às bordas da zona em pixels (0, 0, largura × 32, altura × 32, por `CameraBounds`), para a tela não mostrar o vazio além do mapa; ao entrar e ao trocar de zona ela começa já sobre o jogador. O minimapa, no canto superior direito, é refeito a cada zona por `MinimapTerrain` (biblioteca compartilhada): todo tile dentro do retângulo de uma saída aparece como saída, mesmo bloqueado (classificação do `ZoneMinimap`); os outros pegam a cor média, ponderada pelo alfa, do tile visível mais de cima (`acima`, `objetos`, `decoracao`, `chao_2`, `chao`; tile com menos de 50% de cobertura de alfa passa para a camada de baixo, `TileAverageColor`), e os bloqueados pela grade combinada (camada `colisao` e tiles com `colide`) saem escurecidos. Assim água, caminho, construção e mata ficam distinguíveis. Tile sem cor de nenhuma camada volta às cores livre e bloqueado. O marcador do próprio jogador acompanha a posição do boneco. Desde a 6.4, o minimapa também mostra os NPCs da zona (pontos `npc`), os marcadores "!" e "?" recebidos do servidor (`NpcQuestMarker`) acima deles e os pontos `local` da zona atual dos objetivos `ir_ate` ativos e incompletos, como um quadrado vazado do tamanho do `raio` (ver `docs/tecnico/interface-de-missoes.md`). A tecla M (tecla física) esconde e mostra o minimapa em jogo. Cores, escala e margem são **provisórias** (`docs/design/2026-12-02-valores-provisorios-camera-e-minimapa.md`).
+- **Cliente, iluminação** (issue #143): depois de montar a zona, o `ZoneView` junta as luzes (`ZoneLights.Collect`: os pontos `luz` e uma luz no centro de cada célula cujo tile tem `luz`) e guarda a `luz_ambiente`; o `ZoneLighting`, filho de `World`, as recebe a cada zona. Com `luz_ambiente`, ele cria um `CanvasModulate` com essa cor, que escurece só o canvas do mundo; sem ela, não cria nada (luz de dia, igual a antes). As telas de entrada, o HUD, as janelas, o minimapa e a tela de carregamento ficam em `CanvasLayer` e não escurecem. Cada luz é um `PointLight2D` com uma textura radial gerada em código (`GradientTexture2D` de 256 px, branco no centro a transparente na borda, sem arquivo de arte), raio em pixels = `raio × 32`, cor da luz e energia 1,0 multiplicada pela oscilação de `ZoneLights.Flicker` (± 8 %, dois senos de 1,3 e 2,9 Hz, fase pela posição; a escala da textura oscila ± 2 %). Um conjunto fixo de 30 `PointLight2D` é reaproveitado a cada quadro para as luzes escolhidas por `ZoneLights.SelectVisible` (as que tocam o retângulo da câmera aumentado pelo raio, as mais próximas do centro primeiro), mais uma do jogador. Em zona escura (`ZoneLights.IsDark`: luminância da `luz_ambiente` abaixo de 0,5), o próprio boneco carrega uma luz fraca (raio 3 tiles, `#FFF0D2`, energia 0,6, sem oscilação); em zona clara ou sem `luz_ambiente`, não. Para nomes, marcadores de missão, números de dano e mira de área continuarem legíveis no escuro, o cliente aplica nesses nós um `SelfModulate` igual a 1 dividido pela cor ambiente, por canal, com teto 8 (`ZoneLights.ReadabilityCompensation`), e os tira das luzes (`LightMask` 0). Trocar de zona ou voltar à tela inicial tira a luz ambiente e apaga todas as luzes. Todos os valores são **provisórios** (`docs/design/2026-12-03-valores-provisorios-iluminacao.md`).
 
 ## Unidades
 
@@ -231,6 +247,7 @@ Cada ponto `coleta` vira uma entidade `Gatherable` (tipo 3) parada no tile do po
 - Tilesets embutidos no mapa e tilesets de coleção de imagens.
 - Desenho de tiles espelhados ou girados (os bits são ignorados).
 - Mapas infinitos.
+- Sombras projetadas pelas luzes (`LightOccluder2D`) e ciclo de dia e noite: a `luz_ambiente` é fixa por zona.
 - Camadas em base64 ou com compressão.
 - Orientações diferentes de ortogonal (isométrica, hexagonal, escalonada) e tiles diferentes de 32×32.
 - Outra duração para o bloqueio de troca de zona depois do combate: hoje ele dura o mesmo que o estado "em combate" (5 s, **provisório**, `ZoneOptions.CombatTimeoutMs`); um tempo próprio para as saídas, se o Lucas quiser, é ajuste futuro.
@@ -277,4 +294,4 @@ Mapa 2×2 com um tile de colisão, uma saída e um ponto de entrada (campos que 
 }
 ```
 
-Resultado: grade 2×2 com o tile (1, 0) bloqueado; uma saída no tile (0, 1), de 1×1, para o tile (1, 2) da zona `teste_a`; um ponto de entrada no tile (0, 0). O `valida.tmj` dos testes tem um exemplo completo, como o Tiled salva.
+Resultado: grade 2×2 com o tile (1, 0) bloqueado; uma saída no tile (0, 1), de 1×1, para o tile (1, 2) da zona `teste_a`; um ponto de entrada no tile (0, 0). O `valida.tmj` dos testes tem um exemplo completo, como o Tiled salva; o `luzes.tmj` tem a `luz_ambiente` e pontos `luz`.
