@@ -1,0 +1,27 @@
+{
+  "columns": 16,
+  "image": "lpc-casas.png",
+  "imageheight": 1088,
+  "imagewidth": 512,
+  "margin": 0,
+  "name": "lpc-casas",
+  "properties": [
+    {
+      "name": "origem",
+      "type": "string",
+      "value": "Montagem do Valdren: LPC Thatched-roof Cottage (cottage.png e thatched-roof.png) e portas de LPC Windows & Doors v2, bluecarrot16, OpenGameArt"
+    },
+    {
+      "name": "licenca",
+      "type": "string",
+      "value": "CC-BY-SA 3.0; ver data/tilesets/CREDITS.csv e lpc-portas-CREDITS.txt"
+    }
+  ],
+  "spacing": 0,
+  "tilecount": 544,
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tilewidth": 32,
+  "type": "tileset",
+  "version": "1.10"
+}

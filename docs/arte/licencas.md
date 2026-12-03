@@ -153,6 +153,21 @@ Os cabelos são os `adult` do LPC e servem nos dois gêneros. Os nomes que apare
 | Licença usada | CC-BY-SA 3.0 (exceção da arte do mundo). Autores em `data/tilesets/lpc-tile-atlas2-ATTRIBUTION.txt` e `data/tilesets/CREDITS.csv` |
 | Cuidado | As contribuições de Daniel Eddeland (cercas, sacos, objetos de vila e mercado) e de Casper Nilsson são só GPL 3.0. No catálogo, os objetos com licença não conferida têm `licencaConferida: false` e não são usados (ver `docs/arte/objetos-do-mundo.md`) |
 
+### LPC — vila de madeira: paliçada, casas, portas e decorações (2026-12-03)
+
+Trazido para os carimbos das zonas refeitas (#146 a #151), no lugar de `cerca_madeira` e `tenda` do Atlas2, que continuam com `licencaConferida: false`: as cercas do Atlas2 são do pacote de Daniel Eddeland só em GPL, e a tenda não tem autor identificado.
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `data/tilesets/lpc-vila-cercas.png`, `lpc-vila-decoracoes.png` e `lpc-casas.png`, cada um com o `.tsj`; créditos em `data/tilesets/CREDITS.csv`, `lpc-vila-decoracoes-CREDITS.txt` e `lpc-portas-CREDITS.txt` (os autores pedem que esses arquivos acompanhem as imagens) |
+| Origem | [[LPC] Medieval Village Decorations](https://opengameart.org/content/lpc-medieval-village-decorations), [LPC Thatched-roof Cottage](https://opengameart.org/content/lpc-thatched-roof-cottage) e [LPC Windows & Doors](https://opengameart.org/content/lpc-windows-doors) (v2), todos de bluecarrot16 com autores LPC, no OpenGameArt |
+| Baixado em | 2026-12-03 |
+| Licença usada | CC-BY-SA 3.0 (exceção da arte do mundo). As decorações saem como "CC-BY-SA 3.0+"; o chalé e as portas, como "CC-BY-SA 3.0 / GPL 3.0+", e usamos a CC-BY-SA |
+| Alteração | `lpc-vila-cercas.png` e `lpc-vila-decoracoes.png` sem alteração. `lpc-casas.png` é montagem: o `cottage.png` (fileiras 0 a 15), o `thatched-roof.png` (16 a 31) e cinco portas de madeira do `windows-doors.png`, cada uma descida 16 px numa célula de 32×64 para o pé da porta cair na grade (32 e 33). O desenho não muda; a montagem também fica em CC-BY-SA |
+| Cuidado | Nas decorações, o poste de rua (Curt, só CC-BY 3.0) e o poço (Xenodora e Sharm, CC-BY 3.0 / GPL 3.0) ficam **sem uso**. As fontes em CC-BY 3.0 e CC0 dentro dos pacotes entram pela licença CC-BY-SA do pacote |
+
+As pontes de tábua dos carimbos de ponte vêm do `lpc-terreno.png` que já estava no repositório (base de Sharm), nas regiões da grade de 32 px; a `ponte_madeira` do catálogo (arco, fora da grade) continua sem uso.
+
 ### Interface: kit Kenney, fontes, logo e cenas (#140, 2026-12-02)
 
 | Campo | Valor |
