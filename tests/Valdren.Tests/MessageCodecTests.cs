@@ -133,6 +133,7 @@ public class MessageCodecTests
             (new PartyState(1, []), 142),
             (new PartyLeft(PartyLeftReason.Kicked), 143),
             (new SendChatMessage(ChatChannel.Local, "oi"), 23),
+            (new DeleteCharacterRequest("Aldric", "Aldric"), 24),
             (new ChatMessageReceived(ChatChannel.Party, false, 1, "Ana", "oi"), 144),
             (new ChatRejected(ChatRejectReason.RateLimited), 145),
         ];
@@ -702,10 +703,21 @@ public class MessageCodecTests
         Assert.Equal(9, (byte)RejectReason.InvalidClass);
         Assert.Equal(10, (byte)RejectReason.CharacterInUse);
         Assert.Equal(11, (byte)RejectReason.CharacterNotFound);
+        Assert.Equal(12, (byte)RejectReason.DeleteConfirmationMismatch);
         Assert.Equal(0, (byte)AccountOperation.CreateAccount);
         Assert.Equal(1, (byte)AccountOperation.Login);
         Assert.Equal(0, (byte)CharacterOperation.Create);
         Assert.Equal(1, (byte)CharacterOperation.Enter);
+        Assert.Equal(2, (byte)CharacterOperation.Delete);
+    }
+
+    [Fact]
+    public void RoundTrip_DeleteCharacterRequest()
+    {
+        var original = new DeleteCharacterRequest("Aldric", "aldric");
+
+        var decoded = Assert.IsType<DeleteCharacterRequest>(RoundTrip(original));
+        Assert.Equal(original, decoded);
     }
 
     [Fact]
@@ -737,13 +749,30 @@ public class MessageCodecTests
     {
         CharacterSummary[] characters =
         [
-            new("Aldric", "dk", 1, "vila-de-tharn"),
-            new("Brann", "healer", 12, "pastos-do-moinho"),
+            new("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "escudo-de-tabuas", "", "", "", "", "", "capa-do-recruta"]),
+            new("Brann", "healer", 12, "pastos-do-moinho", Equipment.EmptyAppearance()),
         ];
 
         var decoded = Assert.IsType<CharacterList>(RoundTrip(new CharacterList(characters)));
         Assert.Equal(characters, decoded.Characters);
         Assert.Contains("Brann", decoded.ToString());
+        Assert.Contains("capa-do-recruta", decoded.ToString());
+    }
+
+    [Fact]
+    public void CharacterSummary_EqualityComparesTheVisibleEquipmentContent()
+    {
+        var summary = new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]);
+
+        Assert.Equal(
+            new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]),
+            summary);
+        Assert.Equal(
+            new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]).GetHashCode(),
+            summary.GetHashCode());
+        Assert.NotEqual(new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", Equipment.EmptyAppearance()), summary);
+        Assert.NotEqual(new CharacterSummary("Aldric", "dk", 2, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]), summary);
+        Assert.Contains("VisibleEquipment = [espada-de-desbravador", summary.ToString());
     }
 
     [Fact]
@@ -758,6 +787,8 @@ public class MessageCodecTests
     [InlineData(CharacterOperation.Create, false, RejectReason.CharacterLimitReached)]
     [InlineData(CharacterOperation.Enter, false, RejectReason.CharacterInUse)]
     [InlineData(CharacterOperation.Enter, false, RejectReason.CharacterNotFound)]
+    [InlineData(CharacterOperation.Delete, true, RejectReason.Unknown)]
+    [InlineData(CharacterOperation.Delete, false, RejectReason.DeleteConfirmationMismatch)]
     public void RoundTrip_CharacterResult(CharacterOperation operation, bool success, RejectReason reason)
     {
         var original = new CharacterResult(operation, success, reason);

@@ -190,6 +190,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         lock (_lock)
         {
             ThrowIfFailing();
+            EquipmentQueries++;
             IReadOnlyList<EquipmentEntry> entries = _equipment.TryGetValue(characterId, out var saved)
                 ? saved.OrderBy(e => e.Slot).ToArray()
                 : [];
@@ -279,6 +280,52 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         lock (_lock)
         {
             return _quests.TryGetValue(characterId, out var saved) ? saved : SavedQuests.None;
+        }
+    }
+
+    /// <summary>Quantas vezes o equipamento da conta inteira foi consultado.</summary>
+    public int EquipmentByAccountQueries { get; private set; }
+
+    /// <summary>Quantas vezes o equipamento de um só personagem foi consultado.</summary>
+    public int EquipmentQueries { get; private set; }
+
+    /// <summary>Ids dos personagens apagados, em ordem.</summary>
+    public List<long> Deleted { get; } = [];
+
+    public Task<IReadOnlyDictionary<long, IReadOnlyList<EquipmentEntry>>> LoadEquipmentByAccountAsync(
+        long accountId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            EquipmentByAccountQueries++;
+            IReadOnlyDictionary<long, IReadOnlyList<EquipmentEntry>> result = _byId.Values
+                .Where(c => c.AccountId == accountId
+                    && _equipment.TryGetValue(c.Id, out var saved) && saved.Length > 0)
+                .ToDictionary(
+                    c => c.Id,
+                    c => (IReadOnlyList<EquipmentEntry>)_equipment[c.Id].OrderBy(e => e.Slot).ToArray());
+            return Task.FromResult(result);
+        }
+    }
+
+    public Task<bool> DeleteAsync(long characterId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            if (!_byId.Remove(characterId))
+            {
+                return Task.FromResult(false);
+            }
+
+            // Como a cascata do banco: as linhas filhas saem junto.
+            _inventories.Remove(characterId);
+            _equipment.Remove(characterId);
+            _skills.Remove(characterId);
+            _quests.Remove(characterId);
+            Deleted.Add(characterId);
+            return Task.FromResult(true);
         }
     }
 

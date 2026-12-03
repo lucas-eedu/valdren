@@ -64,6 +64,21 @@ public interface ICharacterRepository
     /// <summary>Espaços ocupados do equipamento do personagem, em ordem de espaço.</summary>
     Task<IReadOnlyList<EquipmentEntry>> LoadEquipmentAsync(long characterId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Equipamento salvo de todos os personagens da conta, numa única
+    /// consulta: a chave é o id do personagem, e personagem sem nada equipado
+    /// não aparece. Cada lista vem em ordem de espaço.
+    /// </summary>
+    Task<IReadOnlyDictionary<long, IReadOnlyList<EquipmentEntry>>> LoadEquipmentByAccountAsync(
+        long accountId, CancellationToken cancellationToken);
+
     /// <summary>Marca o último acesso do personagem.</summary>
     Task MarkLastSeenAsync(long characterId, DateTimeOffset at, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Apaga o personagem pelo id. Inventário, equipamento, skills e missões
+    /// (ativas e concluídas) saem junto, pela cascata do banco.
+    /// </summary>
+    /// <returns><c>false</c> se o personagem não existia.</returns>
+    Task<bool> DeleteAsync(long characterId, CancellationToken cancellationToken);
 }

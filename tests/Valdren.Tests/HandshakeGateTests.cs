@@ -553,6 +553,7 @@ public class HandshakeGateTests
             new ListCharactersRequest(),
             new CreateCharacterRequest("Outro", "mago"),
             new EnterWorldRequest("Aldric"),
+            new DeleteCharacterRequest("Aldric", "Aldric"),
         };
 
     [Fact]
@@ -718,8 +719,8 @@ public class HandshakeGateTests
 
         CharacterSummary[] summaries =
         [
-            new("Aldric", "dk", 1, "vila-de-tharn"),
-            new("Brann", "healer", 3, "pastos-do-moinho"),
+            new("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]),
+            new("Brann", "healer", 3, "pastos-do-moinho", ["", "", "", "", "", "", "", ""]),
         ];
         CompleteCharacter(1, CharacterOutcome.Listed(summaries));
 
@@ -796,7 +797,89 @@ public class HandshakeGateTests
             new ListCharactersRequest(),
             new CreateCharacterRequest("Brann", "mago"),
             new EnterWorldRequest("Aldric"),
+            new DeleteCharacterRequest("Brann", "Brann"),
         };
+
+    [Fact]
+    public void DeleteAccepted_RespondsResultThenUpdatedListAndKeepsSelecting()
+    {
+        LogIn(1, 7, "Aldric");
+        _sessions.Sends.Clear();
+
+        Assert.True(Receive(1, new DeleteCharacterRequest("Brann", "brann")));
+        Assert.Equal(HandshakeState.CharacterPending, StateOf(1));
+        Assert.Equal(
+            new CharacterRequestRecord(1, CharacterRequestKind.Delete, 7, "Brann"),
+            Assert.Single(_characters.Requests));
+        Assert.Empty(_sessions.Sends);
+
+        CharacterSummary[] remaining = [new("Aldric", "dk", 1, "vila-de-tharn", ["", "", "", "", "", "", "", ""])];
+        CompleteCharacter(1, CharacterOutcome.Deleted(remaining));
+
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+        var sent = _sessions.SentTo(1);
+        Assert.Equal(2, sent.Count);
+        Assert.Equal(new CharacterResult(CharacterOperation.Delete, true, RejectReason.Unknown), sent[0]);
+        Assert.Equal(remaining, Assert.IsType<CharacterList>(sent[1]).Characters);
+        Assert.Equal(0, _gate.InGameCount);
+    }
+
+    [Theory]
+    [InlineData(RejectReason.CharacterNotFound)]
+    [InlineData(RejectReason.DeleteConfirmationMismatch)]
+    [InlineData(RejectReason.CharacterInUse)]
+    [InlineData(RejectReason.Unknown)]
+    public void DeleteRefused_RespondsOnlyTheResultAndKeepsSelecting(RejectReason reason)
+    {
+        LogIn(1, 7, "Aldric");
+        _sessions.Sends.Clear();
+        Assert.True(Receive(1, new DeleteCharacterRequest("Brann", "Brann")));
+
+        CompleteCharacter(1, CharacterOutcome.Failed(CharacterRequestKind.Delete, reason));
+
+        Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));
+        Assert.Equal(
+            new IServerMessage[] { new CharacterResult(CharacterOperation.Delete, false, reason) },
+            _sessions.SentTo(1));
+
+        // Continua selecionando: outro pedido é aceito.
+        Assert.True(Receive(1, new ListCharactersRequest()));
+        Assert.Equal(HandshakeState.CharacterPending, StateOf(1));
+    }
+
+    [Fact]
+    public void DeleteResultOfOtherKind_IsDiscarded()
+    {
+        LogIn(1, 7, "Aldric");
+        Assert.True(Receive(1, new EnterWorldRequest("Aldric")));
+        _sessions.Sends.Clear();
+
+        CompleteCharacter(1, CharacterOutcome.Deleted([]));
+
+        Assert.Equal(HandshakeState.CharacterPending, StateOf(1));
+        Assert.Empty(_sessions.Sends);
+    }
+
+    [Fact]
+    public void SharedReservations_FollowTheCharacterInTheWorld()
+    {
+        var reservations = new CharacterReservations();
+        var sessions = new FakeSessionControl();
+        var gate = new HandshakeGate(
+            _clock, sessions, _authenticator, _characters, reservations: reservations);
+        Assert.True(gate.Handle(IncomingCommand.Connected(1)));
+        Assert.True(gate.Handle(IncomingCommand.Received(1, new ClientHello(Protocol.Version))));
+        Assert.True(gate.Handle(IncomingCommand.Received(1, new LoginRequest("Aldric", Password))));
+        Assert.True(gate.Handle(IncomingCommand.AccountCompleted(1, AccountOutcome.LoggedIn(7, "Aldric"))));
+        Assert.True(gate.Handle(IncomingCommand.Received(1, new EnterWorldRequest("Aldric"))));
+        Assert.False(reservations.IsReserved(70));
+
+        Assert.True(gate.Handle(IncomingCommand.CharacterCompleted(1, CharacterOutcome.Entered(CharacterOf(70, "Aldric")))));
+        Assert.True(reservations.IsReserved(70));
+
+        Assert.True(gate.Handle(IncomingCommand.Disconnected(1, "teste")));
+        Assert.False(reservations.IsReserved(70));
+    }
 
     [Fact]
     public void EnterAccepted_EntersGameWithCharacterName()

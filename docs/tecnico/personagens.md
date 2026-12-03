@@ -1,4 +1,4 @@
-# Personagens (criar, listar, entrar e salvar)
+# Personagens (criar, listar, apagar, entrar e salvar)
 
 Personagens das contas guardados no PostgreSQL, criados na tarefa 2.3. Cada conta tem até 4 personagens; depois do login, a sessão lista, cria ou escolhe um personagem e entra no mundo na zona e no tile salvos. Aplica a decisão 7 do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`, **decidida**): banco nunca na thread do ciclo, salvamento com uma cópia imutável tirada no ciclo e gravada fora dele, ao desconectar, ao trocar de zona, a cada minuto e na parada limpa. As classes da base (DK, Arqueiro, Mago e Healer) são **decididas** em `docs/design/2026-11-30-base-do-jogo.md`. A tabela está em `docs/tecnico/banco.md`; o login, em `docs/tecnico/contas.md`.
 
@@ -6,17 +6,43 @@ Personagens das contas guardados no PostgreSQL, criados na tarefa 2.3. Cada cont
 
 1. Handshake e login como em `docs/tecnico/contas.md`. O login aceito (`AccountResult(Login, true)`) **não** põe a sessão no mundo: ela passa a **selecionando personagem**.
 2. Selecionando personagem, o servidor só aceita:
-   - `ListCharactersRequest` (tag 4) → `CharacterList(CharacterSummary[])` (tag 107), com nome, classe, nível e zona de cada personagem **da conta**, na ordem de criação.
+   - `ListCharactersRequest` (tag 4) → `CharacterList(CharacterSummary[])` (tag 107), com nome, classe, nível, zona e equipamento visível de cada personagem **da conta**, na ordem de criação.
    - `CreateCharacterRequest(nome, classe)` (tag 5) → `CharacterResult(Create, sucesso, motivo)` (tag 108). Criar não entra no mundo.
+   - `DeleteCharacterRequest(nome, confirmação)` (tag 24, desde a versão 19) → `CharacterResult(Delete, sucesso, motivo)` e, aceito, logo em seguida o `CharacterList` atualizado, já sem o personagem. Nos dois casos a sessão continua selecionando. Regras em **Apagar personagem**, abaixo.
    - `EnterWorldRequest(nome)` (tag 6) → `CharacterResult(Enter, sucesso, motivo)` e, aceito, o `ServerWelcome` e os `EntitySpawned` com o **nome do personagem**.
    Qualquer outra mensagem (inclusive `MoveIntent`, `ClientHello` ou um pedido de conta) fecha a conexão.
 3. O `HandshakeGate` (thread do ciclo) entrega o pedido ao `ICharacterRequests`; o `QueuedCharacterRequests` roda o `CharacterService` fora do ciclo (`Task.Run`) e devolve o resultado pela `CommandQueue` como o item `CharacterCompleted`. Durante o pedido (**pedido de personagem em curso**), qualquer mensagem do cliente fecha a conexão, como na verificação da conta. Falha inesperada vira `RejectReason.Unknown`, com log só do tipo da exceção.
 4. Falha ao **listar** (erro do banco) não tem resposta própria: o servidor envia `ServerReject(Unknown)` e fecha. Nas outras falhas, a sessão continua selecionando.
-5. Entrada aceita: o gate confere, na chegada do resultado, se o personagem já está no jogo em outra sessão (`CharacterInUse`), como a conta em uso. O personagem fica reservado até o `Disconnected` da sessão. Então o `GameStep` põe a sessão no mundo com `GameWorld.JoinAt` e a registra em `OnlineCharacters`.
+5. Entrada aceita: o gate confere, na chegada do resultado, se o personagem já está no jogo em outra sessão (`CharacterInUse`), como a conta em uso. O personagem fica reservado até o `Disconnected` da sessão. A reserva fica em `CharacterReservations` (`src/Valdren.Server/Characters/`), segura entre threads; o `Program.cs` cria uma só instância e a passa ao `HandshakeGate` e ao `CharacterService`, que a consulta ao apagar. Então o `GameStep` põe a sessão no mundo com `GameWorld.JoinAt` e a registra em `OnlineCharacters`.
 6. Dentro do jogo, mensagens de entrada ou de personagem repetidas fecham a conexão.
 7. Prazos: o login continua com **60 s** desde a conexão; a seleção tem prazo próprio, de **5 min** desde o login aceito (inclusive com pedido em curso).
 
 `Protocol.Version` subiu para **5**. Motivos novos de `RejectReason`: `CharacterLimitReached = 8`, `InvalidClass = 9`, `CharacterInUse = 10` e `CharacterNotFound = 11`; `InvalidName` e `NameInUse` passam a valer para o nome do personagem. Enum novo `CharacterOperation` (`Create = 0`, `Enter = 1`). `CharacterSummary` é `[MemoryPackable]`, mas não é mensagem (fica fora da união). As tags 0 a 3 e 100 a 106 não mudaram, e o `ClientHello` continua só com a versão.
+
+`Protocol.Version` subiu de 18 para **19** (issue #154): entra `DeleteCharacterRequest(Name, ConfirmName)` (tag 24), `CharacterOperation` ganha `Delete = 2`, `RejectReason` ganha `DeleteConfirmationMismatch = 12` e `CharacterSummary` passa a levar `VisibleEquipment`. Nenhuma tag nem valor antigo mudou.
+
+## CharacterSummary
+
+`CharacterSummary(Name, ClassId, Level, ZoneId, VisibleEquipment)`. `VisibleEquipment` são **8 ids** de item, na ordem de `EquipmentSlot` (mão principal, mão secundária, elmo, torso, perna, luva, bota, capa), para a tela de seleção desenhar o boneco com o que ele usa. O id entra só se o item existe em `data/items.json`, é do tipo equipamento e tem `visual` (o que o `CharacterLayers.Compose` desenha); espaço vazio, item inexistente e item sem `visual` viram `""`. A regra é a função pura `VisibleEquipment.FromEntries` (`src/Valdren.Shared/Items/`). A igualdade do record compara o conteúdo do array (ordinal).
+
+- A listagem lê o equipamento de **todos** os personagens da conta numa única consulta (`ICharacterRepository.LoadEquipmentByAccountAsync`, junção de `CharacterEquipment` com `Characters` filtrada pela conta), sem uma consulta por personagem.
+- Equipamento salvo inválido **não** derruba a listagem: linha com espaço fora de 0–7 é ignorada e item inválido vira `""`, sem log. Só a entrada no mundo recusa equipamento inválido, como antes.
+- Um personagem recém-criado lista o equipamento inicial da classe.
+- A aparência do corpo (gênero, pele, penteado, cor do cabelo) ainda não existe no servidor e não entra no resumo.
+
+## Apagar personagem
+
+`CharacterService.DeleteAsync(conta, nome, confirmação)`, nesta ordem:
+
+1. Nome fora de `CharacterNameRules`: `CharacterNotFound`, sem consultar o banco.
+2. Confirmação diferente do nome: `DeleteConfirmationMismatch`, sem consultar o banco. A comparação é por `CharacterNameRules.Normalize`, sem diferença de caixa (a mesma regra do nome); nula ou vazia também é diferença.
+3. Personagem inexistente ou de outra conta: `CharacterNotFound` (não revela que o nome existe noutra conta).
+4. Personagem reservado como no mundo (`CharacterReservations`): `CharacterInUse`. Não há corrida entre essa conferência e o apagar: a conta só tem uma sessão, e essa sessão está com o pedido em curso, então nenhum personagem da conta entra no mundo nesse meio-tempo.
+5. Espera as gravações pendentes dele (`CharacterSaver.WaitForAsync`), como na entrada, para uma cópia atrasada não gravar depois do apagar.
+6. `ICharacterRepository.DeleteAsync`: apaga a linha de `Characters` (`ExecuteDeleteAsync`); inventário, equipamento, skills e missões ativas e concluídas saem pela cascata do banco (ver `docs/tecnico/banco.md`). Se a linha já não existia, `CharacterNotFound`.
+7. Lista de novo e devolve a lista atualizada, que o gate envia como `CharacterList` logo depois do `CharacterResult(Delete, true, Unknown)`.
+
+Falha do banco vira `RejectReason.Unknown`, com a linha de log `Falha no banco ao apagar personagem: <tipo>: <mensagem>` (sem a string de conexão). Apagar não tem volta. `DeleteCharacterRequest` dentro do jogo fecha a conexão, como os outros pedidos de entrada, e qualquer mensagem durante o pedido em curso também.
 
 ## Regras
 
@@ -38,7 +64,7 @@ Atributos fixos por classe e nível, sem distribuição de pontos (decisão da b
 - **`PlayerStatus` (tag 109)**: nível, experiência, vida e mana atuais e máximas, ataque físico e mágico, defesa física e mágica, intervalo e alcance do ataque e as duas regenerações. Enviado logo depois do `ServerWelcome` (e dos `EntitySpawned` da entrada) e, no fim de cada passo, só para o personagem cujo estado mudou naquele passo: regeneração, dano de monstro, ganho de experiência, subida de nível, morte e renascimento. Um passo sem mudança não envia nada, e a troca de zona por saída não reenvia. O cliente ainda ignora a mensagem (as barras são da tarefa 3.6).
 - **Experiência** (tarefa 3.5): é sempre a experiência **dentro do nível atual**, de 0 até `experienceToNext(nível) − 1` de `data/levels.json`; no nível 30 fica 0. Vale para o `OnlineCharacter`, o `PlayerStatus`, a cópia de salvamento e a coluna `Characters.Experience` (sem migração nova: personagens existentes estão no nível 1 com experiência 0). Ganho, subida de nível, morte e renascimento estão em `docs/tecnico/progressao.md`.
 - **Entrar com vida 0** (desconectou morto, tarefa 3.5): o personagem entra direto no ponto de renascimento do mundo (o primeiro ponto `renascimento` da zona inicial; sem ele, a `entrada`), com vida e mana cheias e sem nova perda de experiência (a perda já foi aplicada e salva na morte).
-- `Protocol.Version` subiu para **6** na 3.2 e hoje está em **13** (4.3, mestres de classe e skills aprendidas). As tags 0–6 e 100–108 não mudaram.
+- `Protocol.Version` subiu para **6** na 3.2 e hoje está em **19** (issue #154, apagar personagem e equipamento visível na lista). As tags 0–6 e 100–108 não mudaram.
 
 ## Salvamento
 
@@ -96,7 +122,11 @@ Valores técnicos e textos (nível 1 e experiência 0 vêm da issue). Ficam em c
 | Rótulos | "Servidor", "Porta", "Usuário", "Senha", "Entrar", "Criar conta", "Personagens", "Criar personagem", "Nome", "Classe", "Criar", "Voltar" | `client/Screens/*.tscn` | Rótulos diretos em pt-BR. |
 | Classe marcada por padrão | A primeira de `data/classes.json` (DK) | `client/Screens/CharacterCreateScreen.cs` | Sempre há uma classe válida escolhida. |
 | Depois de criar | Volta à lista com o novo personagem selecionado (não entra direto) | `client/Main.cs` | O jogador confere antes de entrar. |
+| Texto de `DeleteConfirmationMismatch` | "O nome digitado não confere com o do personagem." | `src/Valdren.Shared/RejectReasonTexts.cs` | Mesmo tom e forma dos textos de recusa de personagem já existentes. |
+| Comparação da confirmação do apagar | Sem diferença de caixa (`CharacterNameRules.Normalize`) | `CharacterService.DeleteAsync` | Mesma regra que o nome já segue em entrar e criar; o jogador não erra por maiúscula. |
+| O que conta como "visível" no resumo | Item existente, do tipo equipamento e com `visual`; os outros viram `""` | `VisibleEquipment.FromEntries` | É exatamente o que o `CharacterLayers.Compose` desenha no boneco. |
 
 ## Pendências
 
-- Apagar personagem não existe ainda (a chave estrangeira para `Accounts` não apaga em cascata).
+- A tela de seleção nova (#156) é quem vai usar o apagar e o equipamento visível; o cliente atual ainda não mostra nem um nem outro.
+- A aparência do corpo (gênero, pele, penteado, cor do cabelo) não existe no servidor e ainda não vai no `CharacterSummary`.

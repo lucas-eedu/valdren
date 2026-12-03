@@ -19,6 +19,9 @@ public interface ICharacterRequests
 
     /// <summary>Começa a carregar o personagem da conta para entrar no mundo e retorna na hora.</summary>
     void BeginEnter(long sessionId, long accountId, string name);
+
+    /// <summary>Começa a apagar o personagem da conta e retorna na hora.</summary>
+    void BeginDelete(long sessionId, long accountId, string name, string confirmName);
 }
 
 /// <summary>
@@ -56,6 +59,11 @@ public sealed class QueuedCharacterRequests : ICharacterRequests
     /// <inheritdoc />
     public void BeginEnter(long sessionId, long accountId, string name) =>
         _ = Task.Run(() => RunAsync(sessionId, CharacterRequestKind.Enter, () => _service.EnterAsync(accountId, name)));
+
+    /// <inheritdoc />
+    public void BeginDelete(long sessionId, long accountId, string name, string confirmName) =>
+        _ = Task.Run(() => RunAsync(
+            sessionId, CharacterRequestKind.Delete, () => _service.DeleteAsync(accountId, name, confirmName)));
 
     /// <summary>
     /// Roda o pedido e enfileira o resultado. Exposto para testes; nunca lança.

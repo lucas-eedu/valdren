@@ -115,6 +115,155 @@ public sealed class CharacterPersistenceTests
     }
 
     [Fact]
+    public async Task Delete_RemovesCharacterAndChildRowsByCascadeAndKeepsTheOthers()
+    {
+        var factory = await MigratedFactoryAsync();
+        var ana = await AddAccountAsync(factory, "conta_ana");
+        var repository = new EfCharacterRepository(factory);
+        var service = new CharacterService(
+            repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 12, 34, new StringWriter());
+        Assert.True((await service.CreateAsync(ana, "Aldric", "dk")).Success);
+        Assert.True((await service.CreateAsync(ana, "Brann", "mago")).Success);
+        var aldric = (await ReadAsync(factory, "Aldric")).Id;
+        var brann = (await ReadAsync(factory, "Brann")).Id;
+
+        // Linhas filhas nos dois: inventário, equipamento, skills e missões.
+        foreach (var id in new[] { aldric, brann })
+        {
+            Assert.True(await repository.SaveSnapshotAsync(
+                new CharacterSnapshot(
+                    id,
+                    "vila-de-tharn",
+                    12,
+                    34,
+                    1,
+                    0,
+                    50,
+                    20,
+                    DateTimeOffset.UtcNow,
+                    [new Valdren.Shared.Items.InventoryEntry(0, "pedra-com-marca", 2)],
+                    await repository.LoadEquipmentAsync(id, CancellationToken.None),
+                    ["talho-firme"],
+                    [new Valdren.Shared.Quests.QuestProgressEntry("coelhos-dos-pastos", [1])],
+                    ["primeira-missao"]),
+                CancellationToken.None));
+        }
+
+        var outcome = await service.DeleteAsync(ana, "ALDRIC", "aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal("Brann", Assert.Single(outcome.Characters!).Name);
+
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            Assert.False(await context.Characters.AnyAsync(c => c.Id == aldric));
+            Assert.False(await context.CharacterItems.AnyAsync(r => r.CharacterId == aldric));
+            Assert.False(await context.CharacterEquipment.AnyAsync(r => r.CharacterId == aldric));
+            Assert.False(await context.CharacterSkills.AnyAsync(r => r.CharacterId == aldric));
+            Assert.False(await context.CharacterQuests.AnyAsync(r => r.CharacterId == aldric));
+            Assert.False(await context.CharacterCompletedQuests.AnyAsync(r => r.CharacterId == aldric));
+
+            Assert.True(await context.Characters.AnyAsync(c => c.Id == brann));
+            Assert.Equal(1, await context.CharacterItems.CountAsync(r => r.CharacterId == brann));
+            // O mago nasce com 7 peças (sem mão secundária).
+            Assert.Equal(7, await context.CharacterEquipment.CountAsync(r => r.CharacterId == brann));
+            Assert.Equal(1, await context.CharacterSkills.CountAsync(r => r.CharacterId == brann));
+            Assert.Equal(1, await context.CharacterQuests.CountAsync(r => r.CharacterId == brann));
+            Assert.Equal(1, await context.CharacterCompletedQuests.CountAsync(r => r.CharacterId == brann));
+        }
+
+        // Apagar de novo: não existe mais.
+        Assert.False(await repository.DeleteAsync(aldric, CancellationToken.None));
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.CharacterNotFound),
+            await service.DeleteAsync(ana, "Aldric", "Aldric"));
+    }
+
+    [Fact]
+    public async Task Delete_OtherAccountOrWrongConfirmation_DeletesNothing()
+    {
+        var factory = await MigratedFactoryAsync();
+        var ana = await AddAccountAsync(factory, "conta_ana");
+        var outra = await AddAccountAsync(factory, "conta_outra");
+        var repository = new EfCharacterRepository(factory);
+        var service = new CharacterService(
+            repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 12, 34, new StringWriter());
+        Assert.True((await service.CreateAsync(ana, "Aldric", "dk")).Success);
+
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.CharacterNotFound),
+            await service.DeleteAsync(outra, "Aldric", "Aldric"));
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.DeleteConfirmationMismatch),
+            await service.DeleteAsync(ana, "Aldric", "Brann"));
+
+        Assert.Equal("Aldric", (await ReadAsync(factory, "Aldric")).Name);
+    }
+
+    [Fact]
+    public async Task List_BringsTheVisibleEquipmentOfEachCharacterOfTheAccount()
+    {
+        var factory = await MigratedFactoryAsync();
+        var ana = await AddAccountAsync(factory, "conta_ana");
+        var outra = await AddAccountAsync(factory, "conta_outra");
+        var repository = new EfCharacterRepository(factory);
+        var service = new CharacterService(
+            repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 12, 34, new StringWriter());
+        Assert.True((await service.CreateAsync(ana, "Aldric", "arqueiro")).Success);
+        Assert.True((await service.CreateAsync(ana, "Brann", "mago")).Success);
+        Assert.True((await service.CreateAsync(outra, "Cora", "dk")).Success);
+        var brann = (await ReadAsync(factory, "Brann")).Id;
+
+        // Brann tira tudo menos o cajado e grava um item inexistente no torso.
+        Assert.True(await repository.SaveSnapshotAsync(
+            new CharacterSnapshot(
+                brann,
+                "vila-de-tharn",
+                12,
+                34,
+                1,
+                0,
+                50,
+                20,
+                DateTimeOffset.UtcNow,
+                [],
+                [
+                    new Valdren.Shared.Items.EquipmentEntry(Valdren.Shared.Data.EquipmentSlot.MainHand, "cajado-de-aprendiz"),
+                    new Valdren.Shared.Items.EquipmentEntry(Valdren.Shared.Data.EquipmentSlot.Chest, "item-sumido"),
+                ]),
+            CancellationToken.None));
+
+        var byAccount = await repository.LoadEquipmentByAccountAsync(ana, CancellationToken.None);
+        Assert.Equal(2, byAccount.Count);
+        Assert.DoesNotContain((await ReadAsync(factory, "Cora")).Id, byAccount.Keys);
+
+        var outcome = await service.ListAsync(ana);
+
+        Assert.True(outcome.Success);
+        Assert.Equal(
+            new[]
+            {
+                new CharacterSummary(
+                    "Aldric",
+                    "arqueiro",
+                    1,
+                    "vila-de-tharn",
+                    [
+                        "arco-de-freixo",
+                        "",
+                        "capuz-do-batedor",
+                        "gibao-do-batedor",
+                        "calcas-do-batedor",
+                        "luvas-do-batedor",
+                        "botas-do-batedor",
+                        "capa-do-batedor",
+                    ]),
+                new CharacterSummary("Brann", "mago", 1, "vila-de-tharn", ["cajado-de-aprendiz", "", "", "", "", "", "", ""]),
+            },
+            outcome.Characters);
+    }
+
+    [Fact]
     public async Task SavedHpAndMp_AreReadBackOnEnter()
     {
         var factory = await MigratedFactoryAsync();
@@ -194,7 +343,23 @@ public sealed class CharacterPersistenceTests
         harness.Send(2, new ListCharactersRequest());
         await harness.RunUntilAsync(() => harness.Sessions.SentTo(2).OfType<CharacterList>().Any());
         var listed = Assert.Single(harness.Sessions.SentTo(2).OfType<CharacterList>().Single().Characters);
-        Assert.Equal(new CharacterSummary("Aldric", "dk", 1, "zona-de-teste"), listed);
+        Assert.Equal(
+            new CharacterSummary(
+                "Aldric",
+                "dk",
+                1,
+                "zona-de-teste",
+                [
+                    "espada-de-desbravador",
+                    "escudo-de-tabuas",
+                    "elmo-do-recruta",
+                    "gibao-do-recruta",
+                    "calcas-do-recruta",
+                    "luvas-do-recruta",
+                    "botas-do-recruta",
+                    "capa-do-recruta",
+                ]),
+            listed);
 
         harness.Send(2, new EnterWorldRequest("Aldric"));
         await harness.RunUntilAsync(() => harness.Zone("zona-de-teste").HasSession(2));

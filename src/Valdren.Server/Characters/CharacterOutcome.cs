@@ -15,6 +15,9 @@ public enum CharacterRequestKind
 
     /// <summary>Entrar no mundo com um personagem.</summary>
     Enter,
+
+    /// <summary>Apagar um personagem.</summary>
+    Delete,
 }
 
 /// <summary>
@@ -65,7 +68,7 @@ public sealed record LoadedCharacter(
 /// <param name="Kind">Pedido respondido.</param>
 /// <param name="Success">Se deu certo.</param>
 /// <param name="Reason">Motivo da falha; <see cref="RejectReason.Unknown"/> no sucesso ou em erro interno.</param>
-/// <param name="Characters">Resumos dos personagens da conta, na listagem com sucesso.</param>
+/// <param name="Characters">Resumos dos personagens da conta, na listagem e no apagar com sucesso.</param>
 /// <param name="Character">Personagem carregado, na entrada com sucesso.</param>
 public sealed record CharacterOutcome(
     CharacterRequestKind Kind,
@@ -89,6 +92,13 @@ public sealed record CharacterOutcome(
     {
         ArgumentNullException.ThrowIfNull(character);
         return new(CharacterRequestKind.Enter, true, RejectReason.Unknown, Character: character);
+    }
+
+    /// <summary>Personagem apagado, com a lista atualizada da conta.</summary>
+    public static CharacterOutcome Deleted(IReadOnlyList<CharacterSummary> characters)
+    {
+        ArgumentNullException.ThrowIfNull(characters);
+        return new(CharacterRequestKind.Delete, true, RejectReason.Unknown, Characters: characters);
     }
 
     /// <summary>Falha com o motivo.</summary>

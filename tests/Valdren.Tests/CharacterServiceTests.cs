@@ -261,12 +261,226 @@ public class CharacterServiceTests
         Assert.Equal(
             new[]
             {
-                new CharacterSummary("Brann", "healer", 1, BirthZone),
-                new CharacterSummary("Aldric", "dk", 1, BirthZone),
+                new CharacterSummary("Brann", "healer", 1, BirthZone, StartingVisible("cetro-do-templo", "escudo-de-tabuas", "capuz", "tunica", "novico")),
+                new CharacterSummary("Aldric", "dk", 1, BirthZone, StartingVisible("espada-de-desbravador", "escudo-de-tabuas", "elmo", "gibao", "recruta")),
             },
             outcome.Characters);
         Assert.Empty((await _service.ListAsync(99)).Characters!);
     }
+
+    [Fact]
+    public async Task List_NewArcherShowsStartingEquipmentWithEmptyOffHand()
+    {
+        await _service.CreateAsync(7, "Aldric", "arqueiro");
+
+        var summary = Assert.Single((await _service.ListAsync(7)).Characters!);
+
+        Assert.Equal(StartingVisible("arco-de-freixo", null, "capuz", "gibao", "batedor"), summary.VisibleEquipment);
+    }
+
+    [Fact]
+    public async Task List_UsesASingleEquipmentQueryForTheWholeAccount()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        await _service.CreateAsync(7, "Brann", "mago");
+        await _service.CreateAsync(7, "Cora", "healer");
+
+        await _service.ListAsync(7);
+
+        Assert.Equal(1, _repository.EquipmentByAccountQueries);
+        Assert.Equal(0, _repository.EquipmentQueries);
+    }
+
+    [Fact]
+    public async Task List_InvalidSavedEquipment_ShowsEmptySlotsWithoutFailing()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetEquipment(
+            id,
+            new EquipmentEntry(EquipmentSlot.MainHand, "item-sumido"),
+            new EquipmentEntry(EquipmentSlot.OffHand, "pedra-com-marca"),
+            new EquipmentEntry((EquipmentSlot)8, "gibao-de-tharn"),
+            new EquipmentEntry(EquipmentSlot.Chest, "gibao-de-tharn"));
+
+        var outcome = await _service.ListAsync(7);
+
+        Assert.True(outcome.Success);
+        Assert.Equal(["", "", "", "gibao-de-tharn", "", "", "", ""], Assert.Single(outcome.Characters!).VisibleEquipment);
+        Assert.Empty(_log.ToString());
+    }
+
+    [Theory]
+    [InlineData("Aldric", "Aldric")]
+    [InlineData("aldric", "ALDRIC")]
+    [InlineData("ALDRIC", "aLdRiC")]
+    public async Task Delete_OwnCharacterWithMatchingConfirmation_RemovesItAndReturnsUpdatedList(string name, string confirm)
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        await _service.CreateAsync(7, "Brann", "mago");
+        var id = _repository.Characters.Single(c => c.Name == "Aldric").Id;
+        _repository.SetInventory(id, new InventoryEntry(0, "pedra-com-marca", 3));
+        _repository.SetSkills(id, "talho-firme");
+
+        var outcome = await _service.DeleteAsync(7, name, confirm);
+
+        Assert.True(outcome.Success);
+        Assert.Equal(CharacterRequestKind.Delete, outcome.Kind);
+        Assert.Equal(RejectReason.Unknown, outcome.Reason);
+        Assert.Equal("Brann", Assert.Single(outcome.Characters!).Name);
+        Assert.Equal([id], _repository.Deleted);
+        Assert.Equal("Brann", Assert.Single(_repository.Characters).Name);
+        Assert.Empty(_repository.InventoryOf(id));
+        Assert.Empty(_repository.EquipmentOf(id));
+        Assert.Empty(_repository.SkillsOf(id));
+    }
+
+    [Theory]
+    [InlineData(8L, "Aldric")]
+    [InlineData(7L, "Ninguem")]
+    public async Task Delete_OtherAccountOrMissing_IsCharacterNotFoundAndDeletesNothing(long accountId, string name)
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+
+        var outcome = await _service.DeleteAsync(accountId, name, name);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.CharacterNotFound), outcome);
+        Assert.Empty(_repository.Deleted);
+        Assert.Single(_repository.Characters);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("ab")]
+    [InlineData("nome com espaco")]
+    public async Task Delete_InvalidName_IsCharacterNotFoundWithoutDatabase(string? name)
+    {
+        _repository.FailWith = new NpgsqlException("não devia consultar");
+
+        var outcome = await _service.DeleteAsync(7, name, name);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.CharacterNotFound), outcome);
+        Assert.Empty(_log.ToString());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Aldri")]
+    [InlineData("Aldric ")]
+    [InlineData("Brann")]
+    public async Task Delete_WrongConfirmation_IsMismatchWithoutDatabase(string? confirm)
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        await _service.CreateAsync(7, "Brann", "dk");
+        _repository.FailWith = new NpgsqlException("não devia consultar");
+
+        var outcome = await _service.DeleteAsync(7, "Aldric", confirm);
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.DeleteConfirmationMismatch), outcome);
+        Assert.Empty(_repository.Deleted);
+        Assert.Empty(_log.ToString());
+    }
+
+    [Fact]
+    public async Task Delete_ConfirmationMismatchComesBeforeNotFound()
+    {
+        var outcome = await _service.DeleteAsync(7, "Ninguem", "Outro");
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.DeleteConfirmationMismatch), outcome);
+    }
+
+    [Fact]
+    public async Task Delete_CharacterInTheWorld_IsCharacterInUseAndDeletesNothing()
+    {
+        var reservations = new CharacterReservations();
+        var service = new CharacterService(
+            _repository, _saver, TestGameData.Real, BirthZone, BirthX, BirthY, _log, () => Now, reservations);
+        await service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        Assert.True(reservations.TryReserve(id));
+
+        var outcome = await service.DeleteAsync(7, "Aldric", "Aldric");
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.CharacterInUse), outcome);
+        Assert.Empty(_repository.Deleted);
+
+        // Saiu do mundo: agora apaga.
+        reservations.Release(id);
+        Assert.True((await service.DeleteAsync(7, "Aldric", "Aldric")).Success);
+        Assert.Empty(_repository.Characters);
+    }
+
+    [Fact]
+    public async Task Delete_WaitsPendingSaveOfThatCharacterBeforeDeleting()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _repository.BeforeSave = _ => release.Task;
+
+        _saver.Submit(new CharacterSnapshot(id, "pastos-do-moinho", 40, 41, 1, 0, 55, 12, Now, [], []));
+        var deleting = _service.DeleteAsync(7, "Aldric", "Aldric");
+        await Task.Delay(50);
+        Assert.False(deleting.IsCompleted);
+        Assert.Empty(_repository.Deleted);
+
+        release.SetResult();
+        var outcome = await deleting.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(outcome.Success);
+        Assert.Single(_repository.Saved);
+        Assert.Equal([id], _repository.Deleted);
+        Assert.Empty(_repository.Characters);
+    }
+
+    [Fact]
+    public async Task Delete_DatabaseFailure_RespondsUnknownAndLogsWithoutConnectionString()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        _repository.FailWith = new NpgsqlException("banco fora do ar");
+
+        var outcome = await _service.DeleteAsync(7, "Aldric", "Aldric");
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Delete, RejectReason.Unknown), outcome);
+        var log = _log.ToString();
+        Assert.Contains("Falha no banco ao apagar personagem: NpgsqlException", log);
+        Assert.DoesNotContain("Password", log, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Host=", log, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task QueuedRequests_BeginDelete_WritesTheOutcomeToTheQueue()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var commands = new CommandQueue();
+        var requests = new QueuedCharacterRequests(_service, commands, new StringWriter());
+
+        requests.BeginDelete(3, 7, "Aldric", "aldric");
+        var done = await commands.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(3, done.SessionId);
+        Assert.True(done.Character!.Success);
+        Assert.Equal(CharacterRequestKind.Delete, done.Character.Kind);
+        Assert.Empty(done.Character.Characters!);
+    }
+
+    /// <summary>
+    /// Equipamento visível do set inicial do nível 1, na ordem de
+    /// <see cref="EquipmentSlot"/> (todos os itens iniciais têm <c>visual</c>).
+    /// </summary>
+    private static string[] StartingVisible(string weapon, string? offHand, string helmet, string chest, string set) =>
+    [
+        weapon,
+        offHand ?? "",
+        $"{helmet}-do-{set}",
+        $"{chest}-do-{set}",
+        $"calcas-do-{set}",
+        $"luvas-do-{set}",
+        $"botas-do-{set}",
+        $"capa-do-{set}",
+    ];
 
     [Fact]
     public async Task Enter_OwnCharacterInAnyCase_LoadsSavedStateAndMarksLastSeen()

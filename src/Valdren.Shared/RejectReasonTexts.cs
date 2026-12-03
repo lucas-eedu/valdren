@@ -32,6 +32,9 @@ public static class RejectReasonTexts
     /// <summary>Personagem inexistente ou de outra conta.</summary>
     public const string CharacterNotFound = "Personagem não encontrado.";
 
+    /// <summary>O nome de confirmação do apagar não confere com o do personagem.</summary>
+    public const string DeleteConfirmationMismatch = "O nome digitado não confere com o do personagem.";
+
     /// <summary>Usuário ou senha inválidos (inclusive usuário inexistente).</summary>
     public const string InvalidCredentials = "Usuário ou senha inválidos.";
 
@@ -73,6 +76,7 @@ public static class RejectReasonTexts
             RejectReason.InvalidClass => InvalidClass,
             RejectReason.CharacterInUse => CharacterInUse,
             RejectReason.CharacterNotFound => CharacterNotFound,
+            RejectReason.DeleteConfirmationMismatch => DeleteConfirmationMismatch,
             _ => null,
         };
 

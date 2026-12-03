@@ -11,7 +11,7 @@ using Valdren.Shared.Stats;
 namespace Valdren.Server.Characters;
 
 /// <summary>
-/// Regras dos personagens: listar, criar e carregar para entrar no mundo.
+/// Regras dos personagens: listar, criar, apagar e carregar para entrar no mundo.
 /// Assíncrono e nunca chamado na thread do ciclo.
 /// </summary>
 /// <remarks>
@@ -38,6 +38,7 @@ public sealed class CharacterService
     private readonly int _birthY;
     private readonly TextWriter _log;
     private readonly Func<DateTimeOffset> _utcNow;
+    private readonly CharacterReservations _reservations;
 
     /// <summary>Cria o serviço.</summary>
     /// <param name="repository">Repositório dos personagens.</param>
@@ -48,6 +49,10 @@ public sealed class CharacterService
     /// <param name="birthY">Fileira do tile de nascimento.</param>
     /// <param name="log">Onde registrar falhas do banco.</param>
     /// <param name="utcNow">Relógio de parede; padrão <see cref="DateTimeOffset.UtcNow"/>.</param>
+    /// <param name="reservations">
+    /// Reserva dos personagens no mundo, a mesma do <c>HandshakeGate</c>: apagar
+    /// recusa personagem reservado. Nula cria uma nova.
+    /// </param>
     public CharacterService(
         ICharacterRepository repository,
         CharacterSaver saver,
@@ -56,7 +61,8 @@ public sealed class CharacterService
         int birthX,
         int birthY,
         TextWriter log,
-        Func<DateTimeOffset>? utcNow = null)
+        Func<DateTimeOffset>? utcNow = null,
+        CharacterReservations? reservations = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(saver);
@@ -72,22 +78,104 @@ public sealed class CharacterService
         _birthY = birthY;
         _log = log;
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        _reservations = reservations ?? new CharacterReservations();
     }
 
-    /// <summary>Lista os personagens da conta (só dela), na ordem de criação.</summary>
+    /// <summary>
+    /// Lista os personagens da conta (só dela), na ordem de criação, cada um
+    /// com o equipamento visível (<see cref="VisibleEquipment.FromEntries"/>).
+    /// O equipamento da conta inteira vem numa única consulta; equipamento
+    /// salvo inválido não derruba a listagem (só a entrada no mundo o recusa).
+    /// </summary>
     public async Task<CharacterOutcome> ListAsync(long accountId, CancellationToken cancellationToken = default)
     {
         try
         {
-            var characters = await _repository.ListByAccountAsync(accountId, cancellationToken);
-            return CharacterOutcome.Listed(
-                characters.Select(c => new CharacterSummary(c.Name, c.ClassId, c.Level, c.ZoneId)).ToArray());
+            return CharacterOutcome.Listed(await SummariesAsync(accountId, cancellationToken));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {
             await LogFailureAsync("listar personagens", ex);
             return CharacterOutcome.Failed(CharacterRequestKind.List, RejectReason.Unknown);
         }
+    }
+
+    /// <summary>
+    /// Apaga o personagem da conta, sem volta. Ordem das regras: nome fora de
+    /// <see cref="CharacterNameRules"/> dá <see cref="RejectReason.CharacterNotFound"/>;
+    /// confirmação diferente do nome (sem diferença de caixa; nula ou vazia
+    /// também) dá <see cref="RejectReason.DeleteConfirmationMismatch"/>, sem
+    /// consultar o banco; personagem inexistente ou de outra conta dá
+    /// <see cref="RejectReason.CharacterNotFound"/>; personagem no mundo dá
+    /// <see cref="RejectReason.CharacterInUse"/>. Antes de apagar, espera as
+    /// gravações pendentes dele. Sucesso devolve a lista atualizada.
+    /// </summary>
+    public async Task<CharacterOutcome> DeleteAsync(
+        long accountId, string? name, string? confirmName, CancellationToken cancellationToken = default)
+    {
+        const CharacterRequestKind kind = CharacterRequestKind.Delete;
+
+        if (!CharacterNameRules.IsValid(name))
+        {
+            return CharacterOutcome.Failed(kind, RejectReason.CharacterNotFound);
+        }
+
+        var normalized = CharacterNameRules.Normalize(name!);
+        if (string.IsNullOrEmpty(confirmName)
+            || !string.Equals(CharacterNameRules.Normalize(confirmName), normalized, StringComparison.Ordinal))
+        {
+            return CharacterOutcome.Failed(kind, RejectReason.DeleteConfirmationMismatch);
+        }
+
+        try
+        {
+            var found = await _repository.FindByAccountAndNormalizedNameAsync(accountId, normalized, cancellationToken);
+            if (found is null)
+            {
+                // Mesmo código para nome de outra conta: não revela que ele existe.
+                return CharacterOutcome.Failed(kind, RejectReason.CharacterNotFound);
+            }
+
+            // Não há corrida entre esta conferência e o apagar: a conta só tem
+            // uma sessão por vez, e essa sessão está com este pedido em curso,
+            // então nenhum personagem da conta entra no mundo nesse meio-tempo.
+            if (_reservations.IsReserved(found.Id))
+            {
+                return CharacterOutcome.Failed(kind, RejectReason.CharacterInUse);
+            }
+
+            // Uma gravação pendente da última saída não pode recriar dados
+            // depois do apagar: espera ela terminar antes.
+            await _saver.WaitForAsync(found.Id, cancellationToken);
+
+            if (!await _repository.DeleteAsync(found.Id, cancellationToken))
+            {
+                return CharacterOutcome.Failed(kind, RejectReason.CharacterNotFound);
+            }
+
+            return CharacterOutcome.Deleted(await SummariesAsync(accountId, cancellationToken));
+        }
+        catch (Exception ex) when (IsDatabaseFailure(ex))
+        {
+            await LogFailureAsync("apagar personagem", ex);
+            return CharacterOutcome.Failed(kind, RejectReason.Unknown);
+        }
+    }
+
+    /// <summary>Resumos dos personagens da conta, com o equipamento visível.</summary>
+    private async Task<CharacterSummary[]> SummariesAsync(long accountId, CancellationToken cancellationToken)
+    {
+        var characters = await _repository.ListByAccountAsync(accountId, cancellationToken);
+        var equipment = await _repository.LoadEquipmentByAccountAsync(accountId, cancellationToken);
+        return characters
+            .Select(c => new CharacterSummary(
+                c.Name,
+                c.ClassId,
+                c.Level,
+                c.ZoneId,
+                VisibleEquipment.FromEntries(
+                    equipment.TryGetValue(c.Id, out var entries) ? entries : [], _gameData)))
+            .ToArray();
     }
 
     /// <summary>
