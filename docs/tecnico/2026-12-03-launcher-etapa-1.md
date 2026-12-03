@@ -79,7 +79,7 @@ O `PlayGate` decide, nesta ordem de prioridade:
 
 O cliente é `Valdren.exe` no Windows e `Valdren.app` no macOS, dentro da pasta do jogo. Ele é iniciado com `Process.Start` sem shell (`UseShellExecute = false`), sem argumentos e com a pasta do jogo como diretório de trabalho; no macOS, roda `Valdren.app/Contents/MacOS/Valdren`. Em outros sistemas o cliente não é encontrado.
 
-**Versão do cliente instalado:** na etapa 1 o launcher vai **no mesmo pacote** do cliente, compilado do mesmo commit, e usa o `Protocol.Version` da `Valdren.Shared` que ele referencia. Se a pasta do jogo tiver um `valdren-versao.json` (`{"protocolo": N}`), ele vale no lugar. Gerar esse arquivo fica para a etapa 2.
+**Versão do cliente instalado:** na etapa 1 o launcher vai **no mesmo pacote** do cliente, compilado do mesmo commit, e usa o `Protocol.Version` da `Valdren.Shared` que ele referencia. Se a pasta do jogo tiver um `valdren-versao.json` (`{"protocolo": N}`), ele vale no lugar. Esse arquivo é gerado no pacote do cliente pela ferramenta `tools/Valdren.Publish` (etapa 2, ver `docs/tecnico/2026-12-03-launcher-etapa-2.md`).
 
 ## Configurações
 
@@ -103,6 +103,6 @@ Rodando pelo `dotnet run`, a pasta padrão do jogo é a pasta de saída do launc
 
 ## Etapa 2 (#162)
 
-Proposta, ainda não decidida: instalador e auto-atualização com **Velopack**, manifesto de arquivos com hash para atualizar o jogo, a barra de progresso e o status de arquivos que já estão escondidos no layout e a geração do `valdren-versao.json` no pacote do cliente.
+**Decidido** pelo Lucas em 2026-12-03 (#162) e descrito em `docs/tecnico/2026-12-03-launcher-etapa-2.md`: auto-atualização do launcher com **Velopack 1.2.161**, cliente atualizado por manifesto de arquivos com SHA-256, barra de progresso e status de arquivos visíveis durante a atualização, e geração do `valdren-versao.json` no pacote do cliente pelo `tools/Valdren.Publish`. O workflow de publicação, a exportação do cliente e os segredos ficam na #195.
 
-Já decidido (decisão 3): na etapa 2 o JSON de notícias passa a ser servido pela VPS.
+Notícias (decisão 3): continuam no repositório público até a VPS existir, como já previsto; a URL fica em `launcher-config.json`, então a mudança para a VPS não mexe no código.

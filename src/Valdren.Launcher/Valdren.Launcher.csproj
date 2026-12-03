@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Launcher da etapa 1 (#159): app separado do cliente Godot, em Avalonia. -->
+  <!-- Launcher (#159, #162): app separado do cliente Godot, em Avalonia, atualizado pelo Velopack. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
@@ -13,6 +13,8 @@
     <PackageReference Include="Avalonia" Version="11.3.23" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <!-- Atualização do próprio launcher (#162), licença MIT, registrada em docs/tecnico/dependencias.md. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>

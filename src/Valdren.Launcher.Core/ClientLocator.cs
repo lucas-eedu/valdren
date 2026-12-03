@@ -32,7 +32,7 @@ public static class ClientLocator
 
     /// <summary>
     /// Arquivo opcional na pasta do jogo com a versão do protocolo do cliente
-    /// (<c>{"protocolo": N}</c>); gerá-lo fica para a etapa 2.
+    /// (<c>{"protocolo": N}</c>), gerado pela ferramenta <c>tools/Valdren.Publish</c>.
     /// </summary>
     public const string VersionFileName = "valdren-versao.json";
 

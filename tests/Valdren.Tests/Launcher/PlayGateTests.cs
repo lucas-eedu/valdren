@@ -59,6 +59,20 @@ public class PlayGateTests
     }
 
     [Fact]
+    public void Updating_DisablesPlay_AndWinsOverEverything()
+    {
+        Assert.Equal(new PlayState(false, PlayGate.UpdatingText), PlayGate.Evaluate(Online21, 21, clientExists: true, updating: true));
+        Assert.Equal(new PlayState(false, "Atualizando…"), PlayGate.Evaluate(Offline, 20, clientExists: false, updating: true));
+    }
+
+    [Fact]
+    public void AfterUpdate_RulesUseInstalledVersion()
+    {
+        Assert.True(PlayGate.Evaluate(Online21, 21, clientExists: true, updating: false).CanPlay);
+        Assert.Equal(PlayGate.UpdateClientText, PlayGate.Evaluate(Online21, 20, clientExists: true, updating: false).Message);
+    }
+
+    [Fact]
     public void OnlineWithoutVersion_IsTreatedAsOffline()
     {
         var state = PlayGate.Evaluate(new ServerStatus(true, null, null), 21, clientExists: true);

@@ -34,6 +34,70 @@ public sealed class LauncherConfigTests : IDisposable
     }
 
     [Fact]
+    public void ShippedConfig_HasUpdateFieldsWithEmptyUrls()
+    {
+        var config = LauncherConfig.Load(ShippedConfigPath);
+        var text = File.ReadAllText(ShippedConfigPath);
+
+        Assert.Contains("\"atualizacaoUrl\"", text, StringComparison.Ordinal);
+        Assert.Contains("\"launcherAtualizacaoUrl\"", text, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, config.ClientUpdateUrl);
+        Assert.Equal(string.Empty, config.LauncherUpdateUrl);
+        Assert.False(config.ClientUpdateEnabled);
+        Assert.False(config.LauncherUpdateEnabled);
+        Assert.Equal(TimeSpan.FromSeconds(30), config.DownloadTimeout);
+        Assert.Equal(512L * 1024 * 1024, config.MaxFileBytes);
+        Assert.Equal(3, config.DownloadAttempts);
+    }
+
+    [Fact]
+    public void UpdateFields_AreRead()
+    {
+        var config = LauncherConfig.Load(Write("""
+            {"atualizacaoUrl": " https://exemplo.com/cliente/ ",
+             "launcherAtualizacaoUrl": "https://github.com/exemplo/valdren-dist",
+             "tempoLimiteDownloadMs": 1000, "tamanhoMaximoArquivoMb": 10, "tentativasDownload": 5}
+            """));
+
+        Assert.Equal("https://exemplo.com/cliente/", config.ClientUpdateUrl);
+        Assert.True(config.ClientUpdateEnabled);
+        Assert.True(config.LauncherUpdateEnabled);
+        Assert.Equal(TimeSpan.FromSeconds(1), config.DownloadTimeout);
+        Assert.Equal(10L * 1024 * 1024, config.MaxFileBytes);
+        Assert.Equal(5, config.DownloadAttempts);
+    }
+
+    [Theory]
+    [InlineData("http://exemplo.com/cliente/")]
+    [InlineData("file:///c:/jogo")]
+    [InlineData("exemplo.com")]
+    [InlineData("")]
+    public void NonHttpsUpdateUrls_DisableUpdates(string url)
+    {
+        var config = LauncherConfig.Load(Write($$"""
+            {"atualizacaoUrl": "{{url}}", "launcherAtualizacaoUrl": "{{url}}"}
+            """));
+
+        Assert.False(config.ClientUpdateEnabled);
+        Assert.False(config.LauncherUpdateEnabled);
+    }
+
+    [Fact]
+    public void InvalidUpdateValues_FallBackToDefaults()
+    {
+        var config = LauncherConfig.Load(Write("""
+            {"atualizacaoUrl": null, "launcherAtualizacaoUrl": null,
+             "tempoLimiteDownloadMs": 0, "tamanhoMaximoArquivoMb": -1, "tentativasDownload": 0}
+            """));
+
+        Assert.Equal(string.Empty, config.ClientUpdateUrl);
+        Assert.Equal(string.Empty, config.LauncherUpdateUrl);
+        Assert.Equal(LauncherConfig.DefaultDownloadTimeoutMs, config.DownloadTimeoutMs);
+        Assert.Equal(LauncherConfig.DefaultMaxFileSizeMb, config.MaxFileSizeMb);
+        Assert.Equal(LauncherConfig.DefaultDownloadAttempts, config.DownloadAttempts);
+    }
+
+    [Fact]
     public void MissingOrInvalidFile_ReturnsDefaults()
     {
         var missing = LauncherConfig.Load(Path.Combine(_data.Path, "nao-existe.json"));

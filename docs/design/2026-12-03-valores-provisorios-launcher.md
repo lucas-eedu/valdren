@@ -1,4 +1,4 @@
-# Valores provisórios do launcher (#159)
+# Valores provisórios do launcher (#159, #162)
 
 Status: **proposta provisória, a revisar pelo Lucas.**
 
@@ -20,3 +20,24 @@ Valores e textos escolhidos para a etapa 1 do launcher. Os números ficam em `sr
 | Origem das notícias | "online", "cópia salva", "padrão" | Mostra ao jogador se o quadro está atualizado |
 | Notícias de exemplo | 2 itens: anúncio "Abertura do teste fechado" (2026-12-20) e notícia "A Vila de Tharn acende as tochas" (2026-12-10) | Mostrar os dois tipos, dentro do mundo decidido (Vila de Tharn, Desbravadores) |
 | Versão do launcher | 0.1.0 | Mesma do cliente (`config/version` em `client/project.godot`) |
+
+## Etapa 2 (#162)
+
+Status: **proposta provisória, a revisar pelo Lucas.**
+
+Valores e textos da atualização automática. Os números e as URLs ficam em `src/Valdren.Launcher/launcher-config.json` (marcado com `"provisorio": true`); os textos, em `src/Valdren.Launcher.Core/Update/UpdateProgress.cs` (`UpdateTexts`) e `PlayGate.cs`. Como funciona: `docs/tecnico/2026-12-03-launcher-etapa-2.md`.
+
+| Valor | Escolha | Motivo |
+| --- | --- | --- |
+| Algoritmo de hash | SHA-256 | Decidido na issue; `System.Security.Cryptography` do framework |
+| Tempo limite por download (`tempoLimiteDownloadMs`) | 30 000 ms sem resposta | Arquivos do cliente são maiores que as notícias (5 s); conta o tempo sem receber dados, para não cortar um `.pck` grande no meio |
+| Tamanho máximo por arquivo (`tamanhoMaximoArquivoMb`) | 512 MB | Barra download sem fim sem limitar o `.pck` do Godot |
+| Tentativas por arquivo (`tentativasDownload`) | 3 | Rede instável dos testes fechados sem travar o launcher |
+| Tamanho máximo do manifesto | 8 MiB | Bem acima de milhares de arquivos listados; barra uma resposta errada |
+| Pasta de preparo | `<pastaDoJogo>/.valdren-update/` | Mesmo disco da pasta do jogo, para a troca ser um `File.Move` |
+| Nome do manifesto remoto | `manifesto.json` na base de `atualizacaoUrl` | Convenção simples, em português como os outros JSON |
+| Manifesto local | `<pastaDoJogo>/valdren-manifesto-local.json` | Lembra o que o launcher instalou, para não apagar arquivos do jogador |
+| URLs de atualização (`atualizacaoUrl`, `launcherAtualizacaoUrl`) | vazias | O repositório público de distribuição ainda não existe; vazio desliga a atualização |
+| Textos de status | "Verificando atualizações…", "Baixando <arquivo> (<n> de <total>)", "Conferindo arquivos…", "Jogo atualizado", "Atualização falhou; jogando a versão instalada", "Atualizando o launcher…" | Tom direto das telas de entrada |
+| Texto do Jogar durante a atualização | "Atualizando…" | Curto, cabe ao lado do botão |
+| Aviso de falha do launcher | "Não foi possível atualizar o launcher" | Avisa sem travar; o launcher segue na versão instalada |
