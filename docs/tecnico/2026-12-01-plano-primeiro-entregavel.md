@@ -40,7 +40,7 @@ O plano não depende da escolha final de arte. Proponho **arte provisória** com
 
 ### 4. Distribuição para os amigos no começo
 
-O launcher (Avalonia + Velopack) é a peça mais cara fora do jogo. Recomendo **deixar o launcher para depois do primeiro entregável**: os amigos recebem um `.zip` com o cliente para Windows e macOS, e o servidor recusa cliente com versão de protocolo diferente. O launcher entra antes dos testes fechados maiores.
+O launcher (Avalonia + Velopack) é a peça mais cara fora do jogo. **Revisto em 2026-12-02 (#136): launcher em duas etapas.** A etapa 1 entra antes do teste com os amigos, com o visual final, notícias lidas de um JSON publicado, status do servidor e o botão Jogar, que abre o cliente instalado (#159). A etapa 2, antes dos testes fechados maiores, traz a atualização automática com Velopack. Até lá, os amigos atualizam o cliente pelo `.zip`, e o servidor recusa cliente com versão de protocolo diferente.
 
 ### 5. Transporte de rede
 
@@ -234,7 +234,7 @@ Todas decididas pelo Lucas em 2026-12-01.
 | 1. Movimento por tile, em 8 direções | **Decidido** |
 | 2. Login próprio com usuário e senha na base | **Decidido** |
 | 3. Arte provisória com licença registrada até o marco 8 | **Decidido** |
-| 4. Launcher depois do primeiro entregável; `.zip` para os amigos | **Decidido** |
+| 4. Launcher em duas etapas: visual, notícias, status e Jogar antes do teste com os amigos; atualização automática (Velopack) antes dos testes maiores | **Decidido** (revisto em 2026-12-02, #136; antes: launcher depois do primeiro entregável) |
 | 5. TCP com `System.IO.Pipelines` | **Decidido** |
 | 6. MemoryPack nas mensagens | **Decidido** |
 | 7. EF Core com Npgsql e migrações do EF Core | **Decidido** |

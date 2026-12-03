@@ -11,7 +11,7 @@ O Lucas gosta da estrutura de mapa do Albion Online: mapas grandes, que comporta
 | Item | Proposta |
 | --- | --- |
 | Região | Conjunto de zonas. Os Campos de Tharn têm 6: a vila e 5 de caça e missão |
-| Tamanho de uma zona | 160×160 tiles de 32×32 px. A pé, atravessar leva cerca de 40 a 50 segundos |
+| Tamanho de uma zona | 96×96 tiles de 32×32 px (decidido em 2026-12-02; antes 160×160). A pé, atravessar leva cerca de 25 a 30 segundos. As zonas atuais continuam em 160×160 até serem refeitas (#146 a #151) |
 | Saídas | Nas bordas, marcadas no chão (estrada, ponte, trilha). Passar por uma leva à zona vizinha, com carregamento curto |
 | Caminhos | Mais de um caminho entre zonas sempre que possível, formando voltas, não um corredor único |
 | Capacidade | Até 60 jogadores por zona na base. O número final depende da meta de escala (questão 7 de `docs/proximos-passos.md`) |
@@ -65,7 +65,7 @@ O primeiro posto dos Desbravadores no norte. Pequena, mal protegida, com mais ge
 | **Capitã Mareth Ivenn** | Comanda o posto pela Regência. Dá as missões principais |
 | **Irmão Doran** | Curandeiro do templo. Ponto de renascimento, cura e poções |
 | **Olna, a ferreira** | Entrega os sets de recompensa e conserta equipamento, se houver desgaste |
-| **Velho Tobias** | Último morador nascido em Tharn antes da queda. Conta a história da Noite das Cinzas e dá missões secundárias |
+| **Velho Tobias** | O mais velho dos nascidos em Tharn. Nasceu depois da Noite das Cinzas e guarda as histórias que a família contava da queda (decidido em 2026-12-02, #133). Conta a história da Noite das Cinzas e dá missões secundárias |
 | **Quadro de avisos** | Missões secundárias repetíveis (caçar, coletar), opcionais |
 | **Mestres de classe** (quatro) | Ensinam as skills dos níveis 1, 5 e 10 do DK, Arqueiro, Mago e Healer |
 
@@ -141,7 +141,9 @@ O Lucas quer, no futuro, que o minimapa mostre **quem está na zona** e **quem e
 | Item | Situação |
 | --- | --- |
 | Estrutura de zonas interligadas | **Decidido (2026-12-01)** |
-| Tamanho da zona (160×160 tiles de 32 px) e capacidade (60) | **Decidido (2026-12-01)** |
+| Tamanho da zona (96×96 tiles de 32 px) e capacidade (60) | **Decidido** (capacidade em 2026-12-01; tamanho revisto de 160×160 para 96×96 em 2026-12-02, #137) |
+| Mapas feitos no modo misto: o gerador faz a base de cada zona uma vez e o ajuste fino é à mão no Tiled; o gerador nunca sobrescreve zona ajustada | **Decidido (2026-12-02, #137)** |
+| Idade do Velho Tobias: nasceu depois da queda, que foi há duzentos anos | **Decidido (2026-12-02, #133)** |
 | As 6 zonas, os nomes e as faixas de nível | **Decidido (2026-12-01)** |
 | NPCs e nomes | **Decidido (2026-12-01)** |
 | Fio da história nos três atos | **Decidido (2026-12-01)** |

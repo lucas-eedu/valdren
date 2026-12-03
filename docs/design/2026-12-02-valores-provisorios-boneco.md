@@ -10,7 +10,7 @@ Como funciona, no código, e o formato que a arte final precisa seguir: `docs/te
 
 | Valor | Proposta | Onde | Motivo |
 | --- | --- | --- | --- |
-| Corpo, cabeça e cabelo padrão | `body/bodies/male`, `head/heads/human/male`, `hair/plain/adult` | `LpcPieces.DefaultBody`, `DefaultHead`, `DefaultHair` | Um padrão único; são as variantes com mais peças compatíveis no material trazido (as roupas têm variante `male`). A escolha de aparência fica para a criação (decisão pendente, fora do escopo) |
+| Corpo, cabeça e cabelo padrão | `body/bodies/male`, `head/heads/human/male`, `hair/plain/adult` | `LpcPieces.DefaultBody`, `DefaultHead`, `DefaultHair` | Um padrão único; são as variantes com mais peças compatíveis no material trazido (as roupas têm variante `male`). A escolha de aparência na criação foi decidida em 2026-12-02 (#135) e entra pelas #156 e #158 |
 | Espada de Desbravador | `weapon/sword/arming`, sem cor | `data/items.json` | Espada de uma mão, a única espada com animação de parado e de golpe |
 | Escudo de Tábuas | `shield/crusader`, `#a07848` | `data/items.json` | Único escudo trazido; o marrom aproxima de tábuas |
 | Arco de Freixo | `weapon/ranged/bow/normal` (com a flecha `weapon/ranged/bow/arrow` no tiro), sem cor | `data/items.json` e `LpcPieces` | Único arco; sem andar no material de licença aceita, some ao andar |
