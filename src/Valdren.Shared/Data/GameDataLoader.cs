@@ -994,8 +994,10 @@ public static class GameDataLoader
     /// <c>minLevel</c> até o teto, pré-requisitos sem a própria missão e sem
     /// ciclo, cada objetivo conferido pelo tipo (campos, valores e
     /// referências, quando o arquivo alvo carregou) e o mesmo item de
-    /// <c>coletar</c> em uma só missão; missão dada por NPC <c>quadro</c>
-    /// precisa ser <c>repetivel</c>.
+    /// <c>coletar</c> em uma só missão, salvo um encadeamento em que cada
+    /// missão exige diretamente a anterior, e a anterior não é
+    /// <c>repetivel</c> e dá o item a todos (ver <see cref="IsCollectChain"/>);
+    /// missão dada por NPC <c>quadro</c> precisa ser <c>repetivel</c>.
     /// </summary>
     private static void ValidateQuests(
         List<ParsedItem> quests,
@@ -1017,7 +1019,7 @@ public static class GameDataLoader
         var monsterById = monsters?.ToDictionary(m => m.Id, StringComparer.Ordinal);
         var itemById = items?.ToDictionary(i => i.Id, StringComparer.Ordinal);
         var questIds = new HashSet<string>(quests.Select(q => q.Id), StringComparer.Ordinal);
-        var collectedBy = new Dictionary<string, string>(StringComparer.Ordinal);
+        var collectedBy = new Dictionary<string, List<(ParsedItem Quest, string Path)>>(StringComparer.Ordinal);
         var requirements = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
         foreach (var quest in quests)
@@ -1077,18 +1079,13 @@ public static class GameDataLoader
                         var collected = ValidateObjective(file, quest.Id, path, objective, npcIds, monsterById, itemById, errors);
                         if (collected is not null)
                         {
-                            if (collectedBy.TryGetValue(collected, out var other))
+                            if (!collectedBy.TryGetValue(collected, out var collectors))
                             {
-                                errors.Add(new DataError(
-                                    file,
-                                    quest.Id,
-                                    $"{path}.{ObjectiveItemId.Name}",
-                                    $"o item '{collected}' já é coletado na missão '{other}'"));
+                                collectors = [];
+                                collectedBy[collected] = collectors;
                             }
-                            else
-                            {
-                                collectedBy[collected] = quest.Id;
-                            }
+
+                            collectors.Add((quest, $"{path}.{ObjectiveItemId.Name}"));
                         }
                     }
 
@@ -1102,6 +1099,21 @@ public static class GameDataLoader
             }
         }
 
+        // Validado depois do laço para não depender da ordem das missões no arquivo.
+        foreach (var (collected, collectors) in collectedBy)
+        {
+            if (collectors.Count < 2 || IsCollectChain(collected, collectors.Select(c => c.Quest).ToList(), requirements))
+            {
+                continue;
+            }
+
+            var first = collectors[0].Quest.Id;
+            foreach (var (quest, path) in collectors.Skip(1))
+            {
+                errors.Add(new DataError(file, quest.Id, path, $"o item '{collected}' já é coletado na missão '{first}'"));
+            }
+        }
+
         foreach (var quest in quests)
         {
             if (ReachesItself(quest.Id, requirements))
@@ -1109,6 +1121,74 @@ public static class GameDataLoader
                 errors.Add(new DataError(file, quest.Id, RequiredQuestsField, "pré-requisitos em ciclo: a missão acaba exigindo a si mesma"));
             }
         }
+    }
+
+    /// <summary>
+    /// Se as missões que coletam o mesmo item formam um encadeamento
+    /// permitido: uma ordem em que cada missão, menos a primeira, tem a
+    /// anterior como pré-requisito direto, e a anterior não é
+    /// <c>repetivel</c> e dá o item em <c>rewards.items</c> sem
+    /// <c>classId</c>. Assim duas delas nunca ficam ativas ao mesmo tempo.
+    /// Uma missão que coleta o item duas vezes não forma encadeamento.
+    /// </summary>
+    private static bool IsCollectChain(
+        string itemId, List<ParsedItem> collectors, Dictionary<string, List<string>> requirements)
+    {
+        if (collectors.Select(q => q.Id).Distinct(StringComparer.Ordinal).Count() != collectors.Count)
+        {
+            return false;
+        }
+
+        bool Links(ParsedItem from, ParsedItem to) =>
+            requirements.TryGetValue(to.Id, out var required)
+            && required.Contains(from.Id, StringComparer.Ordinal)
+            && !(TryChoice(from, "category", QuestCategoryNames, out var category) && category == (int)QuestCategory.Repeatable)
+            && GivesToEveryone(from, itemId);
+
+        var starts = collectors.Where(b => !collectors.Any(a => !ReferenceEquals(a, b) && Links(a, b))).ToList();
+        if (starts.Count != 1)
+        {
+            return false;
+        }
+
+        var visited = new HashSet<string>(StringComparer.Ordinal) { starts[0].Id };
+        var current = starts[0];
+        while (visited.Count < collectors.Count)
+        {
+            var next = collectors
+                .Where(q => !visited.Contains(q.Id)
+                    && Links(current, q)
+                    && !collectors.Any(a => !ReferenceEquals(a, q) && !visited.Contains(a.Id) && Links(a, q)))
+                .ToList();
+            if (next.Count != 1)
+            {
+                return false;
+            }
+
+            current = next[0];
+            visited.Add(current.Id);
+        }
+
+        return true;
+    }
+
+    /// <summary>Se a missão dá o item em <c>rewards.items</c> sem <c>classId</c> (todo personagem o recebe).</summary>
+    private static bool GivesToEveryone(ParsedItem quest, string itemId)
+    {
+        if (!quest.Values.TryGetValue(RewardsField, out var rewards)
+            || rewards.ValueKind != JsonValueKind.Object
+            || !rewards.TryGetProperty(RewardItems.Name, out var list)
+            || list.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        return list.EnumerateArray().Any(entry =>
+            entry.ValueKind == JsonValueKind.Object
+            && entry.TryGetProperty(RewardItemId.Name, out var id)
+            && id.ValueKind == JsonValueKind.String
+            && string.Equals(id.GetString(), itemId, StringComparison.Ordinal)
+            && !entry.TryGetProperty(RewardClassId.Name, out _));
     }
 
     /// <summary>Se, seguindo os pré-requisitos a partir da missão, volta-se a ela.</summary>
@@ -1331,8 +1411,8 @@ public static class GameDataLoader
     /// <summary>
     /// Confere a recompensa (<c>rewards</c>, já um objeto): só
     /// <c>experience</c> (inteiro 0 ou mais) e <c>items</c> (lista não vazia);
-    /// cada item com <c>itemId</c> existente em <c>items.json</c>, fora do
-    /// tipo <c>missao</c> e sem repetir, <c>quantity</c> 1 ou mais e
+    /// cada item com <c>itemId</c> existente em <c>items.json</c> (de
+    /// qualquer tipo, inclusive <c>missao</c>) e sem repetir, <c>quantity</c> 1 ou mais e
     /// <c>classId</c> opcional (classe existente em <c>classes.json</c> e,
     /// num equipamento, entre as classes permitidas do item).
     /// </summary>
@@ -1477,18 +1557,13 @@ public static class GameDataLoader
         }
     }
 
-    /// <summary>Problema de um item de recompensa: inexistente ou do tipo <c>missao</c>; <c>null</c> se serve.</summary>
-    private static string? RewardItemProblem(string id, Dictionary<string, ParsedItem> items)
-    {
-        if (!items.TryGetValue(id, out var item))
-        {
-            return $"id '{id}' não existe em {ItemsSpec.FileName}";
-        }
-
-        return TryChoice(item, "type", ItemTypeNames, out var itemType) && itemType == (int)ItemType.Quest
-            ? $"o item '{id}' é do tipo {ItemTypeNames[(int)ItemType.Quest]} e não pode ser recompensa"
-            : null;
-    }
+    /// <summary>
+    /// Problema de um item de recompensa: só item inexistente; <c>null</c> se
+    /// serve. Item do tipo <c>missao</c> é aceito (decisão do dono em
+    /// 2026-12-02, #131).
+    /// </summary>
+    private static string? RewardItemProblem(string id, Dictionary<string, ParsedItem> items) =>
+        items.ContainsKey(id) ? null : $"id '{id}' não existe em {ItemsSpec.FileName}";
 
     /// <summary>Lê os campos de um objeto, registrando os repetidos (vale o primeiro).</summary>
     private static Dictionary<string, JsonElement> ReadObjectFields(

@@ -299,4 +299,12 @@ internal sealed class QuestWalkthrough
         Assert.Empty(Sent<GatherRejected>());
         Assert.Equal(before + 1, Inventory.CountOf(itemId));
     }
+
+    /// <summary>Abandona a missão ativa (ação do diário, sem diálogo).</summary>
+    public void Abandon(string questId)
+    {
+        _current.AbandonQuest(Session, questId);
+        Assert.Empty(Sent<QuestRejected>());
+        Assert.False(Log.IsActive(questId));
+    }
 }

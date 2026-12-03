@@ -293,6 +293,86 @@ public class QuestDataLoaderTests
             SingleError(Load(Quest("a", objectives: collect), Quest("b", objectives: collect))));
     }
 
+    private const string CollectStone = """[ { "type": "coletar", "itemId": "pedra-com-marca", "count": 1 } ]""";
+    private const string GivesStone = """ "rewards": { "items": [ { "itemId": "pedra-com-marca", "quantity": 1 } ] }, """;
+
+    /// <summary>
+    /// Exceção do encadeamento (#131): B exige A diretamente, A não é
+    /// <c>repetivel</c> e A dá o item a todos. Aceita em qualquer ordem no arquivo.
+    /// </summary>
+    [Fact]
+    public void CollectItem_InChainedQuests_IsAccepted_InAnyOrder()
+    {
+        var a = Quest("a", objectives: CollectStone, extra: GivesStone);
+        var b = Quest("b", required: """[ "a" ]""", objectives: CollectStone);
+
+        var forward = Load(a, b);
+        var backward = Load(b, a);
+
+        Assert.True(forward.Success, string.Join(Environment.NewLine, forward.Errors));
+        Assert.True(backward.Success, string.Join(Environment.NewLine, backward.Errors));
+    }
+
+    [Fact]
+    public void CollectItem_InChainOfThree_IsAccepted()
+    {
+        var result = Load(
+            Quest("c", required: """[ "b" ]""", objectives: CollectStone),
+            Quest("a", objectives: CollectStone, extra: GivesStone),
+            Quest("b", required: """[ "a" ]""", objectives: CollectStone, extra: GivesStone));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+    }
+
+    [Fact]
+    public void CollectItem_ChainWithoutDirectRequirement_IsRefused()
+    {
+        Assert.Equal(
+            "quests.json: b: objectives[0].itemId: o item 'pedra-com-marca' já é coletado na missão 'a'",
+            SingleError(Load(Quest("a", objectives: CollectStone, extra: GivesStone), Quest("b", objectives: CollectStone))));
+    }
+
+    [Fact]
+    public void CollectItem_ChainThroughIndirectRequirement_IsRefused()
+    {
+        Assert.Equal(
+            "quests.json: c: objectives[0].itemId: o item 'pedra-com-marca' já é coletado na missão 'a'",
+            SingleError(Load(
+                Quest("a", objectives: CollectStone, extra: GivesStone),
+                Quest("b", required: """[ "a" ]"""),
+                Quest("c", required: """[ "b" ]""", objectives: CollectStone))));
+    }
+
+    [Fact]
+    public void CollectItem_ChainFromRepeatable_IsRefused()
+    {
+        Assert.Equal(
+            "quests.json: b: objectives[0].itemId: o item 'pedra-com-marca' já é coletado na missão 'a'",
+            SingleError(Load(
+                Quest("a", category: "\"repetivel\"", objectives: CollectStone, extra: GivesStone),
+                Quest("b", required: """[ "a" ]""", objectives: CollectStone))));
+    }
+
+    [Fact]
+    public void CollectItem_ChainWithoutReward_IsRefused()
+    {
+        Assert.Equal(
+            "quests.json: b: objectives[0].itemId: o item 'pedra-com-marca' já é coletado na missão 'a'",
+            SingleError(Load(
+                Quest("a", objectives: CollectStone, extra: """ "rewards": { "experience": 10 }, """),
+                Quest("b", required: """[ "a" ]""", objectives: CollectStone))));
+    }
+
+    [Fact]
+    public void CollectItem_ChainWithClassReward_IsRefused()
+    {
+        Assert.Equal(
+            "quests.json: b: objectives[0].itemId: o item 'pedra-com-marca' já é coletado na missão 'a'",
+            SingleError(Load(
+                Quest("a", objectives: CollectStone, extra: """ "rewards": { "items": [ { "itemId": "pedra-com-marca", "quantity": 1, "classId": "dk" } ] }, """),
+                Quest("b", required: """[ "a" ]""", objectives: CollectStone))));
+    }
+
     [Fact]
     public void RequiredQuest_ThatDoesNotExist_IsRefused()
     {
@@ -396,7 +476,6 @@ public class QuestDataLoaderTests
     [InlineData("""{ "items": [] }""", "rewards.items: lista vazia")]
     [InlineData("""{ "items": 3 }""", "rewards.items: esperado lista de objetos, veio número")]
     [InlineData("""{ "items": [ { "itemId": "sumido", "quantity": 1 } ] }""", "rewards.items[0].itemId: id 'sumido' não existe em items.json")]
-    [InlineData("""{ "items": [ { "itemId": "pedra-com-marca", "quantity": 1 } ] }""", "rewards.items[0].itemId: o item 'pedra-com-marca' é do tipo missao e não pode ser recompensa")]
     [InlineData("""{ "items": [ { "itemId": "espada-de-desbravador", "quantity": 0 } ] }""", "rewards.items[0].quantity: 0 é menor que o mínimo 1")]
     [InlineData("""{ "items": [ { "itemId": "espada-de-desbravador" } ] }""", "rewards.items[0].quantity: campo obrigatório ausente")]
     [InlineData("""{ "items": [ { "quantity": 1 } ] }""", "rewards.items[0].itemId: campo obrigatório ausente")]
@@ -437,6 +516,38 @@ public class QuestDataLoaderTests
             ],
             quest.RewardsOrNone.Items);
         Assert.Null(quest.RewardsOrNone.Items[2].ClassId);
+    }
+
+    /// <summary>
+    /// Item do tipo <c>missao</c> pode ser recompensa (#131), com e sem
+    /// <c>classId</c> (a classe só é conferida contra as permitidas num
+    /// equipamento).
+    /// </summary>
+    [Fact]
+    public void Rewards_QuestItem_IsAccepted()
+    {
+        var result = Load(Quest(
+            extra: """
+            "rewards": { "items": [
+              { "itemId": "pedra-com-marca", "quantity": 2 },
+              { "itemId": "carta-do-comprador", "quantity": 1, "classId": "mago" }
+            ] },
+            """));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
+        Assert.True(result.Data.TryGetQuest("q", out var quest));
+        Assert.Equal(
+            [new QuestRewardItemData("pedra-com-marca", 2), new QuestRewardItemData("carta-do-comprador", 1, "mago")],
+            quest.RewardsOrNone.Items);
+    }
+
+    [Theory]
+    [InlineData("""{ "items": [ { "itemId": "pedra-com-marca", "quantity": 0 } ] }""", "rewards.items[0].quantity: 0 é menor que o mínimo 1")]
+    [InlineData("""{ "items": [ { "itemId": "pedra-com-marca", "quantity": 1, "classId": "paladino" } ] }""", "rewards.items[0].classId: id 'paladino' não existe em classes.json")]
+    [InlineData("""{ "items": [ { "itemId": "pedra-com-marca", "quantity": 1 }, { "itemId": "pedra-com-marca", "quantity": 1 } ] }""", "rewards.items[1].itemId: id 'pedra-com-marca' repetido")]
+    public void Rewards_QuestItem_OtherRules_StillRefuse(string rewards, string message)
+    {
+        Assert.Equal($"quests.json: q: {message}", SingleError(Load(Quest(extra: $"\"rewards\": {rewards},"))));
     }
 
     [Theory]

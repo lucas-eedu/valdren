@@ -101,7 +101,8 @@ public sealed partial class Zone
     /// <see cref="QuestRejected"/> com <see cref="QuestRejectReason.InventoryFull"/>,
     /// o diálogo continua e nada muda. Aceito: um
     /// <see cref="InventorySlotChanged"/> por espaço mudado, o recálculo de
-    /// <c>coletar</c> dos itens retirados, a missão vai para as concluídas,
+    /// <c>coletar</c> das outras missões ativas para os itens retirados e os
+    /// adicionados (item de missão pode ser recompensa), a missão vai para as concluídas,
     /// o jogador recebe o <see cref="QuestCompleted"/>, o diálogo fecha, os
     /// marcadores são recalculados, a sessão vai para
     /// <see cref="QuestSaveSessions"/> e a recompensa fica pendente em
@@ -139,10 +140,11 @@ public sealed partial class Zone
         }
 
         // A missão sai das ativas antes da recontagem: só as outras ativas
-        // recebem QuestProgress pelos itens que saíram.
+        // recebem QuestProgress pelos itens que saíram e pelos que entraram
+        // (item de missão pode ser recompensa, #131).
         log.Complete(quest!.Id);
         SendSlots(player, changedSlots);
-        foreach (var itemId in remove.Select(r => r.ItemId).Distinct(StringComparer.Ordinal))
+        foreach (var itemId in remove.Select(r => r.ItemId).Concat(add.Select(a => a.ItemId)).Distinct(StringComparer.Ordinal))
         {
             RecountCollect(player, itemId);
         }
