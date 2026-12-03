@@ -25,7 +25,7 @@ A lista `properties` do mapa é opcional. Propriedades desconhecidas (como `prov
 
 `segura` com tipo diferente de `bool` (inclusive sem tipo) ou com valor que não seja `true`/`false` é recusada com `ZoneFormatException` que cita o arquivo. No Tiled: Mapa > Propriedades do mapa, adicionar propriedade do tipo **bool** com o nome `segura`. Das zonas atuais, só a Vila de Tharn é segura (**decidido** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`).
 
-O leitor não fixa o tamanho da zona, mas as zonas do jogo têm 160×160 tiles (decidido em `docs/proximos-passos.md`); os mapas de teste são menores.
+O leitor não fixa o tamanho da zona, mas as zonas do jogo passam a ter 96×96 tiles (decidido em 2026-12-02, `docs/proximos-passos.md`; as zonas atuais ainda têm 160×160 até serem refeitas); os mapas de teste são menores.
 
 As camadas de tiles precisam ser salvas em **CSV, sem compressão**: no `.tmj` isso aparece como `data` em lista de números. Camada em `base64` ou com `compression` (`zlib`, `gzip`, `zstd`) é recusada com a mensagem "compressão/codificação não aceita; salve a camada como CSV no Tiled".
 

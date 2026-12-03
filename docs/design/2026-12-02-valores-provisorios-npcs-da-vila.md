@@ -79,7 +79,7 @@ Motivo: conta a Noite das Cinzas (região, seção 3); planta a torre de vigia e
 
 ## Pendência em aberto, com o Lucas
 
-**Idade do Velho Tobias.** O documento do mundo põe a Noite das Cinzas há duzentos anos, e o da região diz que Tobias "nasceu em Tharn antes da queda". As duas leituras não cabem juntas sem uma explicação. Esta tarefa **não escolhe** uma leitura: os textos acima evitam fixar a idade dele e se ele viu a queda. Quando o Lucas decidir, ajusta-se só editando `data/dialogs.json` (e, se for o caso, o documento da área).
+**Idade do Velho Tobias.** **Decidido em 2026-12-02 (#133):** a queda foi há duzentos anos e Tobias nasceu depois dela; ele guarda as histórias da família. A fala "Fui dos últimos a sair" do nó `tobias-vila` precisa ser ajustada em `data/dialogs.json` (issue de conteúdo à parte). Texto anterior: O documento do mundo põe a Noite das Cinzas há duzentos anos, e o da região diz que Tobias "nasceu em Tharn antes da queda". As duas leituras não cabem juntas sem uma explicação. Esta tarefa **não escolhe** uma leitura: os textos acima evitam fixar a idade dele e se ele viu a queda. Quando o Lucas decidir, ajusta-se só editando `data/dialogs.json` (e, se for o caso, o documento da área).
 
 ## Fora desta tarefa
 
