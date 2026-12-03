@@ -33,7 +33,7 @@ As opções são **decididas** (#135, `docs/design/2026-11-30-base-do-jogo.md`):
 - **Id salvo que sumiu de `data/`** (alguém tirou a opção do arquivo): na listagem e na entrada, o id vira o padrão da opção (`CharacterLooks.Sanitize`, padrões em `CharacterLookDefaults`), com uma linha de log por id (`Aparência '<id>' do personagem <n> trocada pelo padrão: ...`). Não recusa a listagem nem a entrada, porque mudar `data/` não pode trancar o personagem, e o banco **não** é reescrito.
 - **Gravação**: a aparência não muda depois da criação. A gravação periódica (`SaveSnapshotAsync`) não toca essas colunas e o `CharacterSnapshot` não mudou; apagar o personagem apaga a linha inteira.
 - **Personagens antigos**: a migração `AddCharacterAppearance` acrescenta as quatro colunas `NOT NULL` com o valor padrão (ver `docs/tecnico/banco.md`), então quem foi criado antes fica com a aparência padrão.
-- **Cliente**: desde a #157, a tela de criação manda a aparência escolhida no `CreateCharacterRequest`; a seleção (#156) desenha o boneco com o `Look` recebido no `CharacterSummary`. Os bonecos no mundo com a aparência ficam para a #158.
+- **Cliente**: desde a #157, a tela de criação manda a aparência escolhida no `CreateCharacterRequest`; a seleção (#156) desenha o boneco com o `Look` recebido no `CharacterSummary`. Desde a #158, os bonecos no mundo também usam a aparência (`LayeredCharacter.SetAppearance` a cada `EntityAppearance`, ver `docs/tecnico/boneco-em-camadas.md`).
 
 ## CharacterSummary
 
@@ -160,4 +160,4 @@ Valores técnicos e textos (nível 1 e experiência 0 vêm da issue). Ficam em c
 
 ## Pendências
 
-- O desenho dos bonecos no mundo com a aparência escolhida é da #158.
+Nenhuma.

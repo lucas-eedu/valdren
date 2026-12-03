@@ -572,6 +572,36 @@ public sealed class ZoneGenTests
     }
 
     [Fact]
+    public void Saidas_sem_nome_para_o_mesmo_destino_ganham_sufixo_na_ordem_do_arquivo()
+    {
+        var terrainPath = Path.Combine(Root, "data", "geracao", "terreno.json");
+        var blocks = TerrainBlocks.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-terreno-blocos.json")), "blocos");
+        var objects = WorldObjectCatalog.Parse(File.ReadAllText(Path.Combine(Root, "data", "tilesets", "lpc-objetos.json")), "objetos");
+        var terrain = ZoneGenConfig.ParseTerrain(File.ReadAllText(terrainPath), terrainPath, blocks, objects);
+        const string json = """
+            {
+              "semente": 3,
+              "largura": 40,
+              "altura": 40,
+              "saidas": [
+                { "x": 2, "y": 0, "largura": 4, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 10, "destino_y": 10 },
+                { "nome": "portao_leste", "x": 10, "y": 0, "largura": 4, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 11, "destino_y": 10 },
+                { "x": 18, "y": 0, "largura": 4, "altura": 2, "destino_zona": "bosque-sul", "destino_x": 12, "destino_y": 10 },
+                { "x": 26, "y": 0, "largura": 4, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 13, "destino_y": 10 },
+                { "x": 34, "y": 0, "largura": 4, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 14, "destino_y": 10 }
+              ],
+              "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 20, "y": 30 } ]
+            }
+            """;
+
+        var zone = ZoneGenConfig.ParseZone(json, "saidas-sem-nome.json", terrain, blocks, objects);
+
+        Assert.Equal(
+            new[] { "saida_vau-do-tharn", "portao_leste", "saida_bosque-sul", "saida_vau-do-tharn_2", "saida_vau-do-tharn_3" },
+            zone.Exits.Select(e => e.Name).ToArray());
+    }
+
+    [Fact]
     public void Uso_errado_sai_com_codigo_2()
     {
         Assert.Equal(ZoneGenCli.ExitConfig, RunCli().Code);

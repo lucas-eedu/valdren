@@ -153,6 +153,12 @@ public static class PlayerMessages
     /// <summary>PROVISÓRIO: botão que sorteia a aparência.</summary>
     public const string RandomLookButton = "Aleatório";
 
+    /// <summary>
+    /// PROVISÓRIO: aviso da criação quando a aparência escolhida não é válida;
+    /// ela volta ao padrão e o pedido não é enviado.
+    /// </summary>
+    public const string AppearanceReset = "Aparência inválida: voltou ao padrão. Confira e toque em Criar de novo.";
+
     /// <summary>PROVISÓRIO: seta para a opção ou a direção anterior.</summary>
     public const string PreviousArrow = "‹";
 

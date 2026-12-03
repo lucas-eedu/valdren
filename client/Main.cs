@@ -242,6 +242,10 @@ public partial class Main : Control
     // Nome do pedido de apagar em curso, para o aviso de apagado.
     private string? _pendingDeleteName;
     private int? _selfId;
+
+    // Último centro do próprio boneco passado ao esmaecer da camada acima; sem
+    // boneco, o círculo fica aqui enquanto só a força desce.
+    private Vector2 _lastAboveCenter = Vector2.Zero;
     private bool _inGame;
     private bool _minimapEnabled = true;
     private ulong _loadingHideAtMs;
@@ -2039,17 +2043,19 @@ public partial class Main : Control
     /// <summary>
     /// Deixa a camada <c>acima</c> semitransparente em volta do próprio boneco
     /// quando ele está embaixo dela (<see cref="ZoneDepth.IsUnderAbove"/>); sem
-    /// boneco próprio ou sem zona, volta a ficar opaca.
+    /// boneco próprio ou sem zona, volta a ficar opaca, com o círculo parado no
+    /// último centro conhecido do boneco (só a força desce, sem pular para 0, 0).
     /// </summary>
     private void UpdateAboveFade(double delta)
     {
         if (_zoneView.Map is { } map && _selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
         {
+            _lastAboveCenter = self.Position;
             _zoneView.SetAboveFade(self.Position, ZoneDepth.IsUnderAbove(map.Above, self.TileX, self.TileY), delta);
         }
         else
         {
-            _zoneView.SetAboveFade(Vector2.Zero, false, delta);
+            _zoneView.SetAboveFade(_lastAboveCenter, false, delta);
         }
     }
 

@@ -574,6 +574,7 @@ public partial class CharacterCreateScreen : Control
             _look = CharacterLookDefaults.Look;
             RefreshLookRows();
             RefreshPreview();
+            SetNotice(PlayerMessages.AppearanceReset);
             return;
         }
 

@@ -318,10 +318,11 @@ public static class ZoneGenConfig
         }
 
         var exits = new List<ExitConfig>();
+        var unnamedExitsPerZone = new Dictionary<string, int>(StringComparer.Ordinal);
         i = 0;
         foreach (var item in f.RequireArray(root, "saidas", "saidas").EnumerateArray())
         {
-            exits.Add(ReadExit(f, item, $"saidas[{i++}]", width, height));
+            exits.Add(ReadExit(f, item, $"saidas[{i++}]", width, height, unnamedExitsPerZone));
         }
 
         var points = new List<PointConfig>();
@@ -710,7 +711,13 @@ public static class ZoneGenConfig
         return new PlateauConfig(false, 0, 0, 0, 0, center, rx, ry, ramps);
     }
 
-    private static ExitConfig ReadExit(JsonFields f, JsonElement item, string where, int width, int height)
+    private static ExitConfig ReadExit(
+        JsonFields f,
+        JsonElement item,
+        string where,
+        int width,
+        int height,
+        Dictionary<string, int> unnamedPerZone)
     {
         f.RequireObject(item, where);
         var x = f.RequireInt(item, "x", $"{where}.x", 0, width - 1);
@@ -726,7 +733,17 @@ public static class ZoneGenConfig
         var dx = f.RequireInt(item, "destino_x", $"{where}.destino_x", 0);
         var dy = f.RequireInt(item, "destino_y", $"{where}.destino_y", 0);
         var reserved = f.OptionalBool(item, "reservada", $"{where}.reservada") ?? false;
-        var name = f.OptionalString(item, "nome", $"{where}.nome") ?? $"saida_{zone}";
+        var name = f.OptionalString(item, "nome", $"{where}.nome");
+        if (name is null)
+        {
+            // Sem nome: a primeira saída para o destino fica saida_<destino>; as
+            // seguintes sem nome para o mesmo destino, saida_<destino>_2, _3...
+            // na ordem do arquivo. Saídas com nome não entram na contagem.
+            var count = unnamedPerZone.GetValueOrDefault(zone) + 1;
+            unnamedPerZone[zone] = count;
+            name = count == 1 ? $"saida_{zone}" : $"saida_{zone}_{count}";
+        }
+
         return new ExitConfig(name, x, y, w, h, zone, dx, dy, reserved);
     }
 
