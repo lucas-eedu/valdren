@@ -23,3 +23,11 @@ Fase de concepção, com os três portões de `docs/proximos-passos.md` fechados
 - Novos documentos: `docs/<area>/AAAA-MM-DD-<tema>.md`.
 - Nunca coloque segredos (tokens, senhas, chaves) no repositório.
 - Ativos de arte e áudio de terceiros só com licença que permita uso comercial; registre a origem e a licença.
+
+## Arquivos gerados pelo Godot
+
+- **Versionar** os arquivos `.uid` (um por script, com o identificador fixo dele) e `.import` (um por imagem, som ou fonte, com as configurações de importação) que o Godot cria dentro de `client/`. Eles vão no mesmo commit do script ou do ativo a que pertencem.
+- **Não versionar** a pasta `client/.godot/`, que é cache da máquina e já está no `.gitignore`.
+- Até 2026-12-02 só o `client/Main.cs.uid` estava no repositório. Os primeiros `.uid` e `.import` gerados, em qualquer máquina (Windows ou Mac), passam a ser os oficiais: commite-os como estão. Nenhuma importação foi ajustada à mão até agora, então não há versão "certa" a preservar.
+- Se um `git pull` trouxer `.uid` ou `.import` diferentes dos gerados localmente, fica a versão do repositório.
+- Não edite `.import` à mão para mudar o filtro de pixel art. Ajuste pelo editor do Godot e commite o arquivo resultante.
