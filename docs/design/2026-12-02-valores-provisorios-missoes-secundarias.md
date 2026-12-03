@@ -20,7 +20,7 @@ Nada abaixo contradiz isso.
 | --- | --- | --- |
 | Experiência das secundárias | cerca de 20 % do `experienceToNext` do nível mínimo, arredondado; mínimo 40 | Somadas dão 4 430, cerca de um terço dos ~13 125 que a região reserva às 29 missões (`2026-12-02-valores-provisorios-progressao.md`); as 12 principais ficam com a maior parte ("a história primeiro"). |
 | Experiência das repetíveis novas | cerca de 15 % do `experienceToNext` do nível mínimo | Abaixo da secundária da mesma faixa: a repetível é para quem quer subir um pouco mais. `javalis-nas-cercas` fica em 90 (sem mudança). |
-| Itens de recompensa | nenhum | Não há consumível nos dados; item `missao` é recusado como recompensa (regra da 6.3); equipamento fica para as principais. |
+| Itens de recompensa | nenhum | Não há consumível nos dados; na 8.5 o item `missao` era recusado como recompensa (regra da 6.3, que caiu na #131; estas recompensas ficam como estão até a revisão); equipamento fica para as principais. |
 | Quantidade de `derrotar` | 6 a 8 | Na linha dos 5 coelhos e 6 javalis que já existiam. |
 | Chance das quedas | 40 % (páginas do culto) e 50 % (o resto) | Cerca de 2 abates por item. |
 | Reaparecimento das coletas | 45 s (erva) e 30 s (o resto) | Curto, para a coleta não travar quem chega depois. |

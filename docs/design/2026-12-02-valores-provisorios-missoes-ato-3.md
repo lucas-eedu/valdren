@@ -119,7 +119,7 @@ Conclusão: com as opcionais dos atos 1 e 2 e só a linha principal do ato 3 com
 Nenhuma bloqueia o jogo; todas se trocam editando `data/` ou o script das zonas.
 
 - O set e a arma do nível 10 vêm na entrega à Capitã, com o texto dizendo que foi a Olna quem os forjou. A issue pede as duas coisas (levar o fragmento à Capitã e o set entregue pela Olna), e a recompensa sai de quem recebe a missão. Alternativas, se incomodar: a `o-arauto-cinzento` ser entregue à Olna (ela dá o set, mas a Capitã não recebe o fragmento nem manda ao Posto Ardun na mesma cena) ou um objetivo `falar` com a Olna na última missão (os objetivos não têm ordem, então dá para falar com ela antes do Arauto).
-- O sinal e o fragmento saem do inventário na entrega (todo item de `coletar` sai, e item `missao` não pode ser recompensa); o fragmento "vai para a Regência" só no texto.
+- O sinal e o fragmento saem do inventário na entrega (todo item de `coletar` sai; na 8.4c item `missao` não podia ser recompensa, regra que caiu na #131, e o conteúdo fica como está até a revisão); o fragmento "vai para a Regência" só no texto.
 - As 4 missões recebidas pela Capitã, sem passar pelo Tobias ou pelo Irmão Doran.
 - Os pontos (40, 74), (37, 71), (140, 20) e (56, 92), os textos, os itens novos e a experiência (8 800 no ato).
 - A experiência da região com todas as opcionais passa do nível 11 no fim do ato 3: cabe rever a experiência das secundárias e repetíveis das Colinas, Granjas e Orla ou a dos monstros dos níveis 7 a 10, que já dão mais que os 55 e 60 estimados na 3.5.

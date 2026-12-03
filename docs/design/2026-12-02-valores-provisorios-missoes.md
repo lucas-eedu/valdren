@@ -47,7 +47,7 @@ Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 6.
 | Experiência de `coelhos-dos-pastos` | 120 | Somada aos 5 coelhos da missão (5 × 6 = 30), dá exatamente os 150 do nível 1 para o 2: a primeira missão leva ao nível 2. A média da região é cerca de 450 por missão (`2026-12-02-valores-provisorios-progressao.md`), e a primeira missão do ato 1 fica abaixo da média. |
 | Itens de `coelhos-dos-pastos` | Nenhum | Não há consumível em `data/items.json`; o set e a arma iniciais já vêm equipados na criação e o set do nível 5 é da missão do fim do ato 1 (**decidido** na região), que ainda não existe. |
 | `rewards` em `quests.json` | Opcional; `experience` padrão 0; `items` opcional e não vazio | Missão sem recompensa continua válida; trocar é editar `data/`. |
-| Item de recompensa do tipo `missao` | Recusado na carga | Item de missão só existe para `coletar`; evita um item de missão sem missão no inventário. |
+| Item de recompensa do tipo `missao` | Permitido (**decidido** pelo dono em 2026-12-02, #131) | Era recusado na carga na 6.3. Passou a ser aceito para a carta de Brask chegar de fato ao Tobias no ato 2. |
 | Recompensa de equipamento | Vai para o inventário, não é equipada sozinha | "Equipamento é item" (issue); o jogador equipa pela tela da 5.x. |
 | Redução por nível na experiência de missão | Nenhuma | A redução da 3.5 é para abate de monstro abaixo do nível; a missão já tem nível mínimo. |
 | Inventário cheio na entrega | Recusa com `InventoryFull`, a escolha de entregar continua visível | Tudo ou nada (issue); o jogador vê o motivo, como o `TooManyActive` no aceitar. |

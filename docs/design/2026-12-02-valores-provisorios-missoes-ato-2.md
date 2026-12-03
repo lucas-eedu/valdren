@@ -12,7 +12,7 @@ Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.
 - Os papéis dos NPCs: a Capitã dá as principais; o Velho Tobias é a memória da vila.
 - As zonas e as faixas: Vila de Tharn (segura) e Vau do Tharn (3–5); Brask é o chefe do Vau, nível 5; os cinco tipos de objetivo; o tom sério do mundo.
 
-Nada abaixo contradiz isso. Nenhuma mecânica, campo de dados, mensagem ou migração entrou com esta tarefa; o protocolo continua 18. O comportamento de chefe do Brask (tarefa 8.7: fase de 50 % com 2 Saqueadores e a Fúria do Meio-Nome, perseguição 8) está em `docs/design/2026-12-02-valores-provisorios-chefes.md`.
+Nada abaixo contradiz isso. Nenhuma mecânica, campo de dados, mensagem ou migração entrou com esta tarefa nem com a #131, e nenhuma das duas mudou o protocolo. O comportamento de chefe do Brask (tarefa 8.7: fase de 50 % com 2 Saqueadores e a Fúria do Meio-Nome, perseguição 8) está em `docs/design/2026-12-02-valores-provisorios-chefes.md`.
 
 ## As 4 missões
 
@@ -22,12 +22,12 @@ Todas `principal`, encadeadas: cada uma exige a anterior (`requiredQuests`), e a
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 5 | `olhos-sobre-o-vau` | Olhos sobre o Vau | Capitã → Capitã | 4 | `ferro-e-pedra` | ir até `acampamento-do-vau` | 500 | nenhum |
 | 6 | `o-acampamento-do-vau` | O Acampamento do Vau | Capitã → Capitã | 4 | `olhos-sobre-o-vau` | derrotar 8 `saqueador`; derrotar 4 `saqueador-arqueiro` | 960 | nenhum |
-| 7 | `o-meio-nome` | Brask, o Meio-Nome | Capitã → Capitã | 5 | `o-acampamento-do-vau` | chefe `brask-o-meio-nome`; coletar 1 `carta-de-brask` (queda do Brask a 100 %) | 1 400 | nenhum |
-| 8 | `as-marcas-da-carta` | As Marcas da Carta | Capitã → Velho Tobias | 5 | `o-meio-nome` | falar com `velho-tobias` | 900 | nenhum |
+| 7 | `o-meio-nome` | Brask, o Meio-Nome | Capitã → Capitã | 5 | `o-acampamento-do-vau` | chefe `brask-o-meio-nome`; coletar 1 `carta-de-brask` (queda do Brask a 100 %) | 1 400 | 1 `carta-de-brask` |
+| 8 | `as-marcas-da-carta` | As Marcas da Carta | Capitã → Velho Tobias | 5 | `o-meio-nome` | falar com `velho-tobias`; coletar 1 `carta-de-brask` (queda do Brask a 100 %, para recuperação) | 900 | nenhum |
 
-Nenhuma dá item: o set seguinte é o do nível 10, da tarefa 8.4c.
+Nenhuma dá equipamento: o set seguinte é o do nível 10, da tarefa 8.4c. A `o-meio-nome` devolve a carta como recompensa (#131, item de missão como recompensa decidido pelo dono em 2026-12-02), para ela chegar de fato ao Tobias.
 
-Motivos: a Capitã dá as principais (papel decidido); o Tobias recebe a última porque é ele quem reconhece as marcas (fio decidido do ato). A 1ª é a ordem de atacar, com o reconhecimento do acampamento antes do ataque; a 2ª enfraquece o acampamento pelos monstros que já estão no Vau (13 saqueadores e 7 arqueiros nos pontos da tarefa 8.1a); a 3ª é o chefe, com a carta caindo dele a 100 % (o Brask reaparece, então quem perder a carta por inventário cheio volta e o derruba de novo: o `coletar` incompleto continua sorteando); a 4ª leva a carta ao Tobias. Os níveis mínimos ficam dentro da faixa do ato (4–7) e da do Vau (3–5); 5 nas duas últimas por ser o nível do Brask. Os cinco tipos de objetivo aparecem: `ir_ate`, `derrotar`, `chefe`, `coletar` e `falar`.
+Motivos: a Capitã dá as principais (papel decidido); o Tobias recebe a última porque é ele quem reconhece as marcas (fio decidido do ato). A 1ª é a ordem de atacar, com o reconhecimento do acampamento antes do ataque; a 2ª enfraquece o acampamento pelos monstros que já estão no Vau (13 saqueadores e 7 arqueiros nos pontos da tarefa 8.1a); a 3ª é o chefe, com a carta caindo dele a 100 % (o Brask reaparece, então quem perder a carta por inventário cheio volta e o derruba de novo: o `coletar` incompleto continua sorteando); a 4ª leva a carta ao Tobias, que fica com ela (o `coletar` exige a carta no inventário e a tira na entrega). Os níveis mínimos ficam dentro da faixa do ato (4–7) e da do Vau (3–5); 5 nas duas últimas por ser o nível do Brask. Os cinco tipos de objetivo aparecem: `ir_ate`, `derrotar`, `chefe`, `coletar` e `falar`.
 
 ## Textos (provisórios, tom sério)
 
@@ -51,7 +51,7 @@ Só com nomes já decididos: Capitã Mareth Ivenn, Velho Tobias, Olna, Vau do Th
 `as-marcas-da-carta`, "As Marcas da Carta":
 - oferta: "Leve a carta ao Velho Tobias e mostre a ele as marcas da margem. Se alguém em Tharn ainda as reconhece, é ele. Não fale disto com mais ninguém: quem paga por pedra do reino pode ter ouvidos dentro da paliçada."
 - andamento: "O Velho Tobias, na casa do canto sudeste da vila. Mostre a ele as marcas da carta."
-- conclusão (Tobias): "Deixe eu ver de perto. Esta marca eu conheço desde menino: os pedreiros do rei a gravavam nas pedras da torre de vigia das colinas. Foi de lá que os guardas acenderam o alarme na Noite das Cinzas. Alguém está desmontando aquela torre pedra por pedra, e alguém paga por isso. Quem, eu não sei. Leve a carta de volta à Capitã."
+- conclusão (Tobias): "Deixe eu ver de perto. Esta marca eu conheço desde menino: os pedreiros do rei a gravavam nas pedras da torre de vigia das colinas. Foi de lá que os guardas acenderam o alarme na Noite das Cinzas. Alguém está desmontando aquela torre pedra por pedra, e alguém paga por isso. Quem, eu não sei. Deixe a carta comigo. Guardo o que esta vila já esqueceu, e isto também vou guardar. Diga à Capitã o que eu disse." (última frase trocada na #131: antes era "Leve a carta de volta à Capitã."; a carta fica com o Tobias, que guarda as histórias da família, decidido na #133; proposta provisória)
 
 ## Escolhas dos diálogos
 
@@ -62,7 +62,9 @@ Nenhum nó novo; as escolhas que já existiam e o "Até logo." final não mudam.
 
 ## O item
 
-`carta-de-brask`, "Carta de Brask", tipo `missao`, `stackable: false`, `maxStack: 1` (como `insignia-do-vigia` e `caixa-de-cartas`: a missão pede 1). É coletado só pela `o-meio-nome`, por queda do `brask-o-meio-nome` a 100 %. Item novo em vez da `carta-do-comprador`: esta já é coletada pelas missões de teste (o mesmo item não pode ser coletado em duas missões) e continua fora das missões reais.
+`carta-de-brask`, "Carta de Brask", tipo `missao`, `stackable: false`, `maxStack: 1` (como `insignia-do-vigia` e `caixa-de-cartas`: a missão pede 1). É coletado pela `o-meio-nome` (queda do `brask-o-meio-nome` a 100 %) e pela `as-marcas-da-carta`, e é recompensa da `o-meio-nome` (#131): sai do inventário na entrega à Capitã e volta na mesma troca; na `as-marcas-da-carta` o `coletar` já vem completo pelo inventário, e a carta sai na entrega ao Tobias. As duas missões podem coletar o mesmo item pela exceção do encadeamento (`docs/tecnico/formato-de-dados.md`): a `as-marcas-da-carta` exige a `o-meio-nome`, que não se repete e dá a carta a todo personagem. Item novo em vez da `carta-do-comprador`: esta já é coletada pelas missões de teste e continua fora das missões reais.
+
+Queda de recuperação (#131, valor provisório): o `coletar` da `as-marcas-da-carta` tem a queda do `brask-o-meio-nome` a 100 %, a mesma chance da `o-meio-nome`. Abandonar a missão tira a carta (regra de abandonar), e a `o-meio-nome` não se repete; com a queda, basta derrubar o Brask de novo com a missão aceita. A queda só sorteia com o `coletar` incompleto, então quem já tem a carta não recebe outra; como toda queda de chefe, vale para todos do crédito do chefe (#132).
 
 ## O ponto no Vau do Tharn
 
@@ -93,7 +95,7 @@ Conclusão: com as opcionais da área o jogador fecha o ato no nível 7, com cer
 
 Nenhuma bloqueia o jogo; todas se trocam editando `data/` ou o script das zonas.
 
-- A carta sai do inventário na entrega da `o-meio-nome` (todo item de `coletar` sai na entrega, e item `missao` não pode ser recompensa), então na `as-marcas-da-carta` ela é levada só no texto. Alternativas, se incomodar: a `o-meio-nome` ser entregue direto ao Tobias (a carta chega de fato a ele, mas a Capitã não lê a carta) ou um mecanismo de item que passa de uma missão para outra (mecânica nova, fica para outra issue).
+- A carta indo de fato ao Tobias (#131): a recompensa da `o-meio-nome` (1 `carta-de-brask`, com os mesmos 1 400 de experiência), o `coletar` da `as-marcas-da-carta`, a queda de recuperação do Brask a 100 % e a nova última frase do Tobias. A experiência da `as-marcas-da-carta` (900) e o andamento não mudaram.
 - A 1ª missão como reconhecimento (`ir_ate`) da ordem de atacar, em vez de uma missão só de conversa.
 - O item novo `carta-de-brask` no lugar da `carta-do-comprador`, que continua reservada às missões de teste.
 - O ponto `acampamento-do-vau` em (64, 60), os textos e a experiência (3 760 no ato).
