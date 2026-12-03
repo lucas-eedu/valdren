@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Valdren.Launcher"
+        x:Class="Valdren.Launcher.OptionsWindow"
+        Title="Opções"
+        Width="560" Height="260"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+
+  <Grid>
+    <Image RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/fundo-entrada.png" Stretch="UniformToFill" />
+
+    <local:NineSlice Classes="painel" Margin="16">
+      <Grid RowDefinitions="Auto,Auto,*,Auto">
+        <TextBlock Grid.Row="0" Text="Pasta do jogo"
+                   FontFamily="{StaticResource FonteTitulo}" FontSize="20"
+                   Foreground="{StaticResource TextoClaro}" Margin="4,0,4,8" />
+
+        <local:NineSlice Grid.Row="1" Classes="afundado">
+          <TextBlock x:Name="FolderText" FontSize="14" TextWrapping="Wrap"
+                     Foreground="{StaticResource TextoEscuro}" />
+        </local:NineSlice>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right">
+          <Button Classes="valdren" Content="Escolher pasta" Click="OnChooseClick" />
+          <Button Classes="valdren" Content="Cancelar" Click="OnCancelClick" />
+          <Button Classes="valdren jogar" Content="Salvar" Click="OnSaveClick" />
+        </StackPanel>
+      </Grid>
+    </local:NineSlice>
+  </Grid>
+</Window>

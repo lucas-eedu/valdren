@@ -1,0 +1,122 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:Valdren.Launcher"
+        x:Class="Valdren.Launcher.MainWindow"
+        Title="Valdren"
+        Width="960" Height="540"
+        CanResize="False"
+        WindowStartupLocation="CenterScreen">
+
+  <Grid>
+    <!-- Fundo da Vila de Tharn (960×540, escala 1×). -->
+    <Image RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/fundo-entrada.png" Stretch="Fill" />
+
+    <Grid RowDefinitions="Auto,*,Auto" Margin="24,12,24,8">
+
+      <!-- Logo no topo. O logo é texto em Cinzel reduzido de 1200×320, por isso usa interpolação suave. -->
+      <Image Grid.Row="0"
+             Source="avares://Valdren.Launcher/Assets/logo.png"
+             Width="390" Height="104"
+             HorizontalAlignment="Center"
+             RenderOptions.BitmapInterpolationMode="HighQuality" />
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,16,300" Margin="0,8,0,8">
+
+        <!-- Quadro de notícias. -->
+        <local:NineSlice Grid.Column="0" Classes="painel">
+          <Grid RowDefinitions="Auto,*">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="4,0,4,6">
+              <TextBlock Grid.Column="0" Text="Notícias"
+                         FontFamily="{StaticResource FonteTitulo}" FontSize="20"
+                         Foreground="{StaticResource TextoClaro}" />
+              <TextBlock Grid.Column="1" x:Name="NewsSourceText"
+                         FontSize="12" VerticalAlignment="Center"
+                         Foreground="{StaticResource TextoClaro}" Opacity="0.8" />
+            </Grid>
+            <local:NineSlice Grid.Row="1" Classes="afundado">
+              <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="NewsList">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:NewsView">
+                      <StackPanel Margin="4,4,8,12" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Border Background="{StaticResource Destaque}" CornerRadius="2" Padding="6,1"
+                                  IsVisible="{Binding IsAnnouncement}">
+                            <TextBlock Text="Anúncio" FontSize="12" Foreground="{StaticResource TextoClaro}" />
+                          </Border>
+                          <TextBlock Text="{Binding DateText}" FontSize="12"
+                                     Foreground="{StaticResource TextoEscuro}" Opacity="0.75"
+                                     VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold"
+                                   TextWrapping="Wrap" Foreground="{StaticResource TextoEscuro}" />
+                        <TextBlock Text="{Binding Text}" FontSize="14"
+                                   TextWrapping="Wrap" Foreground="{StaticResource TextoEscuro}" />
+                        <Button Content="{Binding Link}" Tag="{Binding Link}"
+                                IsVisible="{Binding HasLink}"
+                                Click="OnLinkClick"
+                                Padding="0" Background="Transparent" BorderThickness="0"
+                                FontSize="12" Foreground="{StaticResource Destaque}" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </local:NineSlice>
+          </Grid>
+        </local:NineSlice>
+
+        <!-- Status do servidor e links. -->
+        <StackPanel Grid.Column="2" Spacing="12">
+          <local:NineSlice Classes="painel">
+            <StackPanel Spacing="6">
+              <TextBlock Text="Servidor"
+                         FontFamily="{StaticResource FonteTitulo}" FontSize="18"
+                         Foreground="{StaticResource TextoClaro}" />
+              <TextBlock x:Name="ServerStatusText" FontSize="16"
+                         Foreground="{StaticResource TextoClaro}" />
+              <TextBlock x:Name="ServerVersionText" FontSize="13" TextWrapping="Wrap"
+                         Foreground="{StaticResource TextoClaro}" Opacity="0.85" />
+            </StackPanel>
+          </local:NineSlice>
+
+          <local:NineSlice x:Name="LinksPanel" Classes="painel" IsVisible="False">
+            <StackPanel x:Name="LinksList" Spacing="6" />
+          </local:NineSlice>
+        </StackPanel>
+      </Grid>
+
+      <!-- Rodapé: progresso (etapa 2), motivo do Jogar, Opções e Jogar. -->
+      <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="*,Auto,12,Auto">
+
+        <!-- Barra de progresso e status de arquivos: escondidos até a etapa 2 (#162). -->
+        <Grid Grid.Row="0" Grid.Column="0" x:Name="ProgressBarArea" IsVisible="False"
+              ColumnDefinitions="Auto,*,Auto" Height="18" Margin="0,0,16,4">
+          <Image Grid.Column="0" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barBack_horizontalLeft.png" />
+          <Image Grid.Column="1" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barBack_horizontalMid.png" Stretch="Fill" />
+          <Image Grid.Column="2" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barBack_horizontalRight.png" />
+          <StackPanel Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0">
+            <Image RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barGreen_horizontalLeft.png" />
+            <Image x:Name="ProgressFill" RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barGreen_horizontalMid.png" Stretch="Fill" Width="0" />
+            <Image RenderOptions.BitmapInterpolationMode="None" Source="avares://Valdren.Launcher/Assets/kenney-rpg/barGreen_horizontalRight.png" />
+          </StackPanel>
+        </Grid>
+        <TextBlock Grid.Row="1" Grid.Column="0" x:Name="FileStatusText" IsVisible="False"
+                   FontSize="13" Foreground="{StaticResource TextoClaro}" />
+
+        <TextBlock Grid.Row="0" Grid.RowSpan="2" Grid.Column="0" x:Name="PlayMessageText"
+                   FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Right"
+                   Margin="0,0,16,0" Foreground="{StaticResource TextoClaro}" />
+
+        <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" x:Name="OptionsButton"
+                Classes="valdren" Content="Opções" Click="OnOptionsClick" />
+        <Button Grid.Row="0" Grid.RowSpan="2" Grid.Column="3" x:Name="PlayButton"
+                Classes="valdren jogar" Content="Jogar" IsEnabled="False" Click="OnPlayClick" />
+
+        <TextBlock Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="4" x:Name="FooterText"
+                   FontSize="11" Margin="0,6,0,0" HorizontalAlignment="Left"
+                   Foreground="{StaticResource TextoClaro}" Opacity="0.7" />
+      </Grid>
+    </Grid>
+  </Grid>
+</Window>

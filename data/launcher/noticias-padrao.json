@@ -1,0 +1,17 @@
+{
+  "provisorio": true,
+  "noticias": [
+    {
+      "titulo": "Abertura do teste fechado",
+      "data": "2026-12-20",
+      "texto": "Os portões de Valdren se abrem para um pequeno grupo de Desbravadores. Escolha a pasta do jogo em Opções, confira se o servidor está online e entre pela Vila de Tharn.",
+      "tipo": "anuncio"
+    },
+    {
+      "titulo": "A Vila de Tharn acende as tochas",
+      "data": "2026-12-10",
+      "texto": "A guarda da Vila de Tharn reforçou a vigília nas Colinas do Vigia. Quem chega encontra abrigo, um mestre de classe e trabalho para os primeiros dias de estrada.",
+      "tipo": "noticia"
+    }
+  ]
+}

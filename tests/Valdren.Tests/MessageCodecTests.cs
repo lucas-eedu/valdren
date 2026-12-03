@@ -137,12 +137,25 @@ public class MessageCodecTests
             (new DeleteCharacterRequest("Aldric", "Aldric"), 24),
             (new ChatMessageReceived(ChatChannel.Party, false, 1, "Ana", "oi"), 144),
             (new ChatRejected(ChatRejectReason.RateLimited), 145),
+            (new StatusRequest(), 25),
+            (new ServerStatusReply(21), 146),
         ];
 
         foreach (var (message, tag) in expected)
         {
             Assert.Equal(tag, MessageCodec.Encode(message)[MessageCodec.HeaderLength]);
         }
+    }
+
+    [Fact]
+    public void RoundTrip_StatusMessages()
+    {
+        var request = Assert.IsType<StatusRequest>(RoundTrip(new StatusRequest()));
+        Assert.Equal(new StatusRequest(), request);
+
+        var original = new ServerStatusReply(Protocol.Version);
+        var decoded = Assert.IsType<ServerStatusReply>(RoundTrip(original));
+        Assert.Equal(original, decoded);
     }
 
     [Fact]
