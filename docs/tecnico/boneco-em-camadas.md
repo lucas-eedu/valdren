@@ -1,6 +1,6 @@
 # Boneco em camadas
 
-Tarefa 5.3 (#62). Os jogadores deixam de ser um círculo e passam a ser um boneco em camadas: corpo, cabeça e cabelo padrão mais as peças equipadas, montado a partir do `EntityAppearance` (tarefa 5.2: 8 ids na ordem de `EquipmentSlot`). A arte é a **provisória** do LPC (`client/assets/provisorio/lpc/`, licenças em `docs/arte/licencas.md`). Este documento também fixa o **formato que a arte final precisa seguir**, fechando o risco do boneco em camadas apontado no plano técnico (`docs/tecnico/2026-11-30-como-construir.md`). Monstros e NPCs continuam com o círculo (sprites deles ficam fora desta tarefa).
+Tarefa 5.3 (#62). Os jogadores deixam de ser um círculo e passam a ser um boneco em camadas: corpo, cabeça e cabelo da aparência escolhida na criação (desde a #158) mais as peças equipadas, montado a partir do `EntityAppearance` (tarefa 5.2: 8 ids na ordem de `EquipmentSlot`; desde a #155, também o `Look`). A arte é a **provisória** do LPC (`client/assets/provisorio/lpc/`, licenças em `docs/arte/licencas.md`). Este documento também fixa o **formato que a arte final precisa seguir**, fechando o risco do boneco em camadas apontado no plano técnico (`docs/tecnico/2026-11-30-como-construir.md`). Monstros e NPCs continuam com o círculo (sprites deles ficam fora desta tarefa).
 
 Os números (tempos, ponto de apoio, peças e cores) são **provisórios**: `docs/design/2026-12-02-valores-provisorios-boneco.md`. O protocolo não muda (versão 11) e o servidor só ganha o campo `visual` no carregador compartilhado de `data/items.json`.
 
@@ -11,10 +11,10 @@ Lógica sem motor de jogo, em `src/Valdren.Shared/Appearance/` (testes em `tests
 - `SpriteFacing.cs`: as 4 direções e a regra 8 → 4 (`SpriteFacingRules`).
 - `CharacterAnimation.cs`: as animações, a folha de cada uma e os tempos (`CharacterAnimations`).
 - `LpcSheet.cs`: uma folha (caminho, quadro, quadros por linha, linhas) e o deslocamento do quadro grande.
-- `LpcPiece.cs`: uma peça (id, tipo, camadas, tipo de arma).
-- `LpcPieces.cs`: o catálogo das peças LPC usadas, as peças base e o tipo aceito em cada espaço.
+- `LpcPiece.cs`: uma peça (id, tipo, camadas, tipo de arma, se esconde o cabelo).
+- `LpcPieces.cs`: o catálogo das peças LPC usadas (aparência, roupas com as variantes do corpo feminino, armas), as peças padrão, a variante por corpo (`VariantFor`) e o tipo aceito em cada espaço.
 - `LayerOrder.cs`: a ordem das camadas por direção.
-- `CharacterLayers.cs`: a montagem a partir dos 8 ids e do `GameData`.
+- `CharacterLayers.cs`: a montagem a partir dos 8 ids, do `CharacterLook` e do `GameData`.
 - `CharacterAnimator.cs`: o quadro por animação, direção e tempo; o fim das animações de uma vez; o ponto de apoio.
 - `AttackAnimations.cs`: a animação de ataque básico e de skill pela arma.
 
@@ -58,11 +58,26 @@ Cada equipamento pode ter `visual` em `data/items.json` (formato e mensagens em 
 
 Os arquivos LPC trazidos não têm um layout único: as roupas usam `<peça>/<animação>.png`, mas a espada usa `universal/<animação>/{bg,fg}.png` e `attack_slash/{bg,fg}.png` (quadro de 128), o cajado `{background,foreground}/<animação>/simple.png`, o arco `universal/{background,foreground}/<animação>.png` mais a flecha em outra pasta, e o escudo `bg/<animação>.png` e `fg/male/<animação>/crusader.png`. O `LpcPieces`, em código, é o **adaptador**: diz, para cada peça, o tipo, as camadas e o caminho, o quadro, os quadros e as linhas de cada folha. O teste `LpcPiecesTests` lê a largura e a altura de cada PNG pelo cabeçalho IHDR e confere com o catálogo; confere também que toda peça de roupa tem as 6 animações, que os itens de `data/items.json` usam peças do catálogo do tipo do espaço e que toda folha tem linha em `CREDITS.csv` com licença aceita. Quando a arte final entrar no formato acima, o catálogo vira leitura de pasta.
 
-Peças no catálogo hoje: a base (`body/bodies/male`, `head/heads/human/male`, `hair/plain/adult`) e as usadas pelos itens (tabelas em `docs/design/2026-12-02-valores-provisorios-boneco.md`). Além das roupas da 5.3 (`torso/armour/leather/male`, `legs/pantaloons/male`, `feet/boots/basic/male`, o elmo `hat/helmet/kettle/adult`, a luva `arms/hands/gloves/male` e a capa `cape/solid`), a tarefa 8.6 trouxe para os sets a cota de malha `torso/chainmail/male`, as placas `torso/armour/plate/male`, `legs/armour/plate/male`, `feet/armour/plate/male` e `arms/armour/plate/male`, e o elmo `hat/helmet/greathelm/male`. Todos os 8 espaços têm peça e item.
+Peças no catálogo hoje:
+
+- **Aparência** (#164, #158): 8 corpos `aparencia/corpo/<gênero>/<pele>`, 8 cabeças `aparencia/cabeca/<gênero>/<pele>` e 36 cabelos `aparencia/cabelo/<penteado>/<cor>`, com o id igual à pasta que `AppearancePaths` devolve. Os valores LPC que geram essas peças ficam em constantes do `LpcPieces` (os mesmos de `data/appearance.json`); um teste confere que toda combinação de `data/appearance.json` tem peça do tipo certo. As peças padrão (`DefaultBody`, `DefaultHead`, `DefaultHair`) são as de `CharacterLookDefaults.Look`: `aparencia/corpo/male/light`, `aparencia/cabeca/male/light` e `aparencia/cabelo/plain/chestnut`.
+- **Roupas e armas** usadas pelos itens (tabelas em `docs/design/2026-12-02-valores-provisorios-boneco.md`). Além das roupas da 5.3 (`torso/armour/leather/male`, `legs/pantaloons/male`, `feet/boots/basic/male`, o elmo `hat/helmet/kettle/adult`, a luva `arms/hands/gloves/male` e a capa `cape/solid`), a tarefa 8.6 trouxe para os sets a cota de malha `torso/chainmail/male`, as placas `torso/armour/plate/male`, `legs/armour/plate/male`, `feet/armour/plate/male` e `arms/armour/plate/male`, e o elmo `hat/helmet/greathelm/male`. Todos os 8 espaços têm peça e item.
+- **Variantes do corpo feminino** (#158): `torso/armour/leather/female`, `torso/chainmail/female`, `torso/armour/plate/female`, `legs/pantaloons/thin`, `legs/armour/plate/thin`, `feet/boots/basic/thin`, `feet/armour/plate/thin`, `arms/hands/gloves/thin`, `arms/armour/plate/thin` e `hat/helmet/greathelm/female`, cada uma com o tipo e a camada da variante `male`. Os itens de `data/items.json` continuam apontando para a variante `male`; a troca é feita na montagem.
+
+As peças antigas de corpo, cabeça e cabelo (`body/bodies/*`, `head/heads/*`, `hair/*`) saíram do catálogo; os arquivos ficam no repositório, sem uso.
 
 ## Montagem
 
-`CharacterLayers.Compose(ids, data)` devolve as camadas: as 3 da base sempre e, para cada espaço com item que tem `visual`, as camadas da peça com a cor. Espaço vazio (`""`), id desconhecido, item sem `visual` ou peça de tipo que não serve no espaço não geram camada: o corpo aparece sem a peça. Lista com menos de 8 ids conta os espaços que faltam como vazios (não lança). A ordem de desenho de cada direção sai de `LayerOrder`; dentro da mesma posição, vale a ordem da peça (a flecha fica na frente do arco). O boneco é refeito na hora a cada `EntityAppearance`, para o próprio jogador e para os outros; a aparência que chega antes do boneco é guardada e aplicada quando ele é criado. Na troca de zona e na volta ao login, bonecos e aparências guardadas são limpos.
+`CharacterLayers.Compose(ids, look, data)` devolve as camadas, nesta ordem de montagem: corpo, cabeça, cabelo e, para cada espaço com item que tem `visual`, na ordem de `EquipmentSlot`, as camadas da peça com a cor. `Compose(ids, data)` é o atalho com `look` nulo.
+
+- **Aparência:** o `look` passa por `CharacterLooks.Sanitize` (nulo vira `CharacterLookDefaults.Look`; id desconhecido ou de outra opção vira o padrão da opção, sem lançar). As pastas saem de `AppearancePaths.Body/Head/Hair`; pasta nula ou sem peça no catálogo usa a peça padrão do tipo. Sem dados (`data` nulo), as três peças padrão e o look padrão. A aparência usada fica em `CharacterComposition.Look`.
+- **Variante do corpo:** cada peça de equipamento passa por `LpcPieces.VariantFor(peça, lpc do gênero)`; no corpo `female`, as roupas da lista acima trocam pela variante; as outras (elmo de ferro, capa, armas e escudo) ficam como estão. O `PieceId` da camada é o da variante usada.
+- **Elmo e cabelo:** peça com `HidesHair` (os três elmos: `hat/helmet/kettle/adult`, `hat/helmet/greathelm/male` e `hat/helmet/greathelm/female`) tira as camadas do cabelo.
+- **Equipamento:** espaço vazio (`""`), id desconhecido, item sem `visual` ou peça de tipo que não serve no espaço não geram camada: o corpo aparece sem a peça. Lista com menos de 8 ids conta os espaços que faltam como vazios (não lança).
+
+A ordem de desenho de cada direção sai de `LayerOrder`; dentro da mesma posição, vale a ordem da peça (a flecha fica na frente do arco). O boneco é refeito na hora a cada `EntityAppearance` (espaços e `Look`), para o próprio jogador e para os outros; a aparência que chega antes do boneco é guardada inteira e aplicada quando ele é criado. Na troca de zona e na volta ao login, bonecos e aparências guardadas são limpos.
+
+**Um só código de montagem no cliente:** `CharacterLayers.Compose` e `LpcTextures.Get` só são chamados em `client/LayeredCharacter.cs`. As telas de seleção e de criação (#156, #157), quando desenharem o boneco, usam um `LayeredCharacter` (um `Node2D` filho de um `Control`, com a origem nos pés) com `SetAppearance(VisibleEquipment, Look)` na seleção ou com o set inicial da classe e o `Look` escolhido na criação, sem montar camadas por conta própria.
 
 ## Direção
 
@@ -96,4 +111,6 @@ Todas as animações de ataque terminam antes do ataque básico mais rápido das
 - **Dano usa o começo da queda:** a `hurt` do LPC é a queda inteira; a reação ao dano usa só os dois primeiros quadros, que leem como recuo.
 - **Ponto de apoio a conferir:** os pés na linha 60 do quadro é uma estimativa; conferir no teste manual e ajustar a constante.
 - **Export:** o cliente lê os PNG crus de `res://assets/provisorio/lpc/`. No editor funciona; num export, os PNG precisam entrar no pacote como arquivos (filtro de exportação de recursos que não são importados), o que fica para quando houver export.
-- **Corpo único:** todos os jogadores usam o mesmo corpo, cabeça e cabelo; a escolha de aparência na criação foi decidida em 2026-12-02 (#135: gênero, pele, penteado e cor do cabelo) e entra pelas #155 (servidor) e #158. Desde a #155, o `EntityAppearance` já leva o `Look` de cada jogador (ver `docs/tecnico/equipamento.md`) e `AppearancePaths` (`src/Valdren.Shared/Appearance/`) dá as pastas LPC de corpo, cabeça e cabelo de uma aparência; o desenho continua com o corpo único até a #158.
+- **Escudo no corpo feminino:** o catálogo só tem a frente do escudo da variante masculina (`shield/crusader/fg/male`); o corpo feminino usa a mesma e pode desencaixar um pouco. A pasta `shield/crusader/fg/female/` está no repositório, com linha no `CREDITS.csv` (OGA-BY 3.0), mas não entrou no catálogo nesta tarefa; pôr a frente do escudo na troca de variante fica para uma tarefa seguinte, se o dono quiser.
+- **Cabelo some sob o elmo:** o repositório não tem a variante curta de cabelo do LPC que fica por baixo do elmo; os três elmos escondem o cabelo inteiro. Trocar é mudar o `HidesHair` da peça quando a arte chegar.
+- **Peças antigas sem uso:** `body/bodies/*`, `head/heads/*` e `hair/*` continuam no repositório, fora do catálogo; apagar ou não fica com o dono.

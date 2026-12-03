@@ -178,7 +178,7 @@ public partial class EntityAvatar : Node2D
         {
             _character = new LayeredCharacter { Name = "Character" };
             AddChild(_character);
-            _character.SetAppearance(null);
+            _character.SetAppearance(null, null);
         }
 
         _nameLabel = new Label
@@ -200,9 +200,10 @@ public partial class EntityAvatar : Node2D
 
     /// <summary>Troca as peças do boneco em camadas (só jogador; nas outras entidades não faz nada).</summary>
     /// <param name="slots">8 ids na ordem de <c>EquipmentSlot</c>; <c>""</c> no espaço vazio.</param>
-    public void SetAppearance(IReadOnlyList<string>? slots)
+    /// <param name="look">Aparência do personagem (gênero, pele e cabelo), ou <c>null</c> (a padrão).</param>
+    public void SetAppearance(IReadOnlyList<string>? slots, CharacterLook? look)
     {
-        _character?.SetAppearance(slots);
+        _character?.SetAppearance(slots, look);
     }
 
     /// <summary>Posiciona direto no tile, sem animação.</summary>

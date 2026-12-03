@@ -201,6 +201,204 @@ public class CharacterLayersTests
         Assert.NotNull(layers[0].Layer.SheetFor(LpcAnimation.Shoot));
     }
 
+    // Aparência (gênero, pele e cabelo)
+
+    private static readonly CharacterLook FemaleDarkBob = new("feminino", "pele-escura", "penteado-chanel", "cabelo-ruivo");
+
+    /// <summary>Itens à mão com cada peça de roupa e as peças sem variante, mais a aparência real.</summary>
+    private static GameData DataWithLooks(params ItemData[] items) =>
+        new([], [], items: items, appearance: TestGameData.Real.Appearance);
+
+    [Fact]
+    public void Look_ComposesBodyHeadHairThenEquipmentInSlotOrder()
+    {
+        var composition = CharacterLayers.Compose(KnightAppearance, FemaleDarkBob, TestGameData.Real);
+
+        Assert.Equal(
+            [
+                "aparencia/corpo/female/brown",
+                "aparencia/cabeca/female/brown",
+                "aparencia/cabelo/bob/redhead",
+                "weapon/sword/arming",
+                "weapon/sword/arming",
+                "shield/crusader",
+                "shield/crusader",
+                "torso/armour/leather/female",
+                "legs/pantaloons/thin",
+                "feet/boots/basic/thin",
+                "cape/solid",
+                "cape/solid",
+            ],
+            composition.Layers.Select(l => l.PieceId));
+        Assert.Equal(FemaleDarkBob, composition.Look);
+    }
+
+    [Theory]
+    [InlineData("masculino", "pele-oliva", "penteado-longo", "cabelo-loiro", "male", "olive", "long_straight", "blonde")]
+    [InlineData("feminino", "pele-clara", "penteado-raspado", "cabelo-preto", "female", "light", "buzzcut", "black")]
+    [InlineData("masculino", "pele-morena", "penteado-pajem", "cabelo-grisalho", "male", "taupe", "page", "gray")]
+    [InlineData("feminino", "pele-escura", "penteado-cacheado", "cabelo-castanho-escuro", "female", "brown", "curly_short", "dark_brown")]
+    public void Look_PicksTheAppearancePieces(
+        string gender, string skin, string style, string color,
+        string genderLpc, string skinLpc, string styleLpc, string colorLpc)
+    {
+        var look = new CharacterLook(gender, skin, style, color);
+        var composition = CharacterLayers.Compose(Empty(), look, TestGameData.Real);
+
+        Assert.Equal(
+            [
+                $"aparencia/corpo/{genderLpc}/{skinLpc}",
+                $"aparencia/cabeca/{genderLpc}/{skinLpc}",
+                $"aparencia/cabelo/{styleLpc}/{colorLpc}",
+            ],
+            composition.Layers.Select(l => l.PieceId));
+        Assert.All(composition.Layers, l => Assert.Null(l.Modulate));
+    }
+
+    [Fact]
+    public void NullLook_UsesTheDefaultLook()
+    {
+        var composition = CharacterLayers.Compose(Empty(), look: null, TestGameData.Real);
+
+        Assert.Equal(CharacterLookDefaults.Look, composition.Look);
+        Assert.Equal(
+            [LpcPieces.DefaultBody, LpcPieces.DefaultHead, LpcPieces.DefaultHair],
+            composition.Layers.Select(l => l.PieceId));
+        Assert.Equal(
+            CharacterLayers.Compose(KnightAppearance, TestGameData.Real).Layers.Select(l => l.PieceId),
+            CharacterLayers.Compose(KnightAppearance, look: null, TestGameData.Real).Layers.Select(l => l.PieceId));
+    }
+
+    [Fact]
+    public void UnknownLookIds_FallBackToTheOptionDefault_WithoutThrowing()
+    {
+        var look = new CharacterLook("feminino", "pele-azul", "nao-existe", "pele-clara");
+        var composition = CharacterLayers.Compose(Empty(), look, TestGameData.Real);
+
+        Assert.Equal(new CharacterLook("feminino", "pele-clara", "penteado-liso", "cabelo-castanho"), composition.Look);
+        Assert.Equal(
+            ["aparencia/corpo/female/light", "aparencia/cabeca/female/light", "aparencia/cabelo/plain/chestnut"],
+            composition.Layers.Select(l => l.PieceId));
+    }
+
+    [Fact]
+    public void WithoutData_UsesTheDefaultPiecesAndLook()
+    {
+        var composition = CharacterLayers.Compose(KnightAppearance, FemaleDarkBob, null);
+
+        Assert.Equal(CharacterLookDefaults.Look, composition.Look);
+        Assert.Equal(
+            [LpcPieces.DefaultBody, LpcPieces.DefaultHead, LpcPieces.DefaultHair],
+            composition.Layers.Select(l => l.PieceId));
+        Assert.Null(composition.Weapon);
+    }
+
+    [Fact]
+    public void LookWithoutAppearanceData_UsesTheDefaultPieces()
+    {
+        // Dados sem data/appearance.json: tudo vira o padrão, e a pasta dele não existe nos dados.
+        var composition = CharacterLayers.Compose(Empty(), FemaleDarkBob, DataWith());
+
+        Assert.Equal(
+            [LpcPieces.DefaultBody, LpcPieces.DefaultHead, LpcPieces.DefaultHair],
+            composition.Layers.Select(l => l.PieceId));
+    }
+
+    [Fact]
+    public void AppearanceFolderWithoutPiece_UsesTheDefaultPieceOfTheKind()
+    {
+        AppearanceOptionData[] appearance =
+        [
+            .. TestGameData.Real.Appearance.Where(a => a.Id != "pele-clara"),
+            new AppearanceOptionData("pele-clara", AppearanceOption.SkinTone, "Clara", "sem-pasta"),
+        ];
+        var data = new GameData([], [], appearance: appearance);
+
+        var composition = CharacterLayers.Compose(Empty(), look: null, data);
+
+        Assert.Equal(
+            [LpcPieces.DefaultBody, LpcPieces.DefaultHead, LpcPieces.DefaultHair],
+            composition.Layers.Select(l => l.PieceId));
+    }
+
+    [Theory]
+    [InlineData(EquipmentSlot.Chest, "torso/armour/leather/male", "torso/armour/leather/female")]
+    [InlineData(EquipmentSlot.Chest, "torso/chainmail/male", "torso/chainmail/female")]
+    [InlineData(EquipmentSlot.Chest, "torso/armour/plate/male", "torso/armour/plate/female")]
+    [InlineData(EquipmentSlot.Legs, "legs/pantaloons/male", "legs/pantaloons/thin")]
+    [InlineData(EquipmentSlot.Legs, "legs/armour/plate/male", "legs/armour/plate/thin")]
+    [InlineData(EquipmentSlot.Boots, "feet/boots/basic/male", "feet/boots/basic/thin")]
+    [InlineData(EquipmentSlot.Boots, "feet/armour/plate/male", "feet/armour/plate/thin")]
+    [InlineData(EquipmentSlot.Gloves, "arms/hands/gloves/male", "arms/hands/gloves/thin")]
+    [InlineData(EquipmentSlot.Gloves, "arms/armour/plate/male", "arms/armour/plate/thin")]
+    [InlineData(EquipmentSlot.Helmet, "hat/helmet/greathelm/male", "hat/helmet/greathelm/female")]
+    [InlineData(EquipmentSlot.Helmet, "hat/helmet/kettle/adult", "hat/helmet/kettle/adult")]
+    [InlineData(EquipmentSlot.Cloak, "cape/solid", "cape/solid")]
+    [InlineData(EquipmentSlot.OffHand, "shield/crusader", "shield/crusader")]
+    [InlineData(EquipmentSlot.MainHand, "weapon/sword/arming", "weapon/sword/arming")]
+    public void FemaleBody_WearsTheFemaleVariant_MaleBodyTheListedPiece(EquipmentSlot slot, string listed, string female)
+    {
+        var data = DataWithLooks(Equip("peca", slot, new ItemVisual(listed, "#102030")));
+        var ids = Empty();
+        ids[(int)slot] = "peca";
+
+        var women = CharacterLayers.Compose(ids, FemaleDarkBob, data);
+        var men = CharacterLayers.Compose(ids, CharacterLookDefaults.Look, data);
+
+        var womenPieces = women.Layers.Where(l => l.Modulate is not null).ToArray();
+        var menPieces = men.Layers.Where(l => l.Modulate is not null).ToArray();
+        Assert.NotEmpty(womenPieces);
+        Assert.All(womenPieces, l => Assert.Equal(female, l.PieceId));
+        Assert.All(menPieces, l => Assert.Equal(listed, l.PieceId));
+        Assert.All(womenPieces, l => Assert.Equal("#102030", l.Modulate));
+        if (slot == EquipmentSlot.MainHand)
+        {
+            Assert.Equal(female, women.Weapon?.Id);
+        }
+    }
+
+    [Theory]
+    [InlineData("hat/helmet/kettle/adult")]
+    [InlineData("hat/helmet/greathelm/male")]
+    public void Helmet_HidesTheHair(string helmet)
+    {
+        var data = DataWithLooks(Equip("elmo", EquipmentSlot.Helmet, new ItemVisual(helmet)));
+        var ids = Empty();
+        ids[(int)EquipmentSlot.Helmet] = "elmo";
+
+        foreach (var look in new[] { CharacterLookDefaults.Look, FemaleDarkBob })
+        {
+            var composition = CharacterLayers.Compose(ids, look, data);
+
+            Assert.DoesNotContain(composition.Layers, l => l.Slot == LayerSlot.Hair);
+            Assert.Equal(
+                [LayerSlot.Body, LayerSlot.Head, LayerSlot.Helmet],
+                composition.For(SpriteFacing.Down).Select(l => l.Slot));
+        }
+    }
+
+    [Fact]
+    public void RealHelmet_HidesTheHair_AndWithoutHelmetTheHairShows()
+    {
+        var ids = Empty();
+        ids[(int)EquipmentSlot.Helmet] = "elmo-do-recruta";
+
+        Assert.DoesNotContain(CharacterLayers.Compose(ids, FemaleDarkBob, TestGameData.Real).Layers, l => l.Slot == LayerSlot.Hair);
+        Assert.Contains(
+            CharacterLayers.Compose(KnightAppearance, FemaleDarkBob, TestGameData.Real).Layers,
+            l => l.PieceId == "aparencia/cabelo/bob/redhead");
+    }
+
+    [Theory]
+    [InlineData(SpriteFacing.Up)]
+    [InlineData(SpriteFacing.Down)]
+    public void FemaleFullSet_KeepsTheDrawingOrder(SpriteFacing facing)
+    {
+        Assert.Equal(
+            CharacterLayers.Compose(KnightAppearance, TestGameData.Real).For(facing).Select(l => l.Slot),
+            CharacterLayers.Compose(KnightAppearance, FemaleDarkBob, TestGameData.Real).For(facing).Select(l => l.Slot));
+    }
+
     // Direção
 
     [Theory]

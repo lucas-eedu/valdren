@@ -126,8 +126,8 @@ public partial class Main : Control
 
     private readonly Dictionary<int, EntityAvatar> _avatars = new();
 
-    // Última aparência recebida de cada jogador; aplicada também ao boneco criado depois dela.
-    private readonly Dictionary<int, string[]> _appearances = new();
+    // Última aparência recebida de cada jogador (equipamento e Look); aplicada também ao boneco criado depois dela.
+    private readonly Dictionary<int, (string[] Slots, CharacterLook? Look)> _appearances = new();
     private readonly MovementInput _movement = new();
 
     // Inventário e equipamento do próprio personagem, como o servidor os enviou.
@@ -1597,9 +1597,9 @@ public partial class Main : Control
         avatar.Setup(
             spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y,
             spawned.Kind, spawned.Level, monsterId);
-        if (_appearances.TryGetValue(spawned.EntityId, out var slots))
+        if (_appearances.TryGetValue(spawned.EntityId, out var known))
         {
-            avatar.SetAppearance(slots);
+            avatar.SetAppearance(known.Slots, known.Look);
         }
 
         _avatars.Add(spawned.EntityId, avatar);
@@ -1654,16 +1654,18 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Aparência de um jogador: guarda a última e refaz o boneco, se ele já
-    /// existe (senão, ela é aplicada quando o boneco for criado).
+    /// Aparência de um jogador (inclusive o próprio): guarda a última, com o
+    /// equipamento e o Look, e refaz o boneco, se ele já existe (senão, ela é
+    /// aplicada quando o boneco for criado).
     /// </summary>
     private void ApplyAppearance(EntityAppearance appearance)
     {
         var slots = appearance.Slots ?? [];
-        _appearances[appearance.EntityId] = slots;
+        var look = appearance.Look;
+        _appearances[appearance.EntityId] = (slots, look);
         if (_avatars.TryGetValue(appearance.EntityId, out var avatar))
         {
-            avatar.SetAppearance(slots);
+            avatar.SetAppearance(slots, look);
         }
 
         // A aparência da própria entidade é o estado do equipamento dela.

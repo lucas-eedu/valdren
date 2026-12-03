@@ -443,7 +443,7 @@ public class ItemDataLoaderTests
     [InlineData("\"Weapon/sword/arming\"", "peça 'Weapon/sword/arming' não existe no catálogo")]
     [InlineData("\"cape/solid\"", "peça 'cape/solid' é de capa, o item é de mao_principal")]
     [InlineData("\"shield/crusader\"", "peça 'shield/crusader' é de escudo, o item é de mao_principal")]
-    [InlineData("\"body/bodies/male\"", "peça 'body/bodies/male' é de corpo, o item é de mao_principal")]
+    [InlineData("\"aparencia/corpo/male/light\"", "peça 'aparencia/corpo/male/light' é de corpo, o item é de mao_principal")]
     [InlineData("3", "esperado texto, veio número")]
     [InlineData("\"\"", "texto vazio")]
     public void InvalidVisualPiece_IsRefused(string value, string message)

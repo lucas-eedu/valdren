@@ -39,9 +39,7 @@ Das peças trazidas, o boneco usa hoje só estas (pasta relativa a `client/asset
 
 | Peça (pasta) | Uso | Licenças no `CREDITS.csv` | Licença escolhida |
 | --- | --- | --- | --- |
-| `body/bodies/male` | corpo padrão | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
-| `head/heads/human/male` | cabeça padrão | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
-| `hair/plain/adult` | cabelo padrão | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `aparencia/corpo/*`, `aparencia/cabeca/*`, `aparencia/cabelo/*` | corpo, cabeça e cabelo da aparência escolhida (#158) | ver a seção "LPC — camadas de aparência" abaixo | ver a seção abaixo |
 | `torso/armour/leather/male` | Gibão de Tharn | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
 | `legs/pantaloons/male` | Calças de Lavrador | OGA-BY 3.0, GPL 2.0, GPL 3.0, CC-BY-SA 3.0 | OGA-BY 3.0 |
 | `feet/boots/basic/male` | Botas de Couro Cru | OGA-BY 3.0, CC-BY-SA 3.0, GPL 2.0, GPL 3.0 | OGA-BY 3.0 |
@@ -59,6 +57,18 @@ Das peças trazidas, o boneco usa hoje só estas (pasta relativa a `client/asset
 | `feet/armour/plate/male` | Botas da Vigília (tarefa 8.6) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
 | `arms/armour/plate/male` | Manoplas da Vigília (tarefa 8.6) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
 | `hat/helmet/greathelm/male` | Elmo da Vigília (tarefa 8.6) | OGA-BY 3.0, CC-BY 3.0, CC-BY 4.0, GPL 2.0, GPL 3.0 | OGA-BY 3.0 |
+| `torso/armour/leather/female` | variante feminina de `torso/armour/leather/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `torso/chainmail/female` | variante feminina de `torso/chainmail/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `torso/armour/plate/female` | variante feminina de `torso/armour/plate/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `legs/pantaloons/thin` | variante feminina de `legs/pantaloons/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 2.0, GPL 3.0 | OGA-BY 3.0 |
+| `legs/armour/plate/thin` | variante feminina de `legs/armour/plate/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `feet/boots/basic/thin` | variante feminina de `feet/boots/basic/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 2.0, GPL 3.0 | OGA-BY 3.0 |
+| `feet/armour/plate/thin` | variante feminina de `feet/armour/plate/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `arms/hands/gloves/thin` | variante feminina de `arms/hands/gloves/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `arms/armour/plate/thin` | variante feminina de `arms/armour/plate/male` (#158) | OGA-BY 3.0, CC-BY-SA 3.0, GPL 3.0 | OGA-BY 3.0 |
+| `hat/helmet/greathelm/female` | variante feminina de `hat/helmet/greathelm/male` (#158) | OGA-BY 3.0, CC-BY 3.0, CC-BY 4.0, GPL 2.0, GPL 3.0 | OGA-BY 3.0 |
+
+Desde a #158, o corpo, a cabeça e o cabelo vêm da pasta `aparencia/` (seção "LPC — camadas de aparência"). As peças antigas `body/bodies/*`, `head/heads/*` e `hair/*` saíram do catálogo e ficaram **sem uso** no repositório (corpo, cabeça e cabelo padrão de antes: `body/bodies/male`, `head/heads/human/male` e `hair/plain/adult`, com OGA-BY 3.0, CC-BY-SA 3.0 e GPL 3.0 no `CREDITS.csv`); apagar ou não fica com o dono. No corpo feminino, as roupas trocam pelas variantes acima (o elmo de ferro, a capa, as armas e o escudo ficam como estão).
 
 Desde a tarefa 8.6, as peças de couro, calças, botas e capa acima também vestem os sets de cada classe (peças e cores em `docs/design/2026-12-02-valores-provisorios-boneco.md`), e as armas e o escudo também vestem as armas e escudos do nível 10.
 
