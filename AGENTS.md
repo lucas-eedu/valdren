@@ -31,3 +31,18 @@ Fase de concepção, com os três portões de `docs/proximos-passos.md` fechados
 - Até 2026-12-02 só o `client/Main.cs.uid` estava no repositório. Os primeiros `.uid` e `.import` gerados, em qualquer máquina (Windows ou Mac), passam a ser os oficiais: commite-os como estão. Nenhuma importação foi ajustada à mão até agora, então não há versão "certa" a preservar.
 - Se um `git pull` trouxer `.uid` ou `.import` diferentes dos gerados localmente, fica a versão do repositório.
 - Não edite `.import` à mão para mudar o filtro de pixel art. Ajuste pelo editor do Godot e commite o arquivo resultante.
+
+## Trabalho fora da esteira
+
+Decidido pelo dono em 2026-12-02.
+
+- **Merge de PR:** o dono deu autorização permanente para a sessão principal mesclar em `develop` os PRs que ela abrir fora de missão (documentação, arte, arquivos gerados), com squash e depois de conferir a base e que não há conflito. A ferramenta `mcp__github__merge_pull_request` está liberada em `.claude/settings.json`. Continua valendo: **nunca** mesclar nem abrir PR para `main` (promoção é só do dono), e o guarda da esteira **nunca** é contornado nem desativado.
+- **Arte (`área:arte`):** fica fora do `/missoes`, porque exige baixar pacotes e o guarda bloqueia a rede durante a missão. É feita numa conversa normal: baixar o pacote numa pasta temporária fora do repositório, escolher as peças, copiar para `data/tilesets/` ou `client/assets/`, registrar autor, licença e origem no `CREDITS.csv`, e abrir um PR. Siga `docs/design/2026-12-02-direcao-de-arte.md`: LPC no mundo e nos bonecos, preferindo as peças em CC-BY-SA às que estão só em GPL; kits CC0 na interface; fontes OFL.
+- **Ordem do board:** no modo automático, o vigia pega a issue de menor número entre as que estão em **A fazer**. As dependências entre as issues estão escritas no corpo de cada uma, não como relação "bloqueada por". Por isso só ficam em A fazer as issues cujas dependências já foram feitas ou vêm antes na numeração. As outras esperam em **Ideias**.
+- **Fila depois da arte:** quando a #164 (camadas de aparência) e as #138, #139 e #140 (tileset, objetos e interface) estiverem mescladas, passar de Ideias para A fazer:
+  - terreno: #143, #144, #145 e as zonas #146 a #151;
+  - telas: #152, #153 e #155;
+  - aparência: #156, #157 e #158;
+  - launcher: #159 e #162.
+
+  A ordem por número já respeita as dependências entre elas.
