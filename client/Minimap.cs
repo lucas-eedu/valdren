@@ -8,7 +8,9 @@ namespace Valdren.Client;
 
 /// <summary>
 /// Minimapa básico, no canto superior direito da janela: o terreno da zona
-/// (livre e bloqueado, pela camada <c>colisao</c>), as saídas destacadas, os
+/// (cor média do tile visível mais de cima, com os bloqueados escurecidos, ou
+/// livre e bloqueado pela grade quando nenhuma camada dá cor; ver
+/// <see cref="MinimapTerrain"/>), as saídas destacadas, os
 /// NPCs da zona (pontos <c>npc</c>), os marcadores de missão recebidos do
 /// servidor ("!" e "?"), os pontos <c>local</c> dos objetivos <c>ir_ate</c>
 /// ativos e incompletos, os outros membros do grupo na mesma zona e a posição
@@ -44,6 +46,19 @@ public partial class Minimap : Control
 
     /// <summary>Cor das saídas. PROVISÓRIO: amarelo.</summary>
     public static readonly Color ExitColor = Color.FromHtml("#e0c040");
+
+    /// <summary>
+    /// Fator que escurece a cor de camada de um tile bloqueado (multiplica R,
+    /// G e B). PROVISÓRIO: 0,7; separa mata e construções da grama e do caminho.
+    /// </summary>
+    public const float BlockedShade = 0.7f;
+
+    /// <summary>
+    /// Paleta passada ao <see cref="MinimapTerrain"/>: as cores livre,
+    /// bloqueado e saída (em RGBA empacotado) e o <see cref="BlockedShade"/>.
+    /// </summary>
+    public static readonly MinimapPalette Palette = new(
+        FreeColor.ToRgba32(), BlockedColor.ToRgba32(), ExitColor.ToRgba32(), BlockedShade);
 
     /// <summary>Contorno do minimapa. PROVISÓRIO: preto translúcido, 1 px.</summary>
     public static readonly Color BorderColor = new(0f, 0f, 0f, 0.6f);
@@ -103,26 +118,35 @@ public partial class Minimap : Control
     }
 
     /// <summary>
-    /// Refaz o minimapa para a zona: monta a imagem de 1 pixel por tile com as
-    /// cores da classificação e ajusta o tamanho e a posição no canto.
+    /// Refaz o minimapa para a zona: monta a imagem de 1 pixel por tile e
+    /// ajusta o tamanho e a posição no canto.
     /// </summary>
-    public void SetZone(ZoneMap map)
+    /// <param name="map">Zona montada.</param>
+    /// <param name="terrainColors">
+    /// Cores do terreno em RGBA empacotado, uma por tile em ordem de fileiras
+    /// (<see cref="ZoneView.MinimapColors"/>). Com <c>null</c> (ou tamanho
+    /// diferente do da zona), vale a classificação livre, bloqueado ou saída.
+    /// </param>
+    public void SetZone(ZoneMap map, IReadOnlyList<uint>? terrainColors)
     {
         var minimap = ZoneMinimap.FromMap(map);
         var data = new byte[minimap.Width * minimap.Height * 4];
+        var useTerrain = terrainColors is not null && terrainColors.Count == minimap.Cells.Count;
         for (var i = 0; i < minimap.Cells.Count; i++)
         {
-            var color = minimap.Cells[i] switch
-            {
-                MinimapCell.Exit => ExitColor,
-                MinimapCell.Blocked => BlockedColor,
-                _ => FreeColor,
-            };
+            var rgba = useTerrain
+                ? terrainColors![i]
+                : minimap.Cells[i] switch
+                {
+                    MinimapCell.Exit => Palette.Exit,
+                    MinimapCell.Blocked => Palette.Blocked,
+                    _ => Palette.Free,
+                };
 
-            data[(i * 4) + 0] = (byte)color.R8;
-            data[(i * 4) + 1] = (byte)color.G8;
-            data[(i * 4) + 2] = (byte)color.B8;
-            data[(i * 4) + 3] = (byte)color.A8;
+            data[(i * 4) + 0] = (byte)(rgba >> 24);
+            data[(i * 4) + 1] = (byte)(rgba >> 16);
+            data[(i * 4) + 2] = (byte)(rgba >> 8);
+            data[(i * 4) + 3] = (byte)rgba;
         }
 
         var image = Image.CreateFromData(minimap.Width, minimap.Height, false, Image.Format.Rgba8, data);

@@ -19,8 +19,10 @@ script = ExtResource("1_main")
 
 [node name="World" type="Node2D" parent="."]
 visible = false
+y_sort_enabled = true
 
 [node name="ZoneView" type="Node2D" parent="World"]
+y_sort_enabled = true
 script = ExtResource("2_zone")
 
 [node name="Avatars" type="Node2D" parent="World"]

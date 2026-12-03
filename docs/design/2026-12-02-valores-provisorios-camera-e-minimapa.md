@@ -18,6 +18,8 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores de interface da 
 | Contorno do minimapa | 1 px preto translúcido (60%) | `Minimap.BorderColor` | Separar do mundo |
 | Resolução base | a padrão do Godot (nenhuma escolha nova) | `client/project.godot` | A issue pede só escala inteira; escolher a resolução base não é necessário agora |
 
+Desde a #142, as cores livre e bloqueado passaram a ser só a cor de reserva: o terreno do minimapa usa a cor média do tile visível mais de cima, com os bloqueados escurecidos (ver [valores provisórios do terreno no cliente](2026-12-03-valores-provisorios-terreno-no-cliente.md)).
+
 ## O que fica de fora
 
 - Zoom da câmera.

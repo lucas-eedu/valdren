@@ -24,7 +24,7 @@ Cliente (Godot, conferido à mão):
 - `client/LayeredCharacter.cs`: um `Sprite2D` por camada (região, sem centralizar, escala 1, filtro nearest herdado do projeto), todos com o mesmo relógio de animação.
 - `client/EntityAvatar.cs`: o boneco de qualquer entidade; o jogador tem um `LayeredCharacter` filho, monstro e NPC desenham o círculo.
 - `client/Main.cs`: `EntityAppearance`, `SkillUsed`, `EntityDamaged` e `EntityDied`.
-- `client/Main.tscn`: Y-sort no nó `World/Avatars` (quem está mais abaixo desenha por cima).
+- `client/Main.tscn`: Y-sort nos nós `World`, `World/ZoneView` e `World/Avatars` (quem está mais abaixo desenha por cima). Desde a #142, os bonecos e as células da camada `objetos` da zona entram na mesma ordenação por Y (ver `docs/tecnico/formato-de-zona.md`); o nome e o marcador de missão ficam com `ZIndex` 7, por cima da camada `acima`.
 
 ## Formato que a arte final precisa seguir
 

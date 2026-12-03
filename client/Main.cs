@@ -111,6 +111,13 @@ public partial class Main : Control
     /// </summary>
     private const double NoticeSeconds = CombatHud.LevelUpSeconds;
 
+    /// <summary>
+    /// <c>ZIndex</c> da mira de área: por cima da camada <c>acima</c>
+    /// (<see cref="ZoneView.AboveZIndex"/>) e abaixo dos nomes
+    /// (<see cref="EntityAvatar.NameZIndex"/>). PROVISÓRIO.
+    /// </summary>
+    private const int AimZIndex = 6;
+
     // Teclas físicas da barra de skills, na ordem dos espaços.
     private static readonly Key[] SkillKeys = [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5];
 
@@ -288,8 +295,8 @@ public partial class Main : Control
         _playerMenu.IdPressed += HandlePlayerMenu;
         AddChild(_playerMenu);
 
-        // A mira de área fica no mundo, por cima dos bonecos.
-        _areaAim = new AreaAimIndicator { Name = "AreaAim", Visible = false };
+        // A mira de área fica no mundo, por cima dos bonecos e da camada 'acima'.
+        _areaAim = new AreaAimIndicator { Name = "AreaAim", Visible = false, ZIndex = AimZIndex };
         _world.AddChild(_areaAim);
 
         var deathLayer = new CanvasLayer { Name = "DeathLayer", Layer = 8 };
@@ -352,6 +359,7 @@ public partial class Main : Control
         }
 
         UpdateMinimapMarker();
+        UpdateAboveFade(delta);
 
         if (_noticeLabel.Text.Length > 0 && Time.GetTicksMsec() >= _noticeHideAtMs)
         {
@@ -1861,7 +1869,7 @@ public partial class Main : Control
     {
         if (_zoneView.Map is { } map)
         {
-            _minimap.SetZone(map);
+            _minimap.SetZone(map, _zoneView.MinimapColors);
         }
         else
         {
@@ -1897,6 +1905,23 @@ public partial class Main : Control
         }
 
         RefreshMinimapParty();
+    }
+
+    /// <summary>
+    /// Deixa a camada <c>acima</c> semitransparente em volta do próprio boneco
+    /// quando ele está embaixo dela (<see cref="ZoneDepth.IsUnderAbove"/>); sem
+    /// boneco próprio ou sem zona, volta a ficar opaca.
+    /// </summary>
+    private void UpdateAboveFade(double delta)
+    {
+        if (_zoneView.Map is { } map && _selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
+        {
+            _zoneView.SetAboveFade(self.Position, ZoneDepth.IsUnderAbove(map.Above, self.TileX, self.TileY), delta);
+        }
+        else
+        {
+            _zoneView.SetAboveFade(Vector2.Zero, false, delta);
+        }
     }
 
     /// <summary>Tira a câmera e volta a vista para a origem.</summary>
