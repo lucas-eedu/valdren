@@ -96,6 +96,8 @@ Todos em tile livre, fora de saída e alcançáveis da chegada da zona (conferid
 | Granjas Queimadas | coleta | `caixa-de-cartas` | (54, 40) | 30 s | canto noroeste do interior da casa 1 |
 | Granjas Queimadas | coleta | `espiga-das-granjas` | (66, 90), (78, 92), (66, 120), (78, 122) | 30 s | campo sul queimado |
 
+> **Nota (2026-12-03, issue #147):** as posições dos Pastos na tabela acima são do rascunho de 160×160. Os Pastos agora saem do gerador v2 (96×96), com o carimbo `moinho-abandonado` e sem cercado; as ervas e o local do moinho mudaram de lugar (mesmos ids, raio e reaparecimento). Ver `docs/design/2026-12-03-valores-provisorios-pastos-do-moinho-v2.md`.
+
 A Vila de Tharn e a Orla da Mata não ganham ponto: as missões delas são de `falar`, abate e quedas.
 
 > **Nota (2026-12-03, issue #151):** a Orla da Mata passou ao gerador v2 (96×96). As posições do santuário, dos acólitos, dos guardiões e do Arauto mudaram; os ids, as quantidades, os raios e os níveis são os mesmos, e a Orla continua sem ponto `coleta`. Posições novas em `docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md`.

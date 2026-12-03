@@ -7,7 +7,7 @@
     { "tipo": "rio", "pontos": [[8, -4], [8, 40], [10, 60], [-4, 72]] }
   ],
   "saidas": [
-    { "nome": "saida_norte", "x": 46, "y": 0, "largura": 4, "altura": 1, "destino_zona": "pastos-do-moinho", "destino_x": 79, "destino_y": 155 }
+    { "nome": "saida_norte", "x": 46, "y": 0, "largura": 4, "altura": 1, "destino_zona": "pastos-do-moinho", "destino_x": 47, "destino_y": 91 }
   ],
   "pontos": [
     { "nome": "entrada", "tipo": "entrada", "x": 46, "y": 37 },

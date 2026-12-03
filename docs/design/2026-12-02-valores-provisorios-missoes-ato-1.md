@@ -104,6 +104,8 @@ A noroeste, entre os saqueadores do oeste (30, 25) e os da cerca (60, 20), ao no
 | `pedra_carroca_3` | `coleta` `pedra-trabalhada` | (42, 30) | reaparece em 30 s |
 | `pedra_carroca_4` | `coleta` `pedra-trabalhada` | (49, 30) | reaparece em 30 s |
 
+> **Nota (2026-12-03, issue #147):** as posições acima são do rascunho de 160×160. Os Pastos agora saem do gerador v2 (96×96): a carroça é o carimbo `carroca-roubada` e o local e as pedras mudaram de lugar (mesmos ids, raio e reaparecimento). Ver `docs/design/2026-12-03-valores-provisorios-pastos-do-moinho-v2.md`.
+
 O `nextobjectid` dos Pastos subiu de 20 para 25.
 
 ## Pendências para o Lucas revisar

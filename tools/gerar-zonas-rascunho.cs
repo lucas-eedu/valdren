@@ -1,9 +1,10 @@
-// Gera os rascunhos PROVISÓRIOS de duas zonas dos Campos de Tharn (Pastos do
-// Moinho e Granjas Queimadas) e o tileset provisório de cor sólida, com o tile de
-// árvore.
+// Gera o rascunho PROVISÓRIO de uma zona dos Campos de Tharn (Granjas
+// Queimadas) e o tileset provisório de cor sólida, com o tile de árvore.
 //
 // Desde a issue #146 a Vila de Tharn não sai mais daqui: ela vem do gerador v2
 // (tools/Valdren.ZoneGen, configuração em data/geracao/zonas/vila-de-tharn.json).
+// Desde a issue #147 os Pastos do Moinho também não saem mais daqui: eles vêm do
+// gerador v2 (configuração em data/geracao/zonas/pastos-do-moinho.json).
 // Desde a issue #148 o Vau do Tharn também não sai mais daqui: ele vem do gerador
 // v2 (configuração em data/geracao/zonas/vau-do-tharn.json).
 // Desde a issue #149 as Colinas do Vigia também não saem mais daqui: elas vêm do
@@ -11,14 +12,11 @@
 // Desde a issue #151 a Orla da Mata também não sai mais daqui: ela vem do gerador
 // v2 (configuração em data/geracao/zonas/orla-da-mata.json).
 //
-// O traçado dos Pastos é o da tarefa 8.1e (cercado do moinho e distribuição dos
-// monstros), com a saida_sul apontando para a chegada na Vila nova e a saida_norte
-// para a chegada no Vau novo; o das Granjas é o da tarefa 8.1c (três granjas em ruína, campos queimados com cercas
+// O traçado das Granjas é o da tarefa 8.1c (três granjas em ruína, campos queimados com cercas
 // caídas, cemitério, mortos e saqueadores).
 // As posições são provisórias; a arte continua provisória, de cor sólida, trocada
 // pela arte final mais adiante.
 // Resumo da disposição:
-//     docs/design/2026-12-02-valores-provisorios-vila-e-pastos.md
 //     docs/design/2026-12-02-valores-provisorios-granjas-queimadas.md
 // Nada é baixado: o PNG, o tileset e os mapas são montados aqui mesmo.
 //
@@ -30,7 +28,6 @@
 //
 //     data/tilesets/provisorio.png
 //     data/tilesets/provisorio.tsj
-//     data/zones/pastos-do-moinho.tmj
 //     data/zones/granjas-queimadas.tmj
 //
 // Os .tmj continuam editáveis no Tiled; rodar o script de novo desfaz as edições.
@@ -67,7 +64,6 @@ catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 
 File.WriteAllBytes(Path.Combine(tilesetDir, "provisorio.png"), Draft.TilesetPng());
 Draft.WriteText(Path.Combine(tilesetDir, "provisorio.tsj"), Json.Write(Draft.Tileset()));
-Draft.WriteText(Path.Combine(zonesDir, "pastos-do-moinho.tmj"), Json.Write(Draft.PastosDoMoinho()));
 Draft.WriteText(Path.Combine(zonesDir, "granjas-queimadas.tmj"), Json.Write(Draft.GranjasQueimadas()));
 
 Console.WriteLine($"Rascunhos gravados em {Path.Combine(root, "data")}.");
@@ -136,86 +132,6 @@ static class Draft
             ["type"] = "tileset",
             ["version"] = "1.10",
         };
-    }
-
-    public static Obj PastosDoMoinho()
-    {
-        var map = new DraftMap();
-        map.Fill(map.Ground, 0, 0, Size - 1, Size - 1, Grama);
-
-        // Trilha de ponta a ponta, ligando as duas saídas.
-        map.Fill(map.Ground, 78, 0, 81, Size - 1, Terra);
-
-        // Moinho abandonado, fora da trilha.
-        map.Block(100, 60, 105, 65, Parede);
-
-        // Cercas caídas: trechos com falhas, sem fechar caminho.
-        map.Block(20, 40, 60, 40, Madeira);
-        map.Clear(38, 40, 41, 40);
-        map.Block(120, 90, 120, 130, Madeira);
-        map.Clear(120, 108, 120, 111);
-        map.Block(30, 120, 70, 120, Madeira);
-        map.Clear(48, 120, 51, 120);
-
-        // Cercado caído em volta do moinho (PROVISÓRIO), com uma abertura em cada lado.
-        map.Outline(94, 54, 111, 71, Madeira);
-        map.Clear(100, 54, 103, 54);
-        map.Clear(100, 71, 103, 71);
-        map.Clear(94, 61, 94, 64);
-        map.Clear(111, 61, 111, 64);
-
-        // Carroça de suprimento roubada (PROVISÓRIO, tarefa 8.4a), a noroeste, entre os
-        // saqueadores do oeste e os da cerca, ao norte da cerca caída da fileira 40.
-        map.Block(44, 27, 47, 28, Madeira);
-
-        // A saída norte chega no Vau do gerador v2 (96×96, issue #148) no tile
-        // (63, 91), 3 tiles ao norte da saída sul dele (PROVISÓRIO).
-        // A saída sul chega na Vila do gerador v2 (96×96, issue #146) no tile
-        // (47, 3), logo ao sul da saída norte dela (PROVISÓRIO).
-        var exits = new List<object>
-        {
-            Exit(1, "saida_sul", 78, Size - 1, 4, 1, "vila-de-tharn", 47, 3, reserved: false),
-            Exit(2, "saida_norte", 78, 0, 4, 1, "vau-do-tharn", 63, 91, reserved: false),
-        };
-
-        // Pontos de monstro (distribuição PROVISÓRIA da tarefa 8.1e, níveis 1 a 3):
-        // coelhos ao sul, perto da vila; javalis no meio; saqueadores em grupos de 2 ou 3
-        // ao norte, perto do caminho para o Vau. Todos ficam fora dos setores vizinhos da
-        // chegada da Vila, no tile (79, 155): colunas 48 a 95 com fileiras 128 a 159.
-        var points = new List<object>
-        {
-            MonsterPoint(3, "coelhos_leste", 110, 142, "coelho-de-chifre", quantity: 3, radius: 3, level: 1),
-            MonsterPoint(4, "coelhos_oeste", 30, 140, "coelho-de-chifre", quantity: 3, radius: 3, level: 1),
-            MonsterPoint(5, "coelhos_cerca", 130, 125, "coelho-de-chifre", quantity: 3, radius: 3, level: 2),
-            MonsterPoint(6, "coelhos_noroeste", 20, 110, "coelho-de-chifre", quantity: 2, radius: 3, level: 2),
-            MonsterPoint(7, "javalis_oeste", 40, 85, "javali-do-campo", quantity: 2, radius: 3, level: 2),
-            MonsterPoint(8, "javalis_trilha", 60, 100, "javali-do-campo", quantity: 2, radius: 3, level: 2),
-            MonsterPoint(9, "javalis_moinho", 125, 70, "javali-do-campo", quantity: 2, radius: 3, level: 3),
-            MonsterPoint(10, "javalis_leste", 140, 100, "javali-do-campo", quantity: 2, radius: 3, level: 3),
-            MonsterPoint(11, "saqueadores_oeste", 30, 25, "saqueador", quantity: 2, radius: 2, level: 2),
-            MonsterPoint(12, "saqueadores_cerca", 60, 20, "saqueador", quantity: 3, radius: 2, level: 2),
-            MonsterPoint(13, "saqueadores_vau", 110, 25, "saqueador", quantity: 2, radius: 2, level: 3),
-            MonsterPoint(14, "saqueadores_moinho", 130, 40, "saqueador", quantity: 3, radius: 2, level: 3),
-
-            // Pontos das missões da região (PROVISÓRIO, tarefa 8.5): erva-de-cicatriz em
-            // volta do cercado do moinho, por fora, e o local do moinho dentro do cercado,
-            // ao sul do moinho.
-            GatherPoint(15, "erva_moinho_1", 90, 50, "erva-de-cicatriz", respawnSeconds: 45),
-            GatherPoint(16, "erva_moinho_2", 115, 50, "erva-de-cicatriz", respawnSeconds: 45),
-            GatherPoint(17, "erva_moinho_3", 90, 75, "erva-de-cicatriz", respawnSeconds: 45),
-            GatherPoint(18, "erva_moinho_4", 115, 75, "erva-de-cicatriz", respawnSeconds: 45),
-            LocalPoint(19, "local_moinho", 102, 68, "moinho-abandonado", radius: 3),
-
-            // Pontos das missões principais do ato 1 (PROVISÓRIO, tarefa 8.4a): o local da
-            // carroça roubada, ao sul dela, e as pedras trabalhadas nos quatro cantos.
-            LocalPoint(20, "local_carroca", 45, 30, "carroca-roubada", radius: 3),
-            GatherPoint(21, "pedra_carroca_1", 42, 27, "pedra-trabalhada", respawnSeconds: 30),
-            GatherPoint(22, "pedra_carroca_2", 49, 27, "pedra-trabalhada", respawnSeconds: 30),
-            GatherPoint(23, "pedra_carroca_3", 42, 30, "pedra-trabalhada", respawnSeconds: 30),
-            GatherPoint(24, "pedra_carroca_4", 49, 30, "pedra-trabalhada", respawnSeconds: 30),
-        };
-
-        return map.ToJson(exits, points, nextObjectId: 25);
     }
 
     public static Obj GranjasQueimadas()
