@@ -44,7 +44,7 @@ Data: 2026-11-30. Status: **decidido em 2026-11-30: caminho A** (Godot 4 com C# 
 ### A. Godot 4 com C# no cliente + servidor .NET (C#) — **recomendado**
 
 - **Cliente:** Godot 4 com C#. Motor nativo, gratuito (licença MIT), com editor de tilemaps, animação e interface. Exporta para Windows, macOS e Linux.
-- **Servidor:** .NET (C#), processo autoritativo com ciclo fixo, protocolo por TCP ou WebSocket.
+- **Servidor:** .NET (C#), processo autoritativo com ciclo fixo, protocolo por TCP ou WebSocket. Servidor e testes em `net11.0` (.NET 11, decidido em 2026-12-03); a biblioteca compartilhada e o cliente ficam em `net8.0` por causa do Godot.
 - **Código compartilhado:** biblioteca C# usada pelo cliente e pelo servidor: protocolo, dados do jogo (classes, skills, itens) e fórmulas.
 - **Atualizações:** o Godot carrega pacotes de recursos (`.pck`) em tempo de execução, o que facilita patches só com o que mudou.
 

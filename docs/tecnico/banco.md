@@ -42,7 +42,7 @@ Exemplo: `dotnet run --project src/Valdren.Server -- --db "Host=127.0.0.1;Port=5
 
 O servidor aplica as migrações pendentes **ao subir**, antes de aceitar conexões. Se o banco não responder, ele sai com **código 4** e uma mensagem em português com o host, a porta, o banco e a instrução `docker compose up -d`.
 
-Para criar uma migração, a partir da raiz do repositório (a ferramenta local `dotnet-ef` 10.0.15 fica em `.config/dotnet-tools.json` e só é achada com o terminal dentro do repositório):
+Para criar uma migração, a partir da raiz do repositório (a ferramenta local `dotnet-ef` 11.0.0 fica em `.config/dotnet-tools.json` e só é achada com o terminal dentro do repositório):
 
 ```
 dotnet tool restore

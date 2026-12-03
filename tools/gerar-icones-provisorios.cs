@@ -5,7 +5,7 @@
 // sólida com borda de 2 px na mesma cor a 50 % do brilho, trocado pela arte
 // final mais adiante. Nada é baixado: o PNG é montado aqui mesmo.
 //
-// Como rodar (SDK do .NET 10, app de arquivo único), da pasta que quiser:
+// Como rodar (SDK do .NET 10 ou mais novo, app de arquivo único), da pasta que quiser:
 //
 //     dotnet run tools/gerar-icones-provisorios.cs -- <raiz do repositório>
 //

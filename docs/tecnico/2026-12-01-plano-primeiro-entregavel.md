@@ -48,7 +48,7 @@ Recomendo **TCP** com mensagens prefixadas pelo tamanho, sobre `System.IO.Pipeli
 
 ### 6. Formato das mensagens
 
-Recomendo **MemoryPack** (MIT), um serializador binário com gerador de código que funciona no net8.0 do cliente e no net10.0 do servidor. A alternativa sem dependência é escrever leitura e gravação à mão para cada mensagem: dá controle total, mas cresce rápido em código repetido.
+Recomendo **MemoryPack** (MIT), um serializador binário com gerador de código que funciona no net8.0 do cliente e no net10.0 do servidor (o servidor migrou para `net11.0` em 2026-12-03). A alternativa sem dependência é escrever leitura e gravação à mão para cada mensagem: dá controle total, mas cresce rápido em código repetido.
 
 ### 7. Banco
 
