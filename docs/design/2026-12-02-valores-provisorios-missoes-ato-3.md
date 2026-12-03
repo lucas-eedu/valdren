@@ -4,6 +4,8 @@ Data: 2026-12-02
 
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.4c (issue #81). Tudo aqui é dado: `data/quests.json`, `data/items.json` e `data/dialogs.json` (os três com `"provisorio": true`) e os pontos gravados por `tools/gerar-zonas-rascunho.cs` nas Colinas do Vigia, nas Granjas Queimadas e na Orla da Mata (comentário `PROVISÓRIO, tarefa 8.4c`). Trocar um texto ou número é editar o arquivo de `data/`; trocar um ponto é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Coordenadas em tiles, (coluna, fileira).
 
+> **Colinas refeitas (issue #149, 2026-12-03).** As Colinas do Vigia passaram a sair do gerador v2, em 96×96. As posições do `local` `torre-de-vigia` e da `coleta` `sinal-do-culto` mudaram (agora dentro do carimbo `torre-ruina`, no topo do platô principal) e ficam em `data/geracao/zonas/colinas-do-vigia.json`, resumidas em `2026-12-03-valores-provisorios-colinas-do-vigia-v2.md`; os ids, o raio e o reaparecimento são os mesmos. As coordenadas das Colinas citadas abaixo são as do rascunho anterior.
+
 ## O que é decidido e não muda aqui
 
 - O ato 3 "O Sinal nas Colinas", níveis 7 a 10: na torre de vigia das Colinas do Vigia o jogador acha o sinal de um culto que procura algo nas ruínas; nas Granjas Queimadas os primeiros mortos do antigo reino se levantam, sem que ninguém saiba por quê; o rastro leva ao santuário escondido na Orla da Mata; o Arauto Cinzento cai e deixa um pedaço de metal escuro com a marca da coroa; o jogador o leva à Capitã, e ela o manda ao Posto Ardun, no Bosque de Ysmer (`docs/design/2026-12-01-regiao-campos-de-tharn.md`, seção 4).

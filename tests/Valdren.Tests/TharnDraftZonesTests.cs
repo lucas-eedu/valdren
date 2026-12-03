@@ -5,11 +5,11 @@ namespace Valdren.Tests;
 
 /// <summary>
 /// Confere as zonas dos Campos de Tharn entre si e os rascunhos provisórios de
-/// quatro delas (Pastos do Moinho, Colinas do Vigia, Granjas Queimadas e Orla
-/// da Mata, gerados por <c>tools/gerar-zonas-rascunho.cs</c>), copiados de
-/// <c>data/</c> para a saída dos testes. A Vila de Tharn (desde a #146) e o
-/// Vau do Tharn (desde a #148) vêm do gerador v2 e entram aqui só nos testes
-/// entre zonas (saídas casadas, chegada livre e zona segura); os testes
+/// três delas (Pastos do Moinho, Granjas Queimadas e Orla da Mata, gerados por
+/// <c>tools/gerar-zonas-rascunho.cs</c>), copiados de <c>data/</c> para a saída
+/// dos testes. A Vila de Tharn (desde a #146), o Vau do Tharn (desde a #148) e
+/// as Colinas do Vigia (desde a #149) vêm do gerador v2 e entram aqui só nos
+/// testes entre zonas (saídas casadas, chegada livre e zona segura); os testes
 /// específicos da Vila ficam em
 /// <see cref="VilaDeTharnZoneTests"/>, e os do Vau, das Colinas, das Granjas e
 /// da Orla em <see cref="VauDoTharnZoneTests"/>, <see cref="ColinasDoVigiaZoneTests"/>,
@@ -41,7 +41,6 @@ public class TharnDraftZonesTests
 
     [Theory]
     [InlineData(Pastos)]
-    [InlineData(Colinas)]
     [InlineData(Granjas)]
     [InlineData(Orla)]
     public void Zone_LoadsWith160x160Grid(string name)
@@ -66,7 +65,6 @@ public class TharnDraftZonesTests
 
     [Theory]
     [InlineData(Pastos)]
-    [InlineData(Colinas)]
     [InlineData(Granjas)]
     [InlineData(Orla)]
     public void Zone_UsesProvisionalTilesetAndIsMarkedProvisional(string name)
@@ -93,7 +91,6 @@ public class TharnDraftZonesTests
 
     [Theory]
     [InlineData(Pastos)]
-    [InlineData(Colinas)]
     [InlineData(Granjas)]
     [InlineData(Orla)]
     public void DrawnGids_AllExistInProvisionalTileset(string name)

@@ -33,10 +33,12 @@ Geometria da tabela de passagens da issue; cada passagem tem 8×2 tiles (ou 2×8
 | Saída | Retângulo (tiles) | Destino | Chegada | Situação |
 | --- | --- | --- | --- | --- |
 | `saida_sul` | (36, 158), 8×2 | `vau-do-tharn` | (120, 4) | ativa |
-| `saida_colinas` | (0, 76), 2×8 | `colinas-do-vigia` | (155, 80) | ativa |
+| `saida_colinas` | (0, 76), 2×8 | `colinas-do-vigia` | (91, 47) desde a #149 (antes (155, 80)) | ativa |
 | `saida_orla` | (36, 0), 8×2 | `orla-da-mata` | (120, 155) | ativa (era `reservada`; deixou de ser com a tarefa 8.1d, issue #75) |
 | Vau `saida_granjas` | (116, 0), 8×2 (inalterada) | `granjas-queimadas` | (40, 155) | passa a ativa |
-| Colinas `saida_granjas` | (158, 76), 2×8 (inalterada) | `granjas-queimadas` | (4, 80) | passa a ativa |
+| Colinas `saida_granjas` | (158, 76), 2×8 (inalterada); (94, 44), 2×8 desde a #149 | `granjas-queimadas` | (4, 80) | passa a ativa |
+
+Desde a #149 as Colinas vêm do gerador v2, em 96×96 (`2026-12-03-valores-provisorios-colinas-do-vigia-v2.md`): a saída delas para as Granjas fica em (94, 44), 2×8, e continua chegando em (4, 80); a saída das Granjas para as Colinas chega em (91, 47).
 
 As chegadas nas Granjas, pela mesma tabela: vindo do Vau, (40, 155); vindo das Colinas, (4, 80); vindo da Orla, (40, 4). As três são livres, ficam fora das saídas e a pelo menos 2 tiles delas.
 

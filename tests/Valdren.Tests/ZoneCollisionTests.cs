@@ -201,7 +201,7 @@ public class ZoneCollisionTests
     public void RealZones_KeepTheirCollisionGrid()
     {
         // O tileset provisório não tem tiles com 'colide': a grade das zonas do
-        // rascunho não muda. As zonas do gerador v2 (a Vila, desde a #146, e o Vau, desde a #148) usam
+        // rascunho não muda. As zonas do gerador v2 (a Vila, desde a #146, o Vau, desde a #148, e as Colinas, desde a #149) usam
         // os tilesets LPC, em que a água e as bases dos objetos têm 'colide', e
         // ficam de fora.
         var dataDir = Path.Combine(AppContext.BaseDirectory, "data");

@@ -265,7 +265,7 @@ public class OrlaDaMataZoneTests
         Assert.Equal(
             new[]
             {
-                (36, 158, 8, 2, Colinas, 120, 4, false),
+                (36, 158, 8, 2, Colinas, 87, 4, false),
                 (116, 158, 8, 2, Granjas, 40, 4, false),
                 (76, 0, 8, 2, Bosque, 80, 155, true),
             },
@@ -304,11 +304,12 @@ public class OrlaDaMataZoneTests
     public void ArrivalsFromAndToNeighbours_AreFreeOutsideAndAwayFromExits()
     {
         var orla = Load(Orla);
-        var colinas = Load(Colinas);
+        // As Colinas vêm do gerador v2 desde a #149 (96×96).
+        var colinas = VilaDeTharnZoneTests.LoadCombined(Colinas);
         var granjas = Load(Granjas);
 
         var fromColinas = Assert.Single(colinas.Exits, e => e.DestinationZone == Orla);
-        Assert.Equal((116, 0, 8, 2, 40, 155), (fromColinas.X, fromColinas.Y, fromColinas.Width, fromColinas.Height, fromColinas.DestinationX, fromColinas.DestinationY));
+        Assert.Equal((84, 0, 8, 2, 40, 155), (fromColinas.X, fromColinas.Y, fromColinas.Width, fromColinas.Height, fromColinas.DestinationX, fromColinas.DestinationY));
         Assert.False(TharnDraftZonesTests.ReservedByDestination(Colinas)[Orla]);
 
         var fromGranjas = Assert.Single(granjas.Exits, e => e.DestinationZone == Orla);
@@ -323,7 +324,7 @@ public class OrlaDaMataZoneTests
                 $"Chegada ({ax}, {ay}) perto da saída para '{e.DestinationZone}'."));
         }
 
-        foreach (var (target, x, y) in new[] { (colinas, 120, 4), (granjas, 40, 4) })
+        foreach (var (target, x, y) in new[] { (colinas, 87, 4), (granjas, 40, 4) })
         {
             Assert.False(target.Grid.IsBlocked(x, y), $"Chegada ({x}, {y}) bloqueada.");
             Assert.All(target.Exits, e => Assert.True(

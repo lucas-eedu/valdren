@@ -1,0 +1,77 @@
+{
+  "provisorio": true,
+  "nota": "Colinas do Vigia refeitas pelo gerador v2 (issue #149). Semente, manchas, platôs, rampas, carimbos, clareiras e posições são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-colinas-do-vigia-v2.md.",
+  "semente": 149,
+  "manchas": [
+    { "bloco": "terra", "escala": 10, "cobertura": 0.06 },
+    { "bloco": "terra_escura", "escala": 9, "cobertura": 0.06 },
+    { "bloco": "grama_florida", "escala": 12, "cobertura": 0.06 }
+  ],
+  "platos": [
+    {
+      "retangulo": { "x": 10, "y": 34, "largura": 32, "altura": 28 },
+      "rampas": [
+        { "lado": "leste", "posicao": 48 },
+        { "lado": "sul", "posicao": 24 }
+      ]
+    },
+    {
+      "retangulo": { "x": 18, "y": 8, "largura": 17, "altura": 19 },
+      "rampas": [
+        { "lado": "sul" }
+      ]
+    },
+    {
+      "retangulo": { "x": 4, "y": 66, "largura": 21, "altura": 15 },
+      "rampas": [
+        { "lado": "norte" }
+      ]
+    },
+    {
+      "retangulo": { "x": 38, "y": 68, "largura": 23, "altura": 13 },
+      "rampas": [
+        { "lado": "oeste" }
+      ]
+    }
+  ],
+  "saidas": [
+    { "nome": "saida_sul", "x": 84, "y": 94, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 15, "destino_y": 4 },
+    { "nome": "saida_granjas", "x": 94, "y": 44, "largura": 2, "altura": 8, "destino_zona": "granjas-queimadas", "destino_x": 4, "destino_y": 80 },
+    { "nome": "saida_orla", "x": 84, "y": 0, "largura": 8, "altura": 2, "destino_zona": "orla-da-mata", "destino_x": 40, "destino_y": 155 }
+  ],
+  "pontos": [
+    { "nome": "lobos_sul_oeste", "tipo": "monstro", "id": "lobo-das-colinas", "x": 10, "y": 88, "quantidade": 3, "raio": 3, "nivel": 5 },
+    { "nome": "lobos_sul_centro", "tipo": "monstro", "id": "lobo-das-colinas", "x": 32, "y": 83, "quantidade": 3, "raio": 3, "nivel": 5 },
+    { "nome": "lobos_sudeste", "tipo": "monstro", "id": "lobo-das-colinas", "x": 56, "y": 88, "quantidade": 3, "raio": 3, "nivel": 6 },
+    { "nome": "lobos_meio_norte", "tipo": "monstro", "id": "lobo-das-colinas", "x": 54, "y": 34, "quantidade": 4, "raio": 3, "nivel": 6 },
+    { "nome": "lobos_meio_leste", "tipo": "monstro", "id": "lobo-das-colinas", "x": 54, "y": 58, "quantidade": 4, "raio": 3, "nivel": 6 },
+    { "nome": "lobos_norte_oeste", "tipo": "monstro", "id": "lobo-das-colinas", "x": 9, "y": 16, "quantidade": 4, "raio": 3, "nivel": 7 },
+    { "nome": "lobos_norte_centro", "tipo": "monstro", "id": "lobo-das-colinas", "x": 44, "y": 18, "quantidade": 3, "raio": 3, "nivel": 7 },
+    { "nome": "lobos_nordeste", "tipo": "monstro", "id": "lobo-das-colinas", "x": 57, "y": 9, "quantidade": 3, "raio": 3, "nivel": 7 },
+    { "nome": "acolitos_torre_leste", "tipo": "monstro", "id": "acolito-do-culto", "x": 35, "y": 45, "quantidade": 2, "raio": 2, "nivel": 7 },
+    { "nome": "acolitos_torre_sul", "tipo": "monstro", "id": "acolito-do-culto", "x": 20, "y": 54, "quantidade": 2, "raio": 2, "nivel": 7 },
+    { "nome": "acolito_torre_norte", "tipo": "monstro", "id": "acolito-do-culto", "x": 16, "y": 40, "quantidade": 1, "raio": 1, "nivel": 7 },
+    { "nome": "insignia_rampa_sul", "tipo": "coleta", "id": "insignia-do-vigia", "x": 24, "y": 65, "reaparecimento": 30 },
+    { "nome": "local_torre", "tipo": "local", "id": "torre-de-vigia", "x": 25, "y": 44, "raio": 3 },
+    { "nome": "sinal_torre", "tipo": "coleta", "id": "sinal-do-culto", "x": 26, "y": 43, "reaparecimento": 30 }
+  ],
+  "carimbos": [
+    { "arquivo": "torre-ruina", "x": 21, "y": 40, "sobrePlato": true },
+    { "arquivo": "rastros-culto", "x": 29, "y": 51, "sobrePlato": true },
+    { "arquivo": "toca-lobos", "x": 28, "y": 70 }
+  ],
+  "clareiras": [
+    { "retangulo": { "x": 22, "y": 49, "largura": 6, "altura": 14 } },
+    { "retangulo": { "x": 6, "y": 84, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 28, "y": 79, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 52, "y": 84, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 50, "y": 30, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 50, "y": 54, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 5, "y": 12, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 40, "y": 14, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 53, "y": 5, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 84, "y": 88, "largura": 8, "altura": 6 } },
+    { "retangulo": { "x": 88, "y": 44, "largura": 6, "altura": 8 } },
+    { "retangulo": { "x": 84, "y": 2, "largura": 8, "altura": 6 } }
+  ]
+}
