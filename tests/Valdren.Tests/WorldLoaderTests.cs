@@ -58,18 +58,31 @@ public sealed class WorldLoaderTests : IDisposable
     private readonly FakeClock _clock = new();
     private readonly RecordingSessionControl _sessions = new();
     private readonly StringWriter _log = new();
-    private readonly string _tempDir = Path.Combine(Path.GetTempPath(), "valdren-testes-" + Guid.NewGuid().ToString("N"));
+    private static readonly string DataTilesetsDir = Path.Combine(AppContext.BaseDirectory, "data", "tilesets");
+
+    /// <summary>Raiz temporária: <c>&lt;tmp&gt;/&lt;guid&gt;/</c>, com <c>data/zones/</c> e <c>data/tilesets/</c> dentro.</summary>
+    private readonly string _rootDir = Path.Combine(Path.GetTempPath(), "valdren-testes-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>Pasta temporária das zonas (<c>&lt;raiz&gt;/data/zones/</c>).</summary>
+    private readonly string _tempDir;
+
+    /// <summary>Pasta temporária dos tilesets (<c>&lt;raiz&gt;/data/tilesets/</c>), com o <c>provisorio.tsj</c> das zonas reais.</summary>
+    private readonly string _tilesetsDir;
 
     public WorldLoaderTests()
     {
+        _tempDir = Path.Combine(_rootDir, "data", "zones");
+        _tilesetsDir = Path.Combine(_rootDir, "data", "tilesets");
         Directory.CreateDirectory(_tempDir);
+        Directory.CreateDirectory(_tilesetsDir);
+        File.Copy(Path.Combine(DataTilesetsDir, "provisorio.tsj"), Path.Combine(_tilesetsDir, "provisorio.tsj"));
     }
 
     public void Dispose()
     {
-        if (Directory.Exists(_tempDir))
+        if (Directory.Exists(_rootDir))
         {
-            Directory.Delete(_tempDir, recursive: true);
+            Directory.Delete(_rootDir, recursive: true);
         }
     }
 
@@ -498,5 +511,82 @@ public sealed class WorldLoaderTests : IDisposable
 
         // Sem os Pastos, a saída norte da Vila fica inativa e é registrada.
         Assert.Contains(Pastos, Assert.Single(LogLines()));
+    }
+
+    /// <summary>
+    /// Acrescenta à Vila um segundo tileset, <c>../tilesets/colide.tsj</c>
+    /// (<c>firstgid</c> 100), e põe na camada <c>decoracao</c>, no tile
+    /// (<paramref name="x"/>, <paramref name="y"/>), o tile 0 dele.
+    /// </summary>
+    private static void AddCollidingTile(JsonNode root, int x, int y)
+    {
+        var width = root["width"]!.GetValue<int>();
+        root["tilesets"]!.AsArray().Add(new JsonObject { ["firstgid"] = 100, ["source"] = "../tilesets/colide.tsj" });
+        Layer(root, TmjZoneReader.DecorationLayer)["data"]!.AsArray()[(y * width) + x] = 100;
+    }
+
+    /// <summary>Grava <c>colide.tsj</c> na pasta temporária de tilesets: 2 tiles, o 0 com <c>colide</c>.</summary>
+    private void WriteCollidingTileset() =>
+        File.WriteAllText(Path.Combine(_tilesetsDir, "colide.tsj"), """
+            {
+              "type": "tileset", "tilewidth": 32, "tileheight": 32, "columns": 2, "tilecount": 2,
+              "image": "colide.png", "imagewidth": 64, "imageheight": 32,
+              "tiles": [ { "id": 0, "properties": [ { "name": "colide", "type": "bool", "value": true } ] } ]
+            }
+            """);
+
+    [Fact]
+    public void CollidingTileFromTileset_BlocksTheLoadedZoneGrid()
+    {
+        var entry = VilaEntry();
+        var (x, y) = (entry.X + 1, entry.Y);
+        Assert.False(TmjZoneReader.ReadFile(Path.Combine(DataZonesDir, Vila + ".tmj")).Grid.IsBlocked(x, y));
+        WriteCollidingTileset();
+        WriteVila(root => AddCollidingTile(root, x, y));
+
+        Assert.True(Load(_tempDir, out var world, out var error), error);
+
+        Assert.True(world!.Zones[Vila].Grid.IsBlocked(x, y));
+        Assert.False(world.Zones[Vila].Grid.IsBlocked(entry.X, entry.Y));
+    }
+
+    [Fact]
+    public void CollidingTileFromTileset_OnTheEntry_FailsAsBlocked()
+    {
+        var entry = VilaEntry();
+        WriteCollidingTileset();
+        WriteVila(root => AddCollidingTile(root, entry.X, entry.Y));
+
+        Assert.False(Load(_tempDir, out var world, out var error));
+
+        Assert.Null(world);
+        Assert.Contains("bloqueado", error);
+    }
+
+    [Fact]
+    public void MissingTileset_FailsCitingZoneAndTileset()
+    {
+        CopyZone(Vila, Vila + ".tmj");
+        File.Delete(Path.Combine(_tilesetsDir, "provisorio.tsj"));
+
+        Assert.False(Load(_tempDir, out var world, out var error));
+
+        Assert.Null(world);
+        Assert.Contains($"'{Vila}'", error);
+        Assert.Contains("data/tilesets/provisorio.tsj", error);
+    }
+
+    [Fact]
+    public void InvalidTileset_FailsCitingZone()
+    {
+        CopyZone(Vila, Vila + ".tmj");
+        File.WriteAllText(Path.Combine(_tilesetsDir, "provisorio.tsj"), "{}");
+
+        Assert.False(Load(_tempDir, out var world, out var error));
+
+        Assert.Null(world);
+        Assert.Contains($"'{Vila}'", error);
+        Assert.Contains("inválido", error);
+        Assert.Contains("provisorio.tsj", error);
     }
 }

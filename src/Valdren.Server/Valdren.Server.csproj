@@ -8,6 +8,8 @@
   <ItemGroup>
     <!-- Zonas do jogo, lidas do Tiled (.tmj) ao lado do executável. -->
     <None Include="..\..\data\zones\*.tmj" Link="data\zones\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Tilesets das zonas (.tsj), lidos para a colisão pela propriedade 'colide'; as imagens não são necessárias. -->
+    <None Include="..\..\data\tilesets\*.tsj" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Dados do jogo (classes, monstros), validados ao subir. -->
     <None Include="..\..\data\*.json" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

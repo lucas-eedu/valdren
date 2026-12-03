@@ -11,9 +11,13 @@ namespace Valdren.Client;
 /// os tilesets externos dos recursos embutidos, com os leitores de
 /// <c>Valdren.Shared</c> (os mesmos do servidor), monta um <see cref="TileSet"/>
 /// em tempo de execução e desenha as camadas <c>chao</c> e <c>decoracao</c> em
-/// dois <see cref="TileMapLayer"/>, com filtro de textura nearest.
+/// dois <see cref="TileMapLayer"/>, com filtro de textura nearest. A grade
+/// guardada em <see cref="Map"/> é a mesma do servidor: a camada <c>colisao</c>
+/// somada aos tiles com <c>colide</c> dos tilesets (<see cref="ZoneCollision"/>).
 /// </summary>
 /// <remarks>
+/// As camadas opcionais <c>chao_2</c>, <c>objetos</c> e <c>acima</c> e as
+/// animações dos tiles são lidas, mas ainda não desenhadas (fica para a #142).
 /// Os bits de espelhamento e rotação dos GIDs são ignorados: o tile é desenhado
 /// sem espelhar (ver <c>docs/tecnico/formato-de-zona.md</c>).
 /// </remarks>
@@ -88,14 +92,16 @@ public partial class ZoneView : Node2D
         var map = TmjZoneReader.Read(ZoneResources.ReadText(mapPath), mapPath);
 
         var tileSet = new TileSet { TileSize = new Vector2I(TileSize, TileSize) };
-        var tilesets = new List<ZoneTileset>();
+        var tilesets = ZoneTilesetLoader.LoadAll(map, mapPath, ZoneResources.ReadText);
         for (var i = 0; i < map.Tilesets.Count; i++)
         {
             var tilesetPath = ZoneAssets.ResolveRelativePath(mapPath, map.Tilesets[i].Source);
-            var tileset = TsjTilesetReader.Read(ZoneResources.ReadText(tilesetPath), tilesetPath);
-            tilesets.Add(tileset);
-            tileSet.AddSource(CreateAtlas(tilesetPath, tileset), i);
+            tileSet.AddSource(CreateAtlas(tilesetPath, tilesets[i]), i);
         }
+
+        // Mesma grade do servidor (camada 'colisao' somada aos tiles com 'colide'),
+        // para o minimapa e a câmera.
+        map = ZoneCollision.Apply(map, tilesets, mapPath);
 
         var ground = CreateLayer(TmjZoneReader.GroundLayer, tileSet, map.Ground, map.Tilesets, tilesets, mapPath);
         TileMapLayer decoration;

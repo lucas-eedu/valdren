@@ -4,7 +4,7 @@ Data: 2026-12-01
 
 Status: formato da tarefa 1.1; aplica a decisão 8 do plano técnico (`docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`), **decidida**: o Tiled é a fonte de cada zona e um leitor próprio na biblioteca compartilhada é usado pelo servidor e pelo cliente.
 
-O leitor é o `TmjZoneReader` (`src/Valdren.Shared/World/TmjZoneReader.cs`). Ele transforma um `.tmj` num `ZoneMap` com a grade (`ZoneGrid`), as saídas (`ZoneExit`), os pontos (`ZonePoint`), as camadas desenháveis (`ZoneTileLayer`) e as referências de tileset (`ZoneTilesetRef`). Qualquer mapa fora deste formato é recusado com `ZoneFormatException`, cuja mensagem cita o arquivo e o que está errado. Os exemplos usados nos testes ficam em `tests/Valdren.Tests/Zones/` (`valida.tmj`, `camada-faltando.tmj`, `saida-sem-destino.tmj`, `comprimido.tmj`), e os testes em `tests/Valdren.Tests/TmjZoneReaderTests.cs`.
+O leitor é o `TmjZoneReader` (`src/Valdren.Shared/World/TmjZoneReader.cs`). Ele transforma um `.tmj` num `ZoneMap` com a grade da camada `colisao` (`ZoneGrid`), as saídas (`ZoneExit`), os pontos (`ZonePoint`), as camadas desenháveis (`ZoneTileLayer`: `chao` e `decoracao`, mais as opcionais `chao_2`, `objetos` e `acima`) e as referências de tileset (`ZoneTilesetRef`). Ele continua puro e não lê os `.tsj`: quem junta mapa e tilesets é o `ZoneTilesetLoader`, e a colisão pela propriedade `colide` dos tiles é somada à grade depois, pelo `ZoneCollision` (ver "Colisão"). Qualquer mapa fora deste formato é recusado com `ZoneFormatException`, cuja mensagem cita o arquivo e o que está errado. Os exemplos usados nos testes ficam em `tests/Valdren.Tests/Zones/` (`valida.tmj`, `camada-faltando.tmj`, `saida-sem-destino.tmj`, `comprimido.tmj`, `v2-camadas.tmj`), e os testes em `tests/Valdren.Tests/TmjZoneReaderTests.cs`.
 
 ## O que o leitor aceita no mapa
 
@@ -37,17 +37,24 @@ Como configurar no Tiled:
 
 ## Camadas
 
-As cinco camadas são procuradas pelo nome exato, **só no nível de cima** da lista de camadas (camada dentro de grupo não conta). Nome repetido é erro. Camadas com outros nomes são ignoradas, então dá para ter camadas de apoio no editor.
+As oito camadas são procuradas pelo nome exato, **só no nível de cima** da lista de camadas (camada dentro de grupo não conta). As cinco antigas são obrigatórias; `chao_2`, `objetos` e `acima` (issue #141) são opcionais. Nome repetido é erro, inclusive nas opcionais. Camadas com outros nomes são ignoradas, então dá para ter camadas de apoio no editor.
 
-| Nome | Tipo no Tiled | Para que serve | O que o servidor usa |
-| --- | --- | --- | --- |
-| `chao` | camada de tiles (`tilelayer`) | piso da zona | nada; o leitor devolve os GIDs em `ZoneMap.Ground` e o cliente desenha |
-| `decoracao` | camada de tiles (`tilelayer`) | enfeites por cima do chão | nada; o leitor devolve os GIDs em `ZoneMap.Decoration` e o cliente desenha |
-| `colisao` | camada de tiles (`tilelayer`) | tiles que bloqueiam a passagem | a grade: tile diferente de zero bloqueia, zero é livre |
-| `saidas` | camada de objetos (`objectgroup`) | retângulos que levam a outra zona | a lista de saídas |
-| `pontos` | camada de objetos (`objectgroup`) | entrada, renascimento, monstros e NPCs | a lista de pontos |
+| Nome | Tipo no Tiled | Obrigatória | Para que serve | O que o servidor usa |
+| --- | --- | --- | --- | --- |
+| `chao` | camada de tiles (`tilelayer`) | sim | piso da zona | só os tiles com `colide` (ver "Colisão"); o leitor devolve os GIDs em `ZoneMap.Ground` e o cliente desenha |
+| `chao_2` | camada de tiles (`tilelayer`) | não | **proposta** do especialista: segundo chão, para as transições do terreno (bordas de terra, água, areia) por cima do `chao` | só os tiles com `colide`; GIDs em `ZoneMap.Ground2` (`null` se a camada falta) |
+| `decoracao` | camada de tiles (`tilelayer`) | sim | enfeites por cima do chão | só os tiles com `colide`; GIDs em `ZoneMap.Decoration`; o cliente desenha |
+| `objetos` | camada de tiles (`tilelayer`) | não | **proposta** do especialista: objetos altos (árvores, casas, muros), desenhados com ordenação por profundidade junto dos personagens | só os tiles com `colide`; GIDs em `ZoneMap.Objects` (`null` se a camada falta) |
+| `acima` | camada de tiles (`tilelayer`) | não | **proposta** do especialista: o que fica sempre por cima dos personagens (copas, telhados, toldos) | só os tiles com `colide`; GIDs em `ZoneMap.Above` (`null` se a camada falta) |
+| `colisao` | camada de tiles (`tilelayer`) | sim | tiles que bloqueiam a passagem | a grade: tile diferente de zero bloqueia, zero é livre |
+| `saidas` | camada de objetos (`objectgroup`) | sim | retângulos que levam a outra zona | a lista de saídas |
+| `pontos` | camada de objetos (`objectgroup`) | sim | entrada, renascimento, monstros e NPCs | a lista de pontos |
 
-As camadas de tiles precisam ter `width` e `height` iguais aos do mapa e `width × height` valores em `data`. Os valores são GIDs do Tiled, que podem passar de 2³¹ por causa dos bits de espelhamento; o leitor os lê como inteiros sem sinal.
+Os nomes `chao_2`, `objetos` e `acima` são **proposta** (valor provisório): seguem o padrão das outras camadas, em português minúsculo e sem acento, e trocar depois é só renomear a constante no `TmjZoneReader` e a camada no Tiled.
+
+**Ordem de desenho**: segue o nome da camada, não a posição dela no arquivo: `chao`, `chao_2`, `decoracao`, `objetos` (ordenada por profundidade com os personagens) e `acima` (`ZoneMap.DrawLayers`). **Hoje o cliente desenha só `chao` e `decoracao`**; `chao_2`, `objetos`, `acima`, a ordenação por profundidade e as animações dos tiles ficam para a issue #142. Mapa sem as camadas novas é lido exatamente como antes.
+
+As camadas de tiles, obrigatórias ou opcionais, precisam ser `tilelayer`, ter `width` e `height` iguais aos do mapa e `width × height` valores em `data`, em CSV. Os valores são GIDs do Tiled, que podem passar de 2³¹ por causa dos bits de espelhamento; o leitor os lê como inteiros sem sinal.
 
 ## Tilesets (lista `tilesets`)
 
@@ -81,8 +88,33 @@ Lido pelo `TsjTilesetReader` (`src/Valdren.Shared/World/TsjTilesetReader.cs`); f
 | `imagewidth`, `imageheight` | inteiros maiores que zero |
 | `columns`, `tilecount` | inteiros maiores que zero (obrigatórios) |
 | `margin`, `spacing` | inteiros maiores ou iguais a zero; ausentes valem 0 |
+| `tiles` | lista opcional (ausente ou `null` vale vazia); ver abaixo |
 
-Os tiles, nas colunas e fileiras declaradas, com margem e espaçamento, precisam caber na imagem. O id local `n` fica na coluna `n % columns` e na fileira `n / columns` do atlas. Outros campos (`name`, `properties`, `tiles`) são ignorados.
+Os tiles, nas colunas e fileiras declaradas, com margem e espaçamento, precisam caber na imagem. O id local `n` fica na coluna `n % columns` e na fileira `n / columns` do atlas. Outros campos (`name`, `properties` do tileset, `wangsets`) são ignorados.
+
+#### Lista `tiles`: propriedade `colide` e animação
+
+Cada item da lista `tiles` descreve um tile do tileset:
+
+| Campo do item | Valor aceito |
+| --- | --- |
+| `id` | inteiro de 0 a `tilecount − 1`, sem repetir entre os itens |
+| `properties` | lista opcional; só a propriedade `colide` é lida, as outras (como `nome`) são ignoradas |
+| `animation` | lista opcional e não vazia de quadros `{ "tileid": …, "duration": … }`: `tileid` de 0 a `tilecount − 1` e `duration` inteiro maior que zero, em milissegundos |
+
+- **`colide`** (tipo `bool` no Tiled; ausente é `false`): o tile bloqueia a passagem em qualquer camada de desenho em que for usado. Tipo diferente de `bool` (inclusive sem tipo) ou valor que não seja `true`/`false` é recusado com `ZoneFormatException` que cita o arquivo e o id do tile, por exemplo "o tile de id 2 tem a propriedade 'colide' do tipo \"string\", mas o esperado é 'bool'.". No Tiled: no editor do tileset, selecionar o tile e adicionar propriedade do tipo **bool** com o nome `colide`. Os ids ficam em `ZoneTileset.CollidingTiles` (`ZoneTileset.Collides(id)`).
+- **`animation`**: os quadros ficam em `ZoneTileset.Animations`, por id do tile animado, na ordem do arquivo (`ZoneTileFrame(LocalId, DurationMs)`). Lista vazia, `tileid` fora do tileset ou `duration` menor ou igual a zero é recusado citando o arquivo e o tile. O servidor não usa as animações; o cliente vai desenhá-las na issue #142.
+
+Os quatro `.tsj` de `data/tilesets/` (`provisorio.tsj`, `lpc-terreno.tsj`, `lpc-construcoes.tsj`, `lpc-objetos-diversos.tsj`) são aceitos; o `lpc-terreno.tsj` é o que tem tiles com `colide`.
+
+## Colisão
+
+A grade de uma zona soma duas fontes (`ZoneCollision.Apply`, na biblioteca compartilhada, usado pelo servidor e pelo cliente):
+
+1. a camada `colisao`: tile diferente de zero bloqueia;
+2. as camadas de desenho presentes (`chao`, `chao_2`, `decoracao`, `objetos`, `acima`): o tile fica bloqueado se, em qualquer uma delas, o GID cair num tile com `colide` igual a `true`, em qualquer tileset do mapa.
+
+Os bits de espelhamento do GID são ignorados (`ZoneAssets.SplitGid`), então um tile `colide` virado também bloqueia. GID sem tileset e id local fora do `tilecount` do tileset são recusados com `ZoneFormatException` que cita o mapa, a camada e o tile. Mapa sem nenhum tile `colide` (como as zonas atuais, que usam só o `provisorio.tsj`) fica com a grade igual à da camada `colisao`.
 
 ## Saídas (camada `saidas`)
 
@@ -176,14 +208,14 @@ Cada ponto `coleta` vira uma entidade `Gatherable` (tipo 3) parada no tile do po
 ## Como o servidor e o cliente usam a zona
 
 - **Id da zona**: o nome do arquivo sem extensão (`vila-de-tharn`), a mesma convenção de `destino_zona`. Só é aceito `^[a-z0-9-]+$` (`ZoneAssets.IsValidZoneId`); o recurso da zona é `data/zones/<id>.tmj`.
-- **Servidor, carga**: ao subir, carrega **todos** os `.tmj` de `data/zones/` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` para a saída), cada um numa zona própria, com id igual ao nome do arquivo sem extensão (`WorldLoader`). Todas as zonas avançam no mesmo ciclo fixo. Cada zona usa a camada `colisao` como grade e o primeiro ponto `entrada`, se houver, como entrada; os pontos `monstro` são resolvidos contra `data/monsters.json`, os pontos `npc` contra `data/npcs.json` e os pontos `coleta` e `local` contra `data/items.json` e `data/quests.json` (o `WorldLoader` recebe os dados do jogo, já carregados antes). Id de arquivo fora de `^[a-z0-9-]+$`, mapa inválido, ponto `monstro`, `npc`, `coleta` ou `local` que não confere com os dados ou erro de leitura encerra o servidor com mensagem em português e código de saída 3.
+- **Servidor, carga**: ao subir, carrega **todos** os `.tmj` de `data/zones/` ao lado do executável (o `Valdren.Server.csproj` copia os `.tmj` para a saída, e também os `.tsj` de `data/tilesets/` para `data/tilesets/`; os `.png` não, o servidor não precisa deles), cada um numa zona própria, com id igual ao nome do arquivo sem extensão (`WorldLoader`). Todas as zonas avançam no mesmo ciclo fixo. Depois de ler o mapa, o `WorldLoader` lê os tilesets dele (`ZoneTilesetLoader.LoadAll`, a partir do caminho lógico `data/zones/<id>.tmj`; a pasta-mãe de `data/zones/` faz o papel de `data/`, com cache por arquivo entre as zonas) e soma à grade os tiles com `colide` (`ZoneCollision.Apply`), antes de conferir entrada, pontos e saídas. `.tsj` ausente ou ilegível, `.tsj` inválido ou GID que não cabe nos tilesets encerra o servidor com mensagem em português que cita a zona (e o tileset) e código de saída 3. Cada zona usa essa grade combinada e o primeiro ponto `entrada`, se houver, como entrada; os pontos `monstro` são resolvidos contra `data/monsters.json`, os pontos `npc` contra `data/npcs.json` e os pontos `coleta` e `local` contra `data/items.json` e `data/quests.json` (o `WorldLoader` recebe os dados do jogo, já carregados antes). Id de arquivo fora de `^[a-z0-9-]+$`, mapa inválido, ponto `monstro`, `npc`, `coleta` ou `local` que não confere com os dados ou erro de leitura encerra o servidor com mensagem em português e código de saída 3.
 - **Zona inicial**: `vila-de-tharn`, **provisória** e fixa em `src/Valdren.Server/Program.cs` até a persistência do personagem (marco 2). O jogador novo entra no ponto `entrada` dela. O ponto `entrada` só é exigido na zona inicial: zona inicial ausente, sem `entrada` ou com a entrada bloqueada encerra o servidor com código 3. Uma zona sem `entrada` (como os Pastos do Moinho) é aceita; só se chega nela por uma saída.
 - **Validação das saídas**: ao subir, o servidor confere cada saída de cada zona: zona de destino carregada e tile de destino dentro da grade e livre. Saída inválida fica **inativa** (pisar nela não faz nada) e gera uma linha no console, citando a zona de origem, o retângulo e o destino. É o caso da única saída reservada: a da Orla da Mata para `bosque-de-ysmer` (uma linha de log).
 - **Troca de zona**: quando o jogador **termina** um passo dentro do retângulo de uma saída ativa, sai da zona atual (os outros dela recebem `EntityDespawned`) e entra na zona de destino no tile (`destino_x`, `destino_y`), parado, com o mesmo id de entidade e o mesmo nome. A própria sessão recebe `ZoneChange(zona, x, y)` e depois um `EntitySpawned` para cada entidade da nova zona, incluindo a dela; os jogadores da zona de destino recebem o `EntitySpawned` do recém-chegado. O `ServerWelcome` não é reenviado. Os ids de entidade são únicos no servidor inteiro. A entidade tem o estado "em combate", que bloqueia a saída: em combate, terminar o passo na saída não troca de zona. O estado liga a cada ataque dado ou recebido e desliga 5 s (**provisório**, `ZoneOptions.CombatTimeoutMs`) depois do último; a troca de zona leva adiante o instante do último combate (ver `docs/tecnico/combate.md`).
 - **Protocolo**: o `ServerWelcome` leva o id textual da zona (`ZoneId`); a mensagem `ZoneChange` (tag 105) avisa a troca de zona. Versão 3 do protocolo.
-- **Cliente**: os `.tmj` de `data/zones/` e os `.tsj` e `.png` de `data/tilesets/` entram no assembly do cliente como **recursos embutidos** (`EmbeddedResource` em `client/Valdren.Client.csproj`, nome lógico igual ao caminho relativo, por exemplo `data/zones/vila-de-tharn.tmj`). Assim funcionam no editor e no export, sem cópia manual e sem duplicar arquivos em `client/`. Ao receber o `ServerWelcome`, o `ZoneView` confere o id, lê o mapa e os tilesets com os mesmos leitores do servidor, monta um `TileSet` em tempo de execução (um `TileSetAtlasSource` por tileset, tile 32×32, PNG carregado com `Image.LoadPngFromBuffer`) e desenha `chao` e `decoracao` em dois `TileMapLayer` (chão embaixo), com filtro de textura nearest. Id inválido, recurso ausente ou arquivo fora do formato volta à tela inicial com o aviso "Não foi possível carregar a zona." e registra o detalhe no log.
+- **Cliente**: os `.tmj` de `data/zones/` e os `.tsj` e `.png` de `data/tilesets/` entram no assembly do cliente como **recursos embutidos** (`EmbeddedResource` em `client/Valdren.Client.csproj`, nome lógico igual ao caminho relativo, por exemplo `data/zones/vila-de-tharn.tmj`). Assim funcionam no editor e no export, sem cópia manual e sem duplicar arquivos em `client/`. Ao receber o `ServerWelcome`, o `ZoneView` confere o id, lê o mapa e os tilesets com os mesmos leitores do servidor, monta um `TileSet` em tempo de execução (um `TileSetAtlasSource` por tileset, tile 32×32, PNG carregado com `Image.LoadPngFromBuffer`) e desenha `chao` e `decoracao` em dois `TileMapLayer` (chão embaixo), com filtro de textura nearest. Os tilesets são lidos pelo mesmo `ZoneTilesetLoader` do servidor, e a grade guardada (usada pelo minimapa e pela câmera) é a combinada pelo `ZoneCollision`, igual à do servidor. As camadas `chao_2`, `objetos` e `acima` e as animações são lidas, mas ainda não desenhadas (issue #142). Id inválido, recurso ausente ou arquivo fora do formato volta à tela inicial com o aviso "Não foi possível carregar a zona." e registra o detalhe no log.
 - **Cliente, troca de zona**: ao receber o `ZoneChange`, o cliente mostra uma tela de carregamento (texto "Carregando a zona...", duração mínima **provisória** de 0,3 s), apaga todos os bonecos da zona anterior (inclusive o próprio; o `EntitySpawned` seguinte o recria com a câmera), zera a direção enviada e monta a nova zona pelo `ZoneView`. Enquanto a tela de carregamento está visível, o cliente não envia `MoveIntent`. Falha ao carregar a nova zona volta à tela inicial com "Não foi possível carregar a zona.".
-- **Cliente, câmera e minimapa**: a câmera fica presa ao próprio boneco, segue com suavização (velocidade **provisória** 8) e tem limites iguais às bordas da zona em pixels (0, 0, largura × 32, altura × 32, por `CameraBounds`), para a tela não mostrar o vazio além do mapa; ao entrar e ao trocar de zona ela começa já sobre o jogador. O minimapa, no canto superior direito, é refeito a cada zona por `ZoneMinimap` (biblioteca compartilhada): cada tile vira livre ou bloqueado pela camada `colisao`, e todo tile dentro do retângulo de uma saída aparece como saída, mesmo bloqueado. O marcador do próprio jogador acompanha a posição do boneco. Desde a 6.4, o minimapa também mostra os NPCs da zona (pontos `npc`), os marcadores "!" e "?" recebidos do servidor (`NpcQuestMarker`) acima deles e os pontos `local` da zona atual dos objetivos `ir_ate` ativos e incompletos, como um quadrado vazado do tamanho do `raio` (ver `docs/tecnico/interface-de-missoes.md`). A tecla M (tecla física) esconde e mostra o minimapa em jogo. Cores, escala e margem são **provisórias** (`docs/design/2026-12-02-valores-provisorios-camera-e-minimapa.md`).
+- **Cliente, câmera e minimapa**: a câmera fica presa ao próprio boneco, segue com suavização (velocidade **provisória** 8) e tem limites iguais às bordas da zona em pixels (0, 0, largura × 32, altura × 32, por `CameraBounds`), para a tela não mostrar o vazio além do mapa; ao entrar e ao trocar de zona ela começa já sobre o jogador. O minimapa, no canto superior direito, é refeito a cada zona por `ZoneMinimap` (biblioteca compartilhada): cada tile vira livre ou bloqueado pela grade combinada (camada `colisao` e tiles com `colide`), e todo tile dentro do retângulo de uma saída aparece como saída, mesmo bloqueado. O marcador do próprio jogador acompanha a posição do boneco. Desde a 6.4, o minimapa também mostra os NPCs da zona (pontos `npc`), os marcadores "!" e "?" recebidos do servidor (`NpcQuestMarker`) acima deles e os pontos `local` da zona atual dos objetivos `ir_ate` ativos e incompletos, como um quadrado vazado do tamanho do `raio` (ver `docs/tecnico/interface-de-missoes.md`). A tecla M (tecla física) esconde e mostra o minimapa em jogo. Cores, escala e margem são **provisórias** (`docs/design/2026-12-02-valores-provisorios-camera-e-minimapa.md`).
 
 ## Unidades
 

@@ -1,0 +1,142 @@
+{
+  "compressionlevel": -1,
+  "height": 3,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [1, 1, 1, 1,
+               1, 1, 1, 1,
+               1, 1, 1, 1],
+      "height": 3,
+      "id": 1,
+      "name": "chao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 2, 0, 0,
+               0, 0, 0, 0,
+               0, 0, 0, 2147483650],
+      "height": 3,
+      "id": 2,
+      "name": "chao_2",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 0, 0, 0,
+               0, 3, 0, 0,
+               0, 0, 0, 0],
+      "height": 3,
+      "id": 3,
+      "name": "decoracao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 0, 0, 0,
+               0, 0, 4, 0,
+               1073741828, 0, 0, 0],
+      "height": 3,
+      "id": 4,
+      "name": "objetos",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 0, 0, 5,
+               0, 0, 0, 0,
+               0, 0, 0, 0],
+      "height": 3,
+      "id": 5,
+      "name": "acima",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [6, 0, 0, 0,
+               0, 0, 0, 0,
+               0, 0, 0, 0],
+      "height": 3,
+      "id": 6,
+      "name": "colisao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 7,
+      "name": "saidas",
+      "objects": [],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 8,
+      "name": "pontos",
+      "objects": [
+        {
+          "height": 0,
+          "id": 1,
+          "name": "entrada",
+          "point": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "entrada" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 80,
+          "y": 16
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 9,
+  "nextobjectid": 2,
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "tiledversion": "1.11.0",
+  "tileheight": 32,
+  "tilesets": [
+    { "firstgid": 1, "source": "../tilesets/provisorio.tsj" }
+  ],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 4
+}

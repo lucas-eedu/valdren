@@ -15,9 +15,12 @@ public static class WorldLoader
     /// <summary>
     /// Lê cada <c>.tmj</c> da pasta numa <see cref="Zone"/> própria (id = nome
     /// do arquivo sem extensão), todas com o mesmo alocador de ids, e cria o
-    /// mundo com a zona inicial indicada.
+    /// mundo com a zona inicial indicada. Lê também os tilesets <c>.tsj</c> de
+    /// cada mapa (a pasta-mãe de <paramref name="zonesDir"/> faz o papel de
+    /// <c>data/</c>) e soma à grade os tiles com <c>colide</c>
+    /// (<see cref="ZoneCollision"/>) antes de conferir entrada e pontos.
     /// </summary>
-    /// <param name="zonesDir">Pasta das zonas.</param>
+    /// <param name="zonesDir">Pasta das zonas (<c>data/zones/</c>), com os tilesets em <c>../tilesets/</c>.</param>
     /// <param name="startZoneId">Id da zona inicial; precisa existir e ter entrada livre.</param>
     /// <param name="clock">Relógio do ciclo.</param>
     /// <param name="sessions">Controle das sessões na rede.</param>
@@ -28,7 +31,9 @@ public static class WorldLoader
     /// <param name="error">Mensagem em português para o console; <c>null</c> com sucesso.</param>
     /// <returns>
     /// <c>false</c> se a pasta não existe, um arquivo tem id fora de
-    /// <c>^[a-z0-9-]+$</c>, um mapa é inválido ou não pôde ser lido, um ponto
+    /// <c>^[a-z0-9-]+$</c>, um mapa é inválido ou não pôde ser lido, um tileset
+    /// do mapa falta, não pôde ser lido ou é inválido, um GID das camadas de
+    /// desenho não cabe nos tilesets, um ponto
     /// <c>monstro</c> não confere com os dados (id inexistente, nível fora da
     /// faixa, tile bloqueado ou zona segura), um ponto <c>npc</c> não confere
     /// (id inexistente em <c>data/npcs.json</c>, tile bloqueado ou dentro de
@@ -77,6 +82,10 @@ public static class WorldLoader
             return false;
         }
 
+        // A pasta-mãe de zonesDir faz o papel de data/: os tilesets ficam em <data>/tilesets/.
+        var dataDir = Path.GetDirectoryName(Path.GetFullPath(zonesDir)) ?? zonesDir;
+        var textCache = new Dictionary<string, string>(StringComparer.Ordinal);
+
         var maps = new List<(string Id, string Path, ZoneMap Map)>();
         foreach (var path in files)
         {
@@ -89,9 +98,10 @@ public static class WorldLoader
                 return false;
             }
 
+            ZoneMap map;
             try
             {
-                maps.Add((id, path, TmjZoneReader.ReadFile(path)));
+                map = TmjZoneReader.ReadFile(path);
             }
             catch (ZoneFormatException ex)
             {
@@ -103,6 +113,34 @@ public static class WorldLoader
                 error = $"Não foi possível ler o mapa da zona '{id}' ('{path}'): {ex.Message}";
                 return false;
             }
+
+            // Tilesets da zona, para somar à grade os tiles com 'colide'.
+            var mapPath = ZoneAssets.ZoneResourcePath(id);
+            string? tilesetPath = null;
+            try
+            {
+                var tilesets = ZoneTilesetLoader.LoadAll(map, mapPath, logical =>
+                {
+                    tilesetPath = logical;
+                    return ReadDataText(dataDir, logical, textCache);
+                });
+                tilesetPath = null;
+                map = ZoneCollision.Apply(map, tilesets, mapPath);
+            }
+            catch (ZoneFormatException ex)
+            {
+                error = $"O mapa da zona '{id}' é inválido. {ex.Message}";
+                return false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                error =
+                    $"Não foi possível ler o tileset '{tilesetPath}' da zona '{id}' " +
+                    $"('{PhysicalPath(dataDir, tilesetPath ?? ZoneAssets.DataRoot)}'): {ex.Message}";
+                return false;
+            }
+
+            maps.Add((id, path, map));
         }
 
         var start = maps.FirstOrDefault(m => m.Id == startZoneId);
@@ -153,6 +191,31 @@ public static class WorldLoader
         world = new GameWorld(zones, startZoneId, log);
         error = null;
         return true;
+    }
+
+    /// <summary>
+    /// Lê o texto do caminho lógico (começando em <c>data/</c>), com cache por
+    /// caminho entre as zonas.
+    /// </summary>
+    private static string ReadDataText(string dataDir, string logicalPath, Dictionary<string, string> cache)
+    {
+        if (!cache.TryGetValue(logicalPath, out var text))
+        {
+            text = File.ReadAllText(PhysicalPath(dataDir, logicalPath));
+            cache[logicalPath] = text;
+        }
+
+        return text;
+    }
+
+    /// <summary>
+    /// Caminho físico do caminho lógico <c>data/…</c>: troca o <c>data</c> do
+    /// começo pela pasta <paramref name="dataDir"/>.
+    /// </summary>
+    private static string PhysicalPath(string dataDir, string logicalPath)
+    {
+        var parts = logicalPath.Split('/');
+        return Path.Combine([dataDir, .. parts.Skip(1)]);
     }
 
     /// <summary>
