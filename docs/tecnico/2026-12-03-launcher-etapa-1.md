@@ -18,6 +18,16 @@ Decisões do Lucas registradas nos comentários da #159, em 2026-12-03.
 | `src/Valdren.Launcher.Core` | `net11.0` | Notícias (`NewsFeed`, `NewsCache`), status (`ServerStatusProbe`), botão Jogar (`PlayGate`), configurações (`LauncherConfig`, `LauncherSettings`) e o cliente instalado (`ClientLocator`). Sem pacotes; referencia só a `Valdren.Shared`. |
 | `src/Valdren.Launcher` | `net11.0` | App Avalonia (`WinExe`): janela principal, janela de Opções, estilos e a moldura 9-slice. Único projeto com pacotes Avalonia. Não referencia o cliente Godot. |
 
+Arquivos de apoio, além dos listados no plano da #159:
+
+| Arquivo | Para que serve | Apoio a |
+| --- | --- | --- |
+| `src/Valdren.Launcher.Core/AtomicFile.cs` | Grava em arquivo temporário e troca pelo definitivo, para não deixar JSON pela metade se o launcher fechar no meio. | Gravação de `NewsCache` e `LauncherSettings`. |
+| `src/Valdren.Launcher/NewsView.cs` | Modelo de exibição de cada notícia (título, data formatada, texto, etiqueta de anúncio, link). | Quadro de notícias da janela principal. |
+| `src/Valdren.Launcher/NineSlice.cs` | Controle que desenha a moldura 9-slice com interpolação nearest. | Painéis `panel_brown` e `panelInset_beige`. |
+| `tests/Valdren.Tests/Launcher/LauncherConfigTests.cs` | Testes da leitura de `launcher-config.json` e da busca do executável do cliente. | `LauncherConfig` e `ClientLocator`. |
+| `tests/Valdren.Tests/Launcher/TempDirectory.cs` | Pasta temporária criada e apagada por teste. | Testes que gravam arquivos (cópia de notícias, configurações, cliente). |
+
 A arte e as fontes vêm do cliente por `Link` (`AvaloniaResource`), sem duplicar arquivos: `client/assets/interface/fundo-entrada.png`, `logo.png`, as peças usadas de `kenney-rpg/` e as fontes `Cinzel.ttf` e `PixelifySans.ttf`.
 
 **Telemetria de compilação:** o `Avalonia.BuildServices`, que vem com o Avalonia, manda telemetria anônima de compilação (não do app em execução). Para desligar, defina `AVALONIA_TELEMETRY_OPTOUT=1` na máquina ou no CI. Ver `docs/tecnico/dependencias.md`.
@@ -89,6 +99,10 @@ dotnet run --project src/Valdren.Launcher
 
 Para ver o servidor online, suba o servidor antes (`dotnet run --project src/Valdren.Server`). Para o Jogar habilitar, escolha em Opções a pasta onde está o cliente exportado (`Valdren.exe` ou `Valdren.app`).
 
+Rodando pelo `dotnet run`, a pasta padrão do jogo é a pasta de saída do launcher, onde não há cliente; por isso o Jogar começa desativado com "Escolha a pasta do jogo em Opções".
+
 ## Etapa 2 (#162)
 
-Proposta, ainda não decidida: instalador e auto-atualização com **Velopack**, manifesto de arquivos com hash para atualizar o jogo, a barra de progresso e o status de arquivos que já estão escondidos no layout, a geração do `valdren-versao.json` no pacote do cliente e o JSON de notícias servido pela VPS.
+Proposta, ainda não decidida: instalador e auto-atualização com **Velopack**, manifesto de arquivos com hash para atualizar o jogo, a barra de progresso e o status de arquivos que já estão escondidos no layout e a geração do `valdren-versao.json` no pacote do cliente.
+
+Já decidido (decisão 3): na etapa 2 o JSON de notícias passa a ser servido pela VPS.
