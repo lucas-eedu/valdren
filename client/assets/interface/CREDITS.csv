@@ -1,0 +1,7 @@
+filename,notes,authors,licenses,urls
+"kenney-rpg/*.png","UI Pack: RPG Extension, sem alteração (88 imagens)","Kenney Vleugels (www.kenney.nl)","CC0","https://opengameart.org/content/ui-pack-rpg-extension"
+"logo.png","Logo do Valdren desenhado pelo Valdren com a fonte Cinzel (OFL 1.1)","Valdren; fonte: The Cinzel Project Authors","OFL 1.1 (fonte)","https://github.com/NDISCOVER/Cinzel"
+"fundo-entrada.png","Cena da vila à noite montada pelo Valdren com o LPC Tile Atlas (terrain_atlas e base_out_atlas) e iluminação própria","Valdren; arte: participantes do LPC (ver data/tilesets/lpc-tile-atlas-ATTRIBUTION.txt)","CC-BY-SA 3.0","https://opengameart.org/content/lpc-tile-atlas"
+"fundo-selecao.png","Mesma cena de fundo-entrada.png com foco de luz no centro, para a seleção de personagem","Valdren; arte: participantes do LPC (ver data/tilesets/lpc-tile-atlas-ATTRIBUTION.txt)","CC-BY-SA 3.0","https://opengameart.org/content/lpc-tile-atlas"
+"../fontes/Cinzel.ttf","Fonte de título (variável, pesos 400 a 900); licença em ../fontes/Cinzel-OFL.txt","The Cinzel Project Authors","OFL 1.1","https://github.com/google/fonts/tree/main/ofl/cinzel"
+"../fontes/PixelifySans.ttf","Fonte de texto em pixel (variável, pesos 400 a 700); licença em ../fontes/PixelifySans-OFL.txt","The Pixelify Sans Project Authors","OFL 1.1","https://github.com/google/fonts/tree/main/ofl/pixelifysans"
