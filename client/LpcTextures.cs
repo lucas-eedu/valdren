@@ -9,8 +9,10 @@ namespace Valdren.Client;
 /// <c>client/assets/provisorio/lpc/</c> (o de <c>LpcSheet.Path</c>). Lê o PNG
 /// cru de <c>res://assets/provisorio/lpc/</c> e monta a textura em código,
 /// como o <see cref="ZoneView"/> faz com o tileset, sem depender do import do
-/// editor. Arquivo ausente ou ilegível vira um erro no log (um por caminho) e
-/// a camada fica oculta.
+/// editor. Sem o PNG cru (no cliente exportado só vai a versão importada),
+/// usa a textura importada pelo Godot (<c>GD.Load&lt;Texture2D&gt;</c>).
+/// Arquivo ausente nos dois caminhos, ou PNG cru ilegível, vira um erro no
+/// log (um por caminho) e a camada fica oculta.
 /// </summary>
 public static class LpcTextures
 {
@@ -39,7 +41,17 @@ public static class LpcTextures
         var bytes = FileAccess.GetFileAsBytes(path);
         if (bytes is null || bytes.Length == 0)
         {
-            GD.PushError($"Sprite LPC ausente ou vazio: {path} ({FileAccess.GetOpenError()})");
+            var openError = FileAccess.GetOpenError();
+            if (ResourceLoader.Exists(path))
+            {
+                var imported = GD.Load<Texture2D>(path);
+                if (imported is not null)
+                {
+                    return imported;
+                }
+            }
+
+            GD.PushError($"Sprite LPC ausente ou vazio: {path} ({openError}; textura importada também não encontrada)");
             return null;
         }
 

@@ -19,7 +19,7 @@ Cliente (Godot, conferido à mão):
 - `client/Screens/ItemSlotControl.cs`: um espaço (fundo, ícone, quantidade), com a dica nativa (`TooltipText`), o clique duplo e o arrastar e soltar nativos do Godot.
 - `client/Screens/InventoryWindow.tscn` e `.cs`: a janela de inventário, com a grade de 6 colunas montada com um espaço por posição (a quantidade vem do `SlotCount` do `InventoryState`).
 - `client/Screens/EquipmentWindow.tscn` e `.cs`: a janela de equipamento, com os 8 espaços na ordem de `EquipmentSlot` e o painel de atributos.
-- `client/ItemIconTextures.cs`: cache das texturas dos ícones, lidas do PNG cru como em `client/LpcTextures.cs`.
+- `client/ItemIconTextures.cs`: cache das texturas dos ícones, lidas do PNG cru como em `client/LpcTextures.cs`; sem o PNG cru (cliente exportado), usa a textura importada (`ResourceLoader.Exists` + `GD.Load<Texture2D>`).
 - `client/Main.cs`: teclas, mensagens, estado espelhado e envio dos pedidos.
 - `client/PlayerMessages.cs`: títulos das janelas.
 

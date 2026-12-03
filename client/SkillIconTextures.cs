@@ -7,8 +7,9 @@ namespace Valdren.Client;
 /// Texturas dos ícones provisórios da barra de skills, pela chave de
 /// <see cref="SkillIcons"/> (<c>skills/&lt;id&gt;</c>). Os ícones ficam na
 /// mesma pasta dos de item, então a carga e o cache são os do
-/// <see cref="ItemIconTextures"/> (PNG cru montado em código; arquivo ausente
-/// vira um erro no log e o espaço mostra só o fundo).
+/// <see cref="ItemIconTextures"/> (PNG cru montado em código; sem ele, no
+/// cliente exportado, a textura importada pelo Godot; arquivo ausente nos dois
+/// caminhos vira um erro no log e o espaço mostra só o fundo).
 /// </summary>
 public static class SkillIconTextures
 {

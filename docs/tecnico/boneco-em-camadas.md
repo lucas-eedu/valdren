@@ -20,7 +20,7 @@ Lógica sem motor de jogo, em `src/Valdren.Shared/Appearance/` (testes em `tests
 
 Cliente (Godot, conferido à mão):
 
-- `client/LpcTextures.cs`: cache das texturas, lidas do PNG cru em `res://assets/provisorio/lpc/` (`FileAccess.GetFileAsBytes` + `Image.LoadPngFromBuffer`, sem depender do import do editor). Arquivo ausente ou ilegível: um erro no log por caminho e a camada fica oculta.
+- `client/LpcTextures.cs`: cache das texturas, lidas do PNG cru em `res://assets/provisorio/lpc/` (`FileAccess.GetFileAsBytes` + `Image.LoadPngFromBuffer`, sem depender do import do editor). Sem o PNG cru (no cliente exportado só vai a versão importada), usa a textura importada (`ResourceLoader.Exists` + `GD.Load<Texture2D>`). Arquivo ausente nos dois caminhos, ou PNG cru ilegível: um erro no log por caminho e a camada fica oculta.
 - `client/LayeredCharacter.cs`: um `Sprite2D` por camada (região, sem centralizar, escala 1, filtro nearest herdado do projeto), todos com o mesmo relógio de animação.
 - `client/EntityAvatar.cs`: o boneco de qualquer entidade; o jogador tem um `LayeredCharacter` filho, monstro e NPC desenham o círculo.
 - `client/Main.cs`: `EntityAppearance`, `SkillUsed`, `EntityDamaged` e `EntityDied`.
