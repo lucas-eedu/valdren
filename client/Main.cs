@@ -1337,7 +1337,8 @@ public partial class Main : Control
         _requestedCreateName = name;
         _createScreen.SetBusy(true);
         _createScreen.SetNotice(PlayerMessages.Waiting);
-        _connection.Send(new CreateCharacterRequest(name, classId));
+        // Aparência padrão até a tela de criação com a escolha (#157).
+        _connection.Send(new CreateCharacterRequest(name, classId, Valdren.Shared.Appearance.CharacterLookDefaults.Look));
     }
 
     /// <summary>

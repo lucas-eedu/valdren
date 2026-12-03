@@ -6,6 +6,7 @@ using Valdren.Server.Network;
 using Valdren.Server.Persistence;
 using Valdren.Server.World;
 using Valdren.Shared;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Messages;
 using Valdren.Shared.World;
 
@@ -257,10 +258,46 @@ public sealed class CharacterPersistenceTests
                         "luvas-do-batedor",
                         "botas-do-batedor",
                         "capa-do-batedor",
-                    ]),
-                new CharacterSummary("Brann", "mago", 1, "vila-de-tharn", ["cajado-de-aprendiz", "", "", "", "", "", "", ""]),
+                    ],
+                    CharacterLookDefaults.Look),
+                new CharacterSummary(
+                    "Brann", "mago", 1, "vila-de-tharn", ["cajado-de-aprendiz", "", "", "", "", "", "", ""], CharacterLookDefaults.Look),
             },
             outcome.Characters);
+    }
+
+    [Fact]
+    public async Task Appearance_IsSavedOnCreateReadOnListAndEnterAndNotTouchedBySnapshots()
+    {
+        var factory = await MigratedFactoryAsync();
+        var ana = await AddAccountAsync(factory, "conta_ana");
+        var repository = new EfCharacterRepository(factory);
+        var service = new CharacterService(
+            repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 12, 34, new StringWriter());
+        var look = new CharacterLook("feminino", "pele-morena", "penteado-longo", "cabelo-preto");
+
+        Assert.True((await service.CreateAsync(ana, "Aldric", "dk", look)).Success);
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.InvalidAppearance),
+            await service.CreateAsync(ana, "Brann", "dk", look with { HairColorId = "Cabelo-Preto" }));
+
+        var saved = await ReadAsync(factory, "Aldric");
+        Assert.Equal(
+            ("feminino", "pele-morena", "penteado-longo", "cabelo-preto"),
+            (saved.GenderId, saved.SkinToneId, saved.HairstyleId, saved.HairColorId));
+        Assert.Equal(1, await repository.CountByAccountAsync(ana, CancellationToken.None));
+
+        // A gravação periódica não mexe na aparência.
+        Assert.True(await repository.SaveSnapshotAsync(
+            new CharacterSnapshot(saved.Id, "vila-de-tharn", 13, 34, 1, 0, 50, 20, DateTimeOffset.UtcNow, [], []),
+            CancellationToken.None));
+
+        Assert.Equal(look, Assert.Single((await service.ListAsync(ana)).Characters!).Look);
+        Assert.Equal(look, (await service.EnterAsync(ana, "Aldric")).Character!.Look);
+        var after = await ReadAsync(factory, "Aldric");
+        Assert.Equal(
+            ("feminino", "pele-morena", "penteado-longo", "cabelo-preto"),
+            (after.GenderId, after.SkinToneId, after.HairstyleId, after.HairColorId));
     }
 
     [Fact]
@@ -319,7 +356,7 @@ public sealed class CharacterPersistenceTests
 
         harness.Login(1, "Ana");
         await harness.RunUntilAsync(() => harness.State(1) == HandshakeState.SelectingCharacter);
-        harness.Send(1, new CreateCharacterRequest("Aldric", "dk"));
+        harness.Send(1, new CreateCharacterRequest("Aldric", "dk", TestAppearance.Other));
         await harness.RunUntilAsync(() => harness.Sessions.SentTo(1).OfType<CharacterResult>().Any());
         Assert.Equal(
             new CharacterResult(CharacterOperation.Create, true, RejectReason.Unknown),
@@ -358,7 +395,8 @@ public sealed class CharacterPersistenceTests
                     "luvas-do-recruta",
                     "botas-do-recruta",
                     "capa-do-recruta",
-                ]),
+                ],
+                TestAppearance.Other),
             listed);
 
         harness.Send(2, new EnterWorldRequest("Aldric"));
@@ -381,7 +419,7 @@ public sealed class CharacterPersistenceTests
 
         harness.Login(1, "Ana");
         await harness.RunUntilAsync(() => harness.State(1) == HandshakeState.SelectingCharacter);
-        harness.Send(1, new CreateCharacterRequest("Aldric", "mago"));
+        harness.Send(1, new CreateCharacterRequest("Aldric", "mago", CharacterLookDefaults.Look));
         await harness.RunUntilAsync(() => harness.Sessions.SentTo(1).OfType<CharacterResult>().Any());
         harness.Send(1, new EnterWorldRequest("Aldric"));
         await harness.RunUntilAsync(() => harness.Zone("a").HasSession(1));
@@ -403,7 +441,7 @@ public sealed class CharacterPersistenceTests
             harness.Accounts[user] = await AddAccountAsync(harness.Factory, user);
             harness.Login(session, user);
             await harness.RunUntilAsync(() => harness.State(session) == HandshakeState.SelectingCharacter);
-            harness.Send(session, new CreateCharacterRequest(name, "arqueiro"));
+            harness.Send(session, new CreateCharacterRequest(name, "arqueiro", CharacterLookDefaults.Look));
             await harness.RunUntilAsync(() => harness.Sessions.SentTo(session).OfType<CharacterResult>().Any());
             harness.Send(session, new EnterWorldRequest(name));
             await harness.RunUntilAsync(() => harness.Zone("zona-de-teste").HasSession(session));

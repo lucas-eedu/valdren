@@ -2,6 +2,7 @@ using Valdren.Server.Accounts;
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Shared;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Tests;
@@ -551,7 +552,7 @@ public class HandshakeGateTests
             new LoginRequest("Aldric", Password),
             new CreateAccountRequest("Outra", Password),
             new ListCharactersRequest(),
-            new CreateCharacterRequest("Outro", "mago"),
+            new CreateCharacterRequest("Outro", "mago", CharacterLookDefaults.Look),
             new EnterWorldRequest("Aldric"),
             new DeleteCharacterRequest("Aldric", "Aldric"),
         };
@@ -719,8 +720,8 @@ public class HandshakeGateTests
 
         CharacterSummary[] summaries =
         [
-            new("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]),
-            new("Brann", "healer", 3, "pastos-do-moinho", ["", "", "", "", "", "", "", ""]),
+            new("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""], CharacterLookDefaults.Look),
+            new("Brann", "healer", 3, "pastos-do-moinho", ["", "", "", "", "", "", "", ""], TestAppearance.Other),
         ];
         CompleteCharacter(1, CharacterOutcome.Listed(summaries));
 
@@ -748,15 +749,16 @@ public class HandshakeGateTests
     [InlineData(false, RejectReason.InvalidName)]
     [InlineData(false, RejectReason.InvalidClass)]
     [InlineData(false, RejectReason.CharacterLimitReached)]
+    [InlineData(false, RejectReason.InvalidAppearance)]
     public void CreateRequest_RespondsCharacterResultAndKeepsSelecting(bool success, RejectReason reason)
     {
         LogIn(1, 7, "Aldric");
         _sessions.Sends.Clear();
 
-        Assert.True(Receive(1, new CreateCharacterRequest("Brann", "arqueiro")));
+        Assert.True(Receive(1, new CreateCharacterRequest("Brann", "arqueiro", TestAppearance.Other)));
         Assert.Equal(HandshakeState.CharacterPending, StateOf(1));
         Assert.Equal(
-            new CharacterRequestRecord(1, CharacterRequestKind.Create, 7, "Brann", "arqueiro"),
+            new CharacterRequestRecord(1, CharacterRequestKind.Create, 7, "Brann", "arqueiro", TestAppearance.Other),
             Assert.Single(_characters.Requests));
 
         CompleteCharacter(1, success
@@ -795,7 +797,7 @@ public class HandshakeGateTests
         new()
         {
             new ListCharactersRequest(),
-            new CreateCharacterRequest("Brann", "mago"),
+            new CreateCharacterRequest("Brann", "mago", CharacterLookDefaults.Look),
             new EnterWorldRequest("Aldric"),
             new DeleteCharacterRequest("Brann", "Brann"),
         };
@@ -813,7 +815,8 @@ public class HandshakeGateTests
             Assert.Single(_characters.Requests));
         Assert.Empty(_sessions.Sends);
 
-        CharacterSummary[] remaining = [new("Aldric", "dk", 1, "vila-de-tharn", ["", "", "", "", "", "", "", ""])];
+        CharacterSummary[] remaining =
+            [new("Aldric", "dk", 1, "vila-de-tharn", ["", "", "", "", "", "", "", ""], CharacterLookDefaults.Look)];
         CompleteCharacter(1, CharacterOutcome.Deleted(remaining));
 
         Assert.Equal(HandshakeState.SelectingCharacter, StateOf(1));

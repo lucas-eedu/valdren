@@ -1,5 +1,7 @@
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Items;
+using Valdren.Shared.Messages;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 
@@ -37,10 +39,14 @@ namespace Valdren.Server.World;
 /// Inventário do personagem, a mesma instância do personagem em jogo, para a
 /// zona dar e tirar itens de missão; nulo é sem inventário.
 /// </param>
+/// <param name="Look">
+/// Aparência escolhida na criação (gênero, pele, penteado e cor do cabelo);
+/// nula é a padrão. Vai junto na troca de zona e no renascimento.
+/// </param>
 /// <remarks>
 /// A igualdade compara o conteúdo da aparência, com nulo igual a tudo vazio,
-/// o conjunto das skills aprendidas, com nulo igual a vazio, e as missões e o
-/// inventário por referência.
+/// o conjunto das skills aprendidas, com nulo igual a vazio, as missões e o
+/// inventário por referência e o <see cref="Look"/>, com nulo igual ao padrão.
 /// </remarks>
 public sealed record PlayerCombatant(
     int Level,
@@ -51,8 +57,12 @@ public sealed record PlayerCombatant(
     IReadOnlyList<string>? Appearance = null,
     IReadOnlyCollection<string>? LearnedSkills = null,
     QuestLog? Quests = null,
-    Inventory? Inventory = null)
+    Inventory? Inventory = null,
+    CharacterLook? Look = null)
 {
+    /// <summary>A aparência escolhida na criação; nula vira a padrão (<see cref="CharacterLookDefaults.Look"/>).</summary>
+    public CharacterLook LookOrDefault => Look ?? CharacterLookDefaults.Look;
+
     /// <summary>Igualdade pelo conteúdo, inclusive o da aparência e o das skills aprendidas.</summary>
     public bool Equals(PlayerCombatant? other) =>
         other is not null
@@ -64,7 +74,8 @@ public sealed record PlayerCombatant(
         && AppearanceOrEmpty(Appearance).SequenceEqual(AppearanceOrEmpty(other.Appearance), StringComparer.Ordinal)
         && SortedSkills(LearnedSkills).SequenceEqual(SortedSkills(other.LearnedSkills), StringComparer.Ordinal)
         && ReferenceEquals(Quests, other.Quests)
-        && ReferenceEquals(Inventory, other.Inventory);
+        && ReferenceEquals(Inventory, other.Inventory)
+        && LookOrDefault == other.LookOrDefault;
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -87,6 +98,7 @@ public sealed record PlayerCombatant(
 
         hash.Add(Quests is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Quests));
         hash.Add(Inventory is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Inventory));
+        hash.Add(LookOrDefault);
         return hash.ToHashCode();
     }
 

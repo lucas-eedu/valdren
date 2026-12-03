@@ -6,8 +6,8 @@ Personagens das contas guardados no PostgreSQL, criados na tarefa 2.3. Cada cont
 
 1. Handshake e login como em `docs/tecnico/contas.md`. O login aceito (`AccountResult(Login, true)`) **não** põe a sessão no mundo: ela passa a **selecionando personagem**.
 2. Selecionando personagem, o servidor só aceita:
-   - `ListCharactersRequest` (tag 4) → `CharacterList(CharacterSummary[])` (tag 107), com nome, classe, nível, zona e equipamento visível de cada personagem **da conta**, na ordem de criação.
-   - `CreateCharacterRequest(nome, classe)` (tag 5) → `CharacterResult(Create, sucesso, motivo)` (tag 108). Criar não entra no mundo.
+   - `ListCharactersRequest` (tag 4) → `CharacterList(CharacterSummary[])` (tag 107), com nome, classe, nível, zona, equipamento visível e aparência de cada personagem **da conta**, na ordem de criação.
+   - `CreateCharacterRequest(nome, classe, aparência)` (tag 5; a aparência, `CharacterLook`, desde a versão 20) → `CharacterResult(Create, sucesso, motivo)` (tag 108). Criar não entra no mundo.
    - `DeleteCharacterRequest(nome, confirmação)` (tag 24, desde a versão 19) → `CharacterResult(Delete, sucesso, motivo)` e, aceito, logo em seguida o `CharacterList` atualizado, já sem o personagem. Nos dois casos a sessão continua selecionando. Regras em **Apagar personagem**, abaixo.
    - `EnterWorldRequest(nome)` (tag 6) → `CharacterResult(Enter, sucesso, motivo)` e, aceito, o `ServerWelcome` e os `EntitySpawned` com o **nome do personagem**.
    Qualquer outra mensagem (inclusive `MoveIntent`, `ClientHello` ou um pedido de conta) fecha a conexão.
@@ -21,14 +21,28 @@ Personagens das contas guardados no PostgreSQL, criados na tarefa 2.3. Cada cont
 
 `Protocol.Version` subiu de 18 para **19** (issue #154): entra `DeleteCharacterRequest(Name, ConfirmName)` (tag 24), `CharacterOperation` ganha `Delete = 2`, `RejectReason` ganha `DeleteConfirmationMismatch = 12` e `CharacterSummary` passa a levar `VisibleEquipment`. Nenhuma tag nem valor antigo mudou.
 
+`Protocol.Version` subiu de 19 para **20** (issue #155): entra o record `CharacterLook(GenderId, SkinToneId, HairstyleId, HairColorId)` (`[MemoryPackable]`, fora da união, como o `CharacterSummary`) no `CreateCharacterRequest` (`Look`), no `CharacterSummary` (`Look`, último campo) e no `EntityAppearance` (`Look`), e `RejectReason` ganha `InvalidAppearance = 13`. Nenhuma tag nem valor antigo mudou (inclusive `DeleteConfirmationMismatch = 12` e a tag 24 do `DeleteCharacterRequest`).
+
+## Aparência (issue #155)
+
+As opções são **decididas** (#135, `docs/design/2026-11-30-base-do-jogo.md`): gênero, tom de pele, penteado e cor do cabelo, escolhidos na criação e **fixos** depois dela. Os valores ficam em `data/appearance.json` (formato em `docs/tecnico/formato-de-dados.md`); os ids e nomes são provisórios (`docs/design/2026-12-03-valores-provisorios-aparencia.md`). O banco e o protocolo guardam e mandam os **ids**; o valor `lpc` de cada id só serve ao cliente para achar a pasta da camada (`AppearancePaths`).
+
+- **Criação**: `CharacterService.CreateAsync(conta, nome, classe, aparência)` confere, depois da classe e antes do limite por conta (sem consultar o banco), se a aparência não é nula e se cada um dos quatro ids existe em `data/appearance.json` **na opção certa**, com comparação exata (`CharacterLooks.IsValid`): `Masculino` não é `masculino`, e o id de uma pele no campo do gênero também é recusado. Qualquer falha dá `CharacterResult(Create, false, InvalidAppearance)` e nada é gravado. Aceita, grava os quatro ids nas colunas de `Characters`. Ordem completa das recusas: nome, classe, aparência, limite, nome em uso.
+- **Lista**: cada `CharacterSummary` leva o `Look` do personagem.
+- **Entrada**: o `LoadedCharacter` leva o `Look`; o `GameStep` o põe no `PlayerCombatant`, a entidade da zona o guarda, e o `EntityAppearance` (enviado logo depois do `EntitySpawned` de cada jogador e a cada troca de equipamento, como antes) o leva junto com os 8 espaços. Troca de zona e renascimento preservam o `Look` (vai no `PlayerCombatant` da saída). Não há mensagem nova.
+- **Id salvo que sumiu de `data/`** (alguém tirou a opção do arquivo): na listagem e na entrada, o id vira o padrão da opção (`CharacterLooks.Sanitize`, padrões em `CharacterLookDefaults`), com uma linha de log por id (`Aparência '<id>' do personagem <n> trocada pelo padrão: ...`). Não recusa a listagem nem a entrada, porque mudar `data/` não pode trancar o personagem, e o banco **não** é reescrito.
+- **Gravação**: a aparência não muda depois da criação. A gravação periódica (`SaveSnapshotAsync`) não toca essas colunas e o `CharacterSnapshot` não mudou; apagar o personagem apaga a linha inteira.
+- **Personagens antigos**: a migração `AddCharacterAppearance` acrescenta as quatro colunas `NOT NULL` com o valor padrão (ver `docs/tecnico/banco.md`), então quem foi criado antes fica com a aparência padrão.
+- **Cliente**: até a tela de criação nova (#157), o cliente manda a aparência padrão (`CharacterLookDefaults.Look`) e não usa o `Look` recebido; o desenho do boneco com a aparência fica para a #158.
+
 ## CharacterSummary
 
-`CharacterSummary(Name, ClassId, Level, ZoneId, VisibleEquipment)`. `VisibleEquipment` são **8 ids** de item, na ordem de `EquipmentSlot` (mão principal, mão secundária, elmo, torso, perna, luva, bota, capa), para a tela de seleção desenhar o boneco com o que ele usa. O id entra só se o item existe em `data/items.json`, é do tipo equipamento e tem `visual` (o que o `CharacterLayers.Compose` desenha); espaço vazio, item inexistente e item sem `visual` viram `""`. A regra é a função pura `VisibleEquipment.FromEntries` (`src/Valdren.Shared/Items/`). A igualdade do record compara o conteúdo do array (ordinal).
+`CharacterSummary(Name, ClassId, Level, ZoneId, VisibleEquipment, Look)`. `VisibleEquipment` são **8 ids** de item, na ordem de `EquipmentSlot` (mão principal, mão secundária, elmo, torso, perna, luva, bota, capa), para a tela de seleção desenhar o boneco com o que ele usa. O id entra só se o item existe em `data/items.json`, é do tipo equipamento e tem `visual` (o que o `CharacterLayers.Compose` desenha); espaço vazio, item inexistente e item sem `visual` viram `""`. A regra é a função pura `VisibleEquipment.FromEntries` (`src/Valdren.Shared/Items/`). A igualdade do record compara o conteúdo do array (ordinal).
 
 - A listagem lê o equipamento de **todos** os personagens da conta numa única consulta (`ICharacterRepository.LoadEquipmentByAccountAsync`, junção de `CharacterEquipment` com `Characters` filtrada pela conta), sem uma consulta por personagem.
 - Equipamento salvo inválido **não** derruba a listagem: linha com espaço fora de 0–7 é ignorada e item inválido vira `""`, sem log. Só a entrada no mundo recusa equipamento inválido, como antes.
 - Um personagem recém-criado lista o equipamento inicial da classe.
-- A aparência do corpo (gênero, pele, penteado, cor do cabelo) ainda não existe no servidor e não entra no resumo.
+- `Look` é a aparência do corpo (gênero, pele, penteado e cor do cabelo), escolhida na criação (seção **Aparência**, acima). A igualdade do record também compara o `Look`.
 
 ## Apagar personagem
 
@@ -64,7 +78,7 @@ Atributos fixos por classe e nível, sem distribuição de pontos (decisão da b
 - **`PlayerStatus` (tag 109)**: nível, experiência, vida e mana atuais e máximas, ataque físico e mágico, defesa física e mágica, intervalo e alcance do ataque e as duas regenerações. Enviado logo depois do `ServerWelcome` (e dos `EntitySpawned` da entrada) e, no fim de cada passo, só para o personagem cujo estado mudou naquele passo: regeneração, dano de monstro, ganho de experiência, subida de nível, morte e renascimento. Um passo sem mudança não envia nada, e a troca de zona por saída não reenvia. O cliente ainda ignora a mensagem (as barras são da tarefa 3.6).
 - **Experiência** (tarefa 3.5): é sempre a experiência **dentro do nível atual**, de 0 até `experienceToNext(nível) − 1` de `data/levels.json`; no nível 30 fica 0. Vale para o `OnlineCharacter`, o `PlayerStatus`, a cópia de salvamento e a coluna `Characters.Experience` (sem migração nova: personagens existentes estão no nível 1 com experiência 0). Ganho, subida de nível, morte e renascimento estão em `docs/tecnico/progressao.md`.
 - **Entrar com vida 0** (desconectou morto, tarefa 3.5): o personagem entra direto no ponto de renascimento do mundo (o primeiro ponto `renascimento` da zona inicial; sem ele, a `entrada`), com vida e mana cheias e sem nova perda de experiência (a perda já foi aplicada e salva na morte).
-- `Protocol.Version` subiu para **6** na 3.2 e hoje está em **19** (issue #154, apagar personagem e equipamento visível na lista). As tags 0–6 e 100–108 não mudaram.
+- `Protocol.Version` subiu para **6** na 3.2 e hoje está em **20** (issue #155, aparência do personagem). As tags 0–6 e 100–108 não mudaram.
 
 ## Salvamento
 
@@ -125,8 +139,13 @@ Valores técnicos e textos (nível 1 e experiência 0 vêm da issue). Ficam em c
 | Texto de `DeleteConfirmationMismatch` | "O nome digitado não confere com o do personagem." | `src/Valdren.Shared/RejectReasonTexts.cs` | Mesmo tom e forma dos textos de recusa de personagem já existentes. |
 | Comparação da confirmação do apagar | Sem diferença de caixa (`CharacterNameRules.Normalize`) | `CharacterService.DeleteAsync` | Mesma regra que o nome já segue em entrar e criar; o jogador não erra por maiúscula. |
 | O que conta como "visível" no resumo | Item existente, do tipo equipamento e com `visual`; os outros viram `""` | `VisibleEquipment.FromEntries` | É exatamente o que o `CharacterLayers.Compose` desenha no boneco. |
+| Ids e nomes das 18 opções de aparência | Tabela de `docs/design/2026-12-03-valores-provisorios-aparencia.md` (por exemplo `masculino` "Masculino", `pele-clara` "Clara", `cabelo-castanho` "Castanho") | `data/appearance.json` | Ids com o prefixo da opção, únicos e legíveis no banco; nomes descritivos em pt-BR. Proposta a revisar pelo Lucas. |
+| Aparência padrão (personagens antigos, cliente até a #157, id sumido de `data/`) | `masculino`, `pele-clara`, `penteado-liso`, `cabelo-castanho` | `CharacterLookDefaults` e o valor padrão das colunas | Repete o boneco de antes (corpo `male`, pele `light`, cabelo `plain`); `chestnut` é o castanho mais neutro das 6 cores. |
+| Texto de `InvalidAppearance` | "Aparência inválida." | `src/Valdren.Shared/RejectReasonTexts.cs` | Mesmo tom de "Classe inválida.". |
+| Tamanho das colunas de aparência | 64 | `ValdrenDbContext.AppearanceIdMaxLength` | Igual às outras colunas de id. |
+| Ordem da conferência na criação | Nome, classe, aparência, limite, nome em uso | `CharacterService.CreateAsync` | Tudo o que não precisa do banco vem antes. |
 
 ## Pendências
 
-- A tela de seleção nova (#156) é quem vai usar o apagar e o equipamento visível; o cliente atual ainda não mostra nem um nem outro.
-- A aparência do corpo (gênero, pele, penteado, cor do cabelo) não existe no servidor e ainda não vai no `CharacterSummary`.
+- A tela de seleção nova (#156) é quem vai usar o apagar, o equipamento visível e a aparência; o cliente atual ainda não mostra nenhum dos três.
+- A escolha da aparência na tela de criação é da #157, e o desenho do boneco com ela, da #158; até lá o cliente cria com a aparência padrão.

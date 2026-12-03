@@ -59,13 +59,15 @@ O resultado (classe, nível e equipamento) é a **base** que a zona recebe; os e
 
 O próprio jogador usa o `EntityAppearance` da própria entidade como estado do seu equipamento; não há mensagem separada de estado (PROVISÓRIO). A troca de zona leva a aparência no `PlayerCombatant`.
 
+Desde a versão 20 do protocolo (issue #155), o `EntityAppearance` leva também o `Look` (`CharacterLook`: gênero, tom de pele, penteado e cor do cabelo, escolhidos na criação; ver `docs/tecnico/personagens.md`). Ele vai junto sempre, nos mesmos momentos de antes, sem mensagem nova: a entidade da zona guarda o `Look` (nulo vira a aparência padrão), a troca de equipamento o mantém, e a troca de zona e o renascimento o preservam pelo `PlayerCombatant`. O cliente ainda desenha o boneco com o corpo único; o desenho com o `Look` é da #158.
+
 ## Protocolo (versão 11)
 
 | Mensagem | Tag | Sentido | Conteúdo |
 | --- | --- | --- | --- |
 | `EquipItem` | 13 | cliente → servidor | `InventorySlot` (0 a 29), `Slot` (`EquipmentSlot`). |
 | `UnequipItem` | 14 | cliente → servidor | `Slot` (`EquipmentSlot`). |
-| `EntityAppearance` | 122 | servidor → cliente | `EntityId`, `Slots`: 8 ids na ordem de `EquipmentSlot`, `""` no vazio. |
+| `EntityAppearance` | 122 | servidor → cliente | `EntityId`, `Slots`: 8 ids na ordem de `EquipmentSlot`, `""` no vazio; desde a versão 20, `Look` (`CharacterLook`). |
 | `EquipmentRejected` | 123 | servidor → cliente | `Reason` (`EquipmentRejectReason`). |
 
 `EntitySpawned` não mudou. Ordem das mensagens de um pedido aceito, no mesmo passo:

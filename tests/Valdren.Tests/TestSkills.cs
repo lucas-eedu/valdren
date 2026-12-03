@@ -31,7 +31,7 @@ public static class TestSkills
     /// <summary>
     /// Os arquivos reais de <c>classes.json</c>, <c>monsters.json</c>,
     /// <c>levels.json</c>, <c>items.json</c>, <c>dialogs.json</c>,
-    /// <c>npcs.json</c> e <c>quests.json</c>, com o <c>skills.json</c> dado. Os nós com a ação
+    /// <c>npcs.json</c>, <c>quests.json</c> e <c>appearance.json</c>, com o <c>skills.json</c> dado. Os nós com a ação
     /// <c>ensinar-skill</c> (os dos mestres) e os NPCs que começam neles saem,
     /// porque o <c>skillId</c> deles aponta para as skills reais. Pelo mesmo
     /// motivo, o campo <c>skills</c> sai dos monstros reais, e o
@@ -52,6 +52,7 @@ public static class TestSkills
             ["dialogs.json"] = dialogs,
             ["npcs.json"] = npcs,
             ["quests.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "quests.json")),
+            ["appearance.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "appearance.json")),
         };
     }
 

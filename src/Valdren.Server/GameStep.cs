@@ -441,7 +441,16 @@ public sealed class GameStep
         // A zona recebe a mesma instância de vida e mana, das missões e do
         // inventário do personagem em jogo.
         var combat = new PlayerCombatant(
-            character.Level, stats, vitals, cls.BasicAttack, cls.Id, equipment.AppearanceIds(), learned, quests, inventory);
+            character.Level,
+            stats,
+            vitals,
+            cls.BasicAttack,
+            cls.Id,
+            equipment.AppearanceIds(),
+            learned,
+            quests,
+            inventory,
+            character.Look);
         if (vitals.IsDead)
         {
             vitals.RestoreFull();

@@ -1,0 +1,23 @@
+{
+  "provisorio": true,
+  "appearance": [
+    { "id": "masculino", "option": "genero", "name": "Masculino", "lpc": "male" },
+    { "id": "feminino", "option": "genero", "name": "Feminino", "lpc": "female" },
+    { "id": "pele-clara", "option": "pele", "name": "Clara", "lpc": "light" },
+    { "id": "pele-oliva", "option": "pele", "name": "Oliva", "lpc": "olive" },
+    { "id": "pele-morena", "option": "pele", "name": "Morena", "lpc": "taupe" },
+    { "id": "pele-escura", "option": "pele", "name": "Escura", "lpc": "brown" },
+    { "id": "penteado-liso", "option": "penteado", "name": "Liso curto", "lpc": "plain" },
+    { "id": "penteado-longo", "option": "penteado", "name": "Longo liso", "lpc": "long_straight" },
+    { "id": "penteado-raspado", "option": "penteado", "name": "Raspado", "lpc": "buzzcut" },
+    { "id": "penteado-chanel", "option": "penteado", "name": "Chanel", "lpc": "bob" },
+    { "id": "penteado-cacheado", "option": "penteado", "name": "Cacheado curto", "lpc": "curly_short" },
+    { "id": "penteado-pajem", "option": "penteado", "name": "Pajem", "lpc": "page" },
+    { "id": "cabelo-preto", "option": "cor-do-cabelo", "name": "Preto", "lpc": "black" },
+    { "id": "cabelo-castanho-escuro", "option": "cor-do-cabelo", "name": "Castanho-escuro", "lpc": "dark_brown" },
+    { "id": "cabelo-castanho", "option": "cor-do-cabelo", "name": "Castanho", "lpc": "chestnut" },
+    { "id": "cabelo-loiro", "option": "cor-do-cabelo", "name": "Loiro", "lpc": "blonde" },
+    { "id": "cabelo-ruivo", "option": "cor-do-cabelo", "name": "Ruivo", "lpc": "redhead" },
+    { "id": "cabelo-grisalho", "option": "cor-do-cabelo", "name": "Grisalho", "lpc": "gray" }
+  ]
+}

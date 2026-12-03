@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace Valdren.Shared.Data;
 
 /// <summary>
-/// Dados do jogo já validados (classes, monstros, a curva de níveis, as skills, os itens, os nós de diálogo, os NPCs e as missões), na
+/// Dados do jogo já validados (classes, monstros, a curva de níveis, as skills, os itens, os nós de diálogo, os NPCs, as missões e os valores de aparência), na
 /// ordem dos arquivos e indexados por id com comparação exata (ordinal).
 /// Imutável: pode ser lido de qualquer thread. Montado por <see cref="GameDataLoader"/>.
 /// </summary>
@@ -17,6 +17,7 @@ public sealed class GameData
     private readonly Dictionary<string, DialogNodeData> _dialogs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, NpcData> _npcs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, QuestData> _quests = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AppearanceOptionData> _appearance = new(StringComparer.Ordinal);
 
     /// <summary>Monta o conjunto. Ids repetidos numa coleção são recusados.</summary>
     /// <param name="classes">Classes.</param>
@@ -32,6 +33,7 @@ public sealed class GameData
     /// <param name="dialogs">Nós de diálogo; padrão nenhum (para quem monta à mão).</param>
     /// <param name="npcs">NPCs; padrão nenhum (para quem monta à mão).</param>
     /// <param name="quests">Missões; padrão nenhuma (para quem monta à mão).</param>
+    /// <param name="appearance">Valores de aparência; padrão nenhum (para quem monta à mão).</param>
     /// <exception cref="ArgumentException">Id ou nível repetido.</exception>
     public GameData(
         IEnumerable<ClassData> classes,
@@ -41,7 +43,8 @@ public sealed class GameData
         IEnumerable<ItemData>? items = null,
         IEnumerable<DialogNodeData>? dialogs = null,
         IEnumerable<NpcData>? npcs = null,
-        IEnumerable<QuestData>? quests = null)
+        IEnumerable<QuestData>? quests = null,
+        IEnumerable<AppearanceOptionData>? appearance = null)
     {
         ArgumentNullException.ThrowIfNull(classes);
         ArgumentNullException.ThrowIfNull(monsters);
@@ -94,6 +97,12 @@ public sealed class GameData
             _quests.Add(item.Id, item);
         }
 
+        var appearanceList = appearance?.ToArray() ?? [];
+        foreach (var item in appearanceList)
+        {
+            _appearance.Add(item.Id, item);
+        }
+
         Classes = classList;
         Monsters = monsterList;
         Levels = levelList;
@@ -102,7 +111,32 @@ public sealed class GameData
         Dialogs = dialogList;
         Npcs = npcList;
         Quests = questList;
+        Appearance = appearanceList;
     }
+
+    /// <summary>Valores de aparência, na ordem de <c>data/appearance.json</c>.</summary>
+    public IReadOnlyList<AppearanceOptionData> Appearance { get; }
+
+    /// <summary>Valor de aparência pelo id, com comparação exata; <c>false</c> para id desconhecido ou nulo.</summary>
+    public bool TryGetAppearance(string? id, [NotNullWhen(true)] out AppearanceOptionData? found)
+    {
+        if (id is not null && _appearance.TryGetValue(id, out var item))
+        {
+            found = item;
+            return true;
+        }
+
+        found = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Diz se o texto é o id de um valor de aparência da opção pedida, com
+    /// comparação exata (ordinal): <c>Masculino</c>, nulo, vazio ou id de
+    /// outra opção são inválidos.
+    /// </summary>
+    public bool IsAppearance(string? id, AppearanceOption option) =>
+        TryGetAppearance(id, out var item) && item.Option == option;
 
     /// <summary>Missões, na ordem de <c>data/quests.json</c>.</summary>
     public IReadOnlyList<QuestData> Quests { get; }

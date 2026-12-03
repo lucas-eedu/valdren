@@ -312,7 +312,7 @@ public class GameStepTests
         var empty = Assert.IsType<CharacterList>(Assert.Single(_sessions.SentTo(1)));
         Assert.Empty(empty.Characters);
 
-        Send(1, new CreateCharacterRequest("Ana", "mago"));
+        Send(1, new CreateCharacterRequest("Ana", "mago", TestAppearance.Other));
         Run();
         Send(1, new ListCharactersRequest());
         Run();
@@ -322,9 +322,30 @@ public class GameStepTests
         var sent = _sessions.SentTo(1);
         Assert.Equal(new CharacterResult(CharacterOperation.Create, true, RejectReason.Unknown), sent[1]);
         var list = Assert.IsType<CharacterList>(sent[2]);
-        Assert.Equal("Ana", Assert.Single(list.Characters).Name);
+        var summary = Assert.Single(list.Characters);
+        Assert.Equal("Ana", summary.Name);
+        Assert.Equal(TestAppearance.Other, summary.Look);
         Assert.Equal(new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown), sent[3]);
         Assert.True(_zone.HasSession(1));
+
+        // A aparência escolhida chega ao mundo no EntityAppearance do próprio jogador.
+        Assert.Equal(TestAppearance.Other, sent.OfType<EntityAppearance>().First().Look);
+    }
+
+    [Fact]
+    public void CreateWithInvalidAppearance_RespondsInvalidAppearanceAndKeepsSelecting()
+    {
+        LogIn(1, "Ana");
+        _sessions.Sends.Clear();
+
+        Send(1, new CreateCharacterRequest("Ana", "mago", new CharacterLook("masculino", "pele-clara", "penteado-liso", "cabelo-azul")));
+        Run();
+        Send(1, new ListCharactersRequest());
+        Run();
+
+        var sent = _sessions.SentTo(1);
+        Assert.Equal(new CharacterResult(CharacterOperation.Create, false, RejectReason.InvalidAppearance), sent[0]);
+        Assert.Empty(Assert.IsType<CharacterList>(sent[1]).Characters);
     }
 
     [Fact]

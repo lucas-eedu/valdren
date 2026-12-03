@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using Valdren.Shared;
+using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
@@ -77,7 +78,7 @@ public class MessageCodecTests
             (new ZoneChange("vila-de-tharn", 0, 0), 105),
             (new AccountResult(AccountOperation.Login, true, RejectReason.Unknown), 106),
             (new ListCharactersRequest(), 4),
-            (new CreateCharacterRequest("Aldric", "dk"), 5),
+            (new CreateCharacterRequest("Aldric", "dk", CharacterLookDefaults.Look), 5),
             (new EnterWorldRequest("Aldric"), 6),
             (new CharacterList([]), 107),
             (new CharacterResult(CharacterOperation.Enter, true, RejectReason.Unknown), 108),
@@ -102,7 +103,7 @@ public class MessageCodecTests
             (new InventorySlotChanged(0, string.Empty, 0), 121),
             (new EquipItem(0, EquipmentSlot.MainHand), 13),
             (new UnequipItem(EquipmentSlot.Cloak), 14),
-            (new EntityAppearance(1, Equipment.EmptyAppearance()), 122),
+            (TestAppearance.Empty(1), 122),
             (new EquipmentRejected(EquipmentRejectReason.InventoryFull), 123),
             (new InteractWithEntity(1), 15),
             (new ChooseDialogOption(0), 16),
@@ -535,11 +536,16 @@ public class MessageCodecTests
     {
         string[] slots = ["espada-de-desbravador", "escudo-de-tabuas", "", "gibao-de-tharn", "", "", "", ""];
 
-        var decoded = Assert.IsType<EntityAppearance>(RoundTrip(new EntityAppearance(7, slots)));
-        Assert.Equal(new EntityAppearance(7, slots.ToArray()), decoded);
+        var decoded = Assert.IsType<EntityAppearance>(RoundTrip(new EntityAppearance(7, slots, TestAppearance.Other)));
+        Assert.Equal(new EntityAppearance(7, slots.ToArray(), TestAppearance.Other with { }), decoded);
+        Assert.Equal(
+            new EntityAppearance(7, slots.ToArray(), TestAppearance.Other with { }).GetHashCode(), decoded.GetHashCode());
         Assert.Equal(slots, decoded.Slots);
+        Assert.Equal(TestAppearance.Other, decoded.Look);
         Assert.Contains("gibao-de-tharn", decoded.ToString());
-        Assert.NotEqual(new EntityAppearance(7, Equipment.EmptyAppearance()), decoded);
+        Assert.Contains("cabelo-ruivo", decoded.ToString());
+        Assert.NotEqual(new EntityAppearance(7, Equipment.EmptyAppearance(), TestAppearance.Other), decoded);
+        Assert.NotEqual(new EntityAppearance(7, slots.ToArray(), CharacterLookDefaults.Look), decoded);
     }
 
     [Fact]
@@ -704,6 +710,7 @@ public class MessageCodecTests
         Assert.Equal(10, (byte)RejectReason.CharacterInUse);
         Assert.Equal(11, (byte)RejectReason.CharacterNotFound);
         Assert.Equal(12, (byte)RejectReason.DeleteConfirmationMismatch);
+        Assert.Equal(13, (byte)RejectReason.InvalidAppearance);
         Assert.Equal(0, (byte)AccountOperation.CreateAccount);
         Assert.Equal(1, (byte)AccountOperation.Login);
         Assert.Equal(0, (byte)CharacterOperation.Create);
@@ -729,10 +736,33 @@ public class MessageCodecTests
     [Fact]
     public void RoundTrip_CreateCharacterRequest()
     {
-        var original = new CreateCharacterRequest("Aldric", "arqueiro");
+        var original = new CreateCharacterRequest("Aldric", "arqueiro", TestAppearance.Other);
 
         var decoded = Assert.IsType<CreateCharacterRequest>(RoundTrip(original));
         Assert.Equal(original, decoded);
+        Assert.Equal(TestAppearance.Other, decoded.Look);
+        Assert.NotEqual(new CreateCharacterRequest("Aldric", "arqueiro", CharacterLookDefaults.Look), decoded);
+    }
+
+    [Fact]
+    public void RoundTrip_CreateCharacterRequestWithoutLook_DecodesNull()
+    {
+        var decoded = Assert.IsType<CreateCharacterRequest>(RoundTrip(new CreateCharacterRequest("Aldric", "dk", null!)));
+
+        Assert.Null(decoded.Look);
+    }
+
+    [Fact]
+    public void CharacterLook_EqualityComparesEachId()
+    {
+        var look = new CharacterLook("feminino", "pele-escura", "penteado-cacheado", "cabelo-ruivo");
+
+        Assert.Equal(TestAppearance.Other, look);
+        Assert.Equal(TestAppearance.Other.GetHashCode(), look.GetHashCode());
+        Assert.NotEqual(look with { GenderId = "masculino" }, look);
+        Assert.NotEqual(look with { SkinToneId = "pele-clara" }, look);
+        Assert.NotEqual(look with { HairstyleId = "penteado-liso" }, look);
+        Assert.NotEqual(look with { HairColorId = "cabelo-preto" }, look);
     }
 
     [Fact]
@@ -749,30 +779,37 @@ public class MessageCodecTests
     {
         CharacterSummary[] characters =
         [
-            new("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "escudo-de-tabuas", "", "", "", "", "", "capa-do-recruta"]),
-            new("Brann", "healer", 12, "pastos-do-moinho", Equipment.EmptyAppearance()),
+            new("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "escudo-de-tabuas", "", "", "", "", "", "capa-do-recruta"], CharacterLookDefaults.Look),
+            new("Brann", "healer", 12, "pastos-do-moinho", Equipment.EmptyAppearance(), TestAppearance.Other),
         ];
 
         var decoded = Assert.IsType<CharacterList>(RoundTrip(new CharacterList(characters)));
         Assert.Equal(characters, decoded.Characters);
+        Assert.Equal(TestAppearance.Other, decoded.Characters[1].Look);
         Assert.Contains("Brann", decoded.ToString());
         Assert.Contains("capa-do-recruta", decoded.ToString());
+        Assert.Contains("penteado-cacheado", decoded.ToString());
     }
 
     [Fact]
-    public void CharacterSummary_EqualityComparesTheVisibleEquipmentContent()
+    public void CharacterSummary_EqualityComparesTheVisibleEquipmentContentAndTheLook()
     {
-        var summary = new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]);
+        var look = CharacterLookDefaults.Look;
+        var summary = new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""], look);
 
         Assert.Equal(
-            new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]),
+            new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""], look with { }),
             summary);
         Assert.Equal(
-            new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]).GetHashCode(),
+            new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""], look with { }).GetHashCode(),
             summary.GetHashCode());
-        Assert.NotEqual(new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", Equipment.EmptyAppearance()), summary);
-        Assert.NotEqual(new CharacterSummary("Aldric", "dk", 2, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""]), summary);
+        Assert.NotEqual(new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", Equipment.EmptyAppearance(), look), summary);
+        Assert.NotEqual(new CharacterSummary("Aldric", "dk", 2, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""], look), summary);
+        Assert.NotEqual(
+            new CharacterSummary("Aldric", "dk", 1, "vila-de-tharn", ["espada-de-desbravador", "", "", "", "", "", "", ""], TestAppearance.Other),
+            summary);
         Assert.Contains("VisibleEquipment = [espada-de-desbravador", summary.ToString());
+        Assert.Contains("Look = CharacterLook { GenderId = masculino", summary.ToString());
     }
 
     [Fact]

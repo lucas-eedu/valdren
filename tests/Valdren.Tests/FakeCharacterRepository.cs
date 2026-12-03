@@ -283,6 +283,22 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         }
     }
 
+    /// <summary>
+    /// Troca a aparência gravada do personagem, sem passar pela criação (por
+    /// exemplo, para simular um id que sumiu de <c>data/appearance.json</c>).
+    /// </summary>
+    public void SetLook(long characterId, string genderId, string skinToneId, string hairstyleId, string hairColorId)
+    {
+        lock (_lock)
+        {
+            var character = _byId[characterId];
+            character.GenderId = genderId;
+            character.SkinToneId = skinToneId;
+            character.HairstyleId = hairstyleId;
+            character.HairColorId = hairColorId;
+        }
+    }
+
     /// <summary>Quantas vezes o equipamento da conta inteira foi consultado.</summary>
     public int EquipmentByAccountQueries { get; private set; }
 
@@ -365,6 +381,10 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         Y = c.Y,
         CurrentHp = c.CurrentHp,
         CurrentMp = c.CurrentMp,
+        GenderId = c.GenderId,
+        SkinToneId = c.SkinToneId,
+        HairstyleId = c.HairstyleId,
+        HairColorId = c.HairColorId,
         CreatedAt = c.CreatedAt,
         LastSeenAt = c.LastSeenAt,
     };

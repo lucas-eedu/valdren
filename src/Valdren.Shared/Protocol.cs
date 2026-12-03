@@ -74,8 +74,12 @@ public static class Protocol
     /// <c>CharacterOperation</c> ganha <c>Delete</c> (2), <c>RejectReason</c>
     /// ganha <c>DeleteConfirmationMismatch</c> (12) e <c>CharacterSummary</c>
     /// passa a levar o equipamento visível.
+    /// Versão 20: entra o <c>CharacterLook</c> na criação
+    /// (<c>CreateCharacterRequest</c>), no <c>CharacterSummary</c> e no
+    /// <c>EntityAppearance</c>, e <c>RejectReason</c> ganha
+    /// <c>InvalidAppearance</c> (13).
     /// </summary>
-    public const int Version = 19;
+    public const int Version = 20;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

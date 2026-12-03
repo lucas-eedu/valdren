@@ -63,9 +63,10 @@ public class QuestDataLoaderTests
     private static string[] Errors(GameDataLoadResult result) => result.Errors.Select(e => e.ToString()).ToArray();
 
     [Fact]
-    public void Spec_IsLoadedLast()
+    public void Spec_IsLoadedAfterNpcsAndBeforeAppearance()
     {
-        Assert.Equal("quests", GameDataLoader.DefaultSpecs[^1].Collection);
+        Assert.Equal("quests", GameDataLoader.DefaultSpecs[^2].Collection);
+        Assert.Equal("appearance", GameDataLoader.DefaultSpecs[^1].Collection);
         Assert.Equal("quests.json", GameDataLoader.QuestsSpec.FileName);
         Assert.Equal(["principal", "secundaria", "repetivel"], GameDataLoader.QuestCategoryNames);
         Assert.Equal(["falar", "derrotar", "coletar", "ir_ate", "chefe"], GameDataLoader.QuestObjectiveTypeNames);
