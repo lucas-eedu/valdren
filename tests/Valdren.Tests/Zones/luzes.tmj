@@ -1,0 +1,133 @@
+{
+  "compressionlevel": -1,
+  "height": 3,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [1, 1, 1, 1,
+               1, 1, 1, 1,
+               1, 1, 1, 1],
+      "height": 3,
+      "id": 1,
+      "name": "chao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 0, 0, 0,
+               0, 0, 0, 0,
+               0, 0, 0, 0],
+      "height": 3,
+      "id": 2,
+      "name": "decoracao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 0, 0, 0,
+               0, 0, 0, 0,
+               0, 0, 0, 0],
+      "height": 3,
+      "id": 3,
+      "name": "colisao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 4,
+      "name": "saidas",
+      "objects": [],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 5,
+      "name": "pontos",
+      "objects": [
+        {
+          "height": 0,
+          "id": 1,
+          "name": "entrada",
+          "point": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "entrada" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 16,
+          "y": 16
+        },
+        {
+          "height": 0,
+          "id": 2,
+          "name": "braseiro",
+          "point": true,
+          "properties": [
+            { "name": "cor", "type": "color", "value": "#ff40a0ff" },
+            { "name": "raio", "type": "int", "value": 6 },
+            { "name": "tipo", "type": "string", "value": "luz" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 80.5,
+          "y": 48
+        },
+        {
+          "height": 0,
+          "id": 3,
+          "name": "fogueira",
+          "point": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "luz" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 112,
+          "y": 80
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 6,
+  "nextobjectid": 4,
+  "orientation": "orthogonal",
+  "properties": [
+    { "name": "luz_ambiente", "type": "color", "value": "#ff303050" }
+  ],
+  "renderorder": "right-down",
+  "tiledversion": "1.11.0",
+  "tileheight": 32,
+  "tilesets": [],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 4
+}

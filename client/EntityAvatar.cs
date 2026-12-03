@@ -113,6 +113,7 @@ public partial class EntityAvatar : Node2D
 
     private Label? _nameLabel;
     private Label? _questMarkerLabel;
+    private Color _textModulate = Colors.White;
     private LayeredCharacter? _character;
     private Color _bodyColor = OtherColor;
     private Vector2 _from;
@@ -199,6 +200,7 @@ public partial class EntityAvatar : Node2D
             ZIndex = NameZIndex,
         };
         _nameLabel.Position = new Vector2(-_nameLabel.Size.X / 2f, -TopHeight - NameGap);
+        ApplyTextModulate(_nameLabel);
         if (isSelf)
         {
             _nameLabel.AddThemeColorOverride("font_color", SelfOutlineColor);
@@ -207,6 +209,26 @@ public partial class EntityAvatar : Node2D
         AddChild(_nameLabel);
         UpdateLabel();
         PlaceAt(tileX, tileY);
+    }
+
+    /// <summary>
+    /// Multiplicador do nome e do marcador de missão que desfaz a luz
+    /// ambiente da zona (<see cref="ZoneLighting.TextCompensation"/>), para
+    /// continuarem legíveis no escuro; as luzes da zona não os afetam.
+    /// </summary>
+    /// <param name="modulate">Multiplicador; branco sem luz ambiente.</param>
+    public void SetTextModulate(Color modulate)
+    {
+        _textModulate = modulate;
+        if (_nameLabel is not null)
+        {
+            ApplyTextModulate(_nameLabel);
+        }
+
+        if (_questMarkerLabel is not null)
+        {
+            ApplyTextModulate(_questMarkerLabel);
+        }
     }
 
     /// <summary>Troca as peças do boneco em camadas (só jogador; nas outras entidades não faz nada).</summary>
@@ -290,6 +312,7 @@ public partial class EntityAvatar : Node2D
             _questMarkerLabel.AddThemeFontSizeOverride("font_size", QuestMarkerFontSize);
             _questMarkerLabel.Position = new Vector2(
                 -_questMarkerLabel.Size.X / 2f, -TopHeight - NameGap - QuestMarkerGap);
+            ApplyTextModulate(_questMarkerLabel);
             AddChild(_questMarkerLabel);
         }
 
@@ -493,6 +516,17 @@ public partial class EntityAvatar : Node2D
         {
             _character.SetFacing(SpriteFacingRules.FromDelta(dx, dy, _character.Facing));
         }
+    }
+
+    /// <summary>
+    /// Aplica a compensação da luz ambiente só no próprio rótulo
+    /// (<c>SelfModulate</c>, sem mexer no <c>Modulate</c> do boneco) e o tira
+    /// das luzes da zona (<c>LightMask</c> 0).
+    /// </summary>
+    private void ApplyTextModulate(Label label)
+    {
+        label.SelfModulate = _textModulate;
+        label.LightMask = 0;
     }
 
     private void UpdateLabel()

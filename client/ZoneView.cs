@@ -104,6 +104,15 @@ public partial class ZoneView : Node2D
     public IReadOnlyList<uint>? MinimapColors { get; private set; }
 
     /// <summary>
+    /// Luzes da zona: os pontos <c>luz</c> e os tiles com <c>luz</c>
+    /// (<see cref="ZoneLights.Collect"/>); vazia sem zona.
+    /// </summary>
+    public IReadOnlyList<ZoneLight> Lights { get; private set; } = Array.Empty<ZoneLight>();
+
+    /// <summary>Luz ambiente da zona (<c>luz_ambiente</c>); <c>null</c> sem zona ou sem a propriedade.</summary>
+    public ZoneColor? AmbientLight { get; private set; }
+
+    /// <summary>
     /// Troca a zona desenhada pela zona do id informado. Em caso de falha, a
     /// zona anterior é limpa e nada é desenhado.
     /// </summary>
@@ -151,6 +160,8 @@ public partial class ZoneView : Node2D
         ZoneId = null;
         Map = null;
         MinimapColors = null;
+        Lights = Array.Empty<ZoneLight>();
+        AmbientLight = null;
     }
 
     /// <summary>
@@ -207,6 +218,9 @@ public partial class ZoneView : Node2D
         var created = new List<TileMapLayer>();
         ShaderMaterial? aboveMaterial = null;
         IReadOnlyList<uint> minimapColors;
+
+        // Luzes dos pontos 'luz' e dos tiles com 'luz', para o ZoneLighting.
+        var lights = ZoneLights.Collect(map, tilesets, mapPath);
         try
         {
             // Ordem dos filhos = ordem de desenho: chao, chao_2, decoracao, objetos, acima.
@@ -254,6 +268,8 @@ public partial class ZoneView : Node2D
         _aboveStrength = 0f;
         Map = map;
         MinimapColors = minimapColors;
+        Lights = lights;
+        AmbientLight = map.AmbientLight;
     }
 
     private static IReadOnlyList<uint> ComposeMinimap(ZoneMap map, IReadOnlyList<ZoneTileset> tilesets, Image[] images)

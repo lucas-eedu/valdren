@@ -9,7 +9,8 @@ namespace Valdren.Shared.World;
 /// pelo servidor e pelo cliente. Transforma o mapa na grade da zona, na lista de
 /// saídas, na lista de pontos, nas camadas desenháveis (<c>chao</c> e
 /// <c>decoracao</c>, mais as opcionais <c>chao_2</c>, <c>objetos</c> e
-/// <c>acima</c>) e na lista de tilesets externos, e recusa com <see cref="ZoneFormatException"/>
+/// <c>acima</c>), na lista de tilesets externos e na iluminação (propriedade
+/// <c>luz_ambiente</c> e pontos <c>tipo = luz</c>), e recusa com <see cref="ZoneFormatException"/>
 /// qualquer mapa fora do formato aceito (ver <c>docs/tecnico/formato-de-zona.md</c>).
 /// Não lê os tilesets: a colisão pela propriedade <c>colide</c> dos tiles é
 /// somada depois por <see cref="ZoneCollision"/>.
@@ -73,6 +74,24 @@ public static class TmjZoneReader
     /// <c>int</c>, ≥ 1; ausente é o menor nível da faixa do monstro).
     /// </summary>
     public const string LevelProperty = "nivel";
+
+    /// <summary>
+    /// Propriedade do mapa com a cor da luz ambiente (tipo <c>color</c> no
+    /// Tiled; ausente ou vazia é luz de dia, sem escurecimento).
+    /// </summary>
+    public const string AmbientLightProperty = "luz_ambiente";
+
+    /// <summary>
+    /// Valor de <c>tipo</c> dos pontos que são fontes de luz. Esses pontos vão
+    /// para <see cref="ZoneMap.Lights"/>, não para <see cref="ZoneMap.Points"/>.
+    /// </summary>
+    public const string LightPointType = "luz";
+
+    /// <summary>
+    /// Propriedade dos pontos <c>luz</c> com a cor da luz (tipo <c>color</c>;
+    /// ausente ou vazia é <see cref="ZoneLights.DefaultColor"/>).
+    /// </summary>
+    public const string ColorProperty = "cor";
 
     private const string TileLayerType = "tilelayer";
     private const string ObjectGroupType = "objectgroup";
@@ -187,11 +206,15 @@ public static class TmjZoneReader
 
             var grid = ZoneGrid.FromBlocked(_width, _height, blocked);
             var exits = ReadExits(layers[ExitsLayer]);
-            var points = ReadPoints(layers[PointsLayer]);
+            var lights = new List<ZoneLight>();
+            var points = ReadPoints(layers[PointsLayer], lights);
             var tilesets = ReadTilesets(root);
-            var isSafe = OptionalBoolProperty(PropertiesOf(root, "o mapa"), SafeProperty, "o mapa") ?? false;
+            var mapProperties = PropertiesOf(root, "o mapa");
+            var isSafe = OptionalBoolProperty(mapProperties, SafeProperty, "o mapa") ?? false;
+            var ambient = OptionalColorProperty(mapProperties, AmbientLightProperty, "o mapa");
 
-            return new ZoneMap(grid, exits, points, ground, decoration, tilesets, isSafe, ground2, objects, above);
+            return new ZoneMap(
+                grid, exits, points, ground, decoration, tilesets, isSafe, ground2, objects, above, ambient, lights);
         }
 
         /// <summary>
@@ -232,6 +255,46 @@ public static class TmjZoneReader
             }
 
             return value.ValueKind == JsonValueKind.True;
+        }
+
+        /// <summary>
+        /// Propriedade de cor opcional (tipo <c>color</c> no Tiled, valor
+        /// <c>#RRGGBB</c> ou <c>#AARRGGBB</c>); ausente ou com valor vazio
+        /// (cor "não definida" no Tiled) é <c>null</c>.
+        /// </summary>
+        private ZoneColor? OptionalColorProperty(Dictionary<string, JsonElement> properties, string name, string label)
+        {
+            if (!properties.TryGetValue(name, out var property))
+            {
+                return null;
+            }
+
+            if (!property.TryGetProperty("type", out var type)
+                || type.ValueKind != JsonValueKind.String
+                || type.GetString() != "color")
+            {
+                var actual = property.TryGetProperty("type", out var t) ? Describe(t) : "(sem tipo)";
+                throw Error($"{label} tem a propriedade '{name}' do tipo {actual}, mas o esperado é 'color'.");
+            }
+
+            if (!property.TryGetProperty("value", out var value) || value.ValueKind != JsonValueKind.String)
+            {
+                var actual = property.TryGetProperty("value", out var v) ? Describe(v) : "(sem valor)";
+                throw Error($"{label} tem a propriedade '{name}' igual a {actual}, mas o esperado é uma cor '#RRGGBB' ou '#AARRGGBB'.");
+            }
+
+            var text = value.GetString()!;
+            if (text.Length == 0)
+            {
+                return null;
+            }
+
+            if (!ZoneColor.TryParseTiled(text, out var color))
+            {
+                throw Error($"{label} tem a propriedade '{name}' igual a '{text}', mas o esperado é uma cor '#RRGGBB' ou '#AARRGGBB' em hexadecimal.");
+            }
+
+            return color;
         }
 
         private List<ZoneTilesetRef> ReadTilesets(JsonElement root)
@@ -454,7 +517,12 @@ public static class TmjZoneReader
             return exits;
         }
 
-        private List<ZonePoint> ReadPoints(JsonElement layer)
+        /// <summary>
+        /// Lê os pontos da camada <c>pontos</c>. Os pontos <c>tipo = luz</c>
+        /// vão para <paramref name="lights"/>, com a posição em pixels como está
+        /// no arquivo; os outros voltam na lista.
+        /// </summary>
+        private List<ZonePoint> ReadPoints(JsonElement layer, List<ZoneLight> lights)
         {
             var points = new List<ZonePoint>();
             foreach (var obj in RequireObjects(layer, PointsLayer))
@@ -478,6 +546,15 @@ public static class TmjZoneReader
 
                 var properties = PropertiesOf(obj, label);
                 var typeText = RequireStringProperty(properties, "tipo", label);
+                if (typeText == LightPointType)
+                {
+                    // Fonte de luz: sem 'id' obrigatório e fora de Points.
+                    var lightRadius = OptionalIntProperty(properties, RadiusProperty, label, 1) ?? ZoneLights.DefaultRadiusTiles;
+                    var lightColor = OptionalColorProperty(properties, ColorProperty, label) ?? ZoneLights.DefaultColor;
+                    lights.Add(new ZoneLight((float)x, (float)y, lightRadius, lightColor));
+                    continue;
+                }
+
                 ZonePointType type = typeText switch
                 {
                     "entrada" => ZonePointType.Entry,
@@ -486,7 +563,7 @@ public static class TmjZoneReader
                     "npc" => ZonePointType.Npc,
                     "local" => ZonePointType.Local,
                     "coleta" => ZonePointType.Gather,
-                    _ => throw Error($"{label} tem 'tipo' igual a '{typeText}', mas o esperado é 'entrada', 'renascimento', 'monstro', 'npc', 'local' ou 'coleta'."),
+                    _ => throw Error($"{label} tem 'tipo' igual a '{typeText}', mas o esperado é 'entrada', 'renascimento', 'monstro', 'npc', 'local', 'coleta' ou 'luz'."),
                 };
 
                 string? id;

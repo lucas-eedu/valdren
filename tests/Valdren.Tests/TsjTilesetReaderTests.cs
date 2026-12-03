@@ -201,6 +201,85 @@ public class TsjTilesetReaderTests
         Assert.True(tileset.TileCount > 0);
     }
 
+    /// <summary>Item da lista <c>tiles</c> com as propriedades informadas (texto da lista).</summary>
+    private static string TileWithProperties(int id, string properties) =>
+        $$"""{ "id": {{id}}, "properties": [ {{properties}} ] }""";
+
+    [Fact]
+    public void Read_LightWithRadius_IsRead()
+    {
+        const string properties = """
+            { "name": "luz", "type": "color", "value": "#ffffb45a" },
+            { "name": "luz_raio", "type": "int", "value": 3 }
+            """;
+        var json = WithTiles($"[ {TileWithProperties(1, properties)} ]");
+
+        var tileset = TsjTilesetReader.Read(json, Source);
+
+        var (id, light) = Assert.Single(tileset.LightTiles);
+        Assert.Equal(1, id);
+        Assert.Equal(new ZoneTileLight(new ZoneColor(0xFF, 0xB4, 0x5A), 3), light);
+    }
+
+    [Fact]
+    public void Read_LightWithoutRadius_UsesDefaultRadius()
+    {
+        const string properties = """{ "name": "luz", "type": "color", "value": "#102030" }""";
+        var json = WithTiles($"[ {TileWithProperties(2, properties)} ]");
+
+        var tileset = TsjTilesetReader.Read(json, Source);
+
+        Assert.Equal(new ZoneTileLight(new ZoneColor(0x10, 0x20, 0x30), ZoneLights.DefaultRadiusTiles), tileset.LightTiles[2]);
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "luz_raio", "type": "int", "value": 3 }""")]
+    [InlineData("""{ "name": "luz", "type": "color", "value": "" }""")]
+    public void Read_RadiusWithoutLightOrEmptyLight_HasNoLight(string properties)
+    {
+        var tileset = TsjTilesetReader.Read(WithTiles($"[ {TileWithProperties(0, properties)} ]"), Source);
+
+        Assert.Empty(tileset.LightTiles);
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "luz", "type": "string", "value": "#ffb45a" }""", "'luz'", "do tipo \"string\"")]
+    [InlineData("""{ "name": "luz", "value": "#ffb45a" }""", "'luz'", "(sem tipo)")]
+    [InlineData("""{ "name": "luz", "type": "color", "value": "laranja" }""", "'luz'", "'laranja'")]
+    [InlineData("""{ "name": "luz", "type": "color", "value": "#ffb45a" }, { "name": "luz_raio", "type": "float", "value": 3 }""", "'luz_raio'", "do tipo \"float\"")]
+    [InlineData("""{ "name": "luz", "type": "color", "value": "#ffb45a" }, { "name": "luz_raio", "type": "int", "value": 0 }""", "'luz_raio'", "igual a 0")]
+    public void Read_LightWithWrongTypeOrValue_IsRejected(string properties, string property, string expected)
+    {
+        var ex = Rejects(WithTiles($"[ {TileWithProperties(3, properties)} ]"));
+
+        Assert.Contains(property, ex.Message);
+        Assert.Contains("tile de id 3", ex.Message);
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Fact]
+    public void Equality_ComparesLightTilesByContent()
+    {
+        var plain = new ZoneTileset("a.png", 64, 64, 2, 4, 32, 32, 0, 0);
+        var lit = plain with { LightTiles = new Dictionary<int, ZoneTileLight> { [1] = new(ZoneColor.White, 3) } };
+        var sameLit = plain with { LightTiles = new Dictionary<int, ZoneTileLight> { [1] = new(ZoneColor.White, 3) } };
+        var otherRadius = plain with { LightTiles = new Dictionary<int, ZoneTileLight> { [1] = new(ZoneColor.White, 4) } };
+
+        Assert.Equal(lit, sameLit);
+        Assert.Equal(lit.GetHashCode(), sameLit.GetHashCode());
+        Assert.NotEqual(plain, lit);
+        Assert.NotEqual(lit, otherRadius);
+    }
+
+    [Fact]
+    public void ReadFile_LpcConstructions_TorchFlameHasLight()
+    {
+        var tileset = TsjTilesetReader.ReadFile(Path.Combine(AppContext.BaseDirectory, "data", "tilesets", "lpc-construcoes.tsj"));
+
+        // Chama da tocha: coluna 29, fileira 22 (x 928, y 704 no atlas).
+        Assert.Equal(new ZoneTileLight(new ZoneColor(0xFF, 0xB4, 0x5A), 3), tileset.LightTiles[733]);
+    }
+
     [Fact]
     public void ReadFile_LpcTerrain_HasCollidingTiles()
     {

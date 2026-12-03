@@ -30,7 +30,8 @@ namespace Valdren.Client;
 /// do protocolo (<see cref="ClientVersionText"/>); em jogo, a camada some. O
 /// jogo mostra a zona indicada pelo servidor, com os bonecos, a câmera que
 /// segue o próprio boneco dentro das bordas da zona e o minimapa, alternado
-/// pela tecla M.
+/// pela tecla M. A iluminação da zona (luz ambiente, fontes de luz e a luz do
+/// jogador no escuro) fica no <see cref="ZoneLighting"/>, filho de <c>World</c>.
 /// Depois do login, a sessão fica selecionando personagem: a lista pede
 /// <see cref="ListCharactersRequest"/>, a criação envia
 /// <see cref="CreateCharacterRequest"/> e Entrar envia
@@ -166,6 +167,7 @@ public partial class Main : Control
     private Node2D _world = null!;
     private Node2D _avatarLayer = null!;
     private ZoneView _zoneView = null!;
+    private ZoneLighting _zoneLighting = null!;
     private Camera2D? _camera;
     private LoginScreen _loginScreen = null!;
     private CharacterListScreen _listScreen = null!;
@@ -229,6 +231,10 @@ public partial class Main : Control
         _world = GetNode<Node2D>("World");
         _avatarLayer = GetNode<Node2D>("World/Avatars");
         _zoneView = GetNode<ZoneView>("World/ZoneView");
+
+        // Iluminação da zona: luz ambiente e fontes de luz, só no mundo.
+        _zoneLighting = new ZoneLighting { Name = "ZoneLighting" };
+        _world.AddChild(_zoneLighting);
 
         // Camada de entrada: fundo animado, logo, painel com as três telas e rodapé.
         _entryLayer = GetNode<CanvasLayer>("EntryLayer");
@@ -360,6 +366,7 @@ public partial class Main : Control
 
         UpdateMinimapMarker();
         UpdateAboveFade(delta);
+        UpdateLighting(delta);
 
         if (_noticeLabel.Text.Length > 0 && Time.GetTicksMsec() >= _noticeHideAtMs)
         {
@@ -1467,6 +1474,7 @@ public partial class Main : Control
                     break;
                 }
 
+                ApplyZoneLighting();
                 _selfId = welcome.EntityId;
                 EnterGame();
                 RebuildMinimap();
@@ -1654,6 +1662,7 @@ public partial class Main : Control
         avatar.Setup(
             spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y,
             spawned.Kind, spawned.Level, monsterId);
+        avatar.SetTextModulate(_zoneLighting.TextCompensation);
         if (_appearances.TryGetValue(spawned.EntityId, out var known))
         {
             avatar.SetAppearance(known.Slots, known.Look);
@@ -1769,6 +1778,10 @@ public partial class Main : Control
 
         var number = new FloatingNumber();
         number.Setup(damaged.Damage, target.Position, target.IsSelf, target.TopHeight);
+
+        // Legível na zona escura: desfaz a luz ambiente e fica fora das luzes.
+        number.SelfModulate = _zoneLighting.TextCompensation;
+        number.LightMask = 0;
         _avatarLayer.AddChild(number);
 
         if (damaged.AttackerId != damaged.TargetId && _avatars.TryGetValue(damaged.AttackerId, out var attacker))
@@ -1924,6 +1937,36 @@ public partial class Main : Control
         }
     }
 
+    /// <summary>
+    /// Passa a luz ambiente e as luzes da zona recém-montada ao
+    /// <see cref="ZoneLighting"/> e compensa a mira de área, para ela continuar
+    /// visível no escuro. Os bonecos e os números de dano recebem a
+    /// compensação ao serem criados.
+    /// </summary>
+    private void ApplyZoneLighting()
+    {
+        _zoneLighting.SetZone(_zoneView.AmbientLight, _zoneView.Lights);
+        _areaAim.SelfModulate = _zoneLighting.TextCompensation;
+        _areaAim.LightMask = 0;
+    }
+
+    /// <summary>
+    /// Acende as luzes da zona que entram na câmera e põe a luz do jogador
+    /// sobre o próprio boneco (só em zona escura; ver <see cref="ZoneLighting"/>).
+    /// </summary>
+    private void UpdateLighting(double delta)
+    {
+        if (_zoneView.Map is null)
+        {
+            return;
+        }
+
+        var viewport = GetViewport();
+        var view = viewport.CanvasTransform.AffineInverse() * viewport.GetVisibleRect();
+        Vector2? player = _selfId is { } selfId && _avatars.TryGetValue(selfId, out var self) ? self.Position : null;
+        _zoneLighting.UpdateFrame(view, player, delta);
+    }
+
     /// <summary>Tira a câmera e volta a vista para a origem.</summary>
     private void RemoveCamera()
     {
@@ -2014,6 +2057,8 @@ public partial class Main : Control
             return;
         }
 
+        ApplyZoneLighting();
+
         // Os marcadores eram dos NPCs da zona antiga; as missões ficam (o
         // servidor não reenvia o ActiveQuests na troca).
         _quests.ClearMarkers();
@@ -2074,6 +2119,8 @@ public partial class Main : Control
         ClearAvatars();
         _loadingScreen.Visible = false;
         _zoneView.Clear();
+        _zoneLighting.ClearZone();
+        _areaAim.SelfModulate = Colors.White;
         _selfId = null;
         _inGame = false;
         _movement.Reset();

@@ -311,6 +311,127 @@ public class TmjZoneReaderTests
     }
 
     [Fact]
+    public void ReadFile_LightsMap_ReadsAmbientAndLightPoints()
+    {
+        var map = TmjZoneReader.ReadFile(ZonePath("luzes.tmj"));
+
+        // Alfa do Tiled (#AARRGGBB) ignorado.
+        Assert.Equal(new ZoneColor(0x30, 0x30, 0x50), map.AmbientLight);
+        Assert.Equal(
+            new[]
+            {
+                new ZoneLight(80.5f, 48f, 6, new ZoneColor(0x40, 0xA0, 0xFF)),
+                new ZoneLight(112f, 80f, ZoneLights.DefaultRadiusTiles, ZoneLights.DefaultColor),
+            },
+            map.LightPoints);
+
+        // Os pontos 'luz' não entram em Points.
+        Assert.Equal([new ZonePoint(0, 0, ZonePointType.Entry, null)], map.Points);
+    }
+
+    [Fact]
+    public void Read_WithoutLightProperties_HasNoAmbientNorLights()
+    {
+        var map = TmjZoneReader.Read(Map(), Source);
+
+        Assert.Null(map.AmbientLight);
+        Assert.Empty(map.LightPoints);
+    }
+
+    [Theory]
+    [InlineData("#203040")]
+    [InlineData("#ff203040")]
+    [InlineData("#FF203040")]
+    public void Read_AmbientLight_IsRead(string value)
+    {
+        var properties = $$""" "properties": [ { "name": "luz_ambiente", "type": "color", "value": "{{value}}" } ], """;
+
+        Assert.Equal(new ZoneColor(0x20, 0x30, 0x40), TmjZoneReader.Read(Map(extraFields: properties), Source).AmbientLight);
+    }
+
+    [Fact]
+    public void Read_EmptyAmbientLight_IsDaylight()
+    {
+        var properties = """ "properties": [ { "name": "luz_ambiente", "type": "color", "value": "" } ], """;
+
+        Assert.Null(TmjZoneReader.Read(Map(extraFields: properties), Source).AmbientLight);
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "luz_ambiente", "type": "string", "value": "#203040" }""", "do tipo \"string\"")]
+    [InlineData("""{ "name": "luz_ambiente", "value": "#203040" }""", "do tipo (sem tipo)")]
+    [InlineData("""{ "name": "luz_ambiente", "type": "color", "value": "azul" }""", "'azul'")]
+    [InlineData("""{ "name": "luz_ambiente", "type": "color", "value": "#20304" }""", "'#20304'")]
+    [InlineData("""{ "name": "luz_ambiente", "type": "color", "value": "#2030zz" }""", "'#2030zz'")]
+    [InlineData("""{ "name": "luz_ambiente", "type": "color", "value": 3 }""", "igual a 3")]
+    public void Read_AmbientLightWithWrongTypeOrValue_IsRejected(string property, string expected)
+    {
+        var ex = Rejects(Map(extraFields: $$""" "properties": [ {{property}} ], """));
+
+        Assert.Contains("'luz_ambiente'", ex.Message);
+        Assert.Contains("o mapa", ex.Message);
+        Assert.Contains(expected, ex.Message);
+    }
+
+    /// <summary>Ponto <c>luz</c> 'tocha' em (40, 8) px, sem 'id', com propriedades extras.</summary>
+    private static string LightPoint(string extraProperties = "") => $$"""
+        { "id": 7, "name": "tocha", "point": true, "x": 40, "y": 8,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "luz" }
+            {{extraProperties}}
+          ] }
+        """;
+
+    [Fact]
+    public void Read_LightPoint_WithRadiusAndColor()
+    {
+        var point = LightPoint("""
+            , { "name": "raio", "type": "int", "value": 2 },
+              { "name": "cor", "type": "color", "value": "#ffaabbcc" }
+            """);
+
+        var map = TmjZoneReader.Read(Map(points: $"{ValidPoint}, {point}"), Source);
+
+        Assert.Equal(new ZoneLight(40f, 8f, 2, new ZoneColor(0xAA, 0xBB, 0xCC)), Assert.Single(map.LightPoints));
+        Assert.Equal(ZonePointType.Entry, Assert.Single(map.Points).Type);
+    }
+
+    [Fact]
+    public void Read_LightPoint_WithoutRadiusAndColor_UsesDefaults()
+    {
+        var map = TmjZoneReader.Read(Map(points: LightPoint("""
+            , { "name": "cor", "type": "color", "value": "" }
+            """)), Source);
+
+        Assert.Equal(
+            new ZoneLight(40f, 8f, ZoneLights.DefaultRadiusTiles, ZoneLights.DefaultColor),
+            Assert.Single(map.LightPoints));
+        Assert.Empty(map.Points);
+    }
+
+    [Theory]
+    [InlineData(""", { "name": "raio", "type": "int", "value": 0 }""", "'raio'", "igual a 0")]
+    [InlineData(""", { "name": "raio", "type": "string", "value": "3" }""", "'raio'", "do tipo \"string\"")]
+    [InlineData(""", { "name": "cor", "type": "color", "value": "laranja" }""", "'cor'", "'laranja'")]
+    [InlineData(""", { "name": "cor", "type": "string", "value": "#ffb45a" }""", "'cor'", "do tipo \"string\"")]
+    public void Read_LightPointWithWrongRadiusOrColor_IsRejected(string extra, string property, string expected)
+    {
+        var ex = Rejects(Map(points: LightPoint(extra)));
+
+        Assert.Contains(property, ex.Message);
+        Assert.Contains("'tocha'", ex.Message);
+        Assert.Contains(expected, ex.Message);
+    }
+
+    [Fact]
+    public void Read_UnknownPointType_MentionsLight()
+    {
+        var ex = Rejects(Map(points: MonsterPoint(type: "vela")));
+
+        Assert.Contains("'luz'", ex.Message);
+    }
+
+    [Fact]
     public void Read_IgnoresOtherLayers()
     {
         var map = TmjZoneReader.Read(
