@@ -8,6 +8,7 @@ Registro obrigatório pelo `AGENTS.md`: todo ativo de terceiros entra só com li
 - **Evitadas:** CC-BY-SA e GPL (obrigações de compartilhamento num jogo comercial fechado) e CC-BY 3.0 sozinha (cláusula contra DRM, que pode complicar a Steam).
 - Quando uma peça tem várias licenças alternativas, o Valdren usa a mais permissiva da lista acima.
 - **Crédito:** OGA-BY e CC-BY exigem atribuição. Antes do primeiro teste com os amigos, o jogo precisa de uma tela de créditos que liste os autores dos arquivos `CREDITS.csv` desta pasta.
+- **Exceção para a arte do mundo (decidida em 2026-12-02, #134):** tiles, objetos e construções do LPC podem entrar em **CC-BY-SA 3.0**, porque quase todo o terreno LPC só existe nessa licença e o dono aprovou a amostra sabendo da obrigação de compartilhamento. O que a gente modificar dessas peças também fica em CC-BY-SA, mas o código do jogo não é afetado. Peças **só em GPL ou LGPL** continuam evitadas. Bonecos e interface seguem a regra acima. Ver `docs/design/2026-12-02-direcao-de-arte.md`.
 
 ## Ativos
 
@@ -121,3 +122,13 @@ Limitação da arte provisória: o arco não tem animação de andar no material
 | Cor do cabelo | `black`, `dark_brown`, `chestnut`, `blonde`, `redhead`, `gray` | (idem) |
 
 Os cabelos são os `adult` do LPC e servem nos dois gêneros. Os nomes que aparecem para o jogador (por exemplo, "Castanho" para `chestnut`) ficam para a #156 e a #157.
+
+### LPC Tile Atlas — terreno (#138, 2026-12-02)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `data/tilesets/lpc-terreno.png` (o `terrain_atlas.png` do pacote, sem alteração), `lpc-terreno.tsj` e `lpc-terreno-blocos.json` |
+| Origem | [LPC Tile Atlas](https://opengameart.org/content/lpc-tile-atlas), OpenGameArt, publicado por adrix89 em 2012 |
+| Baixado em | 2026-12-02 |
+| Licença usada | CC-BY-SA 3.0 (exceção da arte do mundo, acima). Autores no `data/tilesets/lpc-tile-atlas-ATTRIBUTION.txt` (o `Attribution.txt` do pacote) e em `data/tilesets/CREDITS.csv` |
+| Cuidado | Segundo o `Attribution.txt`, as contribuições de Casper Nilsson e de Daniel Eddeland (trigo, lavouras, cercas, milho, tomate) são só GPL 3.0, e a de Johann CHARLOT é LGPL 3. As lavouras, o trigo e as plantas do atlas ficam **sem uso** até alguém conferir peça por peça. Os blocos de `lpc-terreno-blocos.json` são da base de Lanea Zimmerman (Sharm) e das entradas de terreno do LPC |
