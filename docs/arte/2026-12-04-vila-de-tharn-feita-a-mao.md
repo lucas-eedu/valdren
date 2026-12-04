@@ -77,4 +77,4 @@ Não entrou arte nova. Todos os tiles vêm dos tilesets LPC que já estão em `d
 
 - A conferência visual no cliente (Godot) fica com o Lucas.
 - A divisa entre a pedra da praça e o deque do mercado ficou reta. Um deque de madeira sobre a pedra é plausível, mas fica a revisar.
-- O que vai para o gerador: #225.
+- O que foi para o gerador (#225) e o que ficou de fora: `docs/arte/2026-12-04-padrao-da-vila-no-gerador.md`.

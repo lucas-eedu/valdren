@@ -61,7 +61,64 @@ public sealed record TerrainSettings(
     PathSettings Path,
     VegetationSettings Vegetation,
     IReadOnlyList<BridgeConfig> Bridges,
-    DensitySettings Density);
+    DensitySettings Density,
+    FinishingSettings Finishing);
+
+/// <summary>
+/// Piso duro (<c>acabamento.pisosDuros</c>): padrão de tiles do <c>lpc-terreno</c>
+/// que se repete pela posição (<c>x % largura</c>, <c>y % altura</c>).
+/// </summary>
+/// <param name="Name">Nome do piso (espinha, lajota, deque...).</param>
+/// <param name="Tiles">Linhas do padrão, em ids locais.</param>
+public sealed record HardFloor(string Name, IReadOnlyList<IReadOnlyList<int>> Tiles)
+{
+    /// <summary>Largura do padrão, em tiles.</summary>
+    public int Width => Tiles[0].Count;
+
+    /// <summary>Altura do padrão, em tiles.</summary>
+    public int Height => Tiles.Count;
+
+    /// <summary>Id local do tile do padrão na célula (x, y) do mapa.</summary>
+    public int TileAt(int x, int y) => Tiles[y % Height][x % Width];
+}
+
+/// <summary>Tile de detalhe com peso (<c>acabamento.detalhes.tiles</c>).</summary>
+public sealed record WeightedTile(int Tile, int Weight);
+
+/// <summary>Detalhes de chão na <c>decoracao</c> (<c>acabamento.detalhes</c>).</summary>
+/// <param name="Tiles">Tiles do <c>lpc-terreno</c>, com peso.</param>
+/// <param name="Density">Chance média de cada célula de grama lisa ganhar um detalhe.</param>
+/// <param name="EdgeDensity">Chance nas células vizinhas (de 4) do caminho ou de uma borda de material.</param>
+/// <param name="Clustering">Agrupamento (0 espalha por igual, 1 concentra pelo ruído).</param>
+/// <param name="Scale">Escala do ruído do agrupamento, em tiles.</param>
+public sealed record DetailSettings(IReadOnlyList<WeightedTile> Tiles, double Density, double EdgeDensity, double Clustering, double Scale);
+
+/// <summary>Manchas de grama florida em retângulos isolados (<c>acabamento.manchasFloridas</c>).</summary>
+public sealed record FlowerPatchSettings(int Attempts, int MinWidth, int MaxWidth, int MinHeight, int MaxHeight);
+
+/// <summary>Anel de árvores em volta das clareiras (<c>acabamento.bordaClareira</c>).</summary>
+/// <param name="Width">Largura do anel, em tiles (0 desliga).</param>
+/// <param name="Density">Chance de cada célula do anel virar âncora de objeto da floresta.</param>
+public sealed record ClearingBorderSettings(int Width, double Density);
+
+/// <summary>Objetos junto às construções dos carimbos (<c>acabamento.composicao</c>).</summary>
+/// <param name="Objects">Objetos, com peso.</param>
+/// <param name="PerStamp">Quantos objetos, no máximo, por carimbo.</param>
+/// <param name="Stamps">Nomes dos carimbos que ganham objetos.</param>
+public sealed record CompositionSettings(IReadOnlyList<WeightedObject> Objects, int PerStamp, IReadOnlyList<string> Stamps);
+
+/// <summary>
+/// Acabamento (#225): o padrão da Vila feita à mão levado ao gerador. Todos
+/// os valores são provisórios (ver
+/// <c>docs/design/2026-12-04-valores-provisorios-acabamento-do-gerador.md</c>).
+/// </summary>
+public sealed record FinishingSettings(
+    IReadOnlyList<string> MaterialBlocks,
+    IReadOnlyList<HardFloor> HardFloors,
+    DetailSettings Details,
+    FlowerPatchSettings FlowerPatches,
+    ClearingBorderSettings ClearingBorder,
+    CompositionSettings Composition);
 
 /// <summary>Caminhos de terra entre os alvos da zona (<c>caminho</c> em <c>terreno.json</c>).</summary>
 /// <param name="Block">Bloco pintado no <c>chao_2</c>.</param>
@@ -209,7 +266,8 @@ public sealed record ZoneConfig(
     IReadOnlyList<BridgeConfig> Bridges,
     bool Safe = false,
     string? AmbientLight = null,
-    ZonePartyBonus? PartyBonus = null);
+    ZonePartyBonus? PartyBonus = null,
+    FinishingSettings? Finishing = null);
 
 /// <summary>Leitura e validação de <c>terreno.json</c> e da configuração da zona.</summary>
 public static class ZoneGenConfig
@@ -219,8 +277,15 @@ public static class ZoneGenConfig
 
     private static readonly string[] Sides = { "norte", "sul", "leste", "oeste" };
 
-    /// <summary>Lê <c>terreno.json</c> e confere os blocos citados.</summary>
-    public static TerrainSettings ParseTerrain(string json, string file, TerrainBlocks blocks, WorldObjectCatalog objects)
+    /// <summary>Tilecount do <c>lpc-terreno.tsj</c>, usado quando quem chama não informa.</summary>
+    public const int DefaultTerrainTileCount = 1024;
+
+    /// <summary>
+    /// Lê <c>terreno.json</c> e confere os blocos citados. Os tiles do
+    /// <c>acabamento</c> precisam caber em <paramref name="terrainTileCount"/>
+    /// (o tilecount do <c>lpc-terreno.tsj</c>).
+    /// </summary>
+    public static TerrainSettings ParseTerrain(string json, string file, TerrainBlocks blocks, WorldObjectCatalog objects, int terrainTileCount = DefaultTerrainTileCount)
     {
         using var document = Parse(json, file);
         var root = document.RootElement;
@@ -235,6 +300,7 @@ public static class ZoneGenConfig
         var vegetation = ReadVegetation(f, f.RequireProperty(root, "vegetacao", "vegetacao"), "vegetacao", objects);
         var bridges = ReadBridges(f, f.RequireArray(root, "pontes", "pontes"), "pontes");
         var density = ReadDensity(f, f.RequireProperty(root, "densidade", "densidade"), blocks);
+        var finishing = ReadFinishing(f, f.RequireProperty(root, "acabamento", "acabamento"), blocks, objects, terrainTileCount);
 
         var settings = new TerrainSettings(
             DefaultWidth: f.RequireInt(root, "larguraPadrao", "larguraPadrao", 8),
@@ -263,7 +329,8 @@ public static class ZoneGenConfig
             Path: path,
             Vegetation: vegetation,
             Bridges: bridges,
-            Density: density);
+            Density: density,
+            Finishing: finishing);
 
         if (blocks.Find(settings.WaterBlock)!.Opaque is false)
         {
@@ -282,8 +349,11 @@ public static class ZoneGenConfig
         return settings;
     }
 
-    /// <summary>Lê e valida a configuração de uma zona.</summary>
-    public static ZoneConfig ParseZone(string json, string file, TerrainSettings terrain, TerrainBlocks blocks, WorldObjectCatalog objects)
+    /// <summary>
+    /// Lê e valida a configuração de uma zona. Um <c>acabamento</c> na zona
+    /// troca o do <c>terreno.json</c> inteiro.
+    /// </summary>
+    public static ZoneConfig ParseZone(string json, string file, TerrainSettings terrain, TerrainBlocks blocks, WorldObjectCatalog objects, int terrainTileCount = DefaultTerrainTileCount)
     {
         using var document = Parse(json, file);
         var root = document.RootElement;
@@ -387,8 +457,185 @@ public static class ZoneGenConfig
             : terrain.Bridges;
 
         var partyBonus = ReadPartyBonus(f, root);
+        var finishing = root.TryGetProperty("acabamento", out var fin) && fin.ValueKind != JsonValueKind.Null
+            ? ReadFinishing(f, fin, blocks, objects, terrainTileCount)
+            : null;
 
-        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges, safe, ambientLight, partyBonus);
+        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges, safe, ambientLight, partyBonus, finishing);
+    }
+
+    /// <summary>
+    /// Lê o <c>acabamento</c> (#225): blocos de material, pisos duros,
+    /// detalhes, manchas floridas, borda de clareira e composição.
+    /// </summary>
+    private static FinishingSettings ReadFinishing(JsonFields f, JsonElement obj, TerrainBlocks blocks, WorldObjectCatalog objects, int tileCount)
+    {
+        const string Where = "acabamento";
+        f.RequireObject(obj, Where);
+
+        var materials = new List<string>();
+        var i = 0;
+        foreach (var item in f.RequireArray(obj, "blocosMaterial", $"{Where}.blocosMaterial").EnumerateArray())
+        {
+            var w = $"{Where}.blocosMaterial[{i++}]";
+            if (item.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(item.GetString()))
+            {
+                throw new ConfigException(f.File, $"o campo '{w}' precisa ser um texto (nome de bloco).");
+            }
+
+            var name = RequireBlockName(f, item.GetString()!, w, blocks);
+            var block = blocks.Find(name)!;
+            if (block.Opaque || block.Collides)
+            {
+                throw new ConfigException(f.File, $"o campo '{w}' cita o bloco '{name}', que é opaco ou bloqueia; os blocos de material são transparentes e andáveis.");
+            }
+
+            materials.Add(name);
+        }
+
+        var floors = new List<HardFloor>();
+        i = 0;
+        foreach (var item in f.RequireArray(obj, "pisosDuros", $"{Where}.pisosDuros").EnumerateArray())
+        {
+            var w = $"{Where}.pisosDuros[{i++}]";
+            f.RequireObject(item, w);
+            var name = f.RequireString(item, "nome", $"{w}.nome");
+            var rows = new List<IReadOnlyList<int>>();
+            var r = 0;
+            foreach (var row in f.RequireArray(item, "tiles", $"{w}.tiles").EnumerateArray())
+            {
+                var wr = $"{w}.tiles[{r++}]";
+                if (row.ValueKind != JsonValueKind.Array || row.GetArrayLength() == 0)
+                {
+                    throw new ConfigException(f.File, $"o campo '{wr}' precisa ser uma lista não vazia de tiles.");
+                }
+
+                var cells = new List<int>();
+                var c = 0;
+                foreach (var cell in row.EnumerateArray())
+                {
+                    cells.Add(TileValue(f, cell, $"{wr}[{c++}]", tileCount));
+                }
+
+                if (rows.Count > 0 && cells.Count != rows[0].Count)
+                {
+                    throw new ConfigException(f.File, $"o campo '{wr}' tem {cells.Count} tiles, mas a primeira linha tem {rows[0].Count}; o padrão precisa ser retangular.");
+                }
+
+                rows.Add(cells);
+            }
+
+            if (rows.Count == 0)
+            {
+                throw new ConfigException(f.File, $"o campo '{w}.tiles' precisa ter pelo menos uma linha.");
+            }
+
+            floors.Add(new HardFloor(name, rows));
+        }
+
+        var details = f.RequireProperty(obj, "detalhes", $"{Where}.detalhes");
+        f.RequireObject(details, $"{Where}.detalhes");
+        var detailTiles = new List<WeightedTile>();
+        i = 0;
+        foreach (var item in f.RequireArray(details, "tiles", $"{Where}.detalhes.tiles").EnumerateArray())
+        {
+            var w = $"{Where}.detalhes.tiles[{i++}]";
+            f.RequireObject(item, w);
+            var tile = TileValue(f, f.RequireProperty(item, "tile", $"{w}.tile"), $"{w}.tile", tileCount);
+            detailTiles.Add(new WeightedTile(tile, f.RequireInt(item, "peso", $"{w}.peso", 1, 1000)));
+        }
+
+        if (detailTiles.Count == 0)
+        {
+            throw new ConfigException(f.File, $"o campo '{Where}.detalhes.tiles' precisa ter pelo menos um tile.");
+        }
+
+        var detailSettings = new DetailSettings(
+            detailTiles,
+            f.RequireNumber(details, "densidade", $"{Where}.detalhes.densidade", 0, 1),
+            f.RequireNumber(details, "densidadeBeira", $"{Where}.detalhes.densidadeBeira", 0, 1),
+            f.RequireNumber(details, "agrupamento", $"{Where}.detalhes.agrupamento", 0, 1),
+            f.RequirePositive(details, "escala", $"{Where}.detalhes.escala"));
+
+        var flowers = f.RequireProperty(obj, "manchasFloridas", $"{Where}.manchasFloridas");
+        f.RequireObject(flowers, $"{Where}.manchasFloridas");
+        var minWidth = f.RequireInt(flowers, "larguraMin", $"{Where}.manchasFloridas.larguraMin", 3, 32);
+        var maxWidth = f.RequireInt(flowers, "larguraMax", $"{Where}.manchasFloridas.larguraMax", 3, 32);
+        var minHeight = f.RequireInt(flowers, "alturaMin", $"{Where}.manchasFloridas.alturaMin", 3, 32);
+        var maxHeight = f.RequireInt(flowers, "alturaMax", $"{Where}.manchasFloridas.alturaMax", 3, 32);
+        if (maxWidth < minWidth)
+        {
+            throw new ConfigException(f.File, $"o campo '{Where}.manchasFloridas.larguraMax' ({maxWidth}) é menor que '{Where}.manchasFloridas.larguraMin' ({minWidth}).");
+        }
+
+        if (maxHeight < minHeight)
+        {
+            throw new ConfigException(f.File, $"o campo '{Where}.manchasFloridas.alturaMax' ({maxHeight}) é menor que '{Where}.manchasFloridas.alturaMin' ({minHeight}).");
+        }
+
+        var flowerSettings = new FlowerPatchSettings(
+            f.RequireInt(flowers, "tentativas", $"{Where}.manchasFloridas.tentativas", 0, 100000),
+            minWidth,
+            maxWidth,
+            minHeight,
+            maxHeight);
+        if (flowerSettings.Attempts > 0 && blocks.Find(Finishing.FlowerBlock) is null)
+        {
+            throw new ConfigException(f.File, $"o campo '{Where}.manchasFloridas.tentativas' é {flowerSettings.Attempts}, mas o bloco '{Finishing.FlowerBlock}' não existe em lpc-terreno-blocos.json.");
+        }
+
+        var border = f.RequireProperty(obj, "bordaClareira", $"{Where}.bordaClareira");
+        f.RequireObject(border, $"{Where}.bordaClareira");
+        var borderSettings = new ClearingBorderSettings(
+            f.RequireInt(border, "largura", $"{Where}.bordaClareira.largura", 0, 32),
+            f.RequireNumber(border, "densidade", $"{Where}.bordaClareira.densidade", 0, 1));
+
+        var composition = f.RequireProperty(obj, "composicao", $"{Where}.composicao");
+        f.RequireObject(composition, $"{Where}.composicao");
+        var composed = ReadWeighted(f, f.RequireArray(composition, "objetos", $"{Where}.composicao.objetos"), $"{Where}.composicao.objetos", objects);
+        var perStamp = f.RequireInt(composition, "porCarimbo", $"{Where}.composicao.porCarimbo", 0, 32);
+        var stampNames = new List<string>();
+        i = 0;
+        foreach (var item in f.RequireArray(composition, "carimbos", $"{Where}.composicao.carimbos").EnumerateArray())
+        {
+            var w = $"{Where}.composicao.carimbos[{i++}]";
+            var name = item.ValueKind == JsonValueKind.String ? item.GetString() ?? string.Empty : string.Empty;
+            if (!IsStampName(name))
+            {
+                throw new ConfigException(f.File, $"o campo '{w}' precisa ser um nome de carimbo (minúsculas, algarismos e hífen, sem extensão).");
+            }
+
+            stampNames.Add(name);
+        }
+
+        if (composed.Count == 0 && perStamp > 0 && stampNames.Count > 0)
+        {
+            throw new ConfigException(f.File, $"o campo '{Where}.composicao.objetos' está vazio, mas há carimbos em '{Where}.composicao.carimbos'.");
+        }
+
+        return new FinishingSettings(
+            materials,
+            floors,
+            detailSettings,
+            flowerSettings,
+            borderSettings,
+            new CompositionSettings(composed, perStamp, stampNames));
+    }
+
+    /// <summary>Id local de tile do <c>lpc-terreno</c>, dentro do tilecount.</summary>
+    private static int TileValue(JsonFields f, JsonElement value, string where, int tileCount)
+    {
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out var tile))
+        {
+            throw new ConfigException(f.File, $"o campo '{where}' precisa ser um número inteiro (id local de tile).");
+        }
+
+        if (tile < 0 || tile >= tileCount)
+        {
+            throw new ConfigException(f.File, $"o campo '{where}' é {tile}, fora do tileset 'lpc-terreno.tsj' (ids de 0 a {tileCount - 1}).");
+        }
+
+        return tile;
     }
 
     /// <summary>

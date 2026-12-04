@@ -1,6 +1,6 @@
 {
   "provisorio": true,
-  "nota": "Parâmetros gerais do gerador de zonas v2 (issues #144 e #145). Todos provisórios; resumo em docs/design/2026-12-03-valores-provisorios-gerador-de-terreno.md e docs/design/2026-12-03-valores-provisorios-gerador-de-caminhos-e-vegetacao.md.",
+  "nota": "Parâmetros gerais do gerador de zonas v2 (issues #144, #145 e #225). Todos provisórios; resumo em docs/design/2026-12-03-valores-provisorios-gerador-de-terreno.md, docs/design/2026-12-03-valores-provisorios-gerador-de-caminhos-e-vegetacao.md e, para o 'acabamento' (#225), docs/design/2026-12-04-valores-provisorios-acabamento-do-gerador.md.",
   "larguraPadrao": 96,
   "alturaPadrao": 96,
   "tileColisao": 121,
@@ -54,5 +54,34 @@
   "densidade": {
     "janela": 20,
     "blocoCorrecao": "grama_florida"
+  },
+  "acabamento": {
+    "blocosMaterial": ["terra", "terra_escura", "terra_vermelha", "areia", "cascalho_escuro", "mata_escura"],
+    "pisosDuros": [
+      { "nome": "espinha", "tiles": [[513, 514, 515], [545, 546, 547], [577, 578, 579]] },
+      { "nome": "lajota", "tiles": [[848, 849, 850, 851], [880, 881, 882, 883], [912, 913, 914, 915]] },
+      { "nome": "deque", "tiles": [[657, 658], [658, 657]] }
+    ],
+    "detalhes": {
+      "tiles": [
+        { "tile": 774, "peso": 1 },
+        { "tile": 694, "peso": 2 },
+        { "tile": 695, "peso": 2 },
+        { "tile": 697, "peso": 2 }
+      ],
+      "densidade": 0.07,
+      "densidadeBeira": 0.12,
+      "agrupamento": 0.6,
+      "escala": 6
+    },
+    "manchasFloridas": { "tentativas": 120, "larguraMin": 3, "larguraMax": 6, "alturaMin": 3, "alturaMax": 5 },
+    "bordaClareira": { "largura": 2, "densidade": 0.2 },
+    "composicao": {
+      "objetos": [
+        { "objeto": "tronco_cortado", "peso": 1 }
+      ],
+      "porCarimbo": 2,
+      "carimbos": []
+    }
   }
 }

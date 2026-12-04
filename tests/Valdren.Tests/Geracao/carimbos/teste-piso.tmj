@@ -1,0 +1,72 @@
+{
+  "compressionlevel": -1,
+  "height": 8,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [
+        182, 182, 182, 182, 182, 182, 182, 182, 182, 182,
+        182, 182, 182, 182, 182, 182, 182, 182, 182, 182,
+        182, 182, 182, 182, 182, 182, 182, 182, 182, 182,
+        182, 182, 182, 182, 182, 182, 182, 182, 182, 182,
+        182, 182, 182, 182, 182, 182, 182, 182, 182, 182,
+        182, 182, 182, 182, 182, 395, 395, 395, 395, 395,
+        182, 182, 182, 182, 182, 395, 395, 395, 395, 395,
+        182, 182, 182, 182, 182, 395, 395, 395, 395, 395
+      ],
+      "height": 8,
+      "id": 1,
+      "name": "chao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 10,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        113, 113, 113, 113, 0, 0, 113, 0, 0, 0,
+        113, 113, 113, 113, 0, 0, 113, 0, 0, 0,
+        113, 113, 113, 113, 0, 0, 113, 0, 0, 0,
+        113, 113, 113, 113, 0, 0, 113, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        658, 659, 658, 0, 0, 0, 0, 0, 0, 0,
+        659, 658, 659, 0, 0, 0, 0, 0, 0, 0,
+        658, 659, 658, 0, 0, 0, 0, 0, 0, 0
+      ],
+      "height": 8,
+      "id": 2,
+      "name": "chao_2",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 10,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 3,
+  "nextobjectid": 1,
+  "orientation": "orthogonal",
+  "properties": [
+    {
+      "name": "nota",
+      "type": "string",
+      "value": "Carimbo de teste (issue #225): piso de terra 4x4 todo no miolo (sem borda), faixa de terra de 1 tile, deque 3x3 e água com margem de terra 5x3. O acabamento precisa dar as peças certas a cada um. Só testa o mecanismo; não é arte do jogo."
+    }
+  ],
+  "renderorder": "right-down",
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "source": "../../../../data/tilesets/lpc-terreno.tsj"
+    }
+  ],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 10
+}

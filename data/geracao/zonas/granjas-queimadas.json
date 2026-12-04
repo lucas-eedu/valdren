@@ -95,5 +95,34 @@
     { "retangulo": { "x": 36, "y": 88, "largura": 8, "altura": 6 } },
     { "retangulo": { "x": 2, "y": 76, "largura": 6, "altura": 8 } },
     { "retangulo": { "x": 36, "y": 2, "largura": 8, "altura": 6 } }
-  ]
+  ],
+  "acabamento": {
+    "blocosMaterial": ["terra", "terra_escura", "terra_vermelha", "areia", "cascalho_escuro"],
+    "pisosDuros": [
+      { "nome": "espinha", "tiles": [[513, 514, 515], [545, 546, 547], [577, 578, 579]] },
+      { "nome": "lajota", "tiles": [[848, 849, 850, 851], [880, 881, 882, 883], [912, 913, 914, 915]] },
+      { "nome": "deque", "tiles": [[657, 658], [658, 657]] }
+    ],
+    "detalhes": {
+      "tiles": [
+        { "tile": 774, "peso": 1 },
+        { "tile": 694, "peso": 2 },
+        { "tile": 695, "peso": 2 },
+        { "tile": 697, "peso": 2 }
+      ],
+      "densidade": 0.07,
+      "densidadeBeira": 0.12,
+      "agrupamento": 0.6,
+      "escala": 6
+    },
+    "manchasFloridas": { "tentativas": 0, "larguraMin": 3, "larguraMax": 6, "alturaMin": 3, "alturaMax": 5 },
+    "bordaClareira": { "largura": 2, "densidade": 0.2 },
+    "composicao": {
+      "objetos": [
+        { "objeto": "tronco_cortado", "peso": 1 }
+      ],
+      "porCarimbo": 2,
+      "carimbos": ["granja-queimada", "celeiro-queimado"]
+    }
+  }
 }

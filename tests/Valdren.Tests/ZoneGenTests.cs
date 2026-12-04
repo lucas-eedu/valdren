@@ -645,7 +645,7 @@ public sealed class ZoneGenTests
         using var document = JsonDocument.Parse(text);
         var root = document.RootElement;
 
-        foreach (var field in new[] { "caminho", "vegetacao", "pontes", "densidade" })
+        foreach (var field in new[] { "caminho", "vegetacao", "pontes", "densidade", "acabamento" })
         {
             Assert.True(root.TryGetProperty(field, out _), $"falta '{field}'");
         }
@@ -757,7 +757,11 @@ public sealed class ZoneGenTests
             {
                 var i = Index(zone, bridge.X + x, bridge.Y + y);
                 Assert.Equal(stamp.Get("chao", x, y), zone.Ground[i]);
-                Assert.Equal(stamp.Get("chao_2", x, y), zone.Ground2[i]);
+
+                // O acabamento (#225) refaz a peça do papel onde o caminho
+                // encosta na ponte; o bloco do chao_2 continua o do carimbo.
+                var block = inputs.Blocks.Blocks.First(b => TilesOf(b).Contains((int)stamp.Get("chao_2", x, y) - 1));
+                Assert.Contains((int)zone.Ground2[i] - 1, TilesOf(block));
                 Assert.False(map.Grid.IsBlocked(bridge.X + x, bridge.Y + y), $"ponte bloqueada em ({bridge.X + x}, {bridge.Y + y})");
             }
         }
@@ -2366,6 +2370,592 @@ public sealed class ZoneGenTests
 
         Assert.False(objects.Find("parede_tijolo")!.OnGrid);
         Assert.False(objects.Find("porta_madeira")!.OnGrid);
+    }
+
+    // ------------------------------------------------------------ acabamento (issue #225)
+
+    private const string FinishingCase = "acabamento-carimbo.json";
+
+    public static IEnumerable<object[]> RealZones() =>
+        new[] { "pastos-do-moinho", "vau-do-tharn", "colinas-do-vigia", "granjas-queimadas", "orla-da-mata", "pedreira-velha", "guarnicao-caida" }
+            .Select(z => new object[] { z });
+
+    private static ZoneGenInputs LoadRealZone(string id)
+    {
+        var repo = RepositoryRoot();
+        return ZoneGenCli.Load(repo, Path.Combine(repo, "data", "geracao", "zonas", id + ".json"), Path.Combine(repo, "tools", "carimbos"));
+    }
+
+    /// <summary>Água no <c>chao</c>: tiles de algum bloco <c>agua*</c> do <c>lpc-terreno</c>.</summary>
+    private static Mask GroundWater(ZoneGenInputs inputs, GeneratedZone zone)
+    {
+        var tiles = inputs.Blocks.Blocks.Where(b => b.Name.StartsWith("agua", StringComparison.Ordinal)).SelectMany(TilesOf).ToHashSet();
+        var mask = new Mask(zone.Width, zone.Height);
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                var gid = zone.Ground[Index(zone, x, y)];
+                mask[x, y] = gid != 0 && gid <= 1024 && tiles.Contains((int)gid - 1);
+            }
+        }
+
+        return mask;
+    }
+
+    /// <summary>Máscara das células do <c>chao_2</c> com tile do bloco.</summary>
+    private static Mask LayerMask(GeneratedZone zone, uint[] layer, TerrainBlock block)
+    {
+        var tiles = TilesOf(block);
+        var mask = new Mask(zone.Width, zone.Height);
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                var gid = layer[Index(zone, x, y)];
+                mask[x, y] = gid != 0 && gid <= 1024 && tiles.Contains((int)gid - 1);
+            }
+        }
+
+        return mask;
+    }
+
+    private static StampArea AreaOf((string Name, int X, int Y, int Width, int Height) a) => new(a.Name, a.X, a.Y, a.Width, a.Height, false);
+
+    [Fact]
+    public void Acabamento_mesma_semente_gera_os_mesmos_bytes_e_passa_na_releitura()
+    {
+        var first = TmjWriter.Write(Generate(LoadCase(FinishingCase)));
+        var second = TmjWriter.Write(Generate(LoadCase(FinishingCase)));
+
+        Assert.Equal(Encoding.UTF8.GetBytes(first), Encoding.UTF8.GetBytes(second));
+        AssertReachable(Reread(first, "acabamento-carimbo"), 225);
+    }
+
+    [Fact]
+    public void Acabamento_pisos_de_material_dos_carimbos_tem_a_peca_do_papel_e_a_faixa_fina_tem_grama_por_cima()
+    {
+        var inputs = LoadCase(FinishingCase);
+        var zone = Generate(inputs);
+        var grass = TilesOf(inputs.Blocks.Find("grama")!);
+        var thin = 0;
+        foreach (var name in zone.Finishing.MaterialBlocks)
+        {
+            var block = inputs.Blocks.Find(name)!;
+            var mask = LayerMask(zone, zone.Ground2, block);
+            var centers = block.Variations.Append(block.Roles[TileRole.Center]).ToHashSet();
+            foreach (var area in zone.StampAreas)
+            {
+                for (var y = area.Y - 1; y <= area.Y + area.Height; y++)
+                {
+                    for (var x = area.X - 1; x <= area.X + area.Width; x++)
+                    {
+                        if (!mask[x, y])
+                        {
+                            continue;
+                        }
+
+                        var tile = (int)zone.Ground2[Index(zone, x, y)] - 1;
+                        var role = Transitions.RoleOf(mask, x, y);
+                        var where = $"bloco '{name}', tile ({x}, {y})";
+                        if (role == TileRole.Center)
+                        {
+                            Assert.True(centers.Contains(tile), $"miolo com tile {tile}: {where}");
+                            continue;
+                        }
+
+                        if (role != TileRole.None)
+                        {
+                            Assert.True(block.Roles[role] == tile, $"papel {role} com tile {tile}: {where}");
+                            continue;
+                        }
+
+                        // Faixa de 1 tile: miolo, e a grama recorta por cima nas vizinhas do lado aberto.
+                        thin++;
+                        Assert.True(centers.Contains(tile), $"faixa fina sem miolo: {where}");
+                        foreach (var (dx, dy) in new[] { (0, -1), (0, 1), (-1, 0), (1, 0) })
+                        {
+                            if (mask[x + dx, y + dy])
+                            {
+                                continue;
+                            }
+
+                            var i = Index(zone, x + dx, y + dy);
+                            Assert.Equal((uint)block.Roles[TileRole.Center] + 1, zone.Ground[i]);
+                            Assert.True(grass.Contains((int)zone.Ground2[i] - 1), $"sem grama por cima ao lado da faixa: {where}, vizinha ({x + dx}, {y + dy})");
+                        }
+                    }
+                }
+            }
+        }
+
+        // O carimbo de teste tem uma faixa de 4 tiles; ele foi colado duas vezes.
+        Assert.Equal(8, thin);
+    }
+
+    [Fact]
+    public void Acabamento_grama_vizinha_de_piso_duro_recebe_o_piso_por_baixo_e_a_grama_por_cima()
+    {
+        var inputs = LoadCase(FinishingCase);
+        var zone = Generate(inputs);
+        var deck = new HashSet<int> { 657, 658 };
+        var grass = TilesOf(inputs.Blocks.Find("grama")!);
+        bool IsDeck(int x, int y) => deck.Contains((int)zone.Ground2[Index(zone, x, y)] - 1);
+        var checkedCells = 0;
+        for (var y = 1; y < zone.Height - 1; y++)
+        {
+            for (var x = 1; x < zone.Width - 1; x++)
+            {
+                if (IsDeck(x, y))
+                {
+                    continue;
+                }
+
+                var nearDeck = false;
+                for (var dy = -1; dy <= 1 && !nearDeck; dy++)
+                {
+                    for (var dx = -1; dx <= 1 && !nearDeck; dx++)
+                    {
+                        nearDeck = IsDeck(x + dx, y + dy);
+                    }
+                }
+
+                if (!nearDeck)
+                {
+                    continue;
+                }
+
+                checkedCells++;
+                var i = Index(zone, x, y);
+                Assert.True(deck.Contains((int)zone.Ground[i] - 1), $"sem deque por baixo em ({x}, {y})");
+                Assert.True(grass.Contains((int)zone.Ground2[i] - 1), $"sem grama por cima em ({x}, {y})");
+            }
+        }
+
+        // Deque 3×3 no canto do carimbo: 16 vizinhas, em cada uma das duas colagens.
+        Assert.Equal(32, checkedCells);
+    }
+
+    [Fact]
+    public void Acabamento_agua_do_carimbo_sobreAgua_usa_os_papeis_da_agua_na_grama_e_continua_bloqueada()
+    {
+        var inputs = LoadCase(FinishingCase);
+        var zone = Generate(inputs);
+        var map = Reread(TmjWriter.Write(zone), "acabamento-carimbo");
+        var water = inputs.Blocks.Find("agua_na_grama")!;
+        var placement = inputs.Zone.Stamps.Single(s => s.OverWater);
+        var mask = GroundWater(inputs, zone);
+        var cells = 0;
+        for (var y = placement.Y + 5; y <= placement.Y + 7; y++)
+        {
+            for (var x = placement.X + 5; x <= placement.X + 9; x++)
+            {
+                cells++;
+                var role = Transitions.RoleOf(mask, x, y);
+                Assert.NotEqual(TileRole.None, role);
+                Assert.Equal((uint)water.Roles[role] + 1, zone.Ground[Index(zone, x, y)]);
+                Assert.True(map.Grid.IsBlocked(x, y), $"água livre em ({x}, {y})");
+            }
+        }
+
+        Assert.Equal(15, cells);
+
+        // Vau do Tharn: a água continua por baixo do tabuleiro da ponte, então
+        // a faixa de 1 tile de água entre o tabuleiro e a grama ganha a borda
+        // do lado da grama em vez do miolo.
+        var vauInputs = LoadRealZone("vau-do-tharn");
+        var vau = TerrainGenerator.Generate(vauInputs);
+        var bridge = vau.StampAreas.Single(a => a.Name == "ponte-quebrada");
+        var deckTiles = vau.Finishing.HardFloors.SelectMany(f => f.Tiles).SelectMany(r => r).ToHashSet();
+        var vauWater = GroundWater(vauInputs, vau);
+        var vauMask = vauWater.Clone();
+        for (var y = bridge.Y; y < bridge.Y + bridge.Height; y++)
+        {
+            for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+            {
+                var i = Index(vau, x, y);
+                var gid = vau.Ground2[i] != 0 ? vau.Ground2[i] : vau.Ground[i];
+                if (gid != 0 && gid <= 1024 && deckTiles.Contains((int)gid - 1))
+                {
+                    vauMask[x, y] = true;
+                }
+            }
+        }
+
+        var strip = 0;
+        for (var y = bridge.Y - 2; y <= bridge.Y + bridge.Height + 1; y++)
+        {
+            for (var x = bridge.X - 2; x <= bridge.X + bridge.Width + 1; x++)
+            {
+                if (!vauWater[x, y])
+                {
+                    continue;
+                }
+
+                var role = Transitions.RoleOf(vauMask, x, y);
+                var expected = role == TileRole.None ? water.Roles[TileRole.Center] : water.Roles[role];
+                Assert.Equal((uint)expected + 1, vau.Ground[Index(vau, x, y)]);
+                if (Transitions.RoleOf(vauWater, x, y) == TileRole.None && role != TileRole.None)
+                {
+                    strip++;
+                }
+            }
+        }
+
+        foreach (var (x, y) in new[] { (62, 66), (62, 68), (62, 70) })
+        {
+            var role = Transitions.RoleOf(vauMask, x, y);
+            Assert.True(vauWater[x, y], $"sem água na faixa do Vau em ({x}, {y})");
+            Assert.True(role != TileRole.None && role != TileRole.Center, $"faixa do Vau com papel {role} em ({x}, {y})");
+            Assert.NotEqual((uint)water.Roles[TileRole.Center] + 1, vau.Ground[Index(vau, x, y)]);
+        }
+
+        Assert.True(strip >= 4, $"faixa de água do Vau sem borda: {strip} células");
+    }
+
+    [Fact]
+    public void Acabamento_mata_escura_do_chao_do_santuario_vai_para_o_chao_2_com_as_pecas_do_papel()
+    {
+        var inputs = LoadRealZone("orla-da-mata");
+        var zone = TerrainGenerator.Generate(inputs);
+        var block = inputs.Blocks.Find("mata_escura")!;
+        var centers = block.Variations.Append(block.Roles[TileRole.Center]).ToHashSet();
+        var area = zone.StampAreas.Single(a => a.Name == "santuario-arauto");
+        var top = LayerMask(zone, zone.Ground2, block);
+        var bottom = LayerMask(zone, zone.Ground, block);
+        var mask = top.Clone();
+        mask.UnionWith(bottom);
+
+        // O chao do carimbo é todo de mata_escura: o retângulo inteiro conta
+        // na máscara, inclusive onde o cascalho do chao_2 ficou por cima.
+        Mark(mask, area.X, area.Y, area.X + area.Width - 1, area.Y + area.Height - 1);
+        var lifted = 0;
+        var edges = 0;
+        for (var y = area.Y; y < area.Y + area.Height; y++)
+        {
+            for (var x = area.X; x < area.X + area.Width; x++)
+            {
+                var i = Index(zone, x, y);
+                var where = $"({x}, {y})";
+                Assert.False(zone.Ground2[i] == 0 && bottom[x, y], $"mata_escura no chao sem nada por cima em {where}");
+                if (!top[x, y])
+                {
+                    continue;
+                }
+
+                lifted++;
+                Assert.False(bottom[x, y], $"mata_escura dobrada no chao e no chao_2 em {where}");
+                var tile = (int)zone.Ground2[i] - 1;
+                var role = Transitions.RoleOf(mask, x, y);
+                if (role == TileRole.Center || role == TileRole.None)
+                {
+                    Assert.True(centers.Contains(tile), $"miolo com tile {tile} em {where}");
+                    continue;
+                }
+
+                edges++;
+                Assert.True(block.Roles[role] == tile, $"papel {role} com tile {tile} em {where}");
+            }
+        }
+
+        Assert.True(lifted >= 30, $"poucas células de mata_escura no chao_2 do santuário: {lifted}");
+        Assert.True(edges > 0, "a mata_escura do santuário não ganhou nenhuma borda");
+    }
+
+    public static IEnumerable<object[]> WaterCases() =>
+        new[] { new object[] { "exemplo" } }.Concat(RealZones());
+
+    [Theory]
+    [MemberData(nameof(WaterCases))]
+    public void Acabamento_nenhum_objeto_mancha_florida_ou_detalhe_em_agua_nem_colado_nela(string id)
+    {
+        var inputs = id == "exemplo" ? LoadCase("exemplo.json") : LoadRealZone(id);
+        var zone = TerrainGenerator.Generate(inputs);
+        var near = GroundWater(inputs, zone);
+        near.UnionWith(zone.Water);
+        near = near.Dilate(1);
+
+        foreach (var placed in zone.PlacedObjects)
+        {
+            foreach (var cell in inputs.Objects.Find(placed.Name)!.Cells)
+            {
+                Assert.False(near[placed.X + cell.Dx, placed.Y + cell.Dy], $"{id}: '{placed.Name}' em água ou colado nela em ({placed.X + cell.Dx}, {placed.Y + cell.Dy})");
+            }
+        }
+
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                Assert.False(near[x, y] && zone.FlowerPatches[x, y], $"{id}: grama florida em água ou colada nela em ({x}, {y})");
+                Assert.False(near[x, y] && zone.Details[x, y], $"{id}: detalhe em água ou colado nela em ({x}, {y})");
+            }
+        }
+    }
+
+    [Fact]
+    public void Acabamento_detalhes_so_em_grama_lisa_com_os_tiles_da_lista_e_sem_mudar_a_grade()
+    {
+        var inputs = LoadCase("exemplo.json");
+        var zone = Generate(inputs);
+        var allowed = zone.Finishing.Details.Tiles.Select(t => (uint)t.Tile + 1).ToHashSet();
+        var forbidden = zone.PathMask.Clone();
+        forbidden.UnionWith(zone.Water);
+        var radius = inputs.Terrain.PointProtection;
+        foreach (var p in inputs.Zone.Points)
+        {
+            Mark(forbidden, p.X - radius, p.Y - radius, p.X + radius, p.Y + radius);
+        }
+
+        foreach (var e in inputs.Zone.Exits)
+        {
+            Mark(forbidden, e.X, e.Y, e.X + e.Width - 1, e.Y + e.Height - 1);
+        }
+
+        var count = 0;
+        var withoutDetails = (uint[])zone.Decoration.Clone();
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                if (!zone.Details[x, y])
+                {
+                    continue;
+                }
+
+                count++;
+                var i = Index(zone, x, y);
+                Assert.Contains(zone.Decoration[i], allowed);
+                Assert.False(forbidden[x, y], $"detalhe em caminho, água, saída ou ponto em ({x}, {y})");
+                Assert.Equal(0u, zone.Ground2[i]);
+                withoutDetails[i] = 0;
+            }
+        }
+
+        Assert.True(count > 200, $"poucos detalhes: {count}");
+        var with = GeneratedTilesets.Blocked(zone.Width, zone.Height, inputs.TilesetList, inputs.Tilesets, zone.Collision, zone.Ground, zone.Ground2, zone.Decoration, zone.Objects, zone.Above);
+        var without = GeneratedTilesets.Blocked(zone.Width, zone.Height, inputs.TilesetList, inputs.Tilesets, zone.Collision, zone.Ground, zone.Ground2, withoutDetails, zone.Objects, zone.Above);
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                Assert.Equal(without[x, y], with[x, y]);
+            }
+        }
+    }
+
+    private static GeneratedZone GenerateWithDetails(ZoneGenInputs inputs, double density, double clustering)
+    {
+        var finishing = inputs.Terrain.Finishing;
+        var details = finishing.Details with { Density = density, EdgeDensity = density, Clustering = clustering };
+        return TerrainGenerator.Generate(inputs with { Zone = inputs.Zone with { Finishing = finishing with { Details = details } } });
+    }
+
+    private static double WindowVariance(GeneratedZone zone, int size)
+    {
+        var counts = new List<double>();
+        for (var wy = 0; wy + size <= zone.Height; wy += size)
+        {
+            for (var wx = 0; wx + size <= zone.Width; wx += size)
+            {
+                var n = 0;
+                for (var y = wy; y < wy + size; y++)
+                {
+                    for (var x = wx; x < wx + size; x++)
+                    {
+                        n += zone.Details[x, y] ? 1 : 0;
+                    }
+                }
+
+                counts.Add(n);
+            }
+        }
+
+        var mean = counts.Average();
+        return counts.Sum(c => (c - mean) * (c - mean)) / counts.Count;
+    }
+
+    [Fact]
+    public void Acabamento_agrupamento_concentra_os_detalhes_sem_mudar_muito_a_contagem_e_densidade_muda_a_contagem()
+    {
+        var inputs = LoadCase("exemplo.json");
+        // Densidade alta para o efeito do ruído aparecer acima do sorteio de cada célula.
+        var even = GenerateWithDetails(inputs, 0.3, 0);
+        var clustered = GenerateWithDetails(inputs, 0.3, 1);
+        var evenCount = even.Details.Count();
+        var clusteredCount = clustered.Details.Count();
+
+        Assert.True(clusteredCount > evenCount * 0.7 && clusteredCount < evenCount * 1.3, $"contagens: {evenCount} sem agrupamento, {clusteredCount} com");
+        Assert.True(WindowVariance(clustered, 8) > WindowVariance(even, 8), $"variância por janela: {WindowVariance(even, 8)} sem agrupamento, {WindowVariance(clustered, 8)} com");
+
+        var sparse = GenerateWithDetails(inputs, 0.03, 0.6);
+        var dense = GenerateWithDetails(inputs, 0.12, 0.6);
+        Assert.True(sparse.Details.Count() < dense.Details.Count(), $"densidade 0,03: {sparse.Details.Count()}; 0,12: {dense.Details.Count()}");
+    }
+
+    [Fact]
+    public void Acabamento_manchas_floridas_tem_transicao_e_somem_com_zero_tentativas()
+    {
+        var inputs = LoadCase("exemplo.json");
+        var zone = Generate(inputs);
+        Assert.True(zone.FlowerPatches.Count() >= 9, $"poucas células de manchas floridas: {zone.FlowerPatches.Count()}");
+        AssertTransitions(inputs, zone);
+
+        var finishing = inputs.Terrain.Finishing;
+        var none = TerrainGenerator.Generate(inputs with
+        {
+            Zone = inputs.Zone with { Finishing = finishing with { FlowerPatches = finishing.FlowerPatches with { Attempts = 0 } } },
+        });
+        Assert.Equal(0, none.FlowerPatches.Count());
+        AssertTransitions(inputs, none);
+    }
+
+    [Fact]
+    public void Acabamento_composicao_poe_objetos_a_2_ou_3_tiles_do_carimbo_nunca_ao_sul_e_tudo_alcancavel()
+    {
+        var inputs = LoadCase(FinishingCase);
+        var zone = Generate(inputs);
+        var names = zone.Finishing.Composition.Objects.Select(o => o.Name).ToHashSet();
+
+        Assert.NotEmpty(zone.ComposedObjects);
+        foreach (var placed in zone.ComposedObjects)
+        {
+            Assert.Contains(placed.Name, names);
+            var obj = inputs.Objects.Find(placed.Name)!;
+            var ax = placed.X + obj.Anchor.Dx;
+            var ay = placed.Y + obj.Anchor.Dy;
+            var stamp = zone.StampAreas.Select(AreaOf).OrderBy(s => Finishing.DistanceToStamp(s, ax, ay)).First();
+            var distance = Finishing.DistanceToStamp(stamp, ax, ay);
+            Assert.True(distance is >= 2 and <= 3, $"'{placed.Name}' com a âncora a {distance} tiles do carimbo em ({ax}, {ay})");
+            Assert.All(obj.Cells, c => Assert.True(placed.Y + c.Dy <= stamp.Y + stamp.Height - 1, $"'{placed.Name}' ao sul do carimbo em ({placed.X + c.Dx}, {placed.Y + c.Dy})"));
+        }
+
+        AssertReachable(Reread(TmjWriter.Write(zone), "acabamento-carimbo"), inputs.Zone.Seed);
+    }
+
+    [Fact]
+    public void Acabamento_borda_de_clareira_tem_mais_objetos_que_o_campo_e_nenhum_objeto_na_clareira()
+    {
+        var inputs = LoadCase("exemplo.json");
+        var zone = Generate(inputs);
+        var anchors = new Mask(zone.Width, zone.Height);
+        foreach (var placed in zone.PlacedObjects)
+        {
+            var obj = inputs.Objects.Find(placed.Name)!;
+            anchors[placed.X + obj.Anchor.Dx, placed.Y + obj.Anchor.Dy] = true;
+            foreach (var cell in obj.Cells)
+            {
+                Assert.False(zone.Clearings[placed.X + cell.Dx, placed.Y + cell.Dy], $"'{placed.Name}' na clareira em ({placed.X + cell.Dx}, {placed.Y + cell.Dy})");
+            }
+        }
+
+        int border = 0, borderCells = 0, field = 0, fieldCells = 0;
+        for (var y = 0; y < zone.Height; y++)
+        {
+            for (var x = 0; x < zone.Width; x++)
+            {
+                if (zone.Forest[x, y] || zone.Clearings[x, y])
+                {
+                    continue;
+                }
+
+                if (zone.ClearingBorder[x, y])
+                {
+                    borderCells++;
+                    border += anchors[x, y] ? 1 : 0;
+                }
+                else
+                {
+                    fieldCells++;
+                    field += anchors[x, y] ? 1 : 0;
+                }
+            }
+        }
+
+        Assert.True(borderCells > 0);
+        Assert.True(border / (double)borderCells > field / (double)fieldCells, $"borda: {border}/{borderCells}; campo: {field}/{fieldCells}");
+    }
+
+    /// <summary>Configuração de 40×40 com um <c>acabamento</c> válido, trocado por <paramref name="from"/> → <paramref name="to"/>.</summary>
+    private static string FinishingConfig(string from, string to)
+    {
+        const string Finishing = """
+            {
+              "blocosMaterial": ["terra", "areia"],
+              "pisosDuros": [ { "nome": "deque", "tiles": [[657, 658], [658, 657]] } ],
+              "detalhes": { "tiles": [ { "tile": 694, "peso": 1 } ], "densidade": 0.07, "densidadeBeira": 0.12, "agrupamento": 0.6, "escala": 6 },
+              "manchasFloridas": { "tentativas": 10, "larguraMin": 3, "larguraMax": 6, "alturaMin": 3, "alturaMax": 5 },
+              "bordaClareira": { "largura": 2, "densidade": 0.2 },
+              "composicao": { "objetos": [ { "objeto": "barris", "peso": 2 } ], "porCarimbo": 2, "carimbos": [] }
+            }
+            """;
+        var text = Finishing.Replace(from, to, StringComparison.Ordinal);
+        Assert.NotEqual(Finishing, text);
+        return $$"""
+            {
+              "semente": 3,
+              "largura": 40,
+              "altura": 40,
+              "acabamento": {{text}},
+              "saidas": [ { "nome": "saida_norte", "x": 16, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 80, "destino_y": 155 } ],
+              "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 20, "y": 30 } ]
+            }
+            """;
+    }
+
+    [Theory]
+    [InlineData("\"terra\", \"areia\"", "\"terra\", \"nao_existe\"", "'acabamento.blocosMaterial[1]'", "não existe")]
+    [InlineData("\"objeto\": \"barris\"", "\"objeto\": \"nao_existe\"", "'acabamento.composicao.objetos[0].objeto'", "não existe")]
+    [InlineData("\"objeto\": \"barris\"", "\"objeto\": \"lenha\"", "'acabamento.composicao.objetos[0].objeto'", "licencaConferida")]
+    [InlineData("\"densidade\": 0.07", "\"densidade\": 1.5", "'acabamento.detalhes.densidade'", "fora do intervalo")]
+    [InlineData("\"tile\": 694", "\"tile\": 5000", "'acabamento.detalhes.tiles[0].tile'", "lpc-terreno.tsj")]
+    [InlineData("[[657, 658]", "[[657, 99999]", "'acabamento.pisosDuros[0].tiles[0][1]'", "lpc-terreno.tsj")]
+    [InlineData("\"largura\": 2, \"densidade\": 0.2", "\"largura\": \"2\", \"densidade\": 0.2", "'acabamento.bordaClareira.largura'", "inteiro")]
+    [InlineData("\"tentativas\": 10", "\"tentativas\": -1", "'acabamento.manchasFloridas.tentativas'", "fora do intervalo")]
+    [InlineData("\"larguraMax\": 6", "\"larguraMax\": 2", "'acabamento.manchasFloridas.larguraMax'", "fora do intervalo")]
+    [InlineData("\"carimbos\": []", "\"carimbos\": [ 3 ]", "'acabamento.composicao.carimbos[0]'", "nome de carimbo")]
+    public void Acabamento_invalido_sai_com_codigo_2_citando_arquivo_e_campo(string from, string to, string field, string reason)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "acabamento-ruim.json");
+            File.WriteAllText(config, FinishingConfig(from, to));
+            var target = Path.Combine(dir, "saida.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target);
+
+            Assert.Equal(ZoneGenCli.ExitConfig, run.Code);
+            Assert.Contains(config, run.Err, StringComparison.Ordinal);
+            Assert.Contains(field, run.Err, StringComparison.Ordinal);
+            Assert.Contains(reason, run.Err, StringComparison.Ordinal);
+            Assert.False(File.Exists(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Acabamento_valido_na_zona_troca_o_do_terreno_json()
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "acabamento-bom.json");
+            File.WriteAllText(config, FinishingConfig("\"tentativas\": 10", "\"tentativas\": 0"));
+            var inputs = ZoneGenCli.Load(Root, config);
+            Assert.NotNull(inputs.Zone.Finishing);
+            Assert.Equal(new[] { "terra", "areia" }, inputs.Zone.Finishing!.MaterialBlocks);
+            var zone = TerrainGenerator.Generate(inputs);
+            Assert.Same(inputs.Zone.Finishing, zone.Finishing);
+            Assert.Equal(0, zone.FlowerPatches.Count());
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     // ------------------------------------------------------------ apoio

@@ -121,4 +121,33 @@ public sealed class ZoneGenTransitionsTests
 
         Assert.Equal(expected, Transitions.RoleOf(mask, x, y));
     }
+
+    // Grama por cima de um piso 2×2 em (2-3, 2-3) numa 6×6 (#225): a regra
+    // da Vila (cantos, bordas, depois internos pela diagonal).
+    [Theory]
+    [InlineData(2, 1, TileRole.EdgeBottom)]
+    [InlineData(2, 4, TileRole.EdgeTop)]
+    [InlineData(1, 2, TileRole.EdgeRight)]
+    [InlineData(4, 3, TileRole.EdgeLeft)]
+    [InlineData(1, 1, TileRole.InnerMissingBottomRight)]
+    [InlineData(4, 1, TileRole.InnerMissingBottomLeft)]
+    [InlineData(1, 4, TileRole.InnerMissingTopRight)]
+    [InlineData(4, 4, TileRole.InnerMissingTopLeft)]
+    [InlineData(0, 0, TileRole.None)]
+    public void Grama_por_cima_de_um_piso_usa_borda_e_interno(int x, int y, TileRole expected)
+    {
+        var floor = Filled(6, 6, (2, 2, 3, 3));
+
+        Assert.Equal(expected, Transitions.GrassOverRole((px, py) => floor[px, py], x, y));
+    }
+
+    // Grama entre dois pisos que se encontram em L: canto.
+    [Fact]
+    public void Grama_com_piso_ao_norte_e_a_oeste_vira_canto_superior_esquerdo()
+    {
+        var floor = Filled(6, 6, (0, 0, 5, 0));
+        floor[0, 1] = true;
+
+        Assert.Equal(TileRole.CornerTopLeft, Transitions.GrassOverRole((px, py) => floor[px, py], 1, 1));
+    }
 }
