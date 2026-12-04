@@ -30,7 +30,7 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-11-30-base-do-jogo
 | Monstro voltando ao ponto | não pode ser alvo de skill (`InvalidTarget`) e perde os efeitos ao chegar ao ponto | Coerente com a regra atual: voltando, ignora ataques; ao chegar, vida cheia e tabela zerada. |
 | Área sem ninguém | o uso vale (gasta mana, inicia a recarga, põe em combate) | A área é lançada num ponto do chão, não num alvo. |
 | Em combate | só skill ofensiva e cura em jogador em combate mudam o estado; buff não | A regra da issue. |
-| Quem conhece a skill | só as aprendidas com o mestre da classe (tarefa 4.3); para usar, a skill precisa estar aprendida e liberada (da classe e com `requiredLevel` até o nível) | Pedido da 4.3: o mestre ensina as skills dos níveis 1, 5 e 10; valores do aprendizado em `docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md`. |
+| Quem conhece a skill | só as aprendidas com o mestre da classe (tarefa 4.3); para usar, a skill precisa estar aprendida e liberada (da classe e com `requiredLevel` até o nível). Desde a #230, a skill inicial da classe já vem aprendida na criação | Pedido da 4.3: o mestre ensina as skills dos níveis 1, 5 e 10; valores do aprendizado em `docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md`. |
 | Ordem de validação | a lista de `docs/tecnico/skills.md` | Checagens que não dependem do alvo primeiro. |
 | Textos das skills de teste | nomes e descrições de teste ("Golpe de teste") só em `tests/` | Nunca aparecem no jogo. |
 
