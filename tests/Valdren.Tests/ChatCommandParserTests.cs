@@ -4,7 +4,7 @@ namespace Valdren.Tests;
 
 /// <summary>
 /// Linha digitada no chat (<see cref="ChatCommandParser"/>): texto local,
-/// <c>/g</c>, <c>/convidar</c>, <c>/sair</c>, <c>/recolher</c>, comandos desconhecidos ou sem
+/// <c>/g</c>, <c>/convidar</c>, <c>/sair</c>, <c>/recolher</c>, <c>/cacar</c>, comandos desconhecidos ou sem
 /// argumento e o limite de tamanho depois da limpeza.
 /// </summary>
 public class ChatCommandParserTests
@@ -106,6 +106,26 @@ public class ChatCommandParserTests
     {
         Assert.Equal("/recolher", ChatCommandParser.AutoLootCommand);
         Assert.Equal(ChatCommandKind.Unknown, ChatCommandParser.Parse("/recolherja").Kind);
+    }
+
+    [Theory]
+    [InlineData("/cacar")]
+    [InlineData("/CACAR")]
+    [InlineData("/caçar")]
+    [InlineData("/CAÇAR")]
+    [InlineData("  /cacar")]
+    [InlineData("/cacar algo")]
+    public void HuntCommand_IsToggleHunt_WithoutArgument(string line)
+    {
+        Assert.Equal(new ChatCommand(ChatCommandKind.ToggleHunt, string.Empty), ChatCommandParser.Parse(line));
+    }
+
+    [Fact]
+    public void HuntCommand_IsCacar_WithAndWithoutCedilla()
+    {
+        Assert.Equal("/cacar", ChatCommandParser.HuntCommand);
+        Assert.Equal("/caçar", ChatCommandParser.HuntCommandAccented);
+        Assert.Equal(ChatCommandKind.Unknown, ChatCommandParser.Parse("/cacarja").Kind);
     }
 
     [Theory]

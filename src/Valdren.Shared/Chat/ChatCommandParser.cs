@@ -29,6 +29,9 @@ public enum ChatCommandKind
 
     /// <summary><c>/recolher</c>: alterna o recolhimento automático do loot (o resto da linha é ignorado).</summary>
     ToggleAutoLoot,
+
+    /// <summary><c>/cacar</c> ou <c>/caçar</c>: liga ou desliga o macro de caça (o resto da linha é ignorado).</summary>
+    ToggleHunt,
 }
 
 /// <summary>
@@ -71,6 +74,15 @@ public static class ChatCommandParser
     /// <c>docs/design/2026-12-04-valores-provisorios-auto-loot.md</c>.
     /// </summary>
     public const string AutoLootCommand = "/recolher";
+
+    /// <summary>
+    /// Comando de ligar ou desligar o macro de caça. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-macro-de-caca.md</c>.
+    /// </summary>
+    public const string HuntCommand = "/cacar";
+
+    /// <summary>O mesmo comando de <see cref="HuntCommand"/>, com cedilha. PROVISÓRIO.</summary>
+    public const string HuntCommandAccented = "/caçar";
 
     /// <summary>Interpreta a linha.</summary>
     public static ChatCommand Parse(string? line)
@@ -118,6 +130,12 @@ public static class ChatCommandParser
         if (string.Equals(command, AutoLootCommand, StringComparison.OrdinalIgnoreCase))
         {
             return new ChatCommand(ChatCommandKind.ToggleAutoLoot, string.Empty);
+        }
+
+        if (string.Equals(command, HuntCommand, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(command, HuntCommandAccented, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ChatCommand(ChatCommandKind.ToggleHunt, string.Empty);
         }
 
         return new ChatCommand(ChatCommandKind.Unknown, command);
