@@ -2,6 +2,7 @@ using Npgsql;
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Server.Persistence;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
@@ -626,6 +627,80 @@ public class CharacterServiceTests
 
         Assert.True(outcome.Success);
         Assert.Equal(["talho-firme"], outcome.Character!.LearnedSkills!);
+    }
+
+    [Fact]
+    public async Task Enter_WithoutSavedBar_GetsTheDefaultBar_WithTheStartingSkillInSlot0()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetSkills(id, "postura-de-muralha");
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.False(outcome.Character!.HasSavedActionBar);
+        Assert.Equal(
+            [
+                new ActionBarEntry(0, ActionBarSlotKind.Skill, "talho-firme", false),
+                new ActionBarEntry(1, ActionBarSlotKind.Skill, "postura-de-muralha", false),
+            ],
+            outcome.Character.ActionBar);
+        Assert.Empty(_log.ToString());
+    }
+
+    [Fact]
+    public async Task Enter_WithSavedBar_KeepsIt()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        ActionBarEntry[] saved =
+        [
+            new(5, ActionBarSlotKind.Skill, "talho-firme", true),
+            new(12, ActionBarSlotKind.Item, "tonico-de-cicatriz", false),
+        ];
+        _repository.SetActionBar(id, saved);
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.True(outcome.Character!.HasSavedActionBar);
+        Assert.Equal(saved, outcome.Character.ActionBar);
+        Assert.Empty(_log.ToString());
+    }
+
+    [Fact]
+    public async Task Enter_WithSavedBar_DropsEachInvalidEntryWithOneLogLine_WithoutDeletingIt()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetActionBar(
+            id,
+            new ActionBarEntry(0, ActionBarSlotKind.Skill, "talho-firme", false),
+            new ActionBarEntry(30, ActionBarSlotKind.Item, "tonico-de-cicatriz", false),
+            new ActionBarEntry(1, ActionBarSlotKind.Skill, "seta-de-brasa", false),
+            new ActionBarEntry(2, ActionBarSlotKind.Skill, "postura-de-muralha", false),
+            new ActionBarEntry(3, ActionBarSlotKind.Item, "espada-de-desbravador", false),
+            new ActionBarEntry(4, ActionBarSlotKind.Skill, "talho-firme", false),
+            new ActionBarEntry(5, (ActionBarSlotKind)9, "x", false));
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.True(outcome.Character!.HasSavedActionBar);
+        Assert.Equal([new ActionBarEntry(0, ActionBarSlotKind.Skill, "talho-firme", false)], outcome.Character.ActionBar);
+        var lines = _log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(6, lines.Length);
+        Assert.All(lines, l => Assert.Contains($"da barra de ação do personagem {id}", l));
+        Assert.Contains(lines, l => l.Contains("espaço fora de 0 a 23", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("skill de outra classe", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("skill não aprendida", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("item não é consumível", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("skill ou item repetido na barra", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.Contains("tipo inválido", StringComparison.Ordinal));
+
+        // Nada é apagado na entrada: a próxima gravação troca as linhas.
+        Assert.Equal(7, _repository.ActionBarOf(id).Count);
     }
 
     [Fact]

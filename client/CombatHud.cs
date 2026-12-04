@@ -6,8 +6,9 @@ using Valdren.Shared.Stats;
 namespace Valdren.Client;
 
 /// <summary>
-/// HUD de combate, preso à janela: as barras do próprio jogador (vida, mana e
-/// experiência do nível, com o nível) no canto inferior esquerdo, o quadro do
+/// HUD de combate, preso à janela: o nível e a barra de experiência do
+/// próprio jogador no canto inferior esquerdo (a vida e a mana ficam acima da
+/// barra de ação, no <see cref="ActionBarHud"/>), o quadro do
 /// alvo (nome, nível e vida) no alto ao centro e o aviso de subida de nível no
 /// centro. Criado em código, sem imagem; nenhum controle pega o mouse, para o
 /// clique chegar ao mundo. Valores provisórios em
@@ -37,10 +38,6 @@ public partial class CombatHud : Control
     public const int Margin = 8;
 
     private Label _levelLabel = null!;
-    private ProgressBar _hpBar = null!;
-    private Label _hpText = null!;
-    private ProgressBar _mpBar = null!;
-    private Label _mpText = null!;
     private ProgressBar _experienceBar = null!;
     private Label _experienceText = null!;
 
@@ -67,12 +64,9 @@ public partial class CombatHud : Control
         player.OffsetBottom = -Margin;
         AddChild(player);
 
+        // A vida e a mana ficam acima da barra de ação (ActionBarHud, #233).
         _levelLabel = NewLabel(HorizontalAlignment.Left);
         player.AddChild(_levelLabel);
-        (_hpBar, _hpText) = NewBar(HpColor, withText: true);
-        player.AddChild(_hpBar);
-        (_mpBar, _mpText) = NewBar(MpColor, withText: true);
-        player.AddChild(_mpBar);
         (_experienceBar, _experienceText) = NewBar(ExperienceColor, withText: true);
         player.AddChild(_experienceBar);
 
@@ -112,17 +106,11 @@ public partial class CombatHud : Control
         }
     }
 
-    /// <summary>Atualiza as barras e o nível do próprio jogador.</summary>
+    /// <summary>Atualiza o nível e a barra de experiência do próprio jogador.</summary>
     /// <param name="data">Dados do jogo, para a curva de experiência; <c>null</c> deixa a barra vazia.</param>
-    public void SetPlayerStatus(int level, long experience, int currentHp, int maxHp, int currentMp, int maxMp, GameData? data)
+    public void SetPlayerStatus(int level, long experience, GameData? data)
     {
         _levelLabel.Text = PlayerMessages.PlayerLevel(level);
-
-        _hpBar.Value = HudFractions.Fraction(currentHp, maxHp);
-        _hpText.Text = PlayerMessages.HpBar(currentHp, maxHp);
-
-        _mpBar.Value = HudFractions.Fraction(currentMp, maxMp);
-        _mpText.Text = PlayerMessages.MpBar(currentMp, maxMp);
 
         _experienceBar.Value = data is null ? 0 : HudFractions.Experience(data, level, experience);
         _experienceText.Text = level >= StatCalculator.MaxLevel
@@ -157,10 +145,6 @@ public partial class CombatHud : Control
     public void Clear()
     {
         _levelLabel.Text = string.Empty;
-        _hpBar.Value = 0;
-        _hpText.Text = string.Empty;
-        _mpBar.Value = 0;
-        _mpText.Text = string.Empty;
         _experienceBar.Value = 0;
         _experienceText.Text = string.Empty;
         HideTarget();

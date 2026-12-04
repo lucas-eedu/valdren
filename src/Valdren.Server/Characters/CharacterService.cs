@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Valdren.Server.Persistence;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
@@ -332,6 +333,8 @@ public sealed class CharacterService
     /// aprendidas, ela é acrescentada à lista devolvida, sem log e sem gravar
     /// no banco na entrada: a próxima cópia de salvamento a grava. Missões
     /// inexistentes em <c>data/quests.json</c> também (ver <c>docs/tecnico/missoes.md</c>).
+    /// A barra de ação é lida e saneada depois das skills (ver
+    /// <see cref="LoadActionBarAsync"/>); sem nenhuma linha salva, vem a barra padrão.
     /// </summary>
     public async Task<CharacterOutcome> EnterAsync(long accountId, string? name, CancellationToken cancellationToken = default)
     {
@@ -442,6 +445,8 @@ public sealed class CharacterService
                 learned.Add(startingSkill.Id);
             }
 
+            var actionBar = await LoadActionBarAsync(fresh.Id, fresh.ClassId, learned, cancellationToken);
+
             var (activeQuests, completedQuests) = await LoadQuestsAsync(fresh.Id, loadedInventory, cancellationToken);
 
             // Aparência: id que sumiu de data/appearance.json vira o padrão da
@@ -466,7 +471,9 @@ public sealed class CharacterService
                 learned.Order(StringComparer.Ordinal).ToArray(),
                 activeQuests,
                 completedQuests,
-                look));
+                look,
+                actionBar.Entries,
+                actionBar.HasSaved));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {
@@ -474,6 +481,50 @@ public sealed class CharacterService
             return CharacterOutcome.Failed(kind, RejectReason.Unknown);
         }
     }
+
+    /// <summary>
+    /// Carrega a barra de ação do personagem (ver <c>docs/tecnico/barra-de-acao.md</c>):
+    /// entrada salva com espaço fora de 0 a 23, tipo inválido, skill
+    /// inexistente, de outra classe ou não aprendida, item inexistente ou que
+    /// não é consumível, ou referência repetida (fica a do menor espaço) é
+    /// descartada com uma linha de log por entrada, sem recusar a entrada e
+    /// sem apagar nada do banco. Sem nenhuma linha salva (personagem novo ou
+    /// anterior à barra), monta a barra padrão: as aprendidas em
+    /// <see cref="GameData.InBarOrder"/> a partir do espaço 0.
+    /// </summary>
+    private async Task<(ActionBarEntry[] Entries, bool HasSaved)> LoadActionBarAsync(
+        long characterId, string classId, IReadOnlyCollection<string> learned, CancellationToken cancellationToken)
+    {
+        var saved = await _repository.LoadActionBarAsync(characterId, cancellationToken);
+        if (saved.Count == 0)
+        {
+            return (ActionBar.DefaultFor(_gameData, classId, learned).ToEntries(), false);
+        }
+
+        var known = new HashSet<string>(learned, StringComparer.Ordinal);
+        var bar = ActionBar.FromEntries(saved, _gameData, classId, known.Contains, out var discarded);
+        foreach (var drop in discarded)
+        {
+            await _log.WriteLineAsync(
+                $"Espaço {drop.Entry.Slot} da barra de ação do personagem {characterId} ('{drop.Entry.RefId}', tipo {(int)drop.Entry.Kind}) descartado: {DiscardText(drop.Reason)}.");
+        }
+
+        return (bar.ToEntries(), true);
+    }
+
+    /// <summary>Texto do motivo de um descarte da barra, para o log.</summary>
+    private static string DiscardText(ActionBarDiscardReason reason) => reason switch
+    {
+        ActionBarDiscardReason.SlotOutOfRange => "espaço fora de 0 a 23",
+        ActionBarDiscardReason.InvalidKind => "tipo inválido",
+        ActionBarDiscardReason.UnknownSkill => "skill não existe em data/skills.json",
+        ActionBarDiscardReason.WrongClass => "skill de outra classe",
+        ActionBarDiscardReason.NotLearned => "skill não aprendida",
+        ActionBarDiscardReason.UnknownItem => "item não existe em data/items.json",
+        ActionBarDiscardReason.NotConsumable => "item não é consumível",
+        ActionBarDiscardReason.DuplicateRef => "skill ou item repetido na barra",
+        _ => "espaço repetido",
+    };
 
     /// <summary>
     /// Carrega as missões do personagem: missão (ativa ou concluída) que não

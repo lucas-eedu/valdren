@@ -53,6 +53,36 @@ public sealed partial class Zone
     }
 
     /// <summary>
+    /// Restaura uma quantidade de vida e de mana do jogador da sessão (uso de
+    /// consumível), sem passar do máximo, pelo mesmo caminho do
+    /// <see cref="HealAtNpc"/>: vale em combate e em zona segura, e a sessão
+    /// entra em <see cref="StatusChangedSessions"/> no próximo
+    /// <see cref="Step"/>. Sessão fora da zona ou jogador morto: nada muda.
+    /// Não envia <see cref="EntityHealed"/>.
+    /// </summary>
+    /// <param name="sessionId">Sessão do jogador.</param>
+    /// <param name="hp">Vida a restaurar (≥ 0).</param>
+    /// <param name="mp">Mana a restaurar (≥ 0).</param>
+    /// <returns>A vida e a mana restauradas de fato.</returns>
+    public (int Hp, int Mp) RestorePlayer(long sessionId, int hp, int mp)
+    {
+        if (!_bySession.TryGetValue(sessionId, out var player)
+            || IsDeadPlayer(player)
+            || player.Vitals is not { } vitals)
+        {
+            return (0, 0);
+        }
+
+        var restored = (vitals.Heal(hp), vitals.RestoreMp(mp));
+        if (!_pendingHealed.Contains(sessionId))
+        {
+            _pendingHealed.Add(sessionId);
+        }
+
+        return restored;
+    }
+
+    /// <summary>
     /// Começo do passo, depois da limpeza de <see cref="StatusChangedSessions"/>:
     /// as curas desde o passo anterior entram na lista do passo (só de quem
     /// ainda está na zona).

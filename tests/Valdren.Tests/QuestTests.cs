@@ -1248,18 +1248,20 @@ public class QuestTests
     }
 
     [Fact]
-    public void EnterWorld_SendsActiveQuestsRightAfterTheInventory()
+    public void EnterWorld_SendsActiveQuestsRightAfterTheInventoryAndTheActionBar()
     {
         var harness = Harness(CreateZone());
 
         Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-falar", [0]), new QuestProgressEntry("teste-derrotar", [1])]);
 
+        // Desde a #233, o ActionBarState fica entre o inventário e as missões.
         var sent = _sessions.SentTo(1);
         var inventory = Array.FindIndex(sent, m => m is InventoryState);
         Assert.True(inventory >= 0);
+        Assert.IsType<ActionBarState>(sent[inventory + 1]);
         Assert.Equal(
             new ActiveQuests([new QuestProgressState("teste-derrotar", [1]), new QuestProgressState("teste-falar", [0])]),
-            sent[inventory + 1]);
+            sent[inventory + 2]);
         Assert.Single(sent.OfType<ActiveQuests>());
     }
 

@@ -11,7 +11,8 @@ namespace Valdren.Server.Persistence;
 /// os itens equipados de cada personagem (<see cref="CharacterEquipment"/>),
 /// as skills aprendidas de cada personagem (<see cref="CharacterSkills"/>) e
 /// as missões ativas e concluídas (<see cref="CharacterQuests"/> e
-/// <see cref="CharacterCompletedQuests"/>).
+/// <see cref="CharacterCompletedQuests"/>) e a barra de ação
+/// (<see cref="CharacterActionBar"/>).
 /// </summary>
 /// <remarks>
 /// Regras de uso (decisão 7 do plano do primeiro entregável):
@@ -52,6 +53,16 @@ public sealed class ValdrenDbContext : DbContext
 
     /// <summary>Missões concluídas dos personagens, uma linha por missão.</summary>
     public DbSet<CharacterCompletedQuest> CharacterCompletedQuests => Set<CharacterCompletedQuest>();
+
+    /// <summary>Espaços ocupados da barra de ação dos personagens, uma linha por espaço.</summary>
+    public DbSet<CharacterActionBarSlot> CharacterActionBar => Set<CharacterActionBarSlot>();
+
+    /// <summary>
+    /// Tamanho máximo da coluna do id da skill ou do item da barra de ação.
+    /// PROVISÓRIO: igual ao <see cref="ItemIdMaxLength"/> e ao
+    /// <see cref="SkillIdMaxLength"/> (ver <c>docs/tecnico/banco.md</c>).
+    /// </summary>
+    public const int ActionBarRefIdMaxLength = 64;
 
     /// <summary>
     /// Tamanho máximo da coluna do id da missão. PROVISÓRIO: igual ao
@@ -186,6 +197,17 @@ public sealed class ValdrenDbContext : DbContext
         completedQuest.HasOne<Character>()
             .WithMany()
             .HasForeignKey(q => q.CharacterId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        var actionBar = modelBuilder.Entity<CharacterActionBarSlot>();
+        actionBar.ToTable("CharacterActionBar");
+        actionBar.HasKey(b => new { b.CharacterId, b.Slot });
+        actionBar.Property(b => b.RefId).HasMaxLength(ActionBarRefIdMaxLength).IsRequired();
+
+        // A barra não existe sem o personagem: apagar o personagem apaga a barra.
+        actionBar.HasOne<Character>()
+            .WithMany()
+            .HasForeignKey(b => b.CharacterId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

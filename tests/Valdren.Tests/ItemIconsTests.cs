@@ -11,11 +11,21 @@ namespace Valdren.Tests;
 public class ItemIconsTests
 {
     [Fact]
-    public void AllKeys_AreTheEightSlotsAndQuest()
+    public void AllKeys_AreTheEightSlotsQuestAndConsumable()
     {
         Assert.Equal(
-            ["mao_principal", "mao_secundaria", "elmo", "torso", "perna", "luva", "bota", "capa", "missao"],
+            ["mao_principal", "mao_secundaria", "elmo", "torso", "perna", "luva", "bota", "capa", "missao", "consumivel"],
             ItemIcons.AllKeys);
+        Assert.Equal(10, ItemIcons.AllKeys.Count);
+    }
+
+    [Fact]
+    public void KeyFor_Consumable_IsConsumivel()
+    {
+        Assert.True(TestGameData.Real.TryGetItem("tonico-de-cicatriz", out var tonic));
+
+        Assert.Equal(ItemIcons.ConsumableKey, ItemIcons.KeyFor(tonic));
+        Assert.True(File.Exists(Path.Combine(RepoPaths.IconsDir, "consumivel.png")));
     }
 
     [Fact]

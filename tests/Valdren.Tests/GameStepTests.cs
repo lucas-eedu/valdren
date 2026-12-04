@@ -127,6 +127,7 @@ public class GameStepTests
                 FullDkLevel1,
                 new LearnedSkills([]),
                 new InventoryState(30, []),
+                new ActionBarState([]),
                 new ActiveQuests([]),
             },
             _sessions.SentTo(1));

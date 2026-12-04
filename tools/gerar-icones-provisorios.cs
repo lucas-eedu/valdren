@@ -1,5 +1,6 @@
 // Gera os ícones PROVISÓRIOS de cor sólida das telas de inventário e
-// equipamento: um por espaço de equipamento e um para item de missão.
+// equipamento: um por espaço de equipamento, um para item de missão e um para
+// consumível.
 //
 // Tudo o que este script grava é provisório: cada ícone é um quadrado de cor
 // sólida com borda de 2 px na mesma cor a 50 % do brilho, trocado pela arte
@@ -13,7 +14,7 @@
 // em client/assets/provisorio/icones/:
 //
 //     mao_principal.png, mao_secundaria.png, elmo.png, torso.png, perna.png,
-//     luva.png, bota.png, capa.png, missao.png
+//     luva.png, bota.png, capa.png, missao.png, consumivel.png
 //
 // As chaves são as de Valdren.Shared.Items.ItemIcons.AllKeys; o teste
 // ItemIconsTests confere que existe um PNG de 32×32 para cada uma.
@@ -74,6 +75,7 @@ static class Icons
         ("bota", new byte[] { 0x5A, 0x40, 0x30 }),
         ("capa", new byte[] { 0x4A, 0x6A, 0x48 }),
         ("missao", new byte[] { 0xE0, 0xD0, 0x90 }),
+        ("consumivel", new byte[] { 0x90, 0x50, 0xB0 }),
     };
 
     /// <summary>PNG RGB 8 bits de 32×32: a cor no meio e a borda a 50 % do brilho.</summary>

@@ -63,12 +63,14 @@ Posições conferidas pelas constantes do código e pelos tamanhos mínimos dos 
 | Quadro do alvo (`CombatHud`) | topo, centro | 220 × ≈ 72 | x 370..590, y 8..≈ 80 | sim (com a correção acima) |
 | Minimapa (`Minimap`) | topo, direita | 96 × 96 numa zona de 96×96 (1 px por tile) | x 856..952, y 8..104 | sim |
 | Rastreador de missões (`QuestTracker`) | topo, direita, abaixo do minimapa | 220 × conforme as missões | x 732..952, topo em y 112 | sim |
-| Barras do jogador (`CombatHud`) | baixo, esquerda | 220 × 96 (reserva do chat) | x 8..228, y 436..532 | sim (com a correção acima) |
+| Nível e experiência (`CombatHud`; desde a #233, sem a vida e a mana) | baixo, esquerda | 220 × ≈ 44 (dentro da reserva antiga de 220 × 96, abaixo do chat) | x 8..228, base em y 532 | sim (com a correção acima) |
 | Chat (`ChatWindow`) | baixo, esquerda, acima das barras | 380 × 160 (histórico) | x 8..388, y 268..428; com a caixa de digitação aberta, sobe ≈ 31 px | sim |
-| Aviso curto (`Main.CreateNoticeLabel`) | baixo, centro | 600 × 24 | x 180..780, y 460..484 | sim |
-| Barra de skills (`SkillBar`) | baixo, centro | 216 × 40 (5 espaços de 40 px, folga de 4) | x 372..588, y 492..532 | sim |
+| Barra de ação (`ActionBarHud`, #233) | baixo, centro | 464 × 66: dois blocos de 6 × 2 espaços de 32 px (folga 2, 202 × 66) e o espaço central de 44 × 44 (folga 8) | x 248..712, y 466..532 (esquerdo x 248..450, centro x 458..502, direito x 510..712) | sim |
+| Vida e mana (`ActionBarHud`, #233) | baixo, centro, acima dos blocos | 202 × 14 cada | vida x 248..450, mana x 510..712, y 448..462 | sim |
+| Buffs (`BuffRow`, #233) | baixo, centro, acima da mana | 202 × 30 (ícones de 20 com o tempo embaixo) | x 510..712, y 414..444 | sim |
+| Avisos curtos (`Main.CreateNoticeLabel` e a dica "F — Falar", #233) | baixo, centro, acima dos buffs | 312 × 22 cada | x 400..712; aviso y 384..406, dica y 360..382 | sim; fora do chat (x ≤ 388) |
 | Convite de grupo (`PartyInviteDialog`) | topo, centro | 320 × conforme o texto | x 320..640, topo em y 88 | sim |
-| Diálogo (`DialogWindow`) | baixo, centro, acima da barra | 480 × conforme as opções | x 240..720, base em y 452, cresce para cima | sim; aberto, cobre a parte direita do chat (x 240..388), como já acontecia em 1152×648 |
+| Diálogo (`DialogWindow`) | baixo, centro, acima dos buffs | 480 × conforme as opções | x 240..720, base em y 410 (era 452 até a #233), cresce para cima | sim; aberto, cobre a parte direita do chat (x 240..388), como já acontecia em 1152×648 |
 | Diário de missões (`QuestJournal`) | centro | 520 × 360 | x 220..740, y 90..450 | sim |
 | Inventário (`InventoryWindow`) | direita, centro vertical, margem 16 | ≈ 280 × ≈ 300 (6×5 espaços de 40 px) | x ≈ 664..944, y ≈ 120..420 | sim |
 | Equipamento (`EquipmentWindow`) | esquerda, centro vertical, margem 16 | ≈ 300 × ≈ 700 (8 espaços de 40 px, título dos atributos, 10 linhas de atributos e aviso) | x 16..≈ 316; mais alta que a tela | **não**: pendência (abaixo) |
@@ -96,7 +98,7 @@ O dono viu um retângulo verde-escuro translúcido "sobre o mapa". Um segundo pr
 
 **Hipótese descartada: o minimapa** (`client/Minimap.cs`). Um quadrado de 96×96 px com a cor média do terreno (verde-escuro na Vila de Tharn), que era a primeira suspeita; o segundo print mostra o minimapa separado, no canto superior direito.
 
-Conferência no código: fora o chat e o minimapa, nada no cliente desenha um retângulo verde. `DrawRect` aparece só na mira de área (`AreaAimIndicator`, branca ou vermelha, só mirando), no minimapa e na barra de skills; `ColorRect` só na tela de morte (preta), na névoa da tela de entrada e na tela de carregamento; nenhum `Polygon2D`. A zona segura não tem desenho.
+Conferência no código: fora o chat e o minimapa, nada no cliente desenha um retângulo verde. `DrawRect` aparece só na mira de área (`AreaAimIndicator`, branca ou vermelha, só mirando), no minimapa e na barra de skills (desde a #233, na barra de ação e na fileira de buffs); `ColorRect` só na tela de morte (preta), na névoa da tela de entrada e na tela de carregamento; nenhum `Polygon2D`. A zona segura não tem desenho.
 
 Conferência visual pendente, fora da missão: se o retângulo não sumir ao chegar a primeira linha de chat (ou não for o chat), abrir issue nova.
 
@@ -104,6 +106,6 @@ Conferência visual pendente, fora da missão: se o retângulo não sumir ao che
 
 1. Abrir o cliente num monitor de 1920×1080: abre em tela cheia, em 2× exato, sem bordas.
 2. Alt+Enter: vai para janela de 1280×720; Alt+Enter de novo volta à tela cheia. Testar no login (não confirma), na seleção (não entra no mundo) e no jogo com o chat aberto (não envia).
-3. Em jogo, escolher um alvo: o quadro aparece inteiro, no alto ao centro; as barras do jogador aparecem no canto inferior esquerdo.
+3. Em jogo, escolher um alvo: o quadro aparece inteiro, no alto ao centro; o nível e a experiência aparecem no canto inferior esquerdo, e a vida e a mana acima da barra de ação (desde a #233).
 4. Morrer: a tela de morte cobre a tela inteira, com o botão no centro.
 5. Conferir as pendências acima (equipamento, "Criar conta", seleção com 4 personagens) e o retângulo do chat.

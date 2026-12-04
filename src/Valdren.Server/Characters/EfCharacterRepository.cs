@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Valdren.Server.Persistence;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Quests;
@@ -197,9 +198,40 @@ public sealed class EfCharacterRepository : ICharacterRepository
                 CharacterId = snapshot.CharacterId,
                 QuestId = id,
             }));
+
+        // A barra de ação também é trocada inteira, na mesma transação.
+        await context.CharacterActionBar
+            .Where(b => b.CharacterId == snapshot.CharacterId)
+            .ExecuteDeleteAsync(cancellationToken);
+        context.CharacterActionBar.AddRange(snapshot.ActionBarOrEmpty
+            .Where(e => !e.IsEmpty)
+            .DistinctBy(e => e.Slot)
+            .Select(e => new CharacterActionBarSlot
+            {
+                CharacterId = snapshot.CharacterId,
+                Slot = e.Slot,
+                Kind = (short)e.Kind,
+                RefId = e.RefId,
+                AutoUse = e.AutoUse,
+            }));
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ActionBarEntry>> LoadActionBarAsync(long characterId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var rows = await context.CharacterActionBar
+            .AsNoTracking()
+            .Where(b => b.CharacterId == characterId)
+            .OrderBy(b => b.Slot)
+            .Select(b => new { b.Slot, b.Kind, b.RefId, b.AutoUse })
+            .ToListAsync(cancellationToken);
+
+        // O tipo vai como está: o saneamento da entrada descarta o que não for do enum.
+        return rows.Select(r => new ActionBarEntry(r.Slot, (ActionBarSlotKind)r.Kind, r.RefId, r.AutoUse)).ToArray();
     }
 
     /// <inheritdoc />
@@ -307,7 +339,7 @@ public sealed class EfCharacterRepository : ICharacterRepository
     {
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
 
-        // As linhas filhas (inventário, equipamento, skills e missões) saem
+        // As linhas filhas (inventário, equipamento, skills, missões e barra) saem
         // pela cascata das chaves estrangeiras no banco (OnDelete Cascade).
         var deleted = await context.Characters
             .Where(c => c.Id == characterId)

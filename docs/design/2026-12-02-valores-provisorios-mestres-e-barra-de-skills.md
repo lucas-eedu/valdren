@@ -36,6 +36,8 @@ Escolhas de cada nó, na ordem: as skills da classe em ordem de nível ("Aprende
 
 **Nota (#230, 2026-12-04):** o personagem novo já nasce com a skill inicial da classe aprendida (decisão do Lucas, 2026-12-03), e os mestres deixaram de oferecê-la (decidido por delegação, a revisar): Bram, Kaela e Velmor oferecem as skills dos níveis 5 e 10; Irmã Ilsa, Toque de Alívio (nível 1) e Guarda Partilhada (nível 10). Na barra, a skill inicial fica sempre no espaço 1, antes da ordem por nível. Valores e motivos em `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`.
 
+**Nota (#233, 2026-12-04):** a barra de 5 espaços nas teclas 1 a 5 foi substituída pela barra de ação de 24 espaços, com teclas configuráveis, consumíveis e uso automático (decisão do Lucas, 2026-12-03). Os valores da linha "Barra" e o tempo dos avisos "logo acima da barra" abaixo valem só para a barra antiga; os novos estão em `docs/design/2026-12-04-valores-provisorios-barra-de-acao.md`.
+
 ## Regras de detalhe
 
 | Valor | Escolha | Motivo |

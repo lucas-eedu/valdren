@@ -15,7 +15,13 @@
         { "type": "falar", "npcId": "irmao-doran" },
         { "type": "falar", "npcId": "olna-ferreira" }
       ],
-      "rewards": { "experience": 100 }
+      "rewards": {
+        "experience": 100,
+        "items": [
+          { "itemId": "tonico-de-cicatriz", "quantity": 5 },
+          { "itemId": "infusao-de-vigilia", "quantity": 5 }
+        ]
+      }
     },
     {
       "id": "coelhos-dos-pastos",
@@ -31,7 +37,10 @@
       "objectives": [
         { "type": "derrotar", "monsterId": "coelho-de-chifre", "count": 5 }
       ],
-      "rewards": { "experience": 150 }
+      "rewards": {
+        "experience": 150,
+        "items": [{ "itemId": "tonico-de-cicatriz", "quantity": 5 }]
+      }
     },
     {
       "id": "erva-para-o-templo",

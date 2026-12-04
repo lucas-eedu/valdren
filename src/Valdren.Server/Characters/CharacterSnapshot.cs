@@ -1,3 +1,4 @@
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Items;
 using Valdren.Shared.Quests;
 
@@ -34,6 +35,11 @@ namespace Valdren.Server.Characters;
 /// ciclo (<see cref="QuestLog.ActiveEntries"/>); nulo é nenhuma.
 /// </param>
 /// <param name="CompletedQuests">Ids das missões concluídas, em ordem ordinal; nulo é nenhuma.</param>
+/// <param name="ActionBar">
+/// Espaços ocupados da barra de ação, em ordem de espaço: um array montado no
+/// ciclo (<see cref="Valdren.Shared.ActionBar.ActionBar.ToEntries"/>); nulo é
+/// nenhum (a gravação troca as linhas por nenhuma).
+/// </param>
 public sealed record CharacterSnapshot(
     long CharacterId,
     string ZoneId,
@@ -48,8 +54,12 @@ public sealed record CharacterSnapshot(
     IReadOnlyList<EquipmentEntry> Equipment,
     IReadOnlyList<string>? LearnedSkills = null,
     IReadOnlyList<QuestProgressEntry>? ActiveQuests = null,
-    IReadOnlyList<string>? CompletedQuests = null)
+    IReadOnlyList<string>? CompletedQuests = null,
+    IReadOnlyList<ActionBarEntry>? ActionBar = null)
 {
+    /// <summary>A barra de ação; vazia quando <see cref="ActionBar"/> é nulo.</summary>
+    public IReadOnlyList<ActionBarEntry> ActionBarOrEmpty => ActionBar ?? [];
+
     /// <summary>As skills aprendidas; vazio quando <see cref="LearnedSkills"/> é nulo.</summary>
     public IReadOnlyList<string> LearnedSkillsOrEmpty => LearnedSkills ?? [];
 
@@ -78,7 +88,8 @@ public sealed record CharacterSnapshot(
         && Equipment.SequenceEqual(other.Equipment)
         && LearnedSkillsOrEmpty.SequenceEqual(other.LearnedSkillsOrEmpty, StringComparer.Ordinal)
         && ActiveQuestsOrEmpty.SequenceEqual(other.ActiveQuestsOrEmpty)
-        && CompletedQuestsOrEmpty.SequenceEqual(other.CompletedQuestsOrEmpty, StringComparer.Ordinal);
+        && CompletedQuestsOrEmpty.SequenceEqual(other.CompletedQuestsOrEmpty, StringComparer.Ordinal)
+        && ActionBarOrEmpty.SequenceEqual(other.ActionBarOrEmpty);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -118,6 +129,11 @@ public sealed record CharacterSnapshot(
             hash.Add(questId, StringComparer.Ordinal);
         }
 
+        foreach (var entry in ActionBarOrEmpty)
+        {
+            hash.Add(entry);
+        }
+
         return hash.ToHashCode();
     }
 
@@ -136,7 +152,8 @@ public sealed record CharacterSnapshot(
             .Append(", Equipment = [").AppendJoin(", ", Equipment).Append(']')
             .Append(", LearnedSkills = [").AppendJoin(", ", LearnedSkillsOrEmpty).Append(']')
             .Append(", ActiveQuests = [").AppendJoin(", ", ActiveQuestsOrEmpty).Append(']')
-            .Append(", CompletedQuests = [").AppendJoin(", ", CompletedQuestsOrEmpty).Append(']');
+            .Append(", CompletedQuests = [").AppendJoin(", ", CompletedQuestsOrEmpty).Append(']')
+            .Append(", ActionBar = [").AppendJoin(", ", ActionBarOrEmpty).Append(']');
         return true;
     }
 }

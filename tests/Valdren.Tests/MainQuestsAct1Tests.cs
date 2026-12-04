@@ -196,7 +196,16 @@ public class MainQuestsAct1Tests
         }
 
         Assert.Empty(QuestRules.RewardItemsFor(quest, null));
-        Assert.All(Act.SkipLast(1), a => Assert.Empty(Quest(a.Id).RewardsOrNone.Items));
+
+        // Antes da última, só os tônicos da #233: 5 de cada na chegada e 5
+        // tônicos de cicatriz nos coelhos; as outras não dão item.
+        Assert.Equal(
+            [new QuestRewardItemData("tonico-de-cicatriz", 5), new QuestRewardItemData("infusao-de-vigilia", 5)],
+            Quest("chegada-a-tharn").RewardsOrNone.Items);
+        Assert.Equal([new QuestRewardItemData("tonico-de-cicatriz", 5)], Quest("coelhos-dos-pastos").RewardsOrNone.Items);
+        Assert.All(
+            Act.SkipLast(1).Where(a => a.Id is not ("chegada-a-tharn" or "coelhos-dos-pastos")),
+            a => Assert.Empty(Quest(a.Id).RewardsOrNone.Items));
     }
 
     // Percurso do ato, sem rede

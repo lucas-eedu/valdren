@@ -64,6 +64,26 @@ public sealed class ClientItemState
         }
     }
 
+    /// <summary>Soma das pilhas do item no inventário; 0 para id nulo, vazio ou ausente.</summary>
+    public int CountOf(string? itemId)
+    {
+        if (string.IsNullOrEmpty(itemId))
+        {
+            return 0;
+        }
+
+        var total = 0;
+        foreach (var slot in _inventory)
+        {
+            if (!slot.IsEmpty && string.Equals(slot.ItemId, itemId, StringComparison.Ordinal))
+            {
+                total += slot.Quantity;
+            }
+        }
+
+        return total;
+    }
+
     /// <summary>Se a mão secundária está bloqueada pela arma de duas mãos na principal.</summary>
     public bool IsOffHandBlocked(GameData? data) =>
         data is not null

@@ -1,5 +1,6 @@
 using Valdren.Server.Characters;
 using Valdren.Server.Persistence;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Items;
 using Valdren.Shared.Quests;
 
@@ -18,6 +19,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
     private readonly Dictionary<long, EquipmentEntry[]> _equipment = new();
     private readonly Dictionary<long, string[]> _skills = new();
     private readonly Dictionary<long, SavedQuests> _quests = new();
+    private readonly Dictionary<long, ActionBarEntry[]> _actionBars = new();
     private readonly object _lock = new();
     private long _nextId = 1;
     private int _savesRunning;
@@ -159,6 +161,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
                 _quests[snapshot.CharacterId] = new SavedQuests(
                     snapshot.ActiveQuestsOrEmpty.Select(q => new QuestProgressEntry(q.QuestId, q.Progress.ToArray())).ToArray(),
                     snapshot.CompletedQuestsOrEmpty.ToArray());
+                _actionBars[snapshot.CharacterId] = snapshot.ActionBarOrEmpty.ToArray();
                 return true;
             }
         }
@@ -262,6 +265,36 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         }
     }
 
+    public Task<IReadOnlyList<ActionBarEntry>> LoadActionBarAsync(long characterId, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            ThrowIfFailing();
+            IReadOnlyList<ActionBarEntry> entries = _actionBars.TryGetValue(characterId, out var saved)
+                ? saved.OrderBy(e => e.Slot).ToArray()
+                : [];
+            return Task.FromResult(entries);
+        }
+    }
+
+    /// <summary>Troca a barra de ação gravada do personagem (cópia), sem passar pela gravação.</summary>
+    public void SetActionBar(long characterId, params ActionBarEntry[] entries)
+    {
+        lock (_lock)
+        {
+            _actionBars[characterId] = entries.ToArray();
+        }
+    }
+
+    /// <summary>Barra de ação gravada do personagem (cópia); vazia se nunca gravada.</summary>
+    public IReadOnlyList<ActionBarEntry> ActionBarOf(long characterId)
+    {
+        lock (_lock)
+        {
+            return _actionBars.TryGetValue(characterId, out var saved) ? saved.ToArray() : [];
+        }
+    }
+
     public Task<SavedQuests> LoadQuestsAsync(long characterId, CancellationToken cancellationToken)
     {
         lock (_lock)
@@ -356,6 +389,7 @@ public sealed class FakeCharacterRepository : ICharacterRepository
             _equipment.Remove(characterId);
             _skills.Remove(characterId);
             _quests.Remove(characterId);
+            _actionBars.Remove(characterId);
             Deleted.Add(characterId);
             return Task.FromResult(true);
         }

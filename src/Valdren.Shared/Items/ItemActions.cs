@@ -40,7 +40,8 @@ public static class ItemActions
 {
     /// <summary>
     /// Clique duplo num espaço do inventário: equipamento vira
-    /// <see cref="EquipItem"/> no espaço do item; vazio, item de missão ou id
+    /// <see cref="EquipItem"/> no espaço do item; consumível vira
+    /// <see cref="UseItem"/> com o id do item; vazio, item de missão ou id
     /// desconhecido não envia nada.
     /// </summary>
     public static IClientMessage? InventoryDoubleClick(ClientItemState state, int slot, GameData? data)
@@ -49,9 +50,17 @@ public static class ItemActions
         var content = state.SlotAt(slot);
         if (content.IsEmpty
             || data is null
-            || !data.TryGetItem(content.ItemId, out var item)
-            || item.Type != ItemType.Equipment
-            || item.Equipment is not { } equipment)
+            || !data.TryGetItem(content.ItemId, out var item))
+        {
+            return null;
+        }
+
+        if (item.Type == ItemType.Consumable)
+        {
+            return new UseItem(item.Id);
+        }
+
+        if (item.Type != ItemType.Equipment || item.Equipment is not { } equipment)
         {
             return null;
         }

@@ -223,13 +223,13 @@ O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetS
 
 ## `data/items.json`
 
-Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md`; os itens de exemplo são provisórios: ver `docs/design/2026-12-02-valores-provisorios-itens.md`. Hoje: 102 itens, 87 equipamentos e 15 itens de missão (a `carta-de-brask` entrou na tarefa 8.4b, ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-2.md`; os dois últimos, `sinal-do-culto` e `fragmento-de-metal-escuro`, na tarefa 8.4c, ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md`). As calças e as botas entraram na tarefa 5.2, para o set inicial; ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`.
+Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md`; os itens de exemplo são provisórios: ver `docs/design/2026-12-02-valores-provisorios-itens.md`. Hoje: 102 itens, 87 equipamentos, 13 itens de missão (desde a cadeia única da #222) e 2 consumíveis (`tonico-de-cicatriz` e `infusao-de-vigilia`, desde a #233, ver `docs/design/2026-12-04-valores-provisorios-barra-de-acao.md`) (a `carta-de-brask` entrou na tarefa 8.4b, ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-2.md`; os dois últimos, `sinal-do-culto` e `fragmento-de-metal-escuro`, na tarefa 8.4c, ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md`). As calças e as botas entraram na tarefa 5.2, para o set inicial; ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
 | `id` | texto | Convenção de id; é o que o banco grava no inventário (`CharacterItems.ItemId`). |
 | `name` | texto | Não vazio. |
-| `type` | texto | `equipamento` ou `missao` (`ItemType.Equipment`, `Quest`). |
+| `type` | texto | `equipamento`, `missao` ou `consumivel` (`ItemType.Equipment`, `Quest`, `Consumable`; o consumível desde a #233). |
 | `stackable` | booleano | Obrigatório. Equipamento nunca empilha. |
 | `maxStack` | inteiro | Pelo menos 1; **exatamente 1** quando `stackable` é `false` e **pelo menos 2** quando é `true`. |
 | `slot` | texto | Só em `equipamento` (obrigatório nele): `mao_principal`, `mao_secundaria`, `elmo`, `torso`, `perna`, `luva`, `bota` ou `capa` (`EquipmentSlot`, na ordem do design). |
@@ -238,11 +238,18 @@ Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md
 | `twoHanded` | booleano | Só em `equipamento` (obrigatório): `true` só com `slot` `mao_principal`. |
 | `bonuses` | objeto | Só em `equipamento` (obrigatório, pode ser `{}`): chaves entre `maxHp`, `maxMp`, `physicalAttack`, `magicAttack`, `physicalDefense` e `magicDefense`, valores inteiros diferentes de 0 (negativo vale); chave ausente vale 0. |
 | `visual` | objeto | Só em `equipamento`, **opcional** (ausente: a peça não aparece no boneco). Chaves: `piece` (texto, obrigatória), id de uma peça do catálogo `LpcPieces` (a pasta da peça relativa a `client/assets/provisorio/lpc/`, por exemplo `torso/armour/leather/male`), do tipo aceito no `slot` do item; `modulate` (texto, opcional), cor `#RRGGBB` multiplicada na peça. Vira `EquipmentData.Visual` (`ItemVisual`). Ver `docs/tecnico/boneco-em-camadas.md`. |
+| `restoreHp` | inteiro | Só em `consumivel` (obrigatório): vida restaurada por uso, pelo menos 0. Vira `ConsumableData.RestoreHp`. |
+| `restoreMp` | inteiro | Só em `consumivel` (obrigatório): mana restaurada por uso, pelo menos 0; `restoreHp + restoreMp` precisa ser pelo menos 1. Vira `ConsumableData.RestoreMp`. |
+| `cooldownMs` | inteiro | Só em `consumivel` (obrigatório): recarga do item depois de usado, em milissegundos, pelo menos 0. Vira `ConsumableData.CooldownMs`. |
 
 Tipo de peça aceito em cada espaço: `mao_principal` arma, `mao_secundaria` escudo, `elmo` elmo, `torso` torso, `perna` perna (calça), `luva` luva, `bota` bota, `capa` capa.
 
-Os campos `slot` a `visual` são opcionais na especificação (`GameDataLoader.ItemsSpec`) porque dependem do tipo; a validação extra dos itens (só com os campos que já passaram pela especificação) cobra as regras por tipo. Mensagens:
+Os campos `slot` a `cooldownMs` são opcionais na especificação (`GameDataLoader.ItemsSpec`) porque dependem do tipo; a validação extra dos itens (só com os campos que já passaram pela especificação) cobra as regras por tipo. Mensagens:
 
+- campo de consumível fora do tipo (#233): `items.json: x: restoreHp: só consumível restaura vida`, `restoreMp: só consumível restaura mana` e `cooldownMs: só consumível tem recarga`;
+- campo de consumível ausente: `items.json: x: cooldownMs: campo obrigatório ausente em consumível` (vale para os três);
+- consumível que não restaura nada: `items.json: x: restoreHp: restoreHp + restoreMp precisa ser pelo menos 1, veio 0`;
+- campo de equipamento num consumível: a mesma mensagem do item de missão (por exemplo `items.json: x: slot: só equipamento tem espaço`);
 - campo de equipamento num item `missao`: `items.json: carta-x: slot: só equipamento tem espaço`, `allowedClasses: só equipamento tem classes permitidas`, `requiredLevel: só equipamento tem nível exigido`, `twoHanded: só equipamento tem duas mãos` e `bonuses: só equipamento tem bônus`;
 - campo de equipamento ausente: `items.json: espada-x: slot: campo obrigatório ausente em equipamento` (vale para os cinco);
 - equipamento empilhável: `items.json: espada-x: stackable: equipamento não empilha`;
@@ -432,7 +439,7 @@ Recusa, cada caso com uma mensagem:
 - número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`;
 - curva de níveis fora das regras de `data/levels.json` (seção acima);
 - skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo;
-- item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
+- item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, campos de consumível fora do tipo, faltando ou somando 0 (#233), pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
 - equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos;
 - skill inicial fora das regras de `startingSkill` em `data/classes.json` (seção acima): de outra classe, acima do nível 1, com alvo diferente de `inimigo` ou sem efeito de dano;
 - nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, `skillId` ausente com `ensinar-skill`, presente em outra escolha ou inexistente, `questId` ausente com `aceitar_missao` ou `entregar_missao`, presente em outra escolha ou inexistente, campo desconhecido, ou nó sem escolha sem condição;

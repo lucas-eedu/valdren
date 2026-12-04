@@ -40,9 +40,10 @@ public sealed class MigrationTests
         // A migração da vida e da mana vem depois da dos personagens, a dos
         // itens do inventário depois da vida e da mana, a do equipamento
         // depois da dos itens, a das skills aprendidas depois da do
-        // equipamento, a das missões depois da das skills, e a da aparência é
-        // a última, depois da das missões.
-        Assert.Equal(AppearanceMigration, known[^1]);
+        // equipamento, a das missões depois da das skills, a da aparência
+        // depois da das missões, e a da barra de ação (#233) é a última.
+        Assert.Equal(ActionBarMigration, known[^1]);
+        Assert.Equal(AppearanceMigration, known[^2]);
         Assert.True(known.IndexOf(QuestsMigration) < known.IndexOf(AppearanceMigration));
         Assert.True(
             known.IndexOf("20261202180000_AddCharacterSkills") < known.IndexOf("20261202190000_AddCharacterQuests"));
@@ -58,6 +59,37 @@ public sealed class MigrationTests
 
     private const string QuestsMigration = "20261202190000_AddCharacterQuests";
     private const string AppearanceMigration = "20261203041014_AddCharacterAppearance";
+    private const string ActionBarMigration = "20261204120000_AddCharacterActionBar";
+
+    [Fact]
+    public async Task TryMigrate_CharacterActionBarHasTheKeyColumnsAndCascade()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        Assert.True(await DatabaseSetup.TryMigrateAsync(connectionString, new StringWriter(), CancellationToken.None));
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        Assert.Equal(
+            new (string, string, int?, string)[]
+            {
+                ("AutoUse", "bool", null, "NO"),
+                ("CharacterId", "int8", null, "NO"),
+                ("Kind", "int2", null, "NO"),
+                ("RefId", "varchar", 64, "NO"),
+                ("Slot", "int4", null, "NO"),
+            },
+            await ColumnsAsync(connection, "CharacterActionBar"));
+
+        const string deleteRule =
+            "SELECT rc.delete_rule FROM information_schema.referential_constraints rc WHERE rc.constraint_name = @name";
+        Assert.Equal("CASCADE", await ScalarAsync(connection, deleteRule, "FK_CharacterActionBar_Characters_CharacterId"));
+
+        const string keyColumns =
+            "SELECT string_agg(k.column_name, ',' ORDER BY k.ordinal_position) " +
+            "FROM information_schema.key_column_usage k WHERE k.constraint_name = @name";
+        Assert.Equal("CharacterId,Slot", await ScalarAsync(connection, keyColumns, "PK_CharacterActionBar"));
+    }
 
     [Fact]
     public async Task AppearanceMigration_OldCharacterGetsTheDefaultLook()

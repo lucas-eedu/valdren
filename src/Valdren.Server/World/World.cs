@@ -334,6 +334,23 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>
+    /// Restaura vida e mana do jogador na zona em que a sessão está (ver
+    /// <see cref="Zone.RestorePlayer"/>); sessão fora do mundo: nada muda.
+    /// </summary>
+    /// <returns>A vida e a mana restauradas de fato.</returns>
+    public (int Hp, int Mp) RestorePlayer(long sessionId, int hp, int mp) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) ? zone.RestorePlayer(sessionId, hp, mp) : (0, 0);
+
+    /// <summary>
+    /// Diz se a skill está aprendida pelo jogador na zona em que a sessão
+    /// está (inclusive as que ainda não passaram ao personagem em jogo).
+    /// </summary>
+    public bool IsSkillLearnedInZone(long sessionId, string skillId) =>
+        _sessionZone.TryGetValue(sessionId, out var zone)
+        && zone.TryGetLearnedSkills(sessionId, out var learned)
+        && learned.Contains(skillId);
+
     /// <summary>Liga ou desliga o auto-loot na zona em que a sessão está (ver <see cref="Zone.SetAutoLoot"/>).</summary>
     public void SetAutoLoot(long sessionId, bool enabled)
     {

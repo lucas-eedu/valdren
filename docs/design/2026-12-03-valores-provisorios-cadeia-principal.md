@@ -81,6 +81,8 @@ A curva de `data/levels.json` não muda: do 1 ao 10 são 18 750 de experiência 
 
 As do fim de cada zona fecham o nível da zona seguinte (Vau no 4–5, Colinas no 7, Granjas no 8, Orla no 9), e o Arauto fecha o 10. Os mínimos das missões incorporadas ficam dentro da faixa da zona delas (Pastos 1–3, Vau 3–5, Colinas 5–7, Granjas 6–8, Orla 8–10). O set do nível 5 continua na `ferro-e-pedra` e o set e a arma do nível 10 na `o-arauto-cinzento`; as recompensas de itens não mudaram.
 
+Desde a #233 (decidido por delegação, 2026-12-04, a revisar), as duas primeiras missões também dão os tônicos provisórios, somados à experiência (que não muda): `chegada-a-tharn` dá 5 `tonico-de-cicatriz` e 5 `infusao-de-vigilia`; `coelhos-dos-pastos` dá 5 `tonico-de-cicatriz`. Personagens que já entregaram essas missões não recebem. Ver `docs/design/2026-12-04-valores-provisorios-barra-de-acao.md`.
+
 ## Do 10 ao 30
 
 A cadeia chega até onde o conteúdo vai hoje: o nível 10, no Arauto Cinzento. Do 10 ao 20 ela continua quando o Bosque de Ysmer existir, com a mesma regra de "só as missões alcançam o nível 20"; até lá o jogador sobe por caça. Do 20 ao 30 a subida é por grind em pontos de caça (#232). A curva do 10 ao 30 em `data/levels.json` não muda nesta issue e será revista com essas regiões, porque não há conteúdo depois do nível 10 para calibrar.
