@@ -299,8 +299,8 @@ public static class LpcPieces
 
         // Maça: andar e dano atrás em universal_behind/<animação>/mace.png e na
         // frente em <animação>/mace.png; golpe em attack_slash/{behind/,}mace.png,
-        // com quadro de 192. A folha thrust/mace.png fica de fora: não tem
-        // linha no CREDITS.csv, e a maça não usa a estocada.
+        // com quadro de 192. A folha de estocada da maça fica de fora: não tem
+        // crédito no LPC, e a maça não usa a estocada.
         const string mace = "weapon/blunt/mace";
         yield return new LpcPiece(
             mace,
