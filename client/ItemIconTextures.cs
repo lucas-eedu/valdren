@@ -8,8 +8,11 @@ namespace Valdren.Client;
 /// Cache das texturas dos ícones provisórios das telas de itens, pela chave
 /// de <c>Valdren.Shared.Items.ItemIcons</c>. Lê o PNG cru de
 /// <c>res://assets/provisorio/icones/&lt;chave&gt;.png</c> e monta a textura em
-/// código, como o <see cref="LpcTextures"/>. Arquivo ausente ou ilegível vira
-/// um erro no log (um por caminho) e o espaço mostra só o fundo.
+/// código, como o <see cref="LpcTextures"/>. Sem o PNG cru (no cliente
+/// exportado só vai a versão importada), usa a textura importada pelo Godot
+/// (<c>GD.Load&lt;Texture2D&gt;</c>). Arquivo ausente nos dois caminhos, ou PNG
+/// cru ilegível, vira um erro no log (um por caminho) e o espaço mostra só o
+/// fundo.
 /// </summary>
 public static class ItemIconTextures
 {
@@ -38,7 +41,17 @@ public static class ItemIconTextures
         var bytes = FileAccess.GetFileAsBytes(path);
         if (bytes is null || bytes.Length == 0)
         {
-            GD.PushError($"Ícone ausente ou vazio: {path} ({FileAccess.GetOpenError()})");
+            var openError = FileAccess.GetOpenError();
+            if (ResourceLoader.Exists(path))
+            {
+                var imported = GD.Load<Texture2D>(path);
+                if (imported is not null)
+                {
+                    return imported;
+                }
+            }
+
+            GD.PushError($"Ícone ausente ou vazio: {path} ({openError}; textura importada também não encontrada)");
             return null;
         }
 
