@@ -82,7 +82,9 @@ namespace Valdren.Client;
 /// clique que escolhe o membro como alvo) e no minimapa; o convite recebido
 /// aparece no <see cref="PartyInviteDialog"/>; o botão direito em outro
 /// jogador oferece o convite (ver <c>docs/tecnico/interface-de-chat-e-grupo.md</c>).
-/// A rede roda fora da thread principal; aqui os eventos dela são consumidos
+/// Alt+Enter alterna tela cheia e janela em qualquer tela
+/// (<see cref="DisplayModeToggle"/>; ver
+/// <c>docs/tecnico/2026-12-03-resolucao-e-tela-cheia.md</c>). A rede roda fora da thread principal; aqui os eventos dela são consumidos
 /// em <see cref="_Process"/>.
 /// </summary>
 public partial class Main : Control
@@ -369,6 +371,14 @@ public partial class Main : Control
         windowsLayer.AddChild(_inviteDialog);
         _inviteDialog.Answered += AnswerInvite;
         _inviteDialog.TimedOut += _party.ClearInvite;
+
+        // Alt+Enter alterna tela cheia e janela, em qualquer tela (#220). Fica
+        // como o último filho de propósito: no Godot o _Input corre na ordem
+        // inversa da árvore, então ele recebe a tecla antes do ChatWindow, do
+        // CharacterListScreen e dos LineEdit, e o Alt+Enter não envia o chat,
+        // não entra no mundo nem confirma o login.
+        var displayModeToggle = new DisplayModeToggle { Name = "DisplayModeToggle" };
+        AddChild(displayModeToggle);
 
         ShowLoginScreen(string.Empty);
     }

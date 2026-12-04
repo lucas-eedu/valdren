@@ -13,11 +13,21 @@ config/version="0.1.0"
 
 [display]
 
-; O tile tem 32 px (decidido). A resolução base continua a padrão do Godot;
-; escolher outra não faz parte da tarefa 1.5. A escala é inteira para a pixel
-; art não borrar (junto com o filtro nearest e o snap de [rendering]).
+; O tile tem 32 px (decidido). Decidido em 2026-12-03 (#220): resolução base
+; 960x540, tela cheia ao abrir, escala inteira e aspecto expand (em 1920x1080
+; fica 2x exato; em outras telas a viewport cresce e mostra mais mundo, sem
+; bordas). A escala inteira evita que a pixel art borre (junto com o filtro
+; nearest e o snap de [rendering]). Alt+Enter alterna tela cheia e janela.
+; PROVISÓRIO: tamanho da janela fora da tela cheia (1280x720) e o tipo de tela
+; cheia (mode=3, sem borda, em vez da exclusiva).
+; Ver docs/tecnico/2026-12-03-resolucao-e-tela-cheia.md.
+window/size/viewport_width=960
+window/size/viewport_height=540
+window/size/mode=3
+window/size/window_width_override=1280
+window/size/window_height_override=720
 window/stretch/mode="viewport"
-window/stretch/aspect="keep"
+window/stretch/aspect="expand"
 window/stretch/scale_mode="integer"
 
 [dotnet]

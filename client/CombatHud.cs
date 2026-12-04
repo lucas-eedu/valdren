@@ -55,7 +55,9 @@ public partial class CombatHud : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        // O nó já está na árvore com tamanho 0: SetAnchorsPreset manteria esse
+        // tamanho (recalcula os offsets). Zerar os offsets faz cobrir a tela (#220).
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         // Barras do jogador, no canto inferior esquerdo.
         var player = new VBoxContainer { Name = "PlayerBars", MouseFilter = MouseFilterEnum.Ignore };

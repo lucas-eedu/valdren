@@ -35,6 +35,7 @@ Camadas presas à janela: HUD 4, minimapa 5, janelas de inventário e equipament
 - A cada `PlayerStatus`: vida e mana (`HudFractions.Fraction`, texto `atual / máximo`), experiência do nível (`HudFractions.Experience` com a curva de `ClientGameData`) e o nível. No nível 30 a barra fica cheia e o texto é "Experiência máxima". Sem dados do jogo, a barra de experiência fica vazia.
 - Quadro do alvo: nome, nível e a vida em milésimos (`HudFractions.FromPermille`) do último `EntityDamaged`; 1000 até o primeiro dano.
 - `EntityLevelUp` troca o nível do boneco (e do quadro, se for o alvo); do próprio jogador, mostra o aviso de subida por 3 s.
+- Desde a #220, a raiz do `CombatHud` e a da `DeathScreen` usam `SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect)`: com `SetAnchorsPreset` o nó, já na árvore com tamanho 0, continuava com tamanho 0, e o quadro do alvo saía cortado no canto superior esquerdo. Ver [resolução e tela cheia](2026-12-03-resolucao-e-tela-cheia.md).
 
 ## Números de dano e animações
 
