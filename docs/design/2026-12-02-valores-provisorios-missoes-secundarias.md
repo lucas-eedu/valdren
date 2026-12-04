@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Substituído em parte pela #222 (cadeia única).** O jogo passou a ter só a linha principal. Sete destas missões viraram etapas da cadeia (`erva-para-o-templo`, `juncos-do-vau`, `ferro-roubado`, `a-insignia-do-vigia`, `espigas-das-granjas`, `a-casa-da-granja-norte` e `pedra-que-anda`), com experiência, nível mínimo e textos revistos; as outras saíram dos dados, com os itens `pele-de-lobo` e `pagina-do-culto`. O que vale agora está em `docs/design/2026-12-03-valores-provisorios-cadeia-principal.md`.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.5 (issue #82). Tudo aqui é dado: `data/quests.json`, `data/items.json` e `data/dialogs.json` (os três com `"provisorio": true`) e os pontos `local` e `coleta` gravados por `tools/gerar-zonas-rascunho.cs` nas zonas. Trocar um texto ou número é editar o arquivo de `data/`; trocar um ponto é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Coordenadas em tiles, (coluna, fileira).
 
 > **Colinas refeitas (issue #149, 2026-12-03).** As Colinas do Vigia passaram a sair do gerador v2, em 96×96. A posição da `coleta` `insignia-do-vigia` mudou (continua ao pé da rampa sul do platô da torre) e fica em `data/geracao/zonas/colinas-do-vigia.json`, resumida em `2026-12-03-valores-provisorios-colinas-do-vigia-v2.md`; o id e o reaparecimento são os mesmos. As coordenadas das Colinas citadas abaixo são as do rascunho anterior.

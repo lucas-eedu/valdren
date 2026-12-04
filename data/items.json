@@ -1175,13 +1175,6 @@
       "maxStack": 1
     },
     {
-      "id": "pagina-do-culto",
-      "name": "Página do Culto",
-      "type": "missao",
-      "stackable": true,
-      "maxStack": 20
-    },
-    {
       "id": "nucleo-de-guardiao",
       "name": "Núcleo de Guardião",
       "type": "missao",
@@ -1191,13 +1184,6 @@
     {
       "id": "junco-do-vau",
       "name": "Feixe de Junco",
-      "type": "missao",
-      "stackable": true,
-      "maxStack": 20
-    },
-    {
-      "id": "pele-de-lobo",
-      "name": "Pele de Lobo",
       "type": "missao",
       "stackable": true,
       "maxStack": 20

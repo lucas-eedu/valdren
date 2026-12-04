@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Revisto na #222 (cadeia única).** A experiência, os níveis mínimos e a ordem destas missões mudaram, e a `juncos-do-vau` e a `ferro-roubado` entraram no ato entre a `olhos-sobre-o-vau` e a `o-acampamento-do-vau`. O que vale agora está em `docs/design/2026-12-03-valores-provisorios-cadeia-principal.md`.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.4b (issue #80). Tudo aqui é dado: `data/quests.json`, `data/items.json` e `data/dialogs.json` (os três com `"provisorio": true`) e o ponto do acampamento gravado por `tools/gerar-zonas-rascunho.cs` no Vau do Tharn (comentário `PROVISÓRIO, tarefa 8.4b`). Trocar um texto ou número é editar o arquivo de `data/`; trocar o ponto é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Coordenadas em tiles, (coluna, fileira).
 
 ## O que é decidido e não muda aqui

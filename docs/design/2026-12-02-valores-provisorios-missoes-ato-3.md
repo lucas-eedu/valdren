@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Revisto na #222 (cadeia única).** A experiência, os níveis mínimos e a ordem destas missões mudaram, e entraram no ato a `a-insignia-do-vigia`, a `espigas-das-granjas`, a `a-casa-da-granja-norte` e a `pedra-que-anda`. O que vale agora está em `docs/design/2026-12-03-valores-provisorios-cadeia-principal.md`.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 8.4c (issue #81). Tudo aqui é dado: `data/quests.json`, `data/items.json` e `data/dialogs.json` (os três com `"provisorio": true`) e os pontos gravados por `tools/gerar-zonas-rascunho.cs` nas Colinas do Vigia, nas Granjas Queimadas e na Orla da Mata (comentário `PROVISÓRIO, tarefa 8.4c`). Trocar um texto ou número é editar o arquivo de `data/`; trocar um ponto é mudar o script e rodá-lo de novo (`dotnet run tools/gerar-zonas-rascunho.cs -- <raiz do repositório>`). Coordenadas em tiles, (coluna, fileira).
 
 > **Colinas refeitas (issue #149, 2026-12-03).** As Colinas do Vigia passaram a sair do gerador v2, em 96×96. As posições do `local` `torre-de-vigia` e da `coleta` `sinal-do-culto` mudaram (agora dentro do carimbo `torre-ruina`, no topo do platô principal) e ficam em `data/geracao/zonas/colinas-do-vigia.json`, resumidas em `2026-12-03-valores-provisorios-colinas-do-vigia-v2.md`; os ids, o raio e o reaparecimento são os mesmos. As coordenadas das Colinas citadas abaixo são as do rascunho anterior.

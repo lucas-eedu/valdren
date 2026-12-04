@@ -96,7 +96,7 @@ A zona recebe a consulta de grupos por `Zone.SetParties(IPartyLookup?)`; nulo (o
 
 `Zone.OnMonsterKilled` roda para cada elegível, na mesma ordem:
 
-- `derrotar` avança para quem tem a missão ativa (inclusive a repetível `javalis-nas-cercas`, que enquanto ativa é uma missão como as outras); o `chefe` de monstro que não é chefe avança junto;
+- `derrotar` avança para quem tem a missão ativa (inclusive uma `repetivel`, que enquanto ativa é uma missão como as outras; o conteúdo atual é só `principal` desde a #222, mas o motor aceita as três categorias); o `chefe` de monstro que não é chefe avança junto;
 - em monstro que não é chefe, cada um sorteia as **próprias** quedas de item de missão (só objetivo `coletar` incompleto de missão ativa), pelo sorteio injetável da zona, na ordem dos elegíveis.
 
 O `chefe` de um chefe (tarefa 8.7, **provisório**) vem antes e por outro caminho (`Zone.OnBossCredited`): avança, uma vez por jogador, para cada jogador da **tabela de dano** do chefe ainda na zona (vivo ou morto), mesmo sem grupo com quem recebeu, e para os elegíveis do grupo que não bateram. Logo depois do `chefe` de cada um, sai para ele a queda de item de missão do chefe, uma vez só (**decidido** pelo dono, #132); os elegíveis não a sorteiam de novo no `OnMonsterKilled`. Ver `docs/tecnico/chefes.md`.
@@ -128,7 +128,7 @@ Os cinco comandos de grupo são tratados com os outros comandos, antes do passo 
 
 - `tests/Valdren.Tests/PartyRulesTests.cs`: divisão (1 membro igual à base, 2, 3 e 5 membros, arredondamento, mínimo 1, base 0, `n` inválido) e milésimos.
 - `tests/Valdren.Tests/PartyManagerTests.cs` (`PartyManager` com `FakeClock` e diretório falso): convite por entidade e por nome, cada recusa e a ordem delas, aceite criando o grupo e entrando no fim, recusa, expiração em 30 s, `NoInvite`, `PartyFull` no aceite atrasado, `InviterUnavailable`, saída do líder e do membro, grupo de dois se desfazendo, expulsão, passar a liderança, desconexão (com os convites somindo) e o estado de todos os grupos.
-- `tests/Valdren.Tests/PartyStepTests.cs` (zona e `GameStep` sem rede): divisão só com membros vivos, na zona e a até 30 tiles (30 entra, 31 não), abate solo igual ao de antes, `derrotar` e queda de item para cada elegível com a missão, comandos pelas mensagens, convite por nome entre zonas, estado a cada segundo com membros em zonas diferentes, expiração, desconexão no mesmo passo, a repetível `javalis-nas-cercas` avançando para dois membros, o grupo intacto depois de morte e renascimento (com troca de zona) e vida e mana em milésimos.
+- `tests/Valdren.Tests/PartyStepTests.cs` (zona e `GameStep` sem rede): divisão só com membros vivos, na zona e a até 30 tiles (30 entra, 31 não), abate solo igual ao de antes, `derrotar` e queda de item para cada elegível com a missão, comandos pelas mensagens, convite por nome entre zonas, estado a cada segundo com membros em zonas diferentes, expiração, desconexão no mesmo passo, o `derrotar` de uma missão real avançando para dois membros (a `coelhos-dos-pastos`; era a repetível `javalis-nas-cercas`, que saiu dos dados na #222), o grupo intacto depois de morte e renascimento (com troca de zona) e vida e mana em milésimos.
 - `MessageCodecTests` (tags 18 a 22 e 139 a 143, ida e volta, enums, igualdade do `PartyState`) e `ProtocolTests` (versão 16).
 - Sem mudança e passando: `ProgressionTests`, `SkillTests` (constroem `MonsterKill` com seis argumentos; `PartySize` tem padrão 1), `QuestTests` e `QuestPersistenceTests` (inclusive os de repetição).
 

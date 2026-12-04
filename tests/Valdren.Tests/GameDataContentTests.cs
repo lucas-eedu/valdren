@@ -246,6 +246,8 @@ public class GameDataContentTests
                 Accept("O que fazemos com a carta?", "as-marcas-da-carta"),
                 Accept("O Tobias reconheceu as marcas.", "o-sinal-nas-colinas"),
                 Deliver("Estive na torre de vigia.", "o-sinal-nas-colinas"),
+                Accept("Do que a vila precisa agora?", "espigas-das-granjas"),
+                Deliver("Trouxe as espigas das Granjas.", "espigas-das-granjas"),
                 Accept("O que se ouve das Granjas Queimadas?", "os-mortos-das-granjas"),
                 Deliver("Os mortos das Granjas não descansam.", "os-mortos-das-granjas"),
                 Accept("Para onde vai o rastro?", "o-rastro-ate-a-mata"),
@@ -297,7 +299,7 @@ public class GameDataContentTests
 
     /// <summary>
     /// A missão de exemplo de <c>docs/design/2026-12-02-valores-provisorios-missoes.md</c>:
-    /// a Capitã dá e recebe, derrotar 5 coelhos-de-chifre, 120 de experiência.
+    /// a Capitã dá e recebe, derrotar 5 coelhos-de-chifre, 150 de experiência (#222).
     /// Desde a 8.4a é a 2ª missão principal do ato 1 e exige a <c>chegada-a-tharn</c>.
     /// </summary>
     [Fact]
@@ -319,9 +321,10 @@ public class GameDataContentTests
             new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: "coelho-de-chifre", Count: 5),
             Assert.Single(quest.Objectives));
 
-        // Recompensa provisória da 6.3: 120 de experiência, sem itens.
+        // Recompensa provisória da 6.3 (120), revista na cadeia única da #222:
+        // 150 de experiência, sem itens.
         Assert.NotNull(quest.Rewards);
-        Assert.Equal(120, quest.RewardsOrNone.Experience);
+        Assert.Equal(150, quest.RewardsOrNone.Experience);
         Assert.Empty(quest.RewardsOrNone.Items);
         Assert.True(TestGameData.Real.TryGetQuest("coelhos-dos-pastos", out _));
         Assert.False(TestGameData.Real.TryGetQuest("Coelhos-dos-pastos", out _));
@@ -420,16 +423,10 @@ public class GameDataContentTests
                 new DialogChoiceData("Cuide dos meus ferimentos.", ActionId: DialogActionIds.Heal),
                 new DialogChoiceData("Que templo é este?", NextNodeId: "doran-templo"),
                 new DialogChoiceData("O que acontece com quem cai lá fora?", NextNodeId: "doran-renascimento"),
-                Accept("Posso ajudar com o altar?", "os-nomes-do-altar"),
-                Deliver("O Tobias me disse os nomes.", "os-nomes-do-altar"),
                 Accept("Faltam curativos?", "erva-para-o-templo"),
                 Deliver("Trouxe a erva-de-cicatriz.", "erva-para-o-templo"),
-                Accept("Quem feriu os Desbravadores?", "mordidas-de-lobo"),
-                Deliver("Os lobos das colinas foram abatidos.", "mordidas-de-lobo"),
-                Accept("O que anda nas Granjas?", "descanso-aos-mortos"),
-                Deliver("Os mortos das Granjas descansam.", "descanso-aos-mortos"),
-                Accept("O que o culto prega?", "paginas-do-culto"),
-                Deliver("Trouxe as páginas do culto.", "paginas-do-culto"),
+                Accept("Como preparo o templo para o ataque?", "juncos-do-vau"),
+                Deliver("Trouxe os juncos do vau.", "juncos-do-vau"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
@@ -471,12 +468,6 @@ public class GameDataContentTests
             new[]
             {
                 new DialogChoiceData("Conte sobre a Noite das Cinzas.", NextNodeId: "tobias-noite"),
-                Accept("A porta da sua casa não fecha?", "a-dobradica-de-tobias"),
-                Deliver("Falei com a Olna sobre a dobradiça.", "a-dobradica-de-tobias"),
-                Accept("O que houve com o moinho do seu pai?", "o-moinho-do-pai"),
-                Deliver("Vi o moinho dos Pastos.", "o-moinho-do-pai"),
-                Accept("E a ponte do Tharn?", "a-ponte-do-tharn"),
-                Deliver("Vi a ponte do Tharn.", "a-ponte-do-tharn"),
                 Accept("Quem servia na torre das colinas?", "a-insignia-do-vigia"),
                 Deliver("Trouxe a insígnia do vigia.", "a-insignia-do-vigia"),
                 Accept("E a granja do norte?", "a-casa-da-granja-norte"),
@@ -520,8 +511,6 @@ public class GameDataContentTests
         Assert.DoesNotContain("Meu irmão", insignia.OfferText, StringComparison.Ordinal);
         Assert.True(TestGameData.Real.TryGetQuest("a-casa-da-granja-norte", out var farm));
         Assert.DoesNotContain("Minha irmã", farm.OfferText, StringComparison.Ordinal);
-        Assert.True(TestGameData.Real.TryGetQuest("a-ponte-do-tharn", out var bridge));
-        Assert.DoesNotContain("Quando eu era menino", bridge.OfferText, StringComparison.Ordinal);
         Assert.True(TestGameData.Real.TryGetQuest("o-meio-nome", out var halfName));
         Assert.DoesNotContain("viu este reino", halfName.CompletionText, StringComparison.Ordinal);
     }
@@ -529,12 +518,12 @@ public class GameDataContentTests
     /// <summary>
     /// Os nós de Doran, Olna e Tobias: todos têm saída <c>fechar</c>; as únicas
     /// escolhas com condição são as de missão, só no nó inicial de cada um e
-    /// todas de secundárias dadas e recebidas por aquele NPC (tarefa 8.5),
-    /// menos as entregas das principais dadas pela Capitã: a <c>ferro-e-pedra</c>
+    /// todas de missões da cadeia principal dadas e recebidas por aquele NPC
+    /// (#222), menos as entregas das dadas pela Capitã: a <c>ferro-e-pedra</c>
     /// à Olna (tarefa 8.4a) e a <c>as-marcas-da-carta</c> ao Tobias (tarefa 8.4b).
     /// </summary>
     [Fact]
-    public void Npcs_VillageFolk_OnlySideQuestsInTheStartNodeAndAlwaysAWayOut()
+    public void Npcs_VillageFolk_OnlyTheirChainQuestsInTheStartNodeAndAlwaysAWayOut()
     {
         var starts = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -574,7 +563,7 @@ public class GameDataContentTests
                     continue;
                 }
 
-                Assert.Equal(QuestCategory.Side, quest.Category);
+                Assert.Equal(QuestCategory.Main, quest.Category);
                 Assert.Equal(npcId, quest.GiverNpcId);
                 Assert.Equal(npcId, quest.ReceiverNpcId);
             }
@@ -602,8 +591,9 @@ public class GameDataContentTests
 
     /// <summary>
     /// O quadro de avisos da Vila de Tharn (previsto em
-    /// <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>, seção 3), com os
-    /// valores provisórios de <c>docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md</c>.
+    /// <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>, seção 3),
+    /// desativado na #222: continua no mapa, sem missões, e manda à Capitã
+    /// (<c>docs/design/2026-12-03-valores-provisorios-cadeia-principal.md</c>).
     /// </summary>
     [Fact]
     public void Npcs_NoticeBoard_IsABoardWithTheNoticesDialog()
@@ -615,63 +605,24 @@ public class GameDataContentTests
 
         Assert.True(TestGameData.Real.TryGetDialog(npc.DialogId, out var node));
         Assert.Equal(
-            "Folhas pregadas na madeira, umas sobre as outras, algumas já desbotadas pela chuva. A guarda da paliçada paga a quem faz o serviço.",
+            "Folhas pregadas na madeira, desbotadas pela chuva. Por cima de todas, um aviso novo: a guarda não paga mais por serviço avulso. Quem quer trabalho fala com a Capitã, no posto.",
             node.Text);
         Assert.Equal(
             new[]
             {
-                new DialogChoiceData(
-                    "Aviso: javalis nas cercas.", ActionId: DialogActionIds.AcceptQuest, QuestId: "javalis-nas-cercas"),
-                new DialogChoiceData(
-                    "Entregar: javalis nas cercas.", ActionId: DialogActionIds.DeliverQuest, QuestId: "javalis-nas-cercas"),
-                Accept("Aviso: juncos do vau.", "juncos-do-vau"),
-                Deliver("Entregar: juncos do vau.", "juncos-do-vau"),
-                Accept("Aviso: peles para o inverno.", "peles-para-o-inverno"),
-                Deliver("Entregar: peles para o inverno.", "peles-para-o-inverno"),
-                Accept("Aviso: espigas das granjas.", "espigas-das-granjas"),
-                Deliver("Entregar: espigas das granjas.", "espigas-das-granjas"),
-                Accept("Aviso: acólitos na trilha.", "acolitos-na-trilha"),
-                Deliver("Entregar: acólitos na trilha.", "acolitos-na-trilha"),
                 new DialogChoiceData("Afastar-se.", ActionId: DialogActionIds.Close),
             },
             node.Choices);
     }
 
+    /// <summary>Com a cadeia única (#222), o quadro não dá nenhuma missão.</summary>
     [Fact]
-    public void Quests_FromTheNoticeBoard_AreAllRepeatable()
+    public void Quests_NoneComesFromTheNoticeBoard()
     {
         var boards = TestGameData.Real.Npcs.Where(n => n.Kind == NpcKind.NoticeBoard).Select(n => n.Id).ToHashSet();
-        var fromBoards = TestGameData.Real.Quests.Where(q => boards.Contains(q.GiverNpcId)).ToArray();
 
-        Assert.NotEmpty(fromBoards);
-        Assert.All(fromBoards, q => Assert.Equal(QuestCategory.Repeatable, q.Category));
-    }
-
-    /// <summary>A repetível de exemplo do quadro (valores provisórios).</summary>
-    [Fact]
-    public void Quests_BoarsAtTheFences_IsTheProvisionalRepeatable()
-    {
-        Assert.True(TestGameData.Real.TryGetQuest("javalis-nas-cercas", out var quest));
-
-        Assert.Equal("Javalis nas Cercas", quest.Name);
-        Assert.Equal(QuestCategory.Repeatable, quest.Category);
-        Assert.True(quest.IsRepeatable);
-        Assert.Equal("quadro-de-avisos-tharn", quest.GiverNpcId);
-        Assert.Equal("quadro-de-avisos-tharn", quest.ReceiverNpcId);
-        Assert.Equal(2, quest.MinLevel);
-        Assert.Empty(quest.RequiredQuests);
-        Assert.Equal(
-            "Aviso da guarda: javalis do campo reviram as cercas dos Pastos do Moinho e espantam quem trabalha a terra. Abata seis e volte a este quadro. Paga-se sempre que o serviço for feito.",
-            quest.OfferText);
-        Assert.Equal("O aviso continua pregado: seis javalis nos Pastos do Moinho.", quest.ProgressText);
-        Assert.Equal(
-            "A guarda risca seu nome ao pé do aviso e deixa o pagamento. O aviso continua pregado: os javalis sempre voltam.",
-            quest.CompletionText);
-        Assert.Equal(
-            new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: "javali-do-campo", Count: 6),
-            Assert.Single(quest.Objectives));
-        Assert.Equal(90, quest.RewardsOrNone.Experience);
-        Assert.Empty(quest.RewardsOrNone.Items);
+        Assert.NotEmpty(boards);
+        Assert.DoesNotContain(TestGameData.Real.Quests, q => boards.Contains(q.GiverNpcId) || boards.Contains(q.ReceiverNpcId));
     }
 
     [Fact]
@@ -1180,16 +1131,14 @@ public class GameDataContentTests
                 new ItemData("carta-do-comprador", "Carta do Comprador", ItemType.Quest, false, 1),
                 new ItemData("pedra-com-marca", "Pedra com Marca do Reino", ItemType.Quest, true, 20),
 
-                // Itens das missões da região (tarefa 8.5):
-                // docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md.
+                // Itens das missões da região (tarefa 8.5), que seguem na cadeia
+                // única (#222): docs/design/2026-12-03-valores-provisorios-cadeia-principal.md.
                 new ItemData("erva-de-cicatriz", "Erva-de-cicatriz", ItemType.Quest, true, 20),
                 new ItemData("ferro-saqueado", "Ferro Saqueado", ItemType.Quest, true, 20),
                 new ItemData("insignia-do-vigia", "Insígnia do Vigia", ItemType.Quest, false, 1),
                 new ItemData("caixa-de-cartas", "Caixa de Cartas", ItemType.Quest, false, 1),
-                new ItemData("pagina-do-culto", "Página do Culto", ItemType.Quest, true, 20),
                 new ItemData("nucleo-de-guardiao", "Núcleo de Guardião", ItemType.Quest, true, 20),
                 new ItemData("junco-do-vau", "Feixe de Junco", ItemType.Quest, true, 20),
-                new ItemData("pele-de-lobo", "Pele de Lobo", ItemType.Quest, true, 20),
                 new ItemData("espiga-das-granjas", "Espiga das Granjas", ItemType.Quest, true, 20),
             ];
 

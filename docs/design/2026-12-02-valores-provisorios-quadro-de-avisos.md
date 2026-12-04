@@ -2,6 +2,8 @@
 
 Data: 2026-12-02
 
+> **Substituído em parte pela #222 (cadeia única).** O quadro continua no mapa e em `data/npcs.json`, mas desativado: não dá nenhuma missão e o texto dele manda o jogador à Capitã. A repetível de exemplo (`javalis-nas-cercas`) saiu dos dados. O que vale agora está em `docs/design/2026-12-03-valores-provisorios-cadeia-principal.md`.
+
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a tarefa 6.5 (issue #68). O quadro fica em `data/npcs.json`, o nó dele em `data/dialogs.json` e a missão de exemplo em `data/quests.json` (os três com `"provisorio": true`); trocam editando só `data/`. A posição do quadro na Vila vem do `tools/gerar-zonas-rascunho.cs` (marcada como PROVISÓRIA) e vai para `data/zones/vila-de-tharn.tmj` pelo script. As regras técnicas estão em `docs/tecnico/missoes.md` (seção "Quadro de avisos (6.5)") e o formato em `docs/tecnico/formato-de-dados.md`.
 
 O que já é **decidido** e não muda aqui (`docs/design/2026-12-01-regiao-campos-de-tharn.md`): a Vila de Tharn tem um quadro de avisos com missões secundárias repetíveis (caçar, coletar), opcionais; os Pastos do Moinho e o javali do campo; o ato 1 "Chegada".

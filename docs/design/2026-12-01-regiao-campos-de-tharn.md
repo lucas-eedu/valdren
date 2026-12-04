@@ -62,16 +62,16 @@ O primeiro posto dos Desbravadores no norte. Pequena, mal protegida, com mais ge
 
 | NPC | Papel |
 | --- | --- |
-| **Capitã Mareth Ivenn** | Comanda o posto pela Regência. Dá as missões principais |
-| **Irmão Doran** | Curandeiro do templo. Ponto de renascimento, cura e poções |
-| **Olna, a ferreira** | Entrega os sets de recompensa e conserta equipamento, se houver desgaste |
-| **Velho Tobias** | O mais velho dos nascidos em Tharn. Nasceu depois da Noite das Cinzas e guarda as histórias que a família contava da queda (decidido em 2026-12-02, #133). Conta a história da Noite das Cinzas e dá missões secundárias |
-| **Quadro de avisos** | Missões secundárias repetíveis (caçar, coletar), opcionais |
+| **Capitã Mareth Ivenn** | Comanda o posto pela Regência. Dá a maior parte das missões da cadeia principal |
+| **Irmão Doran** | Curandeiro do templo. Ponto de renascimento, cura e poções. Dá duas etapas da cadeia (a erva e os juncos) |
+| **Olna, a ferreira** | Entrega os sets de recompensa e conserta equipamento, se houver desgaste. Dá duas etapas da cadeia (o ferro e a pedra que anda) |
+| **Velho Tobias** | O mais velho dos nascidos em Tharn. Nasceu depois da Noite das Cinzas e guarda as histórias que a família contava da queda (decidido em 2026-12-02, #133). Conta a história da Noite das Cinzas e dá duas etapas da cadeia (a insígnia e a casa da granja) |
+| **Quadro de avisos** | Desativado na #222: fica no mapa, sem missões, e manda o jogador à Capitã (decidido por delegação, 2026-12-03, a revisar) |
 | **Mestres de classe** (quatro) | Ensinam as skills dos níveis 1, 5 e 10 do DK, Arqueiro, Mago e Healer |
 
 ## 4. Fio da história, níveis 1 a 10
 
-Em três atos. As missões principais seguem em ordem; as secundárias ficam por zona.
+Em três atos, numa cadeia única: cada missão leva à seguinte. O jogo tem só a linha principal (decidido pelo Lucas em 2026-12-03, #222); as secundárias e repetíveis que serviam à história viraram etapas da cadeia, e as outras saíram (decidido por delegação, 2026-12-03, #222, a revisar). A ordem está em `docs/design/2026-12-03-valores-provisorios-cadeia-principal.md`.
 
 **Ato 1, "Chegada" (níveis 1–4).** O jogador chega com uma leva de Desbravadores. A vila precisa de comida e de madeira, e os saqueadores roubam as carroças de suprimento no caminho. O jogador limpa os Pastos do Moinho, recupera uma carroça e descobre que os saqueadores não são bandidos comuns: eles levam ferro e pedra trabalhada das ruínas, não comida.
 
@@ -83,13 +83,15 @@ O que fica plantado para depois: os fragmentos da coroa, o culto, os mortos que 
 
 ## 5. Missões
 
-Proposta de quantidade para a região, a validar com a curva de experiência (questão 4 de `docs/proximos-passos.md`):
+Quantidade para a região, revista na #222 (decidido por delegação, 2026-12-03, a revisar). Antes eram 12 principais, 12 secundárias e 5 repetíveis do quadro.
 
 | Tipo | Quantidade | Observação |
 | --- | --- | --- |
-| Principais | 12 | Em ordem, contam a história; 4 por ato |
-| Secundárias | 12 | Uma ou duas por zona; histórias pequenas dos moradores, todas opcionais |
-| Repetíveis do quadro | 5 | Caça e coleta, para quem quer subir um pouco mais |
+| Cadeia principal | 19 | Em ordem, contam a história: 5 no ato 1, 6 no ato 2 e 8 no ato 3. As 12 principais de antes e 7 secundárias e repetíveis incorporadas como etapas. Só as recompensas das missões levam do nível 1 ao 10 |
+| Secundárias | 0 | As que não serviam à história saíram dos dados |
+| Repetíveis do quadro | 0 | O quadro fica no mapa, desativado |
+
+O motor continua aceitando as três categorias (`principal`, `secundaria`, `repetivel`); só o conteúdo atual é todo `principal`. A cadeia chega até onde o conteúdo vai, o nível 10. Do 10 ao 20 ela continua quando o Bosque de Ysmer existir, e até lá o jogador sobe por caça; do 20 ao 30 a subida é por grind em pontos de caça (#232).
 
 Tipos de missão que a base precisa suportar (o plano técnico parte daqui):
 
@@ -147,6 +149,8 @@ O Lucas quer, no futuro, que o minimapa mostre **quem está na zona** e **quem e
 | As 6 zonas, os nomes e as faixas de nível | **Decidido (2026-12-01)** |
 | NPCs e nomes | **Decidido (2026-12-01)** |
 | Fio da história nos três atos | **Decidido (2026-12-01)** |
-| Quantidade e tipos de missão | **Decidido (2026-12-01)** |
+| Quantidade e tipos de missão | **Decidido (2026-12-01)**; quantidade revista na #222 (linha abaixo) |
+| Só a linha de missão principal: cada missão leva à seguinte | **Decidido pelo Lucas (2026-12-03, #222)** |
+| Cadeia única de 19 missões até o nível 10, com 7 secundárias e repetíveis incorporadas e 10 removidas; quadro de avisos desativado; do 10 ao 20 com o Bosque de Ysmer e do 20 ao 30 por grind | Decidido por delegação (2026-12-03, #222), a revisar |
 | Monstros e chefes | **Decidido (2026-12-01)** |
 | Minimapa com jogadores e PK | Desejo registrado para depois do 30; regras de PK em aberto |
