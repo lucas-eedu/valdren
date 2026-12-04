@@ -17,6 +17,12 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 4. **Como o bônus de grupo funciona.** O bônus é da zona: as propriedades de mapa `bonus_grupo_xp` e `bonus_grupo_loot` (pontos percentuais, de 0 a 500), gravadas pelo gerador a partir do campo `bonusGrupo` da configuração. Vale só com 2 ou mais elegíveis no abate: a experiência total soma o bônus da zona ao bônus por membro de hoje, e a chance de cada `drops` é multiplicada por (100 + bônus de loot) / 100, com teto de 100. Solo, nada muda em zona nenhuma.
 5. **Ouro.** O ouro do abate continua pela regra da #237 (`EconomyRules.GoldShare`, dividido entre os elegíveis), para os monstros novos como para todos, e o bônus de grupo não mexe nele. Os `drops` não incluem o item `ouro`. Ordem por elegível no abate: missões, ouro, `drops`.
 6. **PvP nas zonas novas.** As duas zonas não são seguras, como toda zona fora da Vila: pela regra da #238 (`docs/tecnico/pvp.md`), o PvP vale nelas entre jogadores do nível 20 em diante, e o karma cai 5 por monstro abatido que dá experiência. Nenhuma regra de PvP muda. Consequência conhecida: o top spot solo é também lugar de PvP.
+7. **Ajustes fechados depois da implementação** (emenda de 2026-12-04, decidido por delegação, a revisar):
+   - `tests/Valdren.Tests/ItemDataLoaderTests.cs` entra nos arquivos da issue: o teste aplica o auxiliar `WithoutMonsterDrops` ao `monsters.json`, para continuar conferindo só os itens que ele já conferia.
+   - A lista `Drops` do `MonsterData` é comparada por referência, como `Skills` e `Phases`.
+   - Duas regras de `GameDataContentTests.Monsters_BehaviorsComeFromTheData` foram ajustadas: o ataque menor que o do Guardião vale só para os monstros de Tharn, e a lista de monstros com tamanho de grupo inclui `cavaleiro-morto` e `besteiro-morto`.
+   - Os besteiros vão dos níveis 27 a 30 (`minLevel` 27), e não de 26 a 30.
+   - Os documentos de valores anteriores `docs/design/2026-12-04-valores-provisorios-auto-loot.md` e `docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md` foram atualizados por coerência, com a tabela de loot e a saída nova da Orla.
 
 ## Zonas
 
@@ -47,7 +53,7 @@ A Pedreira tem 55 monstros, com reaparecimento de 12 s (cavador) e 15 s (capataz
 | Campo | `cavador-morto` | `capataz-morto` | `cavaleiro-morto` | `besteiro-morto` |
 | --- | --- | --- | --- | --- |
 | `name` | Cavador morto | Capataz morto | Cavaleiro morto | Besteiro morto |
-| `minLevel`–`maxLevel` | 20–24 | 23–27 | 26–30 | 26–30 |
+| `minLevel`–`maxLevel` | 20–24 | 23–27 | 26–30 | 27–30 |
 | `behavior` | agressivo | agressivo | agressivo | agressivo |
 | `basicAttack` | fisico | fisico | fisico | fisico |
 | `maxHp` / por nível | 60 / 9 | 90 / 11 | 200 / 20 | 140 / 14 |

@@ -141,7 +141,7 @@ Cada monstro de ponto guarda, por jogador (id da entidade), o **dano efetivo** q
 
 ## Monstros dos pontos de caça (#239)
 
-Quatro monstros dos níveis 20 a 30, todos agressivos e de ataque físico, com os números **provisórios** de `docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md`: `cavador-morto` (20–24) e `capataz-morto` (23–27), na Pedreira Velha; `cavaleiro-morto` (26–30, bandos de 3 a 4) e `besteiro-morto` (26–30, bandos de 2 a 3, ataque de longe), na Guarnição Caída.
+Quatro monstros dos níveis 20 a 30, todos agressivos e de ataque físico, com os números **provisórios** de `docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md`: `cavador-morto` (20–24) e `capataz-morto` (23–27), na Pedreira Velha; `cavaleiro-morto` (26–30, bandos de 3 a 4) e `besteiro-morto` (27–30, bandos de 2 a 3, ataque de longe), na Guarnição Caída.
 
 ## Leitura para testes
 

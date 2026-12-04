@@ -388,7 +388,7 @@
     {
       "id": "besteiro-morto",
       "name": "Besteiro morto",
-      "minLevel": 26,
+      "minLevel": 27,
       "maxLevel": 30,
       "behavior": "agressivo",
       "basicAttack": "fisico",

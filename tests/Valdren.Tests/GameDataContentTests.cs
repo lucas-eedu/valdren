@@ -955,7 +955,7 @@ public class GameDataContentTests
                     new CharacterStats(20, 0, 4, 0, 3, 3, 0, 0, 0, 0),
                     AttackType.Physical, 350, 6, 12, 30000, 60, 12, MinGroupSize: 3, MaxGroupSize: 4),
                 new MonsterData(
-                    "besteiro-morto", "Besteiro morto", 26, 30, MonsterBehavior.Aggressive,
+                    "besteiro-morto", "Besteiro morto", 27, 30, MonsterBehavior.Aggressive,
                     new CharacterStats(140, 1, 26, 0, 10, 10, 2000, 5, 0, 0),
                     new CharacterStats(14, 0, 4, 0, 2, 2, 0, 0, 0, 0),
                     AttackType.Physical, 350, 7, 12, 30000, 50, 10, MinGroupSize: 2, MaxGroupSize: 3),

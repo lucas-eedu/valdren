@@ -114,7 +114,7 @@ public class GuarnicaoCaidaZoneTests
 
     /// <summary>
     /// Só cavaleiros (bandos de 3 a 4) e besteiros (bandos de 2 a 3), dos
-    /// níveis 26 a 30, com o tamanho de grupo nos dados.
+    /// níveis 26 a 30 (os besteiros de 27 a 30), com o tamanho de grupo nos dados.
     /// </summary>
     [Fact]
     public void Monsters_AreOnlyKnightsAndCrossbowmen_InBands()
@@ -137,6 +137,7 @@ public class GuarnicaoCaidaZoneTests
         Assert.All(crossbows, p => Assert.InRange(p.Quantity, 2, 3));
         Assert.InRange(knights.Sum(p => p.Quantity), 18, 24);
         Assert.InRange(crossbows.Sum(p => p.Quantity), 8, 12);
+        Assert.All(crossbows, p => Assert.InRange(p.Level!.Value, 27, 30));
     }
 
     /// <summary>A chegada na Guarnição: da Pedreira, lida da saída dela.</summary>
