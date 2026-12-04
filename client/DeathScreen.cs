@@ -27,7 +27,9 @@ public partial class DeathScreen : Control
 
         // Por cima do mundo, a tela pega o mouse: nada de clique no mundo morto.
         MouseFilter = MouseFilterEnum.Stop;
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        // O nó já está na árvore com tamanho 0: zerar os offsets faz cobrir a
+        // tela; SetAnchorsPreset manteria o tamanho 0 (#220).
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
         var background = new ColorRect { Color = BackgroundColor, MouseFilter = MouseFilterEnum.Ignore };
         background.SetAnchorsPreset(LayoutPreset.FullRect);
