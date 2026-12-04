@@ -3,6 +3,7 @@
 **Status:**
 - A direção é **decidida pelo Lucas** (2026-12-03, #235).
 - Os detalhes marcados **decidido por delegação** foram escolhidos pelo vigia na noite de 2026-12-03 para 2026-12-04. Ficam **a revisar pelo Lucas**.
+- Em 2026-12-04 o Lucas **confirmou** cinco deles, marcados abaixo como **confirmado pelo Lucas**: PvP a partir do 20, queda de item com karma, ouro como item, bônus de grupo e macro só no cliente. Os números continuam provisórios até o rebalanceamento (#267).
 - O que está marcado **proposta** ainda não foi decidido.
 
 ## A direção
@@ -35,9 +36,9 @@ Decidido pelo Lucas, 2026-12-03:
   - toma poções nos limiares escolhidos;
   - recolhe o loot com o auto-loot.
 - Roda **no cliente**, com o jogo aberto. O servidor valida cada ação como se fosse do jogador, sem atalho nem bônus.
-  - Decidido por delegação (#232), a revisar.
+  - Decidido por delegação (#232) e confirmado pelo Lucas em 2026-12-04.
   - Farm com o jogador desconectado (como as lojas offline do L2) fica como **proposta** para depois.
-- **Proposta:** se a economia inflar com bots 24 h, rever as taxas de drop, a fonte de ouro e a curva de experiência quando houver dados dos testes.
+- Se a economia inflar com bots 24 h, rever as taxas de drop, a fonte de ouro e a curva de experiência quando houver dados dos testes (#267).
 
 ## Pontos de caça
 
@@ -47,12 +48,12 @@ Decidido pelo Lucas, 2026-12-03:
   - experiência +30 %, somada aos +10 % por membro;
   - chance de loot ×1,5.
 
-  Exemplo: Guarnição Caída. Decidido por delegação (#239), a revisar.
+  Exemplo: Guarnição Caída. Decidido por delegação (#239) e confirmado pelo Lucas em 2026-12-04 como ponto de partida.
 - **Proposta:** cada faixa de 10 níveis depois do 30 ganha um ponto solo e um de grupo, com o loot ligado aos sets da faixa.
 
 ## Economia, mercado e troca
 
-- **Ouro:** é um item empilhável do inventário (`ouro`, tipo `moeda`), como a adena do L2. Os monstros dão nível × 3 de ouro, dividido entre quem participou do abate (#237). Decidido por delegação, a revisar.
+- **Ouro:** é um item empilhável do inventário (`ouro`, tipo `moeda`), como a adena do L2. Os monstros dão nível × 3 de ouro, dividido entre quem participou do abate (#237). O formato foi confirmado pelo Lucas em 2026-12-04; o valor continua provisório.
 - **Troca direta:** entre dois jogadores próximos, com dupla confirmação e troca atômica no servidor (#236).
 - **Lojas de jogador:** venda ou compra, paradas numa zona segura, com título sobre a cabeça e taxa pequena (#237).
 - **Proposta:** os sumidouros de ouro (reparo, refino, taxas maiores) entram junto com o crafting e o refino, quando eles saírem do "fora da base".
@@ -63,7 +64,7 @@ Decidido pelo Lucas, 2026-12-03:
   - quem bate num jogador fica marcado (nome roxo);
   - matar jogador não marcado e sem karma dá karma (nome vermelho);
   - com karma, os NPCs não atendem e a morte perde o dobro de experiência, com chance de derrubar um item.
-- Decidido por delegação, a revisar. O design da base dizia "PvP depois do 30".
+- Decidido por delegação e confirmado pelo Lucas em 2026-12-04, inclusive a queda de item com karma. O design da base dizia "PvP depois do 30".
 - **Proposta:** guildas e guerra de guildas continuam fora até o grind e o mercado estarem estáveis.
 
 ## O que muda no design da base
