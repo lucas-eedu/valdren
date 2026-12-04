@@ -299,10 +299,30 @@ Os NPCs (tarefa 6.1). A posição vem dos pontos `npc` das zonas (`docs/tecnico/
 | `name` | texto | Nome de exibição, não vazio (vai no `EntitySpawned` e no `DialogShown`). |
 | `dialog` | referência | Id do nó inicial em `dialogs.json`, por exemplo `npcs.json: ferreira: dialog: id 'sumido' não existe em dialogs.json`. |
 | `kind` | texto | **Opcional** (tarefa 6.5): `pessoa` ou `quadro` (`NpcKind.Person`, `NoticeBoard`; lista em `GameDataLoader.NpcKindNames`); ausente é `pessoa`. Valor desconhecido: `npcs.json: aviso: kind: valor 'placa' não é pessoa nem quadro`; de outro tipo: `npcs.json: aviso: kind: esperado texto, veio número`. Fica só nos dados e no `NpcData.Kind`: na rede todo NPC continua `EntityKind.Npc`. |
+| `appearance` | objeto | **Opcional** (#221), só em NPC `pessoa`: a aparência do boneco em camadas no cliente (`NpcData.Appearance`, `NpcAppearance`). Ausente: o cliente desenha o círculo verde. Regras abaixo. |
 
 Missão dada por um NPC `quadro` precisa ser `repetivel` (ver `data/quests.json` abaixo).
 
-Hoje o arquivo tem a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`), os quatro mestres de classe e o quadro de avisos da Vila de Tharn (`quadro-de-avisos-tharn`, "Quadro de avisos", `kind: "quadro"`, nó inicial `quadro-tharn-avisos`; valores provisórios em `docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md`). O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
+**Campo `appearance`.** Formato (valores provisórios em `docs/design/2026-12-03-valores-provisorios-aparencia-dos-npcs.md`):
+
+```json
+"appearance": {
+  "gender": "feminino", "skinTone": "pele-morena", "hairstyle": "penteado-chanel", "hairColor": "cabelo-castanho-escuro",
+  "pieces": [ { "piece": "torso/chainmail/male", "modulate": "#9098a0" }, { "piece": "weapon/sword/arming" } ]
+}
+```
+
+- Só em NPC `pessoa`: `npcs.json: quadro-de-avisos-tharn: appearance: quadro não tem aparência`.
+- Só as chaves `gender`, `skinTone`, `hairstyle`, `hairColor` e `pieces`, sem repetir: `npcs.json: bram: appearance.eyes: campo desconhecido`, `npcs.json: bram: appearance.gender: campo repetido`.
+- As quatro chaves do look são obrigatórias (`npcs.json: bram: appearance.hairColor: campo obrigatório ausente`), texto, e com id de `appearance.json` na opção certa (`genero`, `pele`, `penteado`, `cor-do-cabelo`), com comparação exata: `npcs.json: bram: appearance.gender: id 'pele-clara' não existe em appearance.json como genero`. A conferência só é feita quando `appearance.json` carregou sem erros (com erro nele, o erro dele basta); sem a coleção nas especificações, a aparência é recusada: `npcs.json: bram: appearance: appearance.json não foi carregado; sem ele a aparência não pode ser conferida`.
+- `pieces` é opcional (ausente = nenhuma peça); se vier, é uma lista de objetos (`appearance.pieces: esperado lista de objetos, veio objeto`; `appearance.pieces[0]: esperado objeto, veio texto`). Cada objeto segue as regras do `visual` de `items.json` (só `piece`, obrigatória e do catálogo `LpcPieces`, e `modulate` opcional em `#RRGGBB`), com o caminho do elemento: `npcs.json: bram: appearance.pieces[2].piece: peça 'x' não existe no catálogo`, `npcs.json: bram: appearance.pieces[0].modulate: esperado cor #RRGGBB, veio '9098a0'`.
+- Peça de corpo, cabeça ou cabelo não entra em `pieces`: `appearance.pieces[0].piece: peça de corpo não entra em pieces; use gender e skinTone` (cabeça igual; cabelo: `use hairstyle e hairColor`).
+- Uma peça por tipo: `appearance.pieces[2].piece: já há peça de torso`.
+- Peça de variante feminina (`.../female`, `.../thin`) é aceita, mas o recomendado é usar a variante `male`, como nos itens: a montagem troca sozinha no corpo feminino.
+
+A montagem é a de `CharacterLayers.ComposeNpc` (ver `docs/tecnico/boneco-em-camadas.md`). O cliente acha o NPC pelo nome que chega no `EntitySpawned` (`GameData.TryGetNpcByName`, comparação exata, o primeiro com nomes repetidos); o protocolo não muda.
+
+Hoje o arquivo tem a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`), os quatro mestres de classe e o quadro de avisos da Vila de Tharn (`quadro-de-avisos-tharn`, "Quadro de avisos", `kind: "quadro"`, nó inicial `quadro-tharn-avisos`; valores provisórios em `docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md`). O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)` e `TryGetNpcByName(nome)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
 
 ## `data/quests.json`
 

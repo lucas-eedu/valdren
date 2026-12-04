@@ -16,7 +16,7 @@ Status: regras da tarefa 6.1 (issue #64). Aplica a decisão 9 do plano técnico 
 ## NPC na zona
 
 - Cada ponto `npc` do mapa (`docs/tecnico/formato-de-zona.md`) é resolvido contra `data/npcs.json` em `Zone.FromMap`. Id inexistente, tile bloqueado ou dentro de saída falham na carga, com mensagem em português citando a zona, o tile e o id; o `WorldLoader` devolve o erro e o servidor sai com código 3, como nos monstros.
-- O NPC vira uma entidade `EntityKind.Npc`, parada, sem IA e sem perfil de combate, com nível 1 no `EntitySpawned`. Aparece e some pelas regras de setor como as outras entidades. O `kind` não muda isso: o quadro de avisos também é `EntityKind.Npc` na rede (o tipo fica só nos dados; sem mudança de protocolo nem no cliente).
+- O NPC vira uma entidade `EntityKind.Npc`, parada, sem IA e sem perfil de combate, com nível 1 no `EntitySpawned`. Aparece e some pelas regras de setor como as outras entidades. O `kind` não muda isso: o quadro de avisos também é `EntityKind.Npc` na rede (o tipo fica só nos dados, sem mudança de protocolo). Desde a #221, o cliente acha o NPC pelo nome que chega no `EntitySpawned` (`GameData.TryGetNpcByName`) só para desenhar a aparência: boneco em camadas para `pessoa` com `appearance`, placa de madeira para `quadro` e o círculo verde quando o NPC não tem aparência ou o nome não está nos dados (ver `docs/tecnico/boneco-em-camadas.md`).
 - NPC nunca recebe dano: o ataque básico só atinge monstro, a skill `inimigo` recusa o NPC com `InvalidTarget` e a área no chão só atinge monstros (`docs/tecnico/combate.md`). Vale também em zona não segura.
 
 ## Regras do diálogo

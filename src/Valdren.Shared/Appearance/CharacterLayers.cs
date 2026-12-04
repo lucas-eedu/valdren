@@ -80,6 +80,75 @@ public static class CharacterLayers
     /// <param name="data">Dados do jogo, para achar o <c>visual</c> de cada item e as pastas da aparência.</param>
     public static CharacterComposition Compose(IReadOnlyList<string?>? appearanceIds, CharacterLook? look, GameData? data)
     {
+        var equipment = new List<(LpcPiece Piece, string? Modulate)>();
+        var ids = appearanceIds ?? [];
+        for (var i = 0; i < SlotCount && i < ids.Count; i++)
+        {
+            var slot = (EquipmentSlot)i;
+            if (data is null
+                || !data.TryGetItem(ids[i], out var item)
+                || item.Equipment?.Visual is not { } visual
+                || !LpcPieces.TryGet(visual.Piece, out var listed)
+                || listed.Kind != LpcPieces.KindFor(slot))
+            {
+                continue;
+            }
+
+            equipment.Add((listed, visual.Modulate));
+        }
+
+        return Assemble(look, data, equipment);
+    }
+
+    /// <summary>
+    /// Monta o boneco de um NPC (campo <c>appearance</c> de
+    /// <c>data/npcs.json</c>), com a mesma lógica do jogador: o look passa
+    /// por <see cref="CharacterLooks.Sanitize"/>; corpo, cabeça e cabelo do
+    /// look; depois as peças na ordem dos espaços de
+    /// <see cref="EquipmentSlot"/> (pelo tipo de cada uma, via
+    /// <see cref="LpcPieces.KindFor"/>), não na ordem do arquivo. Cada peça
+    /// vira a variante do corpo (<see cref="LpcPieces.VariantFor"/>); peça
+    /// com <see cref="LpcPiece.HidesHair"/> tira o cabelo; a arma vira
+    /// <see cref="CharacterComposition.Weapon"/>. Peça desconhecida, de tipo
+    /// base (corpo, cabeça ou cabelo) ou de tipo já usado é ignorada, sem
+    /// lançar. Sem dados (<paramref name="data"/> nulo), o look é o padrão e
+    /// as peças entram sem variante.
+    /// </summary>
+    /// <param name="appearance">Aparência do NPC.</param>
+    /// <param name="data">Dados do jogo, para as pastas da aparência.</param>
+    public static CharacterComposition ComposeNpc(NpcAppearance appearance, GameData? data)
+    {
+        ArgumentNullException.ThrowIfNull(appearance);
+
+        var byKind = new Dictionary<LpcPieceKind, (LpcPiece Piece, string? Modulate)>();
+        foreach (var entry in appearance.Pieces)
+        {
+            if (entry is not null && LpcPieces.TryGet(entry.PieceId, out var listed))
+            {
+                byKind.TryAdd(listed.Kind, (listed, entry.Modulate));
+            }
+        }
+
+        var equipment = new List<(LpcPiece Piece, string? Modulate)>();
+        foreach (var slot in Enum.GetValues<EquipmentSlot>())
+        {
+            if (byKind.TryGetValue(LpcPieces.KindFor(slot), out var found))
+            {
+                equipment.Add(found);
+            }
+        }
+
+        return Assemble(appearance.Look, data, equipment);
+    }
+
+    /// <summary>
+    /// A montagem comum: corpo, cabeça e cabelo do look saneado e, em
+    /// seguida, as peças dadas (já na ordem dos espaços), cada uma na
+    /// variante do corpo.
+    /// </summary>
+    private static CharacterComposition Assemble(
+        CharacterLook? look, GameData? data, IReadOnlyList<(LpcPiece Piece, string? Modulate)> pieces)
+    {
         CharacterLook saneLook;
         LpcPiece body;
         LpcPiece head;
@@ -105,23 +174,12 @@ public static class CharacterLayers
         var equipment = new List<ComposedLayer>();
         LpcPiece? weapon = null;
         var hidesHair = false;
-        var ids = appearanceIds ?? [];
-        for (var i = 0; i < SlotCount && i < ids.Count; i++)
+        foreach (var (listed, modulate) in pieces)
         {
-            var slot = (EquipmentSlot)i;
-            if (data is null
-                || !data.TryGetItem(ids[i], out var item)
-                || item.Equipment?.Visual is not { } visual
-                || !LpcPieces.TryGet(visual.Piece, out var listed)
-                || listed.Kind != LpcPieces.KindFor(slot))
-            {
-                continue;
-            }
-
             var piece = LpcPieces.VariantFor(listed, bodyLpc);
-            equipment.AddRange(piece.Layers.Select(l => new ComposedLayer(piece.Id, l, visual.Modulate)));
+            equipment.AddRange(piece.Layers.Select(l => new ComposedLayer(piece.Id, l, modulate)));
             hidesHair |= piece.HidesHair;
-            if (slot == EquipmentSlot.MainHand)
+            if (piece.Kind == LpcPieceKind.Weapon)
             {
                 weapon = piece;
             }

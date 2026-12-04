@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using Godot;
 using Valdren.Shared.Appearance;
+using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Client;
 
 /// <summary>
-/// Boneco em camadas de um jogador: um <see cref="Sprite2D"/> por camada
+/// Boneco em camadas de um jogador ou de um NPC <c>pessoa</c> com aparência: um <see cref="Sprite2D"/> por camada
 /// (corpo, cabeça, cabelo e as peças equipadas), na ordem de
 /// <see cref="LayerOrder"/>, todos com o mesmo relógio de animação, então
 /// ficam sincronizados. Escala 1 e filtro nearest herdado do projeto. A
@@ -59,7 +60,18 @@ public partial class LayeredCharacter : Node2D
     /// escolhida na criação (<c>null</c> = a padrão). É o único lugar do
     /// cliente que monta o boneco: o mundo e as telas usam este nó.
     /// </summary>
-    public void SetAppearance(IReadOnlyList<string>? ids, CharacterLook? look)
+    public void SetAppearance(IReadOnlyList<string>? ids, CharacterLook? look) =>
+        Rebuild(CharacterLayers.Compose(ids, look, ClientGameData.Data));
+
+    /// <summary>
+    /// Refaz as camadas, na hora, com a aparência de um NPC (campo
+    /// <c>appearance</c> de <c>data/npcs.json</c>): o look e as peças vestidas.
+    /// </summary>
+    public void SetNpcAppearance(NpcAppearance appearance) =>
+        Rebuild(CharacterLayers.ComposeNpc(appearance, ClientGameData.Data));
+
+    /// <summary>Troca os sprites pelos da montagem dada.</summary>
+    private void Rebuild(CharacterComposition composition)
     {
         foreach (var sprite in _sprites.Values)
         {
@@ -68,7 +80,7 @@ public partial class LayeredCharacter : Node2D
         }
 
         _sprites.Clear();
-        _composition = CharacterLayers.Compose(ids, look, ClientGameData.Data);
+        _composition = composition;
         foreach (var layer in _composition.Layers)
         {
             var sprite = new Sprite2D

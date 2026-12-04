@@ -308,7 +308,9 @@ public static class GameDataLoader
     /// Especificação de <c>data/npcs.json</c>: nome de exibição, o nó
     /// inicial do diálogo (<c>dialog</c>, id de <c>dialogs.json</c>) e o
     /// tipo opcional (<c>kind</c>: <c>pessoa</c> ou <c>quadro</c>; ausente é
-    /// <c>pessoa</c>).
+    /// <c>pessoa</c>) e a aparência opcional do boneco (<c>appearance</c>, só
+    /// em <c>pessoa</c>: o look com ids de <c>appearance.json</c> e as peças
+    /// LPC do catálogo, uma por tipo; ver <c>docs/tecnico/formato-de-dados.md</c>).
     /// </summary>
     public static DataFileSpec NpcsSpec { get; } = new(
         "npcs",
@@ -316,9 +318,15 @@ public static class GameDataLoader
             new DataFieldSpec("name", DataFieldKind.Text),
             new DataFieldSpec("dialog", DataFieldKind.Reference, ReferencedCollection: "dialogs"),
             new DataFieldSpec(NpcKindField, DataFieldKind.Choice, Required: false, AllowedValues: NpcKindNames),
+            new DataFieldSpec(NpcAppearanceField, DataFieldKind.Object, Required: false),
         ]);
 
     private const string NpcKindField = "kind";
+    private const string NpcAppearanceField = "appearance";
+    private const string NpcPiecesField = "pieces";
+
+    /// <summary>Chaves do look em <c>appearance</c> dos NPCs, na ordem de <see cref="CharacterLooks.Options"/>.</summary>
+    private static readonly string[] NpcLookFields = ["gender", "skinTone", "hairstyle", "hairColor"];
 
     /// <summary>Valores de <c>category</c> das missões no JSON, na ordem de <see cref="QuestCategory"/>.</summary>
     public static IReadOnlyList<string> QuestCategoryNames { get; } = ["principal", "secundaria", "repetivel"];
@@ -600,6 +608,18 @@ public static class GameDataLoader
             ValidateAppearance(appearanceItems, errors);
         }
 
+        if (collections.TryGetValue(NpcsSpec.Collection, out var appearanceNpcs))
+        {
+            // O look só é conferido contra appearance.json quando a coleção
+            // carregou sem erros; com erros nela (ou sem o arquivo), o erro
+            // dela já basta. Sem a coleção e sem erro dela (arquivo fora das
+            // especificações), a aparência é recusada.
+            var appearanceFailed = errors.Exists(e => e.File == AppearanceSpec.FileName);
+            var appearanceMissing = appearanceItems is null && !appearanceFailed;
+            ValidateNpcAppearance(
+                appearanceNpcs, appearanceMissing, appearanceFailed ? null : appearanceItems, errors);
+        }
+
         if (errors.Count > 0)
         {
             return new GameDataLoadResult(null, errors);
@@ -641,7 +661,8 @@ public static class GameDataLoader
             : [];
 
         var npcs = collections.TryGetValue(NpcsSpec.Collection, out var npcList)
-            ? npcList.Select(i => new NpcData(i.Id, i.Text("name"), i.Text("dialog"), ReadNpcKind(i)))
+            ? npcList.Select(i => new NpcData(
+                i.Id, i.Text("name"), i.Text("dialog"), ReadNpcKind(i), ReadNpcAppearance(i)))
             : [];
 
         var quests = collections.TryGetValue(QuestsSpec.Collection, out var questList)
@@ -727,6 +748,185 @@ public static class GameDataLoader
                     file, null, AppearanceOptionField, $"nenhum elemento com a opção {AppearanceOptionNames[option]}"));
             }
         }
+    }
+
+    /// <summary>
+    /// Validações da <c>appearance</c> dos NPCs depois da especificação: só
+    /// em NPC <c>pessoa</c>; só as chaves do look e <c>pieces</c>, sem
+    /// repetir; as quatro chaves do look obrigatórias, texto e com id de
+    /// <c>appearance.json</c> na opção certa (conferido só quando
+    /// <paramref name="appearance"/> veio; com <paramref name="appearanceMissing"/>,
+    /// a aparência é recusada); <c>pieces</c> opcional, lista de objetos de peça (ver
+    /// <see cref="ValidatePieceObject"/>), sem peça de corpo, cabeça ou cabelo
+    /// e sem dois do mesmo tipo.
+    /// </summary>
+    /// <param name="npcs">NPCs já passados pela especificação.</param>
+    /// <param name="appearanceMissing">Se a coleção de aparência não existe e não teve erro próprio (a aparência é recusada).</param>
+    /// <param name="appearance">Valores de aparência sem erros, ou <c>null</c> (não confere os ids).</param>
+    /// <param name="errors">Lista de erros.</param>
+    private static void ValidateNpcAppearance(
+        List<ParsedItem> npcs, bool appearanceMissing, List<ParsedItem>? appearance, List<DataError> errors)
+    {
+        var file = NpcsSpec.FileName;
+        Dictionary<string, int>? optionById = null;
+        if (appearance is not null)
+        {
+            optionById = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var value in appearance)
+            {
+                if (TryChoice(value, AppearanceOptionField, AppearanceOptionNames, out var option))
+                {
+                    optionById.TryAdd(value.Id, option);
+                }
+            }
+        }
+
+        foreach (var npc in npcs)
+        {
+            if (!npc.Values.TryGetValue(NpcAppearanceField, out var element)
+                || element.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (ReadNpcKind(npc) == NpcKind.NoticeBoard)
+            {
+                errors.Add(new DataError(file, npc.Id, NpcAppearanceField, "quadro não tem aparência"));
+                continue;
+            }
+
+            if (appearanceMissing)
+            {
+                errors.Add(new DataError(
+                    file,
+                    npc.Id,
+                    NpcAppearanceField,
+                    $"{AppearanceSpec.FileName} não foi carregado; sem ele a aparência não pode ser conferida"));
+                continue;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var look = new JsonElement?[NpcLookFields.Length];
+            JsonElement? pieces = null;
+            foreach (var property in element.EnumerateObject())
+            {
+                var path = $"{NpcAppearanceField}.{property.Name}";
+                if (!seen.Add(property.Name))
+                {
+                    errors.Add(new DataError(file, npc.Id, path, "campo repetido"));
+                    continue;
+                }
+
+                var lookIndex = Array.IndexOf(NpcLookFields, property.Name);
+                if (lookIndex >= 0)
+                {
+                    look[lookIndex] = property.Value;
+                }
+                else if (property.Name == NpcPiecesField)
+                {
+                    pieces = property.Value;
+                }
+                else
+                {
+                    errors.Add(new DataError(file, npc.Id, path, "campo desconhecido"));
+                }
+            }
+
+            for (var i = 0; i < NpcLookFields.Length; i++)
+            {
+                var path = $"{NpcAppearanceField}.{NpcLookFields[i]}";
+                if (look[i] is not { } value)
+                {
+                    errors.Add(new DataError(file, npc.Id, path, "campo obrigatório ausente"));
+                    continue;
+                }
+
+                if (ValidateValue(new DataFieldSpec(NpcLookFields[i], DataFieldKind.Text), value, out _) is { } problem)
+                {
+                    errors.Add(new DataError(file, npc.Id, path, problem));
+                    continue;
+                }
+
+                var option = (int)CharacterLooks.Options[i];
+                var id = value.GetString()!;
+                if (optionById is not null && (!optionById.TryGetValue(id, out var found) || found != option))
+                {
+                    errors.Add(new DataError(
+                        file,
+                        npc.Id,
+                        path,
+                        $"id '{id}' não existe em {AppearanceSpec.FileName} como {AppearanceOptionNames[option]}"));
+                }
+            }
+
+            if (pieces is { } list)
+            {
+                ValidateNpcPieces(file, npc.Id, list, errors);
+            }
+        }
+    }
+
+    /// <summary>Confere a lista <c>appearance.pieces</c> de um NPC (ver <see cref="ValidateNpcAppearance"/>).</summary>
+    private static void ValidateNpcPieces(string file, string npc, JsonElement pieces, List<DataError> errors)
+    {
+        var listPath = $"{NpcAppearanceField}.{NpcPiecesField}";
+        if (pieces.ValueKind != JsonValueKind.Array)
+        {
+            errors.Add(new DataError(file, npc, listPath, $"esperado lista de objetos, veio {Describe(pieces.ValueKind)}"));
+            return;
+        }
+
+        var kinds = new HashSet<LpcPieceKind>();
+        var position = 0;
+        foreach (var entry in pieces.EnumerateArray())
+        {
+            var path = $"{listPath}[{position}]";
+            position++;
+            if (entry.ValueKind != JsonValueKind.Object)
+            {
+                errors.Add(new DataError(file, npc, path, $"esperado objeto, veio {Describe(entry.ValueKind)}"));
+                continue;
+            }
+
+            ValidatePieceObject(
+                file,
+                npc,
+                path,
+                entry,
+                (_, found) => found.Kind switch
+                {
+                    LpcPieceKind.Body or LpcPieceKind.Head =>
+                        $"peça de {LpcPieces.KindName(found.Kind)} não entra em {NpcPiecesField}; use gender e skinTone",
+                    LpcPieceKind.Hair =>
+                        $"peça de {LpcPieces.KindName(found.Kind)} não entra em {NpcPiecesField}; use hairstyle e hairColor",
+                    _ when !kinds.Add(found.Kind) => $"já há peça de {LpcPieces.KindName(found.Kind)}",
+                    _ => null,
+                },
+                errors);
+        }
+    }
+
+    /// <summary>A aparência do NPC, ou <c>null</c> sem o campo (só depois da validação).</summary>
+    private static NpcAppearance? ReadNpcAppearance(ParsedItem item)
+    {
+        if (!item.Values.TryGetValue(NpcAppearanceField, out var element))
+        {
+            return null;
+        }
+
+        var look = new Messages.CharacterLook(
+            element.GetProperty(NpcLookFields[0]).GetString()!,
+            element.GetProperty(NpcLookFields[1]).GetString()!,
+            element.GetProperty(NpcLookFields[2]).GetString()!,
+            element.GetProperty(NpcLookFields[3]).GetString()!);
+        var pieces = element.TryGetProperty(NpcPiecesField, out var list)
+            ? list.EnumerateArray()
+                .Select(p => new NpcAppearancePiece(
+                    p.GetProperty(VisualPieceField).GetString()!,
+                    p.TryGetProperty(VisualModulateField, out var color) ? color.GetString() : null))
+                .ToArray()
+            : [];
+        return new NpcAppearance(look, pieces);
     }
 
     private const string ChoicesField = "choices";
@@ -1763,17 +1963,50 @@ public static class GameDataLoader
     /// espaço é válido); <c>modulate</c> opcional, cor <c>#RRGGBB</c>.
     /// </summary>
     private static void ValidateVisual(
-        string file, string item, JsonElement visual, EquipmentSlot? slot, List<DataError> errors)
+        string file, string item, JsonElement visual, EquipmentSlot? slot, List<DataError> errors) =>
+        ValidatePieceObject(
+            file,
+            item,
+            VisualField,
+            visual,
+            (pieceId, found) => slot is { } s && found.Kind != LpcPieces.KindFor(s)
+                ? $"peça '{pieceId}' é de {LpcPieces.KindName(found.Kind)}, o item é de {EquipmentSlotNames[(int)s]}"
+                : null,
+            errors);
+
+    /// <summary>
+    /// Confere um objeto de peça LPC (o <c>visual</c> dos itens e cada
+    /// elemento de <c>appearance.pieces</c> dos NPCs): só as chaves
+    /// <c>piece</c> e <c>modulate</c>, sem repetição; <c>piece</c>
+    /// obrigatória, texto e do catálogo <see cref="LpcPieces"/>, mais a
+    /// conferência extra de quem chama; <c>modulate</c> opcional, cor
+    /// <c>#RRGGBB</c>. Os erros usam <paramref name="path"/> como prefixo do campo.
+    /// </summary>
+    /// <param name="file">Arquivo dos erros.</param>
+    /// <param name="item">Elemento dos erros.</param>
+    /// <param name="path">Caminho do objeto, por exemplo <c>visual</c> ou <c>appearance.pieces[0]</c>.</param>
+    /// <param name="element">O objeto.</param>
+    /// <param name="check">Conferência extra da peça achada no catálogo: devolve o problema ou <c>null</c>.</param>
+    /// <param name="errors">Lista de erros.</param>
+    /// <returns>A peça do catálogo, quando <c>piece</c> é válida e passou na conferência extra; senão <c>null</c>.</returns>
+    private static LpcPiece? ValidatePieceObject(
+        string file,
+        string item,
+        string path,
+        JsonElement element,
+        Func<string, LpcPiece, string?> check,
+        List<DataError> errors)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         JsonElement? piece = null;
         JsonElement? modulate = null;
-        foreach (var property in visual.EnumerateObject())
+        LpcPiece? result = null;
+        foreach (var property in element.EnumerateObject())
         {
-            var path = $"{VisualField}.{property.Name}";
+            var propertyPath = $"{path}.{property.Name}";
             if (!seen.Add(property.Name))
             {
-                errors.Add(new DataError(file, item, path, "campo repetido"));
+                errors.Add(new DataError(file, item, propertyPath, "campo repetido"));
                 continue;
             }
 
@@ -1786,12 +2019,12 @@ public static class GameDataLoader
                     modulate = property.Value;
                     break;
                 default:
-                    errors.Add(new DataError(file, item, path, "campo desconhecido"));
+                    errors.Add(new DataError(file, item, propertyPath, "campo desconhecido"));
                     break;
             }
         }
 
-        var piecePath = $"{VisualField}.{VisualPieceField}";
+        var piecePath = $"{path}.{VisualPieceField}";
         if (piece is not { } pieceValue)
         {
             errors.Add(new DataError(file, item, piecePath, "campo obrigatório ausente"));
@@ -1807,13 +2040,13 @@ public static class GameDataLoader
             {
                 errors.Add(new DataError(file, item, piecePath, $"peça '{pieceId}' não existe no catálogo"));
             }
-            else if (slot is { } s && found.Kind != LpcPieces.KindFor(s))
+            else if (check(pieceId, found) is { } extra)
             {
-                errors.Add(new DataError(
-                    file,
-                    item,
-                    piecePath,
-                    $"peça '{pieceId}' é de {LpcPieces.KindName(found.Kind)}, o item é de {EquipmentSlotNames[(int)s]}"));
+                errors.Add(new DataError(file, item, piecePath, extra));
+            }
+            else
+            {
+                result = found;
             }
         }
 
@@ -1822,8 +2055,10 @@ public static class GameDataLoader
         {
             var came = color.ValueKind == JsonValueKind.String ? $"'{color.GetString()}'" : Describe(color.ValueKind);
             errors.Add(new DataError(
-                file, item, $"{VisualField}.{VisualModulateField}", $"esperado cor #RRGGBB, veio {came}"));
+                file, item, $"{path}.{VisualModulateField}", $"esperado cor #RRGGBB, veio {came}"));
         }
+
+        return result;
     }
 
     private const string StartingEquipmentField = "startingEquipment";
