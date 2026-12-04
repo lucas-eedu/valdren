@@ -2,7 +2,8 @@ namespace Valdren.Shared.Appearance;
 
 /// <summary>
 /// Animação do boneco. Cada uma lê uma folha LPC (<see cref="LpcAnimation"/>):
-/// parado e andar leem a <c>walk</c>; dano e morte leem a <c>hurt</c>.
+/// parado e andar leem a <c>walk</c>; dano e morte leem a <c>hurt</c>; sentado
+/// lê a <c>sit</c>.
 /// </summary>
 public enum CharacterAnimation
 {
@@ -29,6 +30,9 @@ public enum CharacterAnimation
 
     /// <summary>Magia (<c>spellcast</c>), uma vez.</summary>
     Spellcast,
+
+    /// <summary>Sentado: quadro fixo da <c>sit</c> (<see cref="CharacterAnimations.SitFrame"/>).</summary>
+    Sit,
 }
 
 /// <summary>
@@ -54,6 +58,9 @@ public enum LpcAnimation
 
     /// <summary><c>spellcast</c>: 7 quadros, 4 linhas.</summary>
     Spellcast,
+
+    /// <summary><c>sit</c>: 3 quadros, 4 linhas (só nas peças que têm o arquivo).</summary>
+    Sit,
 }
 
 /// <summary>
@@ -73,6 +80,13 @@ public static class CharacterAnimations
 
     /// <summary>Quantos quadros do começo da <c>hurt</c> a reação ao dano mostra. PROVISÓRIO.</summary>
     public const int HurtReactionFrames = 2;
+
+    /// <summary>
+    /// Coluna da <c>sit</c> usada pelo boneco sentado. Na folha, 0 é sentado no
+    /// chão, 1 é de pernas cruzadas e 2 é na cadeira (nomes de
+    /// <c>docs/arte/licencas.md</c>). PROVISÓRIO.
+    /// </summary>
+    public const int SitFrame = 0;
 
     /// <summary>As 6 folhas que toda peça de roupa precisa ter.</summary>
     public static IReadOnlyList<LpcAnimation> All { get; } =
@@ -94,6 +108,7 @@ public static class CharacterAnimations
         LpcAnimation.Thrust => "thrust",
         LpcAnimation.Shoot => "shoot",
         LpcAnimation.Spellcast => "spellcast",
+        LpcAnimation.Sit => "sit",
         _ => throw new ArgumentOutOfRangeException(nameof(animation), animation, null),
     };
 
@@ -106,6 +121,7 @@ public static class CharacterAnimations
         LpcAnimation.Thrust => 8,
         LpcAnimation.Shoot => 13,
         LpcAnimation.Spellcast => 7,
+        LpcAnimation.Sit => 3,
         _ => throw new ArgumentOutOfRangeException(nameof(animation), animation, null),
     };
 
@@ -121,6 +137,7 @@ public static class CharacterAnimations
         CharacterAnimation.Thrust => LpcAnimation.Thrust,
         CharacterAnimation.Shoot => LpcAnimation.Shoot,
         CharacterAnimation.Spellcast => LpcAnimation.Spellcast,
+        CharacterAnimation.Sit => LpcAnimation.Sit,
         _ => throw new ArgumentOutOfRangeException(nameof(animation), animation, null),
     };
 
@@ -141,7 +158,7 @@ public static class CharacterAnimations
 
     /// <summary>
     /// Duração de uma animação que toca uma vez, em milissegundos; <c>null</c>
-    /// nas que não terminam (parado, andar e morte, que para no último quadro).
+    /// nas que não terminam (parado, andar, sentado e morte, que para no último quadro).
     /// </summary>
     public static int? DurationMs(CharacterAnimation animation) => animation switch
     {
@@ -150,4 +167,15 @@ public static class CharacterAnimations
             StandardFrames(SheetFor(animation)) * AttackFrameMs,
         _ => null,
     };
+
+    /// <summary>
+    /// A animação de repouso: andar se <paramref name="moving"/>; senão sentado
+    /// se <paramref name="seated"/>; senão parado. Andar ganha de sentado, para a
+    /// previsão de movimento do cliente não deslizar o boneco sentado antes de a
+    /// placa da loja sair.
+    /// </summary>
+    /// <param name="moving">Se o boneco está andando.</param>
+    /// <param name="seated">Se o boneco está sentado (dono de loja aberta).</param>
+    public static CharacterAnimation Resting(bool moving, bool seated) =>
+        moving ? CharacterAnimation.Walk : seated ? CharacterAnimation.Sit : CharacterAnimation.Idle;
 }

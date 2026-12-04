@@ -19,7 +19,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 - **Loja de compra:** os itens desejados entram pelo arrasto de um que o dono já tem. Escolher num catálogo de todos os itens fica para depois.
 - **Clique no personagem:** é o item "Ver loja" do menu do botão direito, que já existe (grupo e troca), em vez de um clique esquerdo novo. O item fica desativado sobre quem não tem placa.
 - **Abrir a loja:** pelo comando `/loja`. Um botão no HUD fica para depois.
-- **Pose sentada:** substituída provisoriamente por parado, virado para o sul (as folhas LPC usadas não têm pose sentada; arte é fora da esteira). Sugestão: card de arte para a pose.
+- **Pose sentada:** sentado no chão (quadro 0 da `sit`, `CharacterAnimations.SitFrame`), virado para o sul, para todos; capa, escudo e armas ocultos; desde a #272, decidido por delegação, a revisar. A arte da `sit` veio da #258; a coluna 1 (pernas cruzadas) também serve no chão, trocando a constante.
 - **Registro (log):** linha de texto no log do servidor, sem tabela no banco (como na troca da #236).
 - **Comércio no escopo da base:** "comércio entre jogadores" estava fora da base. A loja de jogador e o ouro entram por esta issue, por delegação e a revisar. Loja de NPC e leilão continuam fora.
 
@@ -35,7 +35,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 | Máximo de entradas | 8 | Janela legível em 960×540; limita a mensagem. |
 | Título | até 24 caracteres, sem caractere de controle | Cabe sobre a cabeça na resolução base. |
 | Preço unitário | 1 a 10.000.000; total por entrada até 1.000.000.000 | Evita estouro de `int` e erro de digitação absurdo. |
-| Pose do dono | parado, virado para o sul, em vez de sentado | As folhas LPC usadas não têm pose sentada; trazer arte é `área:arte`, fora da esteira. |
+| Pose do dono | sentado no chão (quadro 0 da `sit`), virado para o sul, para todos; capa, escudo e armas ocultos; desde a #272, decidido por delegação, a revisar | A `sit` existe só no corpo, na cabeça, no cabelo e nas roupas (#258); o sul é a vista mais legível para quem passa. Andar ganha de sentado, e dano ou ataque voltam à pose sentada. |
 | Entrada esgotada | fica na lista com 0; a loja fecha quando todas esgotam | Índices estáveis no `ShopDeal`; o fechamento automático é o do L2. |
 | Ícone do ouro | chave `moeda`, cor sólida âmbar (`#E8B830`) gerada pelo script | Mesmo padrão dos ícones provisórios atuais. |
 | Cor da placa | venda `#F0C040` (dourado), compra `#60C0F0` (azul claro) | Diferencia o tipo de longe, sem conflitar com o nome (branco) nem com o próprio nome (amarelo claro). |

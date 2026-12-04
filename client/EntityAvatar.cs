@@ -16,6 +16,8 @@ namespace Valdren.Client;
 /// reação ao dano e morte. NPCs <c>pessoa</c> com <c>appearance</c> em
 /// <c>data/npcs.json</c> também usam o boneco em camadas, parados e virados
 /// para baixo; o quadro de avisos é uma placa de madeira desenhada em código.
+/// O jogador dono de uma loja aberta aparece sentado no chão, virado para o
+/// sul (<see cref="SetSeated"/>, #272).
 /// Monstros com <c>appearance</c> em <c>data/monsters.json</c> (#271) usam,
 /// pela escolha de <see cref="MonsterVisuals.Resolve"/>, o boneco em camadas
 /// (ataque pela animação da aparência, dano e morte) ou a criatura em folha
@@ -403,6 +405,26 @@ public partial class EntityAvatar : Node2D
         if (_isPlayerCharacter)
         {
             _character?.SetAppearance(slots, look);
+        }
+    }
+
+    /// <summary>
+    /// Senta ou levanta o boneco do dono de uma loja (#272). Só jogador; em
+    /// NPC, monstro, placa e círculo não faz nada (só jogador abre loja, e as
+    /// peças dos monstros não têm a folha <c>sit</c>). Ao sentar, vira para o sul.
+    /// </summary>
+    /// <param name="seated">Se o jogador está com a loja aberta.</param>
+    public void SetSeated(bool seated)
+    {
+        if (!_isPlayerCharacter)
+        {
+            return;
+        }
+
+        _character?.SetSeated(seated);
+        if (seated)
+        {
+            Face(SpriteFacing.Down);
         }
     }
 
