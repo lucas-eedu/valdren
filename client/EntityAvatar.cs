@@ -620,6 +620,22 @@ public partial class EntityAvatar : Node2D
         _lungeElapsed = 0;
     }
 
+    /// <summary>
+    /// Direção desenhada do boneco em camadas; <see cref="SpriteFacing.Down"/>
+    /// nas entidades sem boneco.
+    /// </summary>
+    public SpriteFacing Facing => _character?.Facing ?? SpriteFacing.Down;
+
+    /// <summary>
+    /// Fixa a direção do boneco em camadas, sem mexer na animação de
+    /// movimento (o passo seguinte vira o boneco pelo lado do passo, como
+    /// sempre). Nas entidades sem boneco, não faz nada.
+    /// </summary>
+    public void Face(SpriteFacing facing)
+    {
+        _character?.SetFacing(facing);
+    }
+
     /// <summary>Vira o boneco em camadas pelo deslocamento (delta zero mantém a direção).</summary>
     private void Face(double dx, double dy)
     {

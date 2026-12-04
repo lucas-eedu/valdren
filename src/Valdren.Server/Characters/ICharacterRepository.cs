@@ -25,15 +25,20 @@ public interface ICharacterRepository
     Task<int> CountByAccountAsync(long accountId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Grava o personagem novo e o equipamento inicial numa única transação e
-    /// preenche o <see cref="Character.Id"/>. Qualquer erro desfaz tudo.
+    /// Grava o personagem novo, o equipamento inicial e as missões ativas
+    /// iniciais numa única transação e preenche o <see cref="Character.Id"/>.
+    /// Qualquer erro desfaz tudo.
     /// </summary>
     /// <param name="character">Personagem novo.</param>
     /// <param name="equipment">Equipamento inicial (espaços ocupados); vazio é nenhum.</param>
+    /// <param name="activeQuests">Missões ativas iniciais, com o progresso; vazia é nenhuma.</param>
     /// <param name="cancellationToken">Cancelamento.</param>
     /// <returns><c>false</c> se o nome normalizado já existe (índice único); nada é gravado.</returns>
     Task<bool> TryAddAsync(
-        Character character, IReadOnlyList<EquipmentEntry> equipment, CancellationToken cancellationToken);
+        Character character,
+        IReadOnlyList<EquipmentEntry> equipment,
+        IReadOnlyList<QuestProgressEntry> activeQuests,
+        CancellationToken cancellationToken);
 
     /// <summary>Acha o personagem da conta pelo nome normalizado.</summary>
     /// <returns><c>null</c> se não existe ou é de outra conta.</returns>

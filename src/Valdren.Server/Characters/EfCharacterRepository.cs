@@ -42,15 +42,19 @@ public sealed class EfCharacterRepository : ICharacterRepository
 
     /// <inheritdoc />
     public async Task<bool> TryAddAsync(
-        Character character, IReadOnlyList<EquipmentEntry> equipment, CancellationToken cancellationToken)
+        Character character,
+        IReadOnlyList<EquipmentEntry> equipment,
+        IReadOnlyList<QuestProgressEntry> activeQuests,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(character);
         ArgumentNullException.ThrowIfNull(equipment);
+        ArgumentNullException.ThrowIfNull(activeQuests);
 
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
 
-        // Uma transação para o personagem e o equipamento inicial: sem o
-        // CommitAsync, o descarte da transação desfaz tudo.
+        // Uma transação para o personagem, o equipamento inicial e as missões
+        // ativas iniciais: sem o CommitAsync, o descarte da transação desfaz tudo.
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         context.Characters.Add(character);
         try
@@ -69,6 +73,14 @@ public sealed class EfCharacterRepository : ICharacterRepository
             Slot = (int)e.Slot,
             ItemId = e.ItemId,
         }));
+        context.CharacterQuests.AddRange(activeQuests
+            .DistinctBy(q => q.QuestId, StringComparer.Ordinal)
+            .Select(q => new CharacterQuest
+            {
+                CharacterId = character.Id,
+                QuestId = q.QuestId,
+                Progress = q.Progress.ToArray(),
+            }));
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;

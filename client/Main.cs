@@ -246,6 +246,11 @@ public partial class Main : Control
     private string? _pendingDeleteName;
     private int? _selfId;
 
+    // Ainda não se mexeu desde a entrada no mundo: ligado no ServerWelcome e
+    // desligado no primeiro EntityMoved do próprio personagem. Enquanto ligado,
+    // o próprio boneco se vira para o NPC vizinho (SpriteFacingRules.TowardAdjacent).
+    private bool _faceNpcUntilMoved;
+
     // Último centro do próprio boneco passado ao esmaecer da camada acima; sem
     // boneco, o círculo fica aqui enquanto só a força desce.
     private Vector2 _lastAboveCenter = Vector2.Zero;
@@ -1607,6 +1612,7 @@ public partial class Main : Control
 
                 ApplyZoneLighting();
                 _selfId = welcome.EntityId;
+                _faceNpcUntilMoved = true;
                 EnterGame();
                 RebuildMinimap();
                 RefreshQuestViews();
@@ -1616,8 +1622,14 @@ public partial class Main : Control
                 break;
             case EntitySpawned spawned:
                 SpawnOrPlace(spawned);
+                FaceNpcOnEntry();
                 break;
             case EntityMoved moved:
+                if (moved.EntityId == _selfId)
+                {
+                    _faceNpcUntilMoved = false;
+                }
+
                 if (_avatars.TryGetValue(moved.EntityId, out var mover))
                 {
                     mover.MoveTo(moved.X, moved.Y, moved.StepDurationMs);
@@ -1769,6 +1781,31 @@ public partial class Main : Control
                 EndSession(RejectReasonTexts.For(reject.Reason), clearPassword: true);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Enquanto o próprio personagem não se mexeu desde a entrada no mundo,
+    /// vira o boneco dele para um NPC num dos 4 tiles ortogonais vizinhos
+    /// (<see cref="Valdren.Shared.Appearance.SpriteFacingRules.TowardAdjacent"/>); sem NPC vizinho, nada muda.
+    /// </summary>
+    private void FaceNpcOnEntry()
+    {
+        if (!_faceNpcUntilMoved || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+        {
+            return;
+        }
+
+        var npcTiles = new List<(int X, int Y)>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (avatar.Kind == EntityKind.Npc)
+            {
+                npcTiles.Add((avatar.TileX, avatar.TileY));
+            }
+        }
+
+        self.Face(Valdren.Shared.Appearance.SpriteFacingRules.TowardAdjacent(
+            self.TileX, self.TileY, npcTiles, self.Facing));
     }
 
     private void SpawnOrPlace(EntitySpawned spawned)
@@ -2264,6 +2301,7 @@ public partial class Main : Control
         _zoneLighting.ClearZone();
         _areaAim.SelfModulate = Colors.White;
         _selfId = null;
+        _faceNpcUntilMoved = false;
         _inGame = false;
         _movement.Reset();
 

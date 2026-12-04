@@ -40,19 +40,29 @@ public sealed class CharacterService
     private readonly TextWriter _log;
     private readonly Func<DateTimeOffset> _utcNow;
     private readonly CharacterReservations _reservations;
+    private readonly string? _startingQuestId;
 
     /// <summary>Cria o serviço.</summary>
     /// <param name="repository">Repositório dos personagens.</param>
     /// <param name="saver">Gravador do ciclo: a entrada espera as gravações pendentes do personagem.</param>
     /// <param name="gameData">Dados do jogo: as classes aceitas vêm de <c>data/classes.json</c>.</param>
     /// <param name="birthZoneId">Zona em que o personagem novo nasce.</param>
-    /// <param name="birthX">Coluna do tile de nascimento (o ponto de entrada da zona).</param>
+    /// <param name="birthX">
+    /// Coluna do tile de nascimento: o tile em frente ao NPC da missão 1 ou,
+    /// sem ele, o ponto de entrada da zona inicial (ver <c>FirstAccessPoint</c>).
+    /// </param>
     /// <param name="birthY">Fileira do tile de nascimento.</param>
     /// <param name="log">Onde registrar falhas do banco.</param>
     /// <param name="utcNow">Relógio de parede; padrão <see cref="DateTimeOffset.UtcNow"/>.</param>
     /// <param name="reservations">
     /// Reserva dos personagens no mundo, a mesma do <c>HandshakeGate</c>: apagar
     /// recusa personagem reservado. Nula cria uma nova.
+    /// </param>
+    /// <param name="startingQuestId">
+    /// Missão que todo personagem novo já tem ativa, com o progresso inicial
+    /// (a missão 1 da cadeia principal); <c>null</c> é nenhuma. Id que não
+    /// existe em <c>data/quests.json</c> cria o personagem sem missão, com
+    /// uma linha de log.
     /// </param>
     public CharacterService(
         ICharacterRepository repository,
@@ -63,7 +73,8 @@ public sealed class CharacterService
         int birthY,
         TextWriter log,
         Func<DateTimeOffset>? utcNow = null,
-        CharacterReservations? reservations = null)
+        CharacterReservations? reservations = null,
+        string? startingQuestId = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(saver);
@@ -80,6 +91,7 @@ public sealed class CharacterService
         _log = log;
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
         _reservations = reservations ?? new CharacterReservations();
+        _startingQuestId = startingQuestId;
     }
 
     /// <summary>
@@ -207,8 +219,9 @@ public sealed class CharacterService
     /// <summary>
     /// Cria o personagem na conta, com nível 1 e experiência 0, no ponto de
     /// nascimento, vestindo o equipamento inicial da classe (vida e mana
-    /// cheias já com os bônus), com o inventário vazio e a aparência pedida.
-    /// Recusas, nesta ordem: <see cref="RejectReason.InvalidName"/>,
+    /// cheias já com os bônus), com o inventário vazio, a aparência pedida e
+    /// a missão inicial (se houver) já ativa com o progresso inicial, tudo
+    /// numa única transação. Recusas, nesta ordem: <see cref="RejectReason.InvalidName"/>,
     /// <see cref="RejectReason.InvalidClass"/>,
     /// <see cref="RejectReason.InvalidAppearance"/> (sem consultar o banco),
     /// <see cref="RejectReason.CharacterLimitReached"/> e
@@ -283,7 +296,10 @@ public sealed class CharacterService
                 LastSeenAt = now,
             };
 
-            return await _repository.TryAddAsync(character, startingEquipment.ToEntries(), cancellationToken)
+            var startingQuests = await StartingQuestsAsync();
+
+            return await _repository.TryAddAsync(
+                    character, startingEquipment.ToEntries(), startingQuests, cancellationToken)
                 ? CharacterOutcome.Created()
                 : CharacterOutcome.Failed(kind, RejectReason.NameInUse);
         }
@@ -489,6 +505,29 @@ public sealed class CharacterService
         return (
             active.OrderBy(q => q.QuestId, StringComparer.Ordinal).ToArray(),
             completed.Order(StringComparer.Ordinal).ToArray());
+    }
+
+    /// <summary>
+    /// Missões ativas do personagem novo: a missão inicial com o progresso
+    /// inicial (inventário vazio, então zero em cada objetivo); vazia sem
+    /// missão inicial ou com id que não existe em <c>data/quests.json</c>
+    /// (com uma linha de log).
+    /// </summary>
+    private async Task<IReadOnlyList<QuestProgressEntry>> StartingQuestsAsync()
+    {
+        if (_startingQuestId is null)
+        {
+            return [];
+        }
+
+        if (!_gameData.TryGetQuest(_startingQuestId, out var quest))
+        {
+            await _log.WriteLineAsync(
+                $"Missão inicial '{_startingQuestId}' não existe em data/quests.json; o personagem é criado sem missão ativa.");
+            return [];
+        }
+
+        return [new QuestProgressEntry(quest.Id, QuestRules.InitialProgress(quest, _ => 0))];
     }
 
     /// <summary>Monta o equipamento inicial da classe (<see cref="ClassData.StartingEquipment"/>).</summary>

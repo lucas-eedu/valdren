@@ -74,9 +74,9 @@ public sealed class CharacterPersistenceTests
             LastSeenAt = DateTimeOffset.UtcNow,
         };
 
-        Assert.True(await repository.TryAddAsync(New(ana, "Ana"), [], CancellationToken.None));
-        Assert.False(await repository.TryAddAsync(New(outra, "ANA"), [], CancellationToken.None));
-        Assert.True(await repository.TryAddAsync(New(outra, "Brann"), [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(New(ana, "Ana"), [], [], CancellationToken.None));
+        Assert.False(await repository.TryAddAsync(New(outra, "ANA"), [], [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(New(outra, "Brann"), [], [], CancellationToken.None));
         Assert.Equal(1, await repository.CountByAccountAsync(ana, CancellationToken.None));
         Assert.Equal(["Brann"], (await repository.ListByAccountAsync(outra, CancellationToken.None)).Select(c => c.Name));
         Assert.Null(await repository.FindByAccountAndNormalizedNameAsync(outra, "ANA", CancellationToken.None));
@@ -338,6 +338,7 @@ public sealed class CharacterPersistenceTests
                 CreatedAt = DateTimeOffset.UtcNow,
                 LastSeenAt = DateTimeOffset.UtcNow,
             },
+            [],
             [],
             CancellationToken.None));
 

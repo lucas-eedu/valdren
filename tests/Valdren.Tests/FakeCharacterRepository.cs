@@ -72,12 +72,15 @@ public sealed class FakeCharacterRepository : ICharacterRepository
         }
     }
 
-    /// <summary>Grava o personagem sem equipamento (atalho dos testes).</summary>
+    /// <summary>Grava o personagem sem equipamento nem missão (atalho dos testes).</summary>
     public Task<bool> TryAddAsync(Character character, CancellationToken cancellationToken) =>
-        TryAddAsync(character, [], cancellationToken);
+        TryAddAsync(character, [], [], cancellationToken);
 
     public Task<bool> TryAddAsync(
-        Character character, IReadOnlyList<EquipmentEntry> equipment, CancellationToken cancellationToken)
+        Character character,
+        IReadOnlyList<EquipmentEntry> equipment,
+        IReadOnlyList<QuestProgressEntry> activeQuests,
+        CancellationToken cancellationToken)
     {
         lock (_lock)
         {
@@ -90,6 +93,13 @@ public sealed class FakeCharacterRepository : ICharacterRepository
             character.Id = _nextId++;
             _byId.Add(character.Id, Copy(character));
             _equipment[character.Id] = equipment.ToArray();
+            if (activeQuests.Count > 0)
+            {
+                _quests[character.Id] = new SavedQuests(
+                    activeQuests.Select(q => new QuestProgressEntry(q.QuestId, q.Progress.ToArray())).ToArray(),
+                    []);
+            }
+
             return Task.FromResult(true);
         }
     }

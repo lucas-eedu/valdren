@@ -90,9 +90,10 @@ try
 
     // Personagens: o banco roda fora do ciclo. O ciclo só tira cópias
     // imutáveis e as entrega ao gravador; os pedidos de personagem voltam ao
-    // ciclo pela fila de comandos. O personagem novo nasce no ponto de entrada
-    // da zona inicial, lido do mundo carregado.
-    world.StartZone.TryGetEntry(out var birthX, out var birthY);
+    // ciclo pela fila de comandos. O personagem novo nasce em frente ao NPC
+    // da missão 1, já com ela ativa; sem esse tile, no ponto de entrada da
+    // zona inicial (FirstAccessPoint, com log).
+    var firstAccess = FirstAccessPoint.Resolve(world, gameData, Console.Out);
     var characterRepository = new EfCharacterRepository(dbFactory);
     var saver = new CharacterSaver(characterRepository, Console.Error);
 
@@ -103,11 +104,12 @@ try
         characterRepository,
         saver,
         gameData,
-        world.StartZone.ZoneId,
-        birthX,
-        birthY,
+        firstAccess.ZoneId,
+        firstAccess.X,
+        firstAccess.Y,
         Console.Error,
-        reservations: characterReservations);
+        reservations: characterReservations,
+        startingQuestId: firstAccess.QuestId);
     var characterRequests = new QueuedCharacterRequests(characterService, commands, Console.Error);
 
     var gate = new HandshakeGate(
