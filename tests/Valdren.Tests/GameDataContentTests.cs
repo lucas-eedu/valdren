@@ -904,7 +904,7 @@ public class GameDataContentTests
                     CharacterStats.Zero,
                     AttackType.Magic, 350, 6, 10, 300000, 600, 0, Boss: true),
             },
-            TharnMonsters().Select(m => m with { Skills = null, Phases = null }));
+            TharnMonsters().Select(m => m with { Skills = null, Phases = null, Appearance = null }));
 
         // Os dez de Tharn não têm tabela de loot (#239): só os dos pontos de caça têm drops.
         Assert.All(TharnMonsters(), m => Assert.Null(m.Drops));
@@ -960,7 +960,7 @@ public class GameDataContentTests
                     new CharacterStats(14, 0, 4, 0, 2, 2, 0, 0, 0, 0),
                     AttackType.Physical, 350, 7, 12, 30000, 50, 10, MinGroupSize: 2, MaxGroupSize: 3),
             },
-            TestGameData.Real.Monsters.Skip(10).Select(m => m with { Drops = null }));
+            TestGameData.Real.Monsters.Skip(10).Select(m => m with { Drops = null, Appearance = null }));
 
         MonsterDropData[] Drops(string id) =>
             TestGameData.Real.TryGetMonster(id, out var m) ? [.. m.DropList] : throw new ArgumentException(id, nameof(id));

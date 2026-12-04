@@ -7,7 +7,8 @@ using Valdren.Shared.Messages;
 namespace Valdren.Client;
 
 /// <summary>
-/// Boneco em camadas de um jogador ou de um NPC <c>pessoa</c> com aparência: um <see cref="Sprite2D"/> por camada
+/// Boneco em camadas de um jogador, de um NPC <c>pessoa</c> com aparência ou
+/// de um monstro em camadas: um <see cref="Sprite2D"/> por camada
 /// (corpo, cabeça, cabelo e as peças equipadas), na ordem de
 /// <see cref="LayerOrder"/>, todos com o mesmo relógio de animação, então
 /// ficam sincronizados. Escala 1 e filtro nearest herdado do projeto. A
@@ -69,6 +70,35 @@ public partial class LayeredCharacter : Node2D
     /// </summary>
     public void SetNpcAppearance(NpcAppearance appearance) =>
         Rebuild(CharacterLayers.ComposeNpc(appearance, ClientGameData.Data));
+
+    /// <summary>
+    /// Refaz as camadas, na hora, com uma montagem pronta (a do monstro em
+    /// camadas, de <c>MonsterLayers.Compose</c>).
+    /// </summary>
+    public void SetComposition(CharacterComposition composition) => Rebuild(composition);
+
+    /// <summary>
+    /// Se a camada do corpo tem textura na animação atual (sem ela, quem usa
+    /// o boneco cai no círculo).
+    /// </summary>
+    public bool HasArt
+    {
+        get
+        {
+            var sheetAnimation = CharacterAnimations.SheetFor(_animation);
+            foreach (var layer in _composition.Layers)
+            {
+                if (layer.Slot == LayerSlot.Body
+                    && layer.Layer.SheetFor(sheetAnimation) is { } sheet
+                    && LpcTextures.Get(sheet.Path) is not null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>Troca os sprites pelos da montagem dada.</summary>
     private void Rebuild(CharacterComposition composition)

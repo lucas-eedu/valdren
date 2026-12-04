@@ -3164,13 +3164,14 @@ public partial class Main : Control
             return;
         }
 
-        // O EntitySpawned só traz o nome; o id do monstro (para a cor) vem dos dados.
-        string? monsterId = null;
+        // O EntitySpawned só traz o nome; o monstro (para a aparência e a cor do
+        // círculo) vem dos dados.
+        MonsterData? monster = null;
         if (spawned.Kind == EntityKind.Monster
             && ClientGameData.Data is { } data
-            && data.TryGetMonsterByName(spawned.Name, out var monster))
+            && data.TryGetMonsterByName(spawned.Name, out var foundMonster))
         {
-            monsterId = monster.Id;
+            monster = foundMonster;
         }
 
         // O NPC (para a aparência: boneco, placa ou círculo) também vem pelo nome.
@@ -3185,7 +3186,7 @@ public partial class Main : Control
         var avatar = new EntityAvatar();
         avatar.Setup(
             spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y,
-            spawned.Kind, spawned.Level, monsterId, npc);
+            spawned.Kind, spawned.Level, monster, npc);
         avatar.SetTextModulate(_zoneLighting.TextCompensation);
         if (_appearances.TryGetValue(spawned.EntityId, out var known))
         {
@@ -3358,7 +3359,7 @@ public partial class Main : Control
             damaged.AttackerId,
             damaged.TargetId,
             attacker.Kind == EntityKind.Player,
-            ProjectileRules.ForBasicAttack(attacker.Weapon),
+            attacker.BasicProjectile,
             distance,
             (long)Time.GetTicksMsec());
         if (kind is not { } projectileKind)

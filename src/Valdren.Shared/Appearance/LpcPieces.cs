@@ -265,6 +265,77 @@ public static class LpcPieces
                     Sheet(LpcAnimation.Shoot, "weapon/ranged/bow/arrow/shoot/arrow.png")),
             ],
             WeaponKind.Bow);
+
+        // Peças dos monstros (#226, #271). Não são opções de aparência do
+        // jogador (AppearancePaths e data/appearance.json não as citam) nem
+        // têm variante feminina; os chapéus de pano não escondem o cabelo.
+        // Esqueleto: <animação>.png. Zumbi: <animação>/zombie.png.
+        yield return Clothing("body/bodies/skeleton", LpcPieceKind.Body, LayerSlot.Body);
+        const string zombie = "body/bodies/zombie";
+        yield return new LpcPiece(
+            zombie,
+            LpcPieceKind.Body,
+            [AllAnimations(LayerSlot.Body, a => $"{zombie}/{Name(a)}/zombie.png")]);
+        yield return Clothing("head/heads/skeleton/adult", LpcPieceKind.Head, LayerSlot.Head);
+        yield return Clothing("head/heads/zombie/adult", LpcPieceKind.Head, LayerSlot.Head);
+        yield return Clothing("hat/cloth/bandana/adult", LpcPieceKind.Helmet, LayerSlot.Helmet);
+        yield return Clothing("hat/cloth/hood/adult", LpcPieceKind.Helmet, LayerSlot.Helmet);
+        yield return Clothing("torso/clothes/longsleeve/longsleeve/male", LpcPieceKind.Torso, LayerSlot.Torso);
+
+        // Adaga: trás em behind/<animação>/dagger.png (andar e golpe); frente em
+        // <animação>/dagger.png (andar, golpe, estocada e dano). Tipo espada:
+        // golpeia no ataque e na skill.
+        const string dagger = "weapon/sword/dagger";
+        LpcAnimation[] daggerBack = [LpcAnimation.Walk, LpcAnimation.Slash];
+        LpcAnimation[] daggerFront = [LpcAnimation.Walk, LpcAnimation.Slash, LpcAnimation.Thrust, LpcAnimation.Hurt];
+        yield return new LpcPiece(
+            dagger,
+            LpcPieceKind.Weapon,
+            [
+                Layer(LayerSlot.WeaponBack, [.. daggerBack.Select(a => Sheet(a, $"{dagger}/behind/{Name(a)}/dagger.png"))]),
+                Layer(LayerSlot.WeaponFront, [.. daggerFront.Select(a => Sheet(a, $"{dagger}/{Name(a)}/dagger.png"))]),
+            ],
+            WeaponKind.Sword);
+
+        // Maça: andar e dano atrás em universal_behind/<animação>/mace.png e na
+        // frente em <animação>/mace.png; golpe em attack_slash/{behind/,}mace.png,
+        // com quadro de 192. A folha thrust/mace.png fica de fora: não tem
+        // linha no CREDITS.csv, e a maça não usa a estocada.
+        const string mace = "weapon/blunt/mace";
+        yield return new LpcPiece(
+            mace,
+            LpcPieceKind.Weapon,
+            [
+                Layer(
+                    LayerSlot.WeaponBack,
+                    Sheet(LpcAnimation.Walk, $"{mace}/universal_behind/walk/mace.png"),
+                    Sheet(LpcAnimation.Hurt, $"{mace}/universal_behind/hurt/mace.png"),
+                    Sheet(LpcAnimation.Slash, $"{mace}/attack_slash/behind/mace.png", 192)),
+                Layer(
+                    LayerSlot.WeaponFront,
+                    Sheet(LpcAnimation.Walk, $"{mace}/walk/mace.png"),
+                    Sheet(LpcAnimation.Hurt, $"{mace}/hurt/mace.png"),
+                    Sheet(LpcAnimation.Slash, $"{mace}/attack_slash/mace.png", 192)),
+            ],
+            WeaponKind.Mace);
+
+        // Besta: {background,foreground}/<animação>/crossbow.png. Dispara com a
+        // pose de estocada do corpo, por isso é do tipo lança (estoca no ataque
+        // e na skill).
+        const string crossbow = "weapon/ranged/crossbow";
+        LpcAnimation[] crossbowAnimations = [LpcAnimation.Walk, LpcAnimation.Thrust, LpcAnimation.Hurt];
+        yield return new LpcPiece(
+            crossbow,
+            LpcPieceKind.Weapon,
+            [
+                Layer(
+                    LayerSlot.WeaponBack,
+                    [.. crossbowAnimations.Select(a => Sheet(a, $"{crossbow}/background/{Name(a)}/crossbow.png"))]),
+                Layer(
+                    LayerSlot.WeaponFront,
+                    [.. crossbowAnimations.Select(a => Sheet(a, $"{crossbow}/foreground/{Name(a)}/crossbow.png"))]),
+            ],
+            WeaponKind.Spear);
     }
 
     private static string Name(LpcAnimation animation) => CharacterAnimations.SheetName(animation);

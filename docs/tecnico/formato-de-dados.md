@@ -117,6 +117,7 @@ Os monstros. Faixas e comportamentos da tabela de monstros **decidida** de `docs
 | `minGroupSize` / `maxGroupSize` | inteiro | **Opcionais** (tarefa 8.3), os dois ou nenhum; ausentes, o monstro não tem tamanho de grupo. `minGroupSize` pelo menos 2; `maxGroupSize` pelo menos `minGroupSize`. É a faixa aceita para a `quantidade` dos pontos `monstro` deste monstro, conferida na montagem da zona (ver `docs/tecnico/formato-de-zona.md`). |
 | `phases` | lista de objetos | **Opcional** (tarefa 8.7), só em monstro com `boss: true`; ausente é nenhuma (`MonsterData.Phases` nulo, `PhaseList` vazia). As fases do chefe (`BossPhaseData`), em ordem decrescente de vida (ver a tabela abaixo e `docs/tecnico/chefes.md`). |
 | `drops` | lista de objetos | **Opcional** (#239); ausente é nenhuma (`MonsterData.Drops` nulo, `DropList` vazia). A tabela de loot do monstro (`MonsterDropData`), na ordem do sorteio: cada elegível do abate sorteia cada item (ver "Loot dos monstros" em `docs/tecnico/monstros.md`). Campos de cada item na tabela abaixo. |
+| `appearance` | objeto | **Opcional** (#271): o desenho do monstro no cliente (`MonsterData.Appearance`, `MonsterAppearance`), boneco em camadas ou criatura em folha própria. Ausente: o cliente desenha o círculo de cor. Só o cliente usa; não passa pela rede. Regras abaixo. |
 
 Cada fase de `phases` é um objeto com estes campos (nenhum outro):
 
@@ -165,7 +166,37 @@ Validações de `drops`, uma mensagem por caso (citam o arquivo, o monstro e o c
 - quantidade menor que 1 ou maior que a pilha: `monsters.json: cavador-morto: drops[0].quantity: 0 é menor que o mínimo 1` e `… 6 é maior que a pilha máxima 5 do item 'pedra'`;
 - campo de outro tipo, ausente ou a mais: `… drops[0].chancePercent: esperado número inteiro, veio texto`, `… drops[0].quantity: campo obrigatório ausente` e `… drops[0].cor: campo desconhecido`.
 
-Todos os campos são obrigatórios, menos `boss`, `skills`, `minGroupSize`, `maxGroupSize`, `phases` e `drops`. Hoje os chefes são `brask-o-meio-nome` (nível 5) e `arauto-cinzento` (nível 10), com `minLevel = maxLevel` e ganho por nível 0. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
+**Campo `appearance`** (#271; valores provisórios em `docs/design/2026-12-04-valores-provisorios-sprites-dos-monstros.md`). Exatamente uma de duas formas:
+
+```json
+"appearance": {
+  "body": "body/bodies/skeleton", "head": "head/heads/skeleton/adult",
+  "pieces": [ { "piece": "torso/chainmail/male" }, { "piece": "weapon/ranged/crossbow" } ],
+  "attack": "thrust"
+}
+```
+
+```json
+"appearance": { "creature": "lobo-1", "grayscale": true }
+```
+
+- **Em camadas** (humanoides e mortos-vivos): `body`, peça de corpo do catálogo `LpcPieces` (o esqueleto, o zumbi ou o corpo da aparência, `aparencia/corpo/<gênero>/<pele>`); `head`, peça de cabeça; `pieces`, opcional, as peças vestidas na ordem do arquivo, de baixo para cima, cada uma com `piece` e `modulate` como no `appearance.pieces` dos NPCs; `attack`, obrigatório, a animação do ataque básico e da skill: `slash`, `thrust`, `shoot` ou `spellcast`. Diferente dos NPCs, as peças **podem repetir o tipo** (camisa e gibão, os dois de torso), e não há cabelo nem variante feminina.
+- **Criatura** (bichos e o golem): `creature`, id do catálogo `CreatureSheets` (`coelho`, `javali`, `lobo-1` a `lobo-6` e `golem`); `modulate`, opcional, cor `#RRGGBB`; `grayscale`, opcional, booleano (ausente é `false`): desenha em tons de cinza antes da cor.
+
+Validações de `appearance`, uma mensagem por caso:
+
+- campo fora das duas formas ou repetido: `monsters.json: saqueador: appearance.scale: campo desconhecido` e `… appearance.creature: campo repetido`;
+- as duas formas juntas: `monsters.json: saqueador: appearance: use body e head ou creature, não as duas formas`; nenhuma: `… appearance: falta a forma: body e head, ou creature`;
+- campo da outra forma: `… appearance.attack: só na forma em camadas (body e head)` e `… appearance.grayscale: só na forma de criatura (creature)`;
+- `body` ou `head` ausente, fora do catálogo ou do tipo errado: `… appearance.head: campo obrigatório ausente`, `… appearance.body: peça 'body/bodies/troll' não existe no catálogo` e `… appearance.body: peça 'head/heads/skeleton/adult' é de cabeça, esperado corpo`;
+- peça de `pieces` com as regras do `visual` de `items.json` (`… appearance.pieces[0].piece: peça 'x' não existe no catálogo`, `… appearance.pieces[0].modulate: esperado cor #RRGGBB, veio 'vermelho'`), sem corpo, cabeça ou cabelo: `… appearance.pieces[0].piece: peça de corpo não entra em pieces; use body` (cabeça: `use head`; cabelo: `o monstro não tem cabelo`);
+- `attack` ausente ou fora da lista: `… appearance.attack: campo obrigatório ausente` e `… appearance.attack: valor 'bite' não é slash, thrust, shoot nem spellcast`;
+- criatura fora do catálogo: `… appearance.creature: criatura 'dragao' não existe no catálogo`;
+- `modulate` fora do formato: `… appearance.modulate: esperado cor #RRGGBB, veio '#12345'`; `grayscale` que não é booleano: `… appearance.grayscale: esperado booleano (true ou false), veio texto`.
+
+A montagem do boneco é a de `MonsterLayers.Compose`; a escolha entre boneco, criatura e círculo, a animação do ataque e o golpe a distância ficam em `MonsterVisuals` (ver `docs/tecnico/boneco-em-camadas.md`). O cliente acha o monstro pelo nome que chega no `EntitySpawned` (`GameData.TryGetMonsterByName`); o protocolo não muda. Hoje os 14 monstros têm `appearance`: 4 criaturas (`coelho-de-chifre`, `javali-do-campo`, `lobo-das-colinas` e `guardiao-de-pedra`) e 10 em camadas.
+
+Todos os campos são obrigatórios, menos `boss`, `skills`, `minGroupSize`, `maxGroupSize`, `phases`, `drops` e `appearance`. Hoje os chefes são `brask-o-meio-nome` (nível 5) e `arauto-cinzento` (nível 10), com `minLevel = maxLevel` e ganho por nível 0. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
 
 Hoje, os 8 monstros e os 2 chefes dos Campos de Tharn, nesta ordem: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`), `saqueador` (2–7, `agressivo`, grupo de 2 a 3), `saqueador-arqueiro` (4–7, alcance 5), `lobo-das-colinas` (5–7, grupo de 3 a 4), `morto-das-granjas` (6–8, passo 500), `acolito-do-culto` (7–10, ataque básico `magico`, skills `marca-da-fraqueza` e `lanca-de-cinza`), `guardiao-de-pedra` (8–10, passo 550, perseguição 6), `brask-o-meio-nome` (chefe, 5, perseguição 8, skill `furia-do-meio-nome`, fase de 50 %) e `arauto-cinzento` (chefe, 10, skill `chuva-de-cinzas`, fases de 66 % e 33 %). "Foge" e "anda em grupo" são comportamento do código (`docs/tecnico/monstros.md`), não campos deste arquivo; o grupo vem da `quantidade` do ponto no mapa, dentro de `minGroupSize`–`maxGroupSize` quando o monstro os tem. As outras diferenças de comportamento (atacar de longe, lento, resistente, perto do santuário) vêm só dos números.
 

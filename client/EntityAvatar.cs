@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using Valdren.Shared.Appearance;
+using Valdren.Shared.Combat;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
@@ -15,9 +16,14 @@ namespace Valdren.Client;
 /// reação ao dano e morte. NPCs <c>pessoa</c> com <c>appearance</c> em
 /// <c>data/npcs.json</c> também usam o boneco em camadas, parados e virados
 /// para baixo; o quadro de avisos é uma placa de madeira desenhada em código.
-/// Monstros, NPCs sem aparência (ou cujo nome não está nos dados) e o item de
-/// coleta continuam com o círculo de cor sólida desenhado em código, que
-/// pisca ao levar dano e avança ao atacar. Acima do nome do NPC fica o marcador de
+/// Monstros com <c>appearance</c> em <c>data/monsters.json</c> (#271) usam,
+/// pela escolha de <see cref="MonsterVisuals.Resolve"/>, o boneco em camadas
+/// (ataque pela animação da aparência, dano e morte) ou a criatura em folha
+/// própria (<see cref="CreatureSprite"/>: andar, ataque, piscar e morte,
+/// ancorada pelos pés). Monstros sem aparência ou sem arte, NPCs sem
+/// aparência (ou cujo nome não está nos dados) e o item de coleta continuam
+/// com o círculo de cor sólida desenhado em código, que pisca ao levar dano
+/// e avança ao atacar. Acima do nome do NPC fica o marcador de
 /// missão recebido do servidor ("!" ou "?", ver
 /// <c>docs/tecnico/interface-de-missoes.md</c>). O nome e o marcador de missão
 /// ficam com <see cref="NameZIndex"/>, por cima da camada <c>acima</c> da zona;
@@ -25,7 +31,8 @@ namespace Valdren.Client;
 /// Valores provisórios em
 /// <c>docs/design/2026-12-02-valores-provisorios-interface-de-combate.md</c> e
 /// <c>docs/design/2026-12-02-valores-provisorios-boneco.md</c> e
-/// <c>docs/design/2026-12-02-valores-provisorios-interface-de-missoes.md</c>.
+/// <c>docs/design/2026-12-02-valores-provisorios-interface-de-missoes.md</c> e
+/// <c>docs/design/2026-12-04-valores-provisorios-sprites-dos-monstros.md</c>.
 /// </summary>
 public partial class EntityAvatar : Node2D
 {
@@ -152,6 +159,8 @@ public partial class EntityAvatar : Node2D
     private Label? _questMarkerLabel;
     private Color _textModulate = Colors.White;
     private LayeredCharacter? _character;
+    private CreatureSprite? _creature;
+    private Valdren.Shared.Data.MonsterData? _monster;
     private bool _isPlayerCharacter;
     private bool _isBoard;
     private Color _bodyColor = OtherColor;
@@ -199,18 +208,35 @@ public partial class EntityAvatar : Node2D
 
     /// <summary>
     /// Tipo da arma na mão principal do boneco em camadas (só leitura, para o
-    /// projétil do golpe); <c>null</c> no círculo de monstro e sem arma.
+    /// projétil do golpe e da skill); <c>null</c> sem arma e sempre no
+    /// monstro, mesmo com arma desenhada, para o golpe da skill de monstro não
+    /// mudar (ver <see cref="BasicProjectile"/>).
     /// </summary>
     public WeaponKind? Weapon =>
-        _character?.Weapon is { Kind: LpcPieceKind.Weapon } weapon ? weapon.Weapon : null;
+        Kind != EntityKind.Monster && _character?.Weapon is { Kind: LpcPieceKind.Weapon } weapon
+            ? weapon.Weapon
+            : null;
+
+    /// <summary>
+    /// Golpe do ataque básico a distância (#229): no monstro, o de
+    /// <see cref="MonsterVisuals.ProjectileFor"/> (pela aparência e pelo tipo
+    /// do ataque); nas outras entidades, o da arma
+    /// (<see cref="ProjectileRules.ForBasicAttack(WeaponKind?)"/>).
+    /// </summary>
+    public ProjectileKind BasicProjectile =>
+        Kind == EntityKind.Monster
+            ? MonsterVisuals.ProjectileFor(_monster)
+            : ProjectileRules.ForBasicAttack(Weapon);
 
     /// <summary>
     /// Altura do alto do desenho acima do centro do tile, em pixels: a cabeça
-    /// do boneco em camadas, o topo da placa do quadro de avisos ou o raio do
-    /// círculo. O nome, o marcador de missão e os números de dano ficam acima dela.
+    /// do boneco em camadas, o topo da criatura, o topo da placa do quadro de
+    /// avisos ou o raio do círculo. O nome, o marcador de missão e os números
+    /// de dano ficam acima dela.
     /// </summary>
     public float TopHeight =>
         _character is not null ? CharacterAnimator.HeadTopAboveFeet
+        : _creature is not null ? _creature.TopAboveFeet
         : _isBoard ? BoardTopHeight
         : Radius;
 
@@ -222,7 +248,10 @@ public partial class EntityAvatar : Node2D
     /// <param name="tileY">Linha do tile.</param>
     /// <param name="kind">Tipo da entidade.</param>
     /// <param name="level">Nível.</param>
-    /// <param name="monsterId">Id do monstro em <c>data/monsters.json</c> (para a cor), ou <c>null</c>.</param>
+    /// <param name="monster">
+    /// Monstro de <c>data/monsters.json</c> achado pelo nome (para a aparência
+    /// e a cor do círculo), ou <c>null</c>; só vale com <see cref="EntityKind.Monster"/>.
+    /// </param>
     /// <param name="npc">
     /// NPC de <c>data/npcs.json</c> achado pelo nome (para a aparência), ou
     /// <c>null</c>; só vale com <see cref="EntityKind.Npc"/>.
@@ -235,7 +264,7 @@ public partial class EntityAvatar : Node2D
         int tileY,
         EntityKind kind,
         int level,
-        string? monsterId,
+        Valdren.Shared.Data.MonsterData? monster,
         Valdren.Shared.Data.NpcData? npc = null)
     {
         EntityId = entityId;
@@ -244,7 +273,8 @@ public partial class EntityAvatar : Node2D
         Level = level;
         DisplayName = name;
         Name = $"Avatar{entityId}";
-        _bodyColor = ColorFor(isSelf, kind, monsterId);
+        _monster = kind == EntityKind.Monster ? monster : null;
+        _bodyColor = ColorFor(isSelf, kind, _monster?.Id);
 
         // Jogador: boneco em camadas, com só a base até chegar o EntityAppearance.
         // Vem antes do nome: a posição do nome depende do TopHeight.
@@ -272,6 +302,10 @@ public partial class EntityAvatar : Node2D
                 _character.SetMoving(false);
             }
         }
+        else if (kind == EntityKind.Monster)
+        {
+            SetupMonsterVisual();
+        }
 
         _nameLabel = new Label
         {
@@ -290,6 +324,51 @@ public partial class EntityAvatar : Node2D
         AddChild(_nameLabel);
         UpdateLabel();
         PlaceAt(tileX, tileY);
+    }
+
+    /// <summary>
+    /// Desenho do monstro pela escolha de <see cref="MonsterVisuals.Resolve"/>:
+    /// boneco em camadas, criatura ou círculo. Boneco ou criatura sem arte
+    /// (textura ausente) são tirados, e fica o círculo.
+    /// </summary>
+    private void SetupMonsterVisual()
+    {
+        var visual = MonsterVisuals.Resolve(_monster);
+        if (visual is { Kind: MonsterVisualKind.Layered, Composition: { } composition })
+        {
+            var character = new LayeredCharacter { Name = "Character" };
+            AddChild(character);
+            character.SetComposition(composition);
+            character.SetFacing(SpriteFacing.Down);
+            character.SetMoving(false);
+            if (character.HasArt)
+            {
+                _character = character;
+            }
+            else
+            {
+                RemoveChild(character);
+                character.QueueFree();
+            }
+        }
+        else if (visual is { Kind: MonsterVisualKind.Creature, Creature: { } sheet })
+        {
+            var creature = new CreatureSprite { Name = "Creature" };
+            AddChild(creature);
+            var appearance = _monster?.Appearance;
+            creature.SetSheet(sheet, appearance?.Modulate, appearance?.Grayscale ?? false);
+            creature.SetFacing(SpriteFacing.Down);
+            creature.SetMoving(false);
+            if (creature.HasArt)
+            {
+                _creature = creature;
+            }
+            else
+            {
+                RemoveChild(creature);
+                creature.QueueFree();
+            }
+        }
     }
 
     /// <summary>
@@ -450,11 +529,24 @@ public partial class EntityAvatar : Node2D
     /// <summary>
     /// Ataque básico na direção de <paramref name="towards"/> (do centro do
     /// boneco até o alvo). Jogador: vira para o alvo e toca a animação da
-    /// arma, se não estiver no meio de outro ataque ou de uma skill. Monstro e
-    /// NPC: avanço curto.
+    /// arma, se não estiver no meio de outro ataque ou de uma skill. Monstro
+    /// em camadas: vira e toca a animação da aparência
+    /// (<see cref="MonsterVisuals.AttackAnimation"/>); criatura: vira e toca
+    /// o ataque da folha. Círculo (monstro sem arte e NPC): avanço curto.
     /// </summary>
     public void PlayBasicAttack(Vector2 towards)
     {
+        if (_creature is not null)
+        {
+            if (!_creature.IsAttacking)
+            {
+                Face(towards.X, towards.Y);
+                _creature.PlayAttack();
+            }
+
+            return;
+        }
+
         if (_character is null)
         {
             Lunge(towards);
@@ -467,15 +559,24 @@ public partial class EntityAvatar : Node2D
         }
 
         Face(towards.X, towards.Y);
-        _character.Play(AttackAnimations.For(_character.Weapon, isSkill: false));
+        _character.Play(AttackAnimationFor(isSkill: false));
     }
 
     /// <summary>
     /// Skill na direção de <paramref name="towards"/> (zero = sem virar).
-    /// Jogador: vira e toca a animação de skill da arma. Monstro e NPC: avanço curto.
+    /// Jogador: vira e toca a animação de skill da arma. Monstro em camadas:
+    /// a mesma animação do ataque básico da aparência; criatura: o ataque da
+    /// folha. Círculo: avanço curto.
     /// </summary>
     public void PlaySkill(Vector2 towards)
     {
+        if (_creature is not null)
+        {
+            Face(towards.X, towards.Y);
+            _creature.PlayAttack();
+            return;
+        }
+
         if (_character is null)
         {
             Lunge(towards);
@@ -488,15 +589,28 @@ public partial class EntityAvatar : Node2D
         }
 
         Face(towards.X, towards.Y);
-        _character.Play(AttackAnimations.For(_character.Weapon, isSkill: true));
+        _character.Play(AttackAnimationFor(isSkill: true));
     }
 
     /// <summary>
-    /// Reação ao dano: pisca; o jogador vivo também recua (começo da queda),
-    /// se não estiver atacando.
+    /// Reação ao dano: pisca; o jogador vivo e o monstro em camadas também
+    /// recuam (começo da queda), se não estiverem atacando. Monstro com vida
+    /// 0: toca a morte (a queda do boneco ou a morte da criatura, quando a
+    /// folha tem), antes do esmaecer.
     /// </summary>
     public void PlayHurt()
     {
+        if (_creature is not null)
+        {
+            _creature.Flash();
+            if (HpPermille <= 0)
+            {
+                _creature.PlayDeath();
+            }
+
+            return;
+        }
+
         if (_character is null)
         {
             _flashRemaining = FlashSeconds;
@@ -510,11 +624,24 @@ public partial class EntityAvatar : Node2D
         }
 
         _character.Flash();
-        if (!_character.IsAttacking && HpPermille > 0)
+        if (Kind == EntityKind.Monster && HpPermille <= 0)
+        {
+            _character.PlayDeath();
+        }
+        else if (!_character.IsAttacking && HpPermille > 0)
         {
             _character.Play(CharacterAnimation.Hurt);
         }
     }
+
+    /// <summary>
+    /// Animação de ataque do boneco em camadas: no monstro, a da aparência;
+    /// nas outras entidades, a da arma (<see cref="AttackAnimations"/>).
+    /// </summary>
+    private CharacterAnimation AttackAnimationFor(bool isSkill) =>
+        Kind == EntityKind.Monster && _monster is not null
+            ? MonsterVisuals.AttackAnimation(_monster)
+            : AttackAnimations.For(_character?.Weapon, isSkill);
 
     /// <summary>Morte do jogador: a queda inteira e o esmaecer até a opacidade de jogador morto.</summary>
     public void MarkDead()
@@ -564,6 +691,7 @@ public partial class EntityAvatar : Node2D
         }
 
         _character?.SetMoving(_stepDuration > 0 || _walkGrace > 0);
+        _creature?.SetMoving(_stepDuration > 0 || _walkGrace > 0);
 
         if (_flashRemaining > 0)
         {
@@ -602,14 +730,15 @@ public partial class EntityAvatar : Node2D
 
     public override void _Draw()
     {
-        // O jogador e o NPC com aparência são desenhados pelo LayeredCharacter;
-        // o quadro de avisos é uma placa; o círculo fica para monstro, item de
-        // coleta e NPC sem aparência.
+        // O jogador, o NPC com aparência e o monstro em camadas são desenhados
+        // pelo LayeredCharacter; a criatura, pelo CreatureSprite; o quadro de
+        // avisos é uma placa; o círculo fica para monstro sem aparência ou sem
+        // arte, item de coleta e NPC sem aparência.
         if (_isBoard)
         {
             DrawBoard(_flashRemaining > 0);
         }
-        else if (_character is null)
+        else if (_character is null && _creature is null)
         {
             DrawCircle(_drawOffset, Radius, _flashRemaining > 0 ? FlashColor : _bodyColor);
         }
@@ -658,27 +787,33 @@ public partial class EntityAvatar : Node2D
     }
 
     /// <summary>
-    /// Direção desenhada do boneco em camadas; <see cref="SpriteFacing.Down"/>
-    /// nas entidades sem boneco.
+    /// Direção desenhada do boneco em camadas ou da criatura;
+    /// <see cref="SpriteFacing.Down"/> nas entidades sem boneco.
     /// </summary>
-    public SpriteFacing Facing => _character?.Facing ?? SpriteFacing.Down;
+    public SpriteFacing Facing => _character?.Facing ?? _creature?.Facing ?? SpriteFacing.Down;
 
     /// <summary>
-    /// Fixa a direção do boneco em camadas, sem mexer na animação de
-    /// movimento (o passo seguinte vira o boneco pelo lado do passo, como
-    /// sempre). Nas entidades sem boneco, não faz nada.
+    /// Fixa a direção do boneco em camadas ou da criatura, sem mexer na
+    /// animação de movimento (o passo seguinte vira o boneco pelo lado do
+    /// passo, como sempre). Nas entidades sem boneco, não faz nada.
     /// </summary>
     public void Face(SpriteFacing facing)
     {
         _character?.SetFacing(facing);
+        _creature?.SetFacing(facing);
     }
 
-    /// <summary>Vira o boneco em camadas pelo deslocamento (delta zero mantém a direção).</summary>
+    /// <summary>Vira o boneco em camadas ou a criatura pelo deslocamento (delta zero mantém a direção).</summary>
     private void Face(double dx, double dy)
     {
         if (_character is not null)
         {
             _character.SetFacing(SpriteFacingRules.FromDelta(dx, dy, _character.Facing));
+        }
+
+        if (_creature is not null)
+        {
+            _creature.SetFacing(SpriteFacingRules.FromDelta(dx, dy, _creature.Facing));
         }
     }
 

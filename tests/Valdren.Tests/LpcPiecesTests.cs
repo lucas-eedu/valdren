@@ -21,6 +21,16 @@ public class LpcPiecesTests
     /// </summary>
     private static readonly string[] AcceptedLicenses = ["CC0", "OGA-BY 3.0", "OGA-BY 3.0+", "OGA-BY 4.0", "CC-BY 4.0"];
 
+    /// <summary>
+    /// Exceções explícitas à lista <see cref="AcceptedLicenses"/>, por peça. A
+    /// cabeça de zumbi só existe em CC-BY-SA 3.0 (e GPL 3.0); o uso em
+    /// CC-BY-SA 3.0 foi aceito pelo Lucas em 2026-12-04, na #271.
+    /// </summary>
+    private static readonly Dictionary<string, string> LicenseExceptions = new(StringComparer.Ordinal)
+    {
+        ["head/heads/zombie/adult"] = "CC-BY-SA 3.0",
+    };
+
     private static IEnumerable<LpcSheet> AllSheets => LpcPieces.All.SelectMany(p => p.AllSheets);
 
     [Fact]
@@ -152,8 +162,9 @@ public class LpcPiecesTests
         }
 
         Assert.Equal(2 * 4 * 6 * 6, count);
-        Assert.Equal(8, LpcPieces.All.Count(p => p.Kind == LpcPieceKind.Body));
-        Assert.Equal(8, LpcPieces.All.Count(p => p.Kind == LpcPieceKind.Head));
+        // 8 da aparência mais o esqueleto e o zumbi dos monstros (#271).
+        Assert.Equal(10, LpcPieces.All.Count(p => p.Kind == LpcPieceKind.Body));
+        Assert.Equal(10, LpcPieces.All.Count(p => p.Kind == LpcPieceKind.Head));
         Assert.Equal(36, LpcPieces.All.Count(p => p.Kind == LpcPieceKind.Hair));
 
         static void AssertPiece(string? folder, LpcPieceKind kind)
@@ -187,6 +198,16 @@ public class LpcPiecesTests
     [InlineData("cape/solid")]
     [InlineData("shield/crusader")]
     [InlineData("weapon/sword/arming")]
+    [InlineData("body/bodies/skeleton")]
+    [InlineData("body/bodies/zombie")]
+    [InlineData("head/heads/skeleton/adult")]
+    [InlineData("head/heads/zombie/adult")]
+    [InlineData("hat/cloth/bandana/adult")]
+    [InlineData("hat/cloth/hood/adult")]
+    [InlineData("torso/clothes/longsleeve/longsleeve/male")]
+    [InlineData("weapon/sword/dagger")]
+    [InlineData("weapon/blunt/mace")]
+    [InlineData("weapon/ranged/crossbow")]
     public void PiecesWithoutVariant_AreTheSameInTheFemaleBody(string id)
     {
         Assert.True(LpcPieces.TryGet(id, out var piece));
@@ -258,7 +279,9 @@ public class LpcPiecesTests
                     {
                         problems.Add($"{sheet.Path}: sem linha em CREDITS.csv");
                     }
-                    else if (!lines.All(c => c.Licenses.Any(l => AcceptedLicenses.Contains(l))))
+                    else if (!lines.All(c => c.Licenses.Any(l =>
+                        AcceptedLicenses.Contains(l)
+                        || (LicenseExceptions.TryGetValue(piece.Id, out var exception) && l == exception))))
                     {
                         problems.Add($"{sheet.Path}: sem licença aceita em CREDITS.csv");
                     }

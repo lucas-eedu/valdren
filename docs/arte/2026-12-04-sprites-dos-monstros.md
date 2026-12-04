@@ -1,6 +1,8 @@
 # Sprites dos monstros (#226)
 
-Atualizado em 2026-12-04. Hoje os monstros aparecem como círculos coloridos (`EntityAvatar.MonsterColors`). Este documento diz qual arte cada monstro de `data/monsters.json` vai usar, de onde ela veio e com que licença. **Proposta, decidida por delegação em 2026-12-04, a revisar pelo Lucas.** Não muda código nem dados do jogo: desenhar o monstro com sprite é uma issue de código à parte (ver o fim).
+Atualizado em 2026-12-04. Este documento diz qual arte cada monstro de `data/monsters.json` usa, de onde ela veio e com que licença. **Proposta, decidida por delegação em 2026-12-04, a revisar pelo Lucas.** Desde a #271 os monstros são desenhados com essa arte no cliente (campo `appearance` de `data/monsters.json`); o círculo colorido (`EntityAvatar.MonsterColors`) ficou só como reserva quando falta arte (ver o fim).
+
+**Decidido pelo Lucas em 2026-12-04 (#271):** o `lobo-das-colinas` usa a folha **cinza** do "[LPC] Wolf Animation", e o uso em CC-BY-SA 3.0 da cabeça de zumbi e do javali está aceito.
 
 ## Prévia
 
@@ -30,7 +32,9 @@ O esqueleto e o zumbi não têm `combat_idle` (o corpo do zumbi também não tem
 
 **Besta.** No gerador, a besta dispara com a pose `thrust` do corpo (não tem `shoot`): a folha `weapon/ranged/crossbow/*/thrust/crossbow.png` é a besta apontada e disparando. O `besteiro-morto` usa a besta, não o arco.
 
-**Cuidado.** A cabeça de zumbi (`head/heads/zombie/adult`) só existe em CC-BY-SA 3.0 / GPL 3.0. A direção de arte aceita CC-BY-SA nos bonecos LPC, mas `docs/arte/licencas.md` prefere OGA-BY, CC0 ou CC-BY 4.0 neles. Se o Lucas não quiser CC-BY-SA aqui, a alternativa é usar a cabeça humana (`head/heads/human/male`, OGA-BY) com `modulate` esverdeado sobre o corpo de zumbi.
+**Cuidado.** A cabeça de zumbi (`head/heads/zombie/adult`) só existe em CC-BY-SA 3.0 / GPL 3.0. A direção de arte aceita CC-BY-SA nos bonecos LPC, mas `docs/arte/licencas.md` prefere OGA-BY, CC0 ou CC-BY 4.0 neles. **Decidido pelo Lucas em 2026-12-04 (#271):** o uso em CC-BY-SA 3.0 está aceito, e a cabeça de zumbi entra como está.
+
+**Maça.** No catálogo, a `weapon/blunt/mace` entra com andar, dano e golpe (`attack_slash`, quadro de 192). A folha `thrust/mace.png` fica de fora: não tem linha no `CREDITS.csv` da pasta do LPC, e a maça não usa a estocada.
 
 ## Criaturas do OpenGameArt
 
@@ -43,9 +47,9 @@ Baixadas em 2026-12-04 para `client/assets/provisorio/criaturas/`, sem alteraç�
 | `lobo-das-colinas` | `criaturas/lobo/wolfsheet1.png` a `wolfsheet6.png` (6 cores) | [[LPC] Wolf Animation](https://opengameart.org/content/lpc-wolf-animation) (Redshrike, encomenda de William.Thompsonj) | CC-BY 4.0, CC-BY 3.0, GPL 3.0, GPL 2.0, OGA-BY 3.0 | OGA-BY 3.0 | andar, correr, morder, uivar, morrer; 640×384 |
 | `guardiao-de-pedra` | `criaturas/golem/golem-{walk,atk,die}.png` | [[LPC] Golem](https://opengameart.org/content/lpc-golem) (Redshrike, encomenda de William.Thompsonj) | CC-BY 4.0, CC-BY 3.0, GPL 3.0, GPL 2.0, OGA-BY 3.0 | OGA-BY 3.0 | andar, ataque, morte; quadros de 64×64 |
 
-O javali só existe em CC-BY-SA 3.0 / GPL 3.0, igual à cabeça de zumbi. Do pacote do javali vieram só as quatro folhas do bicho, sem as armaduras e o barril; o `Read Me.txt` do pacote está ao lado, como `criaturas/javali/LEIAME-original.txt`, porque ele pede a atribuição naquele texto. O chifre do coelho-de-chifre não existe na arte: o coelho entra como está.
+O javali só existe em CC-BY-SA 3.0 / GPL 3.0, igual à cabeça de zumbi; o uso em CC-BY-SA 3.0 foi aceito pelo Lucas em 2026-12-04 (#271). Do pacote do javali vieram só as quatro folhas do bicho, sem as armaduras e o barril; o `Read Me.txt` do pacote está ao lado, como `criaturas/javali/LEIAME-original.txt`, porque ele pede a atribuição naquele texto. O chifre do coelho-de-chifre não existe na arte: o coelho entra como está.
 
-Qual das seis cores do lobo usar fica para o Lucas (a `wolfsheet1.png` é a marrom escura).
+**Cor do lobo.** O Lucas decidiu em 2026-12-04 (#271) que o lobo é cinza. Nenhuma das seis folhas do repositório é cinza: são todas marrons, da mais escura (`wolfsheet1.png`) às avermelhadas (`wolfsheet4.png` e `wolfsheet5.png`). O jogo usa a `wolfsheet1.png`, a mais escura e menos saturada, dessaturada em código (`"grayscale": true` no `appearance` do `lobo-das-colinas`, um shader no cliente que troca a cor pela luminância), sem tocar na imagem. **A forma de chegar ao cinza foi decidida por delegação, a revisar pelo Lucas.**
 
 ## Receitas dos humanoides e mortos-vivos
 
@@ -57,7 +61,7 @@ Camadas de baixo para cima. "Atrás" e "frente" são as duas camadas da arma (a 
 | `saqueador-arqueiro` | igual ao saqueador | igual ao saqueador | igual ao saqueador | `weapon/ranged/bow/normal` e a flecha `weapon/ranged/bow/arrow` (o arco só aparece no tiro e no dano) |
 | `brask-o-meio-nome` | `body/bodies/male`, `head/heads/human/male` | botas, `legs/pantaloons/male`, `torso/armour/leather/male` | `hat/helmet/greathelm/male` | `weapon/blunt/mace` (atrás `universal_behind/`, frente) |
 | `acolito-do-culto` | `body/bodies/male`, `head/heads/human/male` | botas, `legs/pantaloons/male`, `torso/clothes/longsleeve/longsleeve/male` (`#2a2a30`) | `hat/cloth/hood/adult` (`#4a2a5a`) | nenhuma (ataca com magia) |
-| `arauto-cinzento` | `body/bodies/male`, `head/heads/human/male` | botas, `legs/pantaloons/male` (`#2a2a30`), `torso/clothes/longsleeve/longsleeve/male` (`#2a2a30`) | `hat/cloth/hood/adult` (`#8a8a8a`) | `weapon/magic/gnarled` (`background`, `foreground`) |
+| `arauto-cinzento` | `body/bodies/male`, `head/heads/human/male` | botas, `legs/pantaloons/male` (`#2a2a30`), `torso/clothes/longsleeve/longsleeve/male` (`#2a2a30`) | `hat/cloth/hood/adult` (`#8a8a8a`) | `weapon/magic/gnarled` (`background`, `foreground`); no jogo, `weapon/magic/simple` (`#8a8a8a`), ver abaixo |
 | `morto-das-granjas` | `body/bodies/zombie`, `head/heads/zombie/adult` | `legs/pantaloons/male`, `torso/clothes/longsleeve/longsleeve/male` (`#a08a60`) | nenhum | nenhuma |
 | `cavador-morto` | `body/bodies/zombie`, `head/heads/zombie/adult` | botas, `legs/pantaloons/male` | `hat/cloth/bandana/adult` (`#8a2a2a`) | nenhuma |
 | `capataz-morto` | `body/bodies/skeleton`, `head/heads/skeleton/adult` | `torso/armour/leather/male` | `hat/helmet/kettle/adult` | nenhuma |
@@ -66,9 +70,17 @@ Camadas de baixo para cima. "Atrás" e "frente" são as duas camadas da arma (a 
 
 As peças `body/bodies/male`, `head/heads/human/male` e as roupas já estavam no repositório (seção "Peças usadas pelo boneco" de `docs/arte/licencas.md`).
 
-## O que fica para a issue de código
+**Diferenças no jogo (#271), decididas por delegação, a revisar pelo Lucas:**
 
-- Pôr as peças novas no catálogo `LpcPieces` (caminhos, camadas e ordem), como as que já existem.
-- Dar a cada monstro uma aparência (as receitas acima, num campo de `data/monsters.json` ou num arquivo à parte) e desenhar o monstro com o mesmo compositor de camadas dos NPCs, com o círculo como reserva quando faltar arte.
-- Para as quatro criaturas, ler a folha própria de cada uma (quadros e linhas diferentes do LPC).
+- **Corpo humano.** O `body/bodies/male` e o `head/heads/human/male` saíram do catálogo na #164. Os humanoides usam o corpo e a cabeça da aparência, `aparencia/corpo/male/<pele>` e `aparencia/cabeca/male/<pele>`: pele `light` no saqueador, no acólito e no arauto, `olive` no saqueador arqueiro (para distinguir dos saqueadores) e `taupe` no Brask.
+- **Cajado do arauto.** O `arauto-cinzento` usa o cajado `weapon/magic/simple` (cor `#8a8a8a`) no lugar do `weapon/magic/gnarled`: o `gnarled` não tem a folha `spellcast`, e a regra do catálogo exige que toda arma tenha a folha da sua animação de skill. O ataque do arauto é o `thrust`, a pose do cajado no ataque básico do jogador.
+- **Animação do ataque.** `slash` no saqueador, no Brask e nos mortos-vivos de corpo a corpo; `shoot` no saqueador arqueiro; `spellcast` no acólito; `thrust` no arauto e no besteiro morto.
+
+Os valores estão resumidos em `docs/design/2026-12-04-valores-provisorios-sprites-dos-monstros.md`.
+
+## Feito na #271
+
+- As peças novas entraram no catálogo `LpcPieces` (caminhos, camadas e tipo de arma: a adaga é espada, a maça é maça e a besta é lança, porque dispara com a pose `thrust`).
+- Cada monstro tem o campo `appearance` em `data/monsters.json`, numa de duas formas: em camadas (corpo, cabeça, peças e ataque) ou criatura (folha própria). O formato está em `docs/tecnico/formato-de-dados.md`.
+- O cliente desenha o monstro com o boneco em camadas (como os NPCs) ou com a folha da criatura, recortada em quadros pelo catálogo `CreatureSheets` (ver `docs/tecnico/boneco-em-camadas.md`). O círculo continua como reserva quando falta arte.
 - A besta usa a animação `thrust` no ataque à distância, não a `shoot`.

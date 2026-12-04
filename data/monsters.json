@@ -25,7 +25,8 @@
       "chaseRadiusTiles": 10,
       "respawnMs": 20000,
       "experience": 6,
-      "experiencePerLevel": 2
+      "experiencePerLevel": 2,
+      "appearance": { "creature": "coelho" }
     },
     {
       "id": "javali-do-campo",
@@ -51,7 +52,8 @@
       "chaseRadiusTiles": 10,
       "respawnMs": 30000,
       "experience": 15,
-      "experiencePerLevel": 4
+      "experiencePerLevel": 4,
+      "appearance": { "creature": "javali" }
     },
     {
       "id": "saqueador",
@@ -79,7 +81,20 @@
       "experience": 20,
       "experiencePerLevel": 5,
       "minGroupSize": 2,
-      "maxGroupSize": 3
+      "maxGroupSize": 3,
+      "appearance": {
+        "body": "aparencia/corpo/male/light",
+        "head": "aparencia/cabeca/male/light",
+        "pieces": [
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "legs/pantaloons/male" },
+          { "piece": "torso/clothes/longsleeve/longsleeve/male", "modulate": "#6a5a3a" },
+          { "piece": "torso/armour/leather/male" },
+          { "piece": "hat/cloth/bandana/adult", "modulate": "#8a2a2a" },
+          { "piece": "weapon/sword/dagger" }
+        ],
+        "attack": "slash"
+      }
     },
     {
       "id": "saqueador-arqueiro",
@@ -105,7 +120,20 @@
       "chaseRadiusTiles": 12,
       "respawnMs": 45000,
       "experience": 20,
-      "experiencePerLevel": 5
+      "experiencePerLevel": 5,
+      "appearance": {
+        "body": "aparencia/corpo/male/olive",
+        "head": "aparencia/cabeca/male/olive",
+        "pieces": [
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "legs/pantaloons/male" },
+          { "piece": "torso/clothes/longsleeve/longsleeve/male", "modulate": "#6a5a3a" },
+          { "piece": "torso/armour/leather/male" },
+          { "piece": "hat/cloth/bandana/adult", "modulate": "#8a2a2a" },
+          { "piece": "weapon/ranged/bow/normal" }
+        ],
+        "attack": "shoot"
+      }
     },
     {
       "id": "lobo-das-colinas",
@@ -133,7 +161,8 @@
       "experience": 18,
       "experiencePerLevel": 5,
       "minGroupSize": 3,
-      "maxGroupSize": 4
+      "maxGroupSize": 4,
+      "appearance": { "creature": "lobo-1", "grayscale": true }
     },
     {
       "id": "morto-das-granjas",
@@ -159,7 +188,16 @@
       "chaseRadiusTiles": 10,
       "respawnMs": 50000,
       "experience": 30,
-      "experiencePerLevel": 7
+      "experiencePerLevel": 7,
+      "appearance": {
+        "body": "body/bodies/zombie",
+        "head": "head/heads/zombie/adult",
+        "pieces": [
+          { "piece": "legs/pantaloons/male" },
+          { "piece": "torso/clothes/longsleeve/longsleeve/male", "modulate": "#a08a60" }
+        ],
+        "attack": "slash"
+      }
     },
     {
       "id": "acolito-do-culto",
@@ -186,7 +224,18 @@
       "respawnMs": 50000,
       "experience": 28,
       "experiencePerLevel": 7,
-      "skills": ["marca-da-fraqueza", "lanca-de-cinza"]
+      "skills": ["marca-da-fraqueza", "lanca-de-cinza"],
+      "appearance": {
+        "body": "aparencia/corpo/male/light",
+        "head": "aparencia/cabeca/male/light",
+        "pieces": [
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "legs/pantaloons/male" },
+          { "piece": "torso/clothes/longsleeve/longsleeve/male", "modulate": "#2a2a30" },
+          { "piece": "hat/cloth/hood/adult", "modulate": "#4a2a5a" }
+        ],
+        "attack": "spellcast"
+      }
     },
     {
       "id": "guardiao-de-pedra",
@@ -212,7 +261,8 @@
       "chaseRadiusTiles": 6,
       "respawnMs": 60000,
       "experience": 40,
-      "experiencePerLevel": 9
+      "experiencePerLevel": 9,
+      "appearance": { "creature": "golem" }
     },
     {
       "id": "brask-o-meio-nome",
@@ -249,7 +299,19 @@
           "summonLevel": 5,
           "selfSkillId": "furia-do-meio-nome"
         }
-      ]
+      ],
+      "appearance": {
+        "body": "aparencia/corpo/male/taupe",
+        "head": "aparencia/cabeca/male/taupe",
+        "pieces": [
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "legs/pantaloons/male" },
+          { "piece": "torso/armour/leather/male" },
+          { "piece": "hat/helmet/greathelm/male" },
+          { "piece": "weapon/blunt/mace" }
+        ],
+        "attack": "slash"
+      }
     },
     {
       "id": "arauto-cinzento",
@@ -291,7 +353,19 @@
           "summonCount": 2,
           "summonLevel": 8
         }
-      ]
+      ],
+      "appearance": {
+        "body": "aparencia/corpo/male/light",
+        "head": "aparencia/cabeca/male/light",
+        "pieces": [
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "legs/pantaloons/male", "modulate": "#2a2a30" },
+          { "piece": "torso/clothes/longsleeve/longsleeve/male", "modulate": "#2a2a30" },
+          { "piece": "hat/cloth/hood/adult", "modulate": "#8a8a8a" },
+          { "piece": "weapon/magic/simple", "modulate": "#8a8a8a" }
+        ],
+        "attack": "thrust"
+      }
     },
     {
       "id": "cavador-morto",
@@ -321,7 +395,17 @@
       "drops": [
         { "itemId": "tonico-de-cicatriz", "chancePercent": 5, "quantity": 1 },
         { "itemId": "infusao-de-vigilia", "chancePercent": 3, "quantity": 1 }
-      ]
+      ],
+      "appearance": {
+        "body": "body/bodies/zombie",
+        "head": "head/heads/zombie/adult",
+        "pieces": [
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "legs/pantaloons/male" },
+          { "piece": "hat/cloth/bandana/adult", "modulate": "#8a2a2a" }
+        ],
+        "attack": "slash"
+      }
     },
     {
       "id": "capataz-morto",
@@ -351,7 +435,16 @@
       "drops": [
         { "itemId": "tonico-de-cicatriz", "chancePercent": 8, "quantity": 1 },
         { "itemId": "infusao-de-vigilia", "chancePercent": 5, "quantity": 1 }
-      ]
+      ],
+      "appearance": {
+        "body": "body/bodies/skeleton",
+        "head": "head/heads/skeleton/adult",
+        "pieces": [
+          { "piece": "torso/armour/leather/male" },
+          { "piece": "hat/helmet/kettle/adult" }
+        ],
+        "attack": "slash"
+      }
     },
     {
       "id": "cavaleiro-morto",
@@ -383,7 +476,20 @@
       "drops": [
         { "itemId": "tonico-de-cicatriz", "chancePercent": 12, "quantity": 2 },
         { "itemId": "infusao-de-vigilia", "chancePercent": 8, "quantity": 2 }
-      ]
+      ],
+      "appearance": {
+        "body": "body/bodies/skeleton",
+        "head": "head/heads/skeleton/adult",
+        "pieces": [
+          { "piece": "feet/armour/plate/male" },
+          { "piece": "legs/armour/plate/male" },
+          { "piece": "torso/armour/plate/male" },
+          { "piece": "arms/armour/plate/male" },
+          { "piece": "hat/helmet/greathelm/male" },
+          { "piece": "weapon/sword/arming" }
+        ],
+        "attack": "slash"
+      }
     },
     {
       "id": "besteiro-morto",
@@ -415,7 +521,16 @@
       "drops": [
         { "itemId": "tonico-de-cicatriz", "chancePercent": 10, "quantity": 2 },
         { "itemId": "infusao-de-vigilia", "chancePercent": 10, "quantity": 2 }
-      ]
+      ],
+      "appearance": {
+        "body": "body/bodies/skeleton",
+        "head": "head/heads/skeleton/adult",
+        "pieces": [
+          { "piece": "torso/chainmail/male" },
+          { "piece": "weapon/ranged/crossbow" }
+        ],
+        "attack": "thrust"
+      }
     }
   ]
 }
