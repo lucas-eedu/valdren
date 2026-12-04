@@ -54,7 +54,10 @@ public static class GameDataLoader
     /// personagem novo já nasce vestindo; validações extras (ver
     /// <c>docs/tecnico/formato-de-dados.md</c>): cada item é
     /// <c>equipamento</c>, permite a classe e exige o nível 1; no máximo um
-    /// item por espaço; nada na mão secundária com arma de duas mãos.
+    /// item por espaço; nada na mão secundária com arma de duas mãos. Opcional
+    /// também: <c>startingSkill</c>, id de <c>skills.json</c> da skill que o
+    /// personagem novo já nasce sabendo; precisa ser da própria classe, do
+    /// nível 1, de alvo <c>inimigo</c> e com ao menos um efeito <c>dano</c>.
     /// </summary>
     public static DataFileSpec ClassesSpec { get; } = new(
         "classes",
@@ -66,6 +69,8 @@ public static class GameDataLoader
             new DataFieldSpec(ClassDescriptionField, DataFieldKind.Text, Required: false),
             new DataFieldSpec(
                 StartingEquipmentField, DataFieldKind.ReferenceList, Required: false, ReferencedCollection: "items"),
+            new DataFieldSpec(
+                StartingSkillField, DataFieldKind.Reference, Required: false, ReferencedCollection: "skills"),
             .. StatField("maxHp", 1),
             .. StatField("maxMp", 1),
             .. StatField("physicalAttack", 0),
@@ -549,6 +554,11 @@ public static class GameDataLoader
         if (collections.TryGetValue(SkillsSpec.Collection, out var skillItems))
         {
             ValidateSkills(skillItems, errors);
+
+            if (collections.TryGetValue(ClassesSpec.Collection, out var startingSkillClasses))
+            {
+                ValidateStartingSkill(startingSkillClasses, skillItems, errors);
+            }
         }
 
         if (collections.TryGetValue(MonstersSpec.Collection, out var groupMonsters))
@@ -637,7 +647,8 @@ public static class GameDataLoader
                 i.Values.TryGetValue(StartingEquipmentField, out var starting)
                     ? starting.EnumerateArray().Select(e => e.GetString()!).ToArray()
                     : null,
-                i.Values.ContainsKey(ClassDescriptionField) ? i.Text(ClassDescriptionField) : null))
+                i.Values.ContainsKey(ClassDescriptionField) ? i.Text(ClassDescriptionField) : null,
+                i.Values.ContainsKey(StartingSkillField) ? i.Text(StartingSkillField) : null))
             : [];
         var monsters = collections.TryGetValue(MonstersSpec.Collection, out var monsterItems)
             ? monsterItems.Select(ReadMonster)
@@ -2062,6 +2073,90 @@ public static class GameDataLoader
     }
 
     private const string StartingEquipmentField = "startingEquipment";
+
+    /// <summary>Campo opcional com o id da skill inicial da classe.</summary>
+    private const string StartingSkillField = "startingSkill";
+
+    /// <summary>
+    /// Validações do <c>startingSkill</c> das classes depois das referências:
+    /// a skill é da própria classe (<c>classId</c>), exige o nível 1, tem alvo
+    /// <c>inimigo</c> e ao menos um efeito <c>dano</c>. Id que não existe em
+    /// <c>skills.json</c> já foi registrado como referência e é pulado aqui;
+    /// campos da skill com erro próprio também.
+    /// </summary>
+    private static void ValidateStartingSkill(
+        List<ParsedItem> classes, List<ParsedItem> skills, List<DataError> errors)
+    {
+        var file = ClassesSpec.FileName;
+        var byId = new Dictionary<string, ParsedItem>(StringComparer.Ordinal);
+        foreach (var skill in skills)
+        {
+            byId.TryAdd(skill.Id, skill);
+        }
+
+        foreach (var cls in classes)
+        {
+            if (!cls.Values.TryGetValue(StartingSkillField, out var element)
+                || element.ValueKind != JsonValueKind.String
+                || element.GetString() is not { } skillId
+                || !byId.TryGetValue(skillId, out var skill))
+            {
+                continue;
+            }
+
+            if (!skill.Values.TryGetValue(SkillClassField, out var classElement)
+                || classElement.ValueKind != JsonValueKind.String
+                || !string.Equals(classElement.GetString(), cls.Id, StringComparison.Ordinal))
+            {
+                var owner = skill.Values.TryGetValue(SkillClassField, out var ownerElement)
+                    && ownerElement.ValueKind == JsonValueKind.String
+                    ? $"da classe '{ownerElement.GetString()}'"
+                    : "sem classId";
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    StartingSkillField,
+                    $"a skill '{skillId}' é {owner}; a skill inicial precisa ser da classe '{cls.Id}'"));
+            }
+
+            if (TryInteger(skill, "requiredLevel", out var level) && level != StatCalculator.MinLevel)
+            {
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    StartingSkillField,
+                    $"a skill '{skillId}' exige o nível {level}; a skill inicial precisa ser do nível {StatCalculator.MinLevel}"));
+            }
+
+            if (TryChoice(skill, "targetType", TargetTypeNames, out var target)
+                && target != (int)SkillTargetType.Enemy)
+            {
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    StartingSkillField,
+                    $"a skill '{skillId}' tem alvo {TargetTypeNames[target]}; a skill inicial precisa de alvo {TargetTypeNames[(int)SkillTargetType.Enemy]}"));
+            }
+
+            if (skill.Values.TryGetValue("effects", out var effects)
+                && effects.ValueKind == JsonValueKind.Array
+                && !effects.EnumerateArray().Any(e =>
+                    e.ValueKind == JsonValueKind.Object
+                    && e.TryGetProperty(EffectTypeField, out var type)
+                    && type.ValueKind == JsonValueKind.String
+                    && string.Equals(
+                        type.GetString(),
+                        EffectTypeNames[(int)SkillEffectType.Damage],
+                        StringComparison.Ordinal)))
+            {
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    StartingSkillField,
+                    $"a skill '{skillId}' não tem efeito {EffectTypeNames[(int)SkillEffectType.Damage]}; a skill inicial precisa causar dano"));
+            }
+        }
+    }
 
     /// <summary>Campo opcional com o texto curto da classe (tela de criação).</summary>
     private const string ClassDescriptionField = "description";

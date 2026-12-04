@@ -618,14 +618,14 @@ public class CharacterServiceTests
     }
 
     [Fact]
-    public async Task Enter_NewCharacter_HasNoLearnedSkill()
+    public async Task Enter_NewCharacter_HasTheStartingSkill()
     {
         await _service.CreateAsync(7, "Aldric", "dk");
 
         var outcome = await _service.EnterAsync(7, "Aldric");
 
         Assert.True(outcome.Success);
-        Assert.Empty(outcome.Character!.LearnedSkills!);
+        Assert.Equal(["talho-firme"], outcome.Character!.LearnedSkills!);
     }
 
     [Fact]

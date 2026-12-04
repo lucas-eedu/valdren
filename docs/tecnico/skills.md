@@ -4,7 +4,7 @@ Data: 2026-12-02
 
 Status: regras técnicas da tarefa 4.1 (issue #57). Aplica o que está **decidido** em `docs/design/2026-11-30-base-do-jogo.md` (5 skills por classe nos níveis 1, 5, 10, 15 e 20; área lançada num ponto do chão; o servidor valida alcance, recarga, custo de mana e linha de visão), o item 9 do plano técnico (dados em `data/`, comportamento em código) e as regras da issue (sem PvP, zona segura, estado em combate). Os números e as fórmulas são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. O formato de `data/skills.json` está em `docs/tecnico/formato-de-dados.md`.
 
-`data/skills.json` tem as 12 skills da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`) e, desde a tarefa 8.3, 2 **skills de monstro** (sem `classId`), do Acólito do culto; elas nunca são liberadas nem ensinadas a jogador (ver "Monstro como lançador" abaixo). Os testes de comportamento continuam usando as skills de teste de `tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, que o `TestSkills` põe no lugar das reais. Os mestres de classe, as skills aprendidas e a barra no cliente são da tarefa 4.3: ver `docs/tecnico/mestres-e-barra-de-skills.md`.
+`data/skills.json` tem as 12 skills da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; desde a #230, o Lampejo do Cetro do Healer é do nível 1; valores em `docs/design/2026-12-02-valores-provisorios-skills.md` e `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`) e, desde a tarefa 8.3, 2 **skills de monstro** (sem `classId`), do Acólito do culto; elas nunca são liberadas nem ensinadas a jogador (ver "Monstro como lançador" abaixo). Os testes de comportamento continuam usando as skills de teste de `tests/Valdren.Tests/GameData/skills-de-teste/skills.json`, que o `TestSkills` põe no lugar das reais. Os mestres de classe, as skills aprendidas e a barra no cliente são da tarefa 4.3: ver `docs/tecnico/mestres-e-barra-de-skills.md`.
 
 ## Onde está o código
 
@@ -19,7 +19,7 @@ Status: regras técnicas da tarefa 4.1 (issue #57). Aplica o que está **decidid
 
 ## Quem conhece a skill
 
-Desde a 4.3, o personagem conhece só as skills que **aprendeu** com o mestre da própria classe (ver `docs/tecnico/mestres-e-barra-de-skills.md`). Para usar, a skill precisa estar aprendida **e** liberada: da classe do personagem e com `requiredLevel` até o nível dele (`GameData.IsUnlocked`; a lista é `GameData.UnlockedSkills`). A classe e as aprendidas chegam à zona no perfil de combate (`PlayerCombatant.ClassId` e `PlayerCombatant.LearnedSkills`); jogador sem classe ou sem nenhuma aprendida não conhece nenhuma. Personagens novos e antigos começam sem skill aprendida.
+Desde a 4.3, o personagem conhece só as skills que **aprendeu** com o mestre da própria classe (ver `docs/tecnico/mestres-e-barra-de-skills.md`). Para usar, a skill precisa estar aprendida **e** liberada: da classe do personagem e com `requiredLevel` até o nível dele (`GameData.IsUnlocked`; a lista é `GameData.UnlockedSkills`). A classe e as aprendidas chegam à zona no perfil de combate (`PlayerCombatant.ClassId` e `PlayerCombatant.LearnedSkills`); jogador sem classe ou sem nenhuma aprendida não conhece nenhuma. Desde a #230, todo personagem novo nasce com a skill inicial da classe aprendida, e o antigo a recebe ao entrar (ver `docs/tecnico/mestres-e-barra-de-skills.md`); a validação de uso não mudou.
 
 ## Pedido e fase das skills
 

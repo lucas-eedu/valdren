@@ -32,14 +32,16 @@ A primeira frase diz a quem o mestre ensina, porque quem é de outra classe só 
 - Velmor: "Só ensino a quem estudou a chama e o gelo. Fogo mal contido queima primeiro a mão que o acende."
 - Ilsa: "Só ensino a quem carrega o cetro. Curar é segurar a vida dos outros; não é ofício para mãos trêmulas."
 
-Escolhas de cada nó, na ordem: as três skills da classe em ordem de nível ("Aprender <skill> (nível N)."), com a ação `ensinar-skill`, a condição `classId` da classe do mestre e **sem** `minLevel`, para a recusa por nível aparecer com o motivo; por último "Até logo." (`fechar`), sem condição.
+Escolhas de cada nó, na ordem: as skills da classe em ordem de nível ("Aprender <skill> (nível N)."), com a ação `ensinar-skill`, a condição `classId` da classe do mestre e **sem** `minLevel`, para a recusa por nível aparecer com o motivo; por último "Até logo." (`fechar`), sem condição.
+
+**Nota (#230, 2026-12-04):** o personagem novo já nasce com a skill inicial da classe aprendida (decisão do Lucas, 2026-12-03), e os mestres deixaram de oferecê-la (decidido por delegação, a revisar): Bram, Kaela e Velmor oferecem as skills dos níveis 5 e 10; Irmã Ilsa, Toque de Alívio (nível 1) e Guarda Partilhada (nível 10). Na barra, a skill inicial fica sempre no espaço 1, antes da ordem por nível. Valores e motivos em `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`.
 
 ## Regras de detalhe
 
 | Valor | Escolha | Motivo |
 | --- | --- | --- |
 | Custo para aprender | nenhum | Os documentos não preveem custo; ainda não há moeda no jogo. |
-| Skill inicial | nenhuma; a do nível 1 se aprende com o mestre | Pedido da issue (só as aprendidas); a vila é zona segura e o mestre fica perto da entrada. |
+| Skill inicial | desde a #230, a `startingSkill` da classe já vem aprendida na criação e no espaço 1 da barra; o mestre não a oferece | Decisão do Lucas (2026-12-03, #230); antes, nenhuma, e a do nível 1 se aprendia com o mestre. |
 | Alcance para aprender | o mesmo da conversa, `ZoneOptions.NpcInteractRangeTiles` (3) | Uma regra só para falar e aprender. |
 | Diálogo depois de aprender | fecha (`DialogClosed`); na recusa continua aberto | Confirmação clara; na recusa o jogador escolhe outra. |
 | Skill salva inválida na carga | descartada com log, sem recusar a entrada | Mudar `data/` não pode trancar o personagem. |
@@ -72,5 +74,5 @@ Escolhas de cada nó, na ordem: as três skills da classe em ordem de nível ("A
 ## Pontos para revisar
 
 - Custo para aprender (moeda ou item) quando houver economia.
-- Se a skill do nível 1 deve vir aprendida na criação, para o jogador não precisar achar o mestre antes do primeiro combate.
+- ~~Se a skill do nível 1 deve vir aprendida na criação~~: decidido pelo Lucas na #230 (vem aprendida, no espaço 1).
 - A disposição final dos mestres na vila (tarefa 8.1e) e se cada um fica no lugar da sua classe (quartel, templo).

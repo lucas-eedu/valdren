@@ -30,7 +30,7 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-11-30-base-do-jogo
 | Monstro voltando ao ponto | não pode ser alvo de skill (`InvalidTarget`) e perde os efeitos ao chegar ao ponto | Coerente com a regra atual: voltando, ignora ataques; ao chegar, vida cheia e tabela zerada. |
 | Área sem ninguém | o uso vale (gasta mana, inicia a recarga, põe em combate) | A área é lançada num ponto do chão, não num alvo. |
 | Em combate | só skill ofensiva e cura em jogador em combate mudam o estado; buff não | A regra da issue. |
-| Quem conhece a skill | só as aprendidas com o mestre da classe (tarefa 4.3); para usar, a skill precisa estar aprendida e liberada (da classe e com `requiredLevel` até o nível) | Pedido da 4.3: o mestre ensina as skills dos níveis 1, 5 e 10; valores do aprendizado em `docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md`. |
+| Quem conhece a skill | só as aprendidas com o mestre da classe (tarefa 4.3); para usar, a skill precisa estar aprendida e liberada (da classe e com `requiredLevel` até o nível). Desde a #230, a skill inicial da classe já vem aprendida na criação | Pedido da 4.3: o mestre ensina as skills dos níveis 1, 5 e 10; valores do aprendizado em `docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md`. |
 | Ordem de validação | a lista de `docs/tecnico/skills.md` | Checagens que não dependem do alvo primeiro. |
 | Textos das skills de teste | nomes e descrições de teste ("Golpe de teste") só em `tests/` | Nunca aparecem no jogo. |
 
@@ -40,30 +40,34 @@ Tarefa 4.2 (issue #58). Status: **proposta provisória, a revisar pelo Lucas** (
 
 | id | Nome | Classe | Nível | Alvo | Alcance | Raio | Mana | Recarga (ms) | Efeitos | Descrição |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `talho-firme` | Talho Firme | DK | 1 | inimigo | 3 | 0 | 6 | 4000 | dano físico: power 8, attackPercent 120 | Um corte de espada tão firme que o fio corre pelo ar até o inimigo. |
+| `talho-firme` | Talho Firme | DK | 1 | inimigo | 3 | 0 | 3 | 2000 | dano físico: power 8, attackPercent 120 | Um corte de espada tão firme que o fio corre pelo ar até o inimigo. |
 | `postura-de-muralha` | Postura de Muralha | DK | 5 | próprio | 0 | 0 | 12 | 20000 | buff de defesa física +50 % por 10 s | Fecha a guarda atrás do escudo e aumenta a própria defesa física. |
 | `pancada-de-escudo` | Pancada de Escudo | DK | 10 | inimigo | 3 | 0 | 10 | 8000 | dano físico: power 10, attackPercent 100; lentidão (passo +50 %) por 4 s | Bate o escudo e lança uma onda de impacto que fere o inimigo e o deixa mais lento. |
-| `flecha-certeira` | Flecha Certeira | Arqueiro | 1 | inimigo | 6 | 0 | 6 | 4000 | dano físico: power 6, attackPercent 130 | Um disparo mirado com calma, mais forte que o tiro comum. |
+| `flecha-certeira` | Flecha Certeira | Arqueiro | 1 | inimigo | 6 | 0 | 3 | 2000 | dano físico: power 6, attackPercent 130 | Um disparo mirado com calma, mais forte que o tiro comum. |
 | `disparo-rasteiro` | Disparo Rasteiro | Arqueiro | 5 | inimigo | 6 | 0 | 10 | 10000 | dano físico: power 4, attackPercent 80; lentidão (passo +60 %) por 5 s | Uma flecha nas pernas que fere e deixa o inimigo mais lento. |
 | `flecha-rompe-guarda` | Flecha Rompe-guarda | Arqueiro | 10 | inimigo | 6 | 0 | 14 | 12000 | dano físico: power 10, attackPercent 110; defesa física −30 % por 6 s | Acerta a junta da armadura e enfraquece a defesa física do alvo. |
-| `seta-de-brasa` | Seta de Brasa | Mago | 1 | inimigo | 5 | 0 | 8 | 3000 | dano mágico: power 8, attackPercent 120 | Lança uma seta de fogo num inimigo. |
+| `seta-de-brasa` | Seta de Brasa | Mago | 1 | inimigo | 5 | 0 | 4 | 2000 | dano mágico: power 8, attackPercent 120 | Lança uma seta de fogo num inimigo. |
 | `circulo-de-brasas` | Círculo de Brasas | Mago | 5 | área no chão | 5 | 1 (3×3) | 20 | 8000 | dano mágico: power 6, attackPercent 90 | Acende o chão num ponto e queima quem estiver em volta. |
 | `geada-rasteira` | Geada Rasteira | Mago | 10 | área no chão | 5 | 2 (5×5) | 30 | 14000 | dano mágico: power 8, attackPercent 70; lentidão (passo +50 %) por 4 s | Cobre o chão de gelo, fere e deixa lentos os inimigos da área. |
 | `toque-de-alivio` | Toque de Alívio | Healer | 1 | aliado | 5 | 0 | 10 | 3000 | cura: power 15, attackPercent 150 | Fecha feridas de um aliado ou de si mesmo. |
-| `lampejo-do-cetro` | Lampejo do Cetro | Healer | 5 | inimigo | 5 | 0 | 8 | 4000 | dano mágico: power 6, attackPercent 110 | Uma descarga de luz pelo cetro que fere um inimigo. |
+| `lampejo-do-cetro` | Lampejo do Cetro | Healer | 1 | inimigo | 5 | 0 | 3 | 2000 | dano mágico: power 6, attackPercent 110 | Uma descarga de luz pelo cetro que fere um inimigo. |
 | `guarda-partilhada` | Guarda Partilhada | Healer | 10 | aliado | 5 | 0 | 15 | 15000 | buff de defesa física +30 % e de defesa mágica +30 % por 30 s | Estende a proteção a um aliado e aumenta as defesas dele. |
+
+Desde a #230 (2026-12-04), a tabela traz o custo e a recarga menores das quatro skills iniciais (`talho-firme`, `flecha-certeira`, `seta-de-brasa` e `lampejo-do-cetro`) e o `lampejo-do-cetro` no nível 1, em vez do 5. Os motivos e os valores anteriores estão em `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`.
 
 Motivos:
 
-- **Dano de abertura no nível 1 para DK, Arqueiro e Mago**: todos jogam sozinhos desde o começo. O Healer abre com a cura, que é o papel **decidido** da classe, e já mata os monstros do começo com o ataque básico mágico.
+- **Dano de abertura no nível 1 para todas as classes**: todos jogam sozinhos desde o começo. DK, Arqueiro e Mago abrem com a skill de dano do nível 1. O Healer abre também com a cura, que é o papel **decidido** da classe; desde a #230 o Lampejo do Cetro desce para o nível 1 e é a skill inicial dele (decidido por delegação, a revisar).
 - **DK**: o nível 5 dá a defesa (papel de tanque) e o 10 a lentidão; alcance 3, igual ao ataque básico (era 1, corpo a corpo, até a #229: o golpe agora viaja até o alvo); recarga longa no buff (20 s para 10 s de efeito) para ele não ficar sempre ativo.
 - **Arqueiro**: alcance 6, igual ao ataque básico; controle no 5 (lentidão) e enfraquecimento no 10 (defesa física −30 %); o maior dano em alvo único a partir do nível 10, coerente com "dano físico à distância" (nos níveis 1 e 5 o Mago fica um pouco à frente; ver Pontos para revisar).
 - **Mago**: duas áreas no chão (5 e 10), porque o papel é "dano mágico em área"; raio 1 (3×3) e depois 2 (5×5); mana alta, coerente com a maior mana das classes.
-- **Healer**: cura no 1, dano no 5 e buff no 10. O dano vem antes do buff para a classe ser jogável sozinha; o buff vale no próprio (alvo `aliado` aceita o próprio). Cura com `attackPercent` 150 para crescer com o ataque mágico. Nomes sem termos religiosos, porque o mundo decidido não define fé nem deuses.
+- **Healer**: cura e dano no 1 (o dano estava no 5 até a #230) e buff no 10; o nível 5 fica sem skill nova até existirem as dos níveis 15 e 20. O dano vem antes do buff para a classe ser jogável sozinha; o buff vale no próprio (alvo `aliado` aceita o próprio). Cura com `attackPercent` 150 para crescer com o ataque mágico. Nomes sem termos religiosos, porque o mundo decidido não define fé nem deuses.
 - **Lentidão** em porcentagem sobre o passo: um saqueador de passo 300 ms vai a 450 ms (+50 %) ou 480 ms (+60 %); durações de 4 a 5 s para não travar o monstro a luta inteira.
 - **Nomes**: descritivos, em português, sem nomes próprios do mundo e sem nomes dos jogos de referência; evitados de propósito nomes genéricos do gênero, como "Chuva de Flechas" e "Bola de Fogo".
 
 ## Comparação entre as classes nos níveis 1, 5 e 10
+
+**Nota (#230):** as tabelas desta seção são anteriores à #230 e usam o custo e a recarga antigos das skills iniciais e o Lampejo do Cetro no nível 5. A conta com os valores novos no nível 1 está em `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`.
 
 Método (aproximação): atributos de `data/classes.json` no nível (base + ganho por nível × (nível − 1)), sem defesa do alvo e sem a variação de ±10 %.
 

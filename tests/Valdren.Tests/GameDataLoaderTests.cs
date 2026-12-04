@@ -1042,6 +1042,94 @@ public class GameDataLoaderTests
         Assert.Equal($"classes.json: dk: {message}", SingleError(LoadStarting(startingEquipment)));
     }
 
+    // Skill inicial (startingSkill)
+
+    /// <summary>Skills de teste para o <c>startingSkill</c>.</summary>
+    private const string StartingSkills = """
+        {
+          "provisorio": true,
+          "skills": [
+            { "id": "golpe", "name": "Golpe", "description": "d", "classId": "dk", "requiredLevel": 1, "manaCost": 3, "cooldownMs": 2000, "rangeTiles": 3, "targetType": "inimigo", "areaRadiusTiles": 0, "effects": [ { "type": "dano", "attackType": "fisico", "power": 8, "attackPercent": 120 } ] },
+            { "id": "seta", "name": "Seta", "description": "d", "classId": "mago", "requiredLevel": 1, "manaCost": 4, "cooldownMs": 2000, "rangeTiles": 5, "targetType": "inimigo", "areaRadiusTiles": 0, "effects": [ { "type": "dano", "attackType": "magico", "power": 8, "attackPercent": 120 } ] },
+            { "id": "golpe-alto", "name": "Golpe Alto", "description": "d", "classId": "dk", "requiredLevel": 5, "manaCost": 3, "cooldownMs": 2000, "rangeTiles": 3, "targetType": "inimigo", "areaRadiusTiles": 0, "effects": [ { "type": "dano", "attackType": "fisico", "power": 8, "attackPercent": 120 } ] },
+            { "id": "muralha", "name": "Muralha", "description": "d", "classId": "dk", "requiredLevel": 1, "manaCost": 3, "cooldownMs": 2000, "rangeTiles": 0, "targetType": "proprio", "areaRadiusTiles": 0, "effects": [ { "type": "buff", "stat": "physicalDefense", "mode": "porcentagem", "value": 50, "durationMs": 10000 } ] },
+            { "id": "rasteira", "name": "Rasteira", "description": "d", "classId": "dk", "requiredLevel": 1, "manaCost": 3, "cooldownMs": 2000, "rangeTiles": 3, "targetType": "inimigo", "areaRadiusTiles": 0, "effects": [ { "type": "debuff", "stat": "stepDurationMs", "mode": "porcentagem", "value": 50, "durationMs": 4000 } ] }
+          ]
+        }
+        """;
+
+    /// <summary>Carga com o DK levando o <c>startingSkill</c> dado (JSON cru) e as skills de teste.</summary>
+    private static GameDataLoadResult LoadStartingSkill(string startingSkill) =>
+        GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = $$"""
+                {
+                  "provisorio": true,
+                  "classes": [
+                    { "id": "dk", "name": "DK", "role": "Tanque", "weapon": "Espada", "startingSkill": {{startingSkill}}, {{S}} },
+                    { "id": "mago", "name": "Mago", "role": "Magia", "weapon": "Cajado", {{S}} }
+                  ]
+                }
+                """,
+            ["monsters.json"] = ValidMonsters,
+            ["levels.json"] = ValidLevels,
+            ["skills.json"] = StartingSkills,
+            ["items.json"] = EmptyItems,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
+            ["appearance.json"] = ValidAppearance,
+        });
+
+    [Fact]
+    public void ClassesSpec_HasStartingSkillAsOptionalSkillReference()
+    {
+        var field = Assert.Single(GameDataLoader.ClassesSpec.Fields, f => f.Name == "startingSkill");
+
+        Assert.Equal(DataFieldKind.Reference, field.Kind);
+        Assert.False(field.Required);
+        Assert.Equal("skills", field.ReferencedCollection);
+    }
+
+    [Fact]
+    public void Load_StartingSkill_IsReadAndOptional()
+    {
+        var result = LoadStartingSkill("\"golpe\"");
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.True(result.Data.TryGetClass("dk", out var dk));
+        Assert.Equal("golpe", dk.StartingSkill);
+        Assert.True(result.Data.TryGetClass("mago", out var mago));
+        Assert.Null(mago.StartingSkill);
+        Assert.Equal("golpe", result.Data.StartingSkillOf("dk")?.Id);
+        Assert.Null(result.Data.StartingSkillOf("mago"));
+        Assert.Null(result.Data.StartingSkillOf(null));
+        Assert.True(result.Data.IsStartingSkill("golpe"));
+        Assert.False(result.Data.IsStartingSkill("seta"));
+    }
+
+    [Theory]
+    [InlineData("\"sumida\"", "startingSkill: id 'sumida' não existe em skills.json")]
+    [InlineData("\"seta\"", "startingSkill: a skill 'seta' é da classe 'mago'; a skill inicial precisa ser da classe 'dk'")]
+    [InlineData("\"golpe-alto\"", "startingSkill: a skill 'golpe-alto' exige o nível 5; a skill inicial precisa ser do nível 1")]
+    [InlineData("\"muralha\"", "startingSkill: a skill 'muralha' tem alvo proprio; a skill inicial precisa de alvo inimigo")]
+    [InlineData("\"rasteira\"", "startingSkill: a skill 'rasteira' não tem efeito dano; a skill inicial precisa causar dano")]
+    public void Load_InvalidStartingSkill_IsRefused(string startingSkill, string message)
+    {
+        var errors = Messages(LoadStartingSkill(startingSkill));
+
+        // A Muralha (alvo proprio) também não tem dano: os dois erros aparecem.
+        Assert.Contains($"classes.json: dk: {message}", errors);
+    }
+
+    [Fact]
+    public void Load_StartingSkillWithoutDamage_IsRefusedAlone()
+    {
+        Assert.Equal(
+            "classes.json: dk: startingSkill: a skill 'rasteira' não tem efeito dano; a skill inicial precisa causar dano",
+            SingleError(LoadStartingSkill("\"rasteira\"")));
+    }
+
     [Fact]
     public void Load_MissingBasicAttack_IsRefused()
     {

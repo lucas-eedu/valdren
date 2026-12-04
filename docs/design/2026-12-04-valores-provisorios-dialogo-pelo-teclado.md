@@ -47,6 +47,6 @@ O teste `tests/Valdren.Tests/DialogKeyOrderContentTests.cs` garante a regra para
 
 ## Observações para o Lucas
 
-- Nos mestres de classe, F tenta ensinar a primeira skill da classe; se ela já foi aprendida, o servidor recusa e a conversa fica aberta (sai com Esc ou "Até logo.").
+- Nos mestres de classe, F tenta ensinar a primeira skill oferecida; se ela já foi aprendida ou pede nível maior, o servidor recusa e a conversa fica aberta (sai com Esc ou "Até logo."). Desde a #230, a skill inicial não é oferecida e a primeira opção é a skill seguinte da classe (ver `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`).
 - No Irmão Doran sem missão disponível, F cura e fecha a conversa; em combate o servidor recusa e a conversa fica aberta.
 - Esc continua fechando só no cliente; avisar o servidor exigiria uma mensagem nova, fora desta issue.

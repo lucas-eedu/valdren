@@ -34,7 +34,8 @@ public static class TestSkills
     /// <c>npcs.json</c>, <c>quests.json</c> e <c>appearance.json</c>, com o <c>skills.json</c> dado. Os nós com a ação
     /// <c>ensinar-skill</c> (os dos mestres) e os NPCs que começam neles saem,
     /// porque o <c>skillId</c> deles aponta para as skills reais. Pelo mesmo
-    /// motivo, o campo <c>skills</c> sai dos monstros reais, e o
+    /// motivo, o campo <c>startingSkill</c> sai das classes, o campo
+    /// <c>skills</c> sai dos monstros reais, e o
     /// <c>selfSkillId</c> sai das fases dos chefes (as fases ficam com o chamado).
     /// </summary>
     public static Dictionary<string, string> Files(string skillsJson)
@@ -44,7 +45,7 @@ public static class TestSkills
             File.ReadAllText(Path.Combine(TestGameData.DataDir, "npcs.json")));
         return new(StringComparer.Ordinal)
         {
-            ["classes.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "classes.json")),
+            ["classes.json"] = WithoutStartingSkill(File.ReadAllText(Path.Combine(TestGameData.DataDir, "classes.json"))),
             ["monsters.json"] = WithoutMonsterSkills(File.ReadAllText(Path.Combine(TestGameData.DataDir, "monsters.json"))),
             ["levels.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "levels.json")),
             ["skills.json"] = skillsJson,
@@ -54,6 +55,20 @@ public static class TestSkills
             ["quests.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "quests.json")),
             ["appearance.json"] = File.ReadAllText(Path.Combine(TestGameData.DataDir, "appearance.json")),
         };
+    }
+
+    /// <summary>
+    /// Tira o campo <c>startingSkill</c> das classes (aponta para as skills reais).
+    /// </summary>
+    private static string WithoutStartingSkill(string classesJson)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(classesJson)!.AsObject();
+        foreach (var cls in root["classes"]!.AsArray())
+        {
+            cls!.AsObject().Remove("startingSkill");
+        }
+
+        return root.ToJsonString();
     }
 
     /// <summary>

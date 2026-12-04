@@ -80,7 +80,7 @@ public sealed class QuestPersistenceTests
     private static async Task<long> AddCharacterAsync(EfCharacterRepository repository, long accountId, string name)
     {
         var character = NewCharacter(accountId, name);
-        Assert.True(await repository.TryAddAsync(character, [], [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], [], CancellationToken.None));
         return character.Id;
     }
 
@@ -395,6 +395,7 @@ public sealed class QuestPersistenceTests
             character,
             [new EquipmentEntry(EquipmentSlot.MainHand, "espada-de-desbravador")],
             [new QuestProgressEntry("chegada-a-tharn", [0, 0])],
+            [],
             CancellationToken.None));
 
         var loaded = await repository.LoadQuestsAsync(character.Id, CancellationToken.None);
@@ -416,6 +417,7 @@ public sealed class QuestPersistenceTests
             NewCharacter(accountId, "ALDRIC"),
             [new EquipmentEntry(EquipmentSlot.MainHand, "espada-de-desbravador")],
             [new QuestProgressEntry("chegada-a-tharn", [0, 0])],
+            [],
             CancellationToken.None));
 
         Assert.Equal(1, await repository.CountByAccountAsync(accountId, CancellationToken.None));
@@ -435,6 +437,7 @@ public sealed class QuestPersistenceTests
             NewCharacter(accountId, "Aldric"),
             [new EquipmentEntry(EquipmentSlot.MainHand, "espada-de-desbravador")],
             [new QuestProgressEntry(new string('x', ValdrenDbContext.QuestIdMaxLength + 1), [0])],
+            [],
             CancellationToken.None));
 
         Assert.Equal(0, await repository.CountByAccountAsync(accountId, CancellationToken.None));

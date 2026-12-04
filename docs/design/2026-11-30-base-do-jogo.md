@@ -56,6 +56,8 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 - Liberadas nos níveis **1, 5, 10, 15 e 20**; cada uma tem níveis de melhoria até o 30. *(proposta)*
 - Teclas 1–5; ataque básico automático no alvo.
 
+**Skill inicial** (decidido pelo Lucas em 2026-12-03, #230): todo personagem novo nasce com a skill inicial da classe já aprendida, no espaço 1 da barra e pronta para usar contra os mobs iniciais; o personagem antigo que não a tem a recebe ao entrar. Decidido por delegação, a revisar: a skill inicial do Healer é o Lampejo do Cetro, que desce para o nível 1 (a do nível 1 dele era a cura); os mestres de classe não oferecem mais a skill inicial, só as seguintes; custo e recarga das quatro skills iniciais baixaram. Ver `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`.
+
 ## Combate
 
 **Alvo selecionado** (decidido): o jogador anda com WASD, seleciona o alvo com clique ou Tab, o ataque básico é automático e as skills ficam nas teclas 1–5. Skills de área são lançadas num ponto do chão. O servidor valida alcance, recarga, custo de mana e linha de visão. Skills com mira direcional podem entrar depois, sem refazer a base.
