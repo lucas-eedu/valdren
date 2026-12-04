@@ -37,7 +37,7 @@ Valores e textos da atualização automática. Os números e as URLs ficam em `s
 | Pasta de preparo | `<pastaDoJogo>/.valdren-update/` | Mesmo disco da pasta do jogo, para a troca ser um `File.Move` |
 | Nome do manifesto remoto | `manifesto.json` na base de `atualizacaoUrl` | Convenção simples, em português como os outros JSON |
 | Manifesto local | `<pastaDoJogo>/valdren-manifesto-local.json` | Lembra o que o launcher instalou, para não apagar arquivos do jogador |
-| URLs de atualização (`atualizacaoUrl`, `launcherAtualizacaoUrl`) | vazias | O repositório público de distribuição ainda não existe; vazio desliga a atualização |
+| URLs de atualização (`atualizacaoUrl`, `launcherAtualizacaoUrl`) | vazias no repositório; na versão publicada, `https://github.com/lucas-eedu/valdren-dist/releases/latest/download/` e `https://github.com/lucas-eedu/valdren-dist` | O workflow `publicar.yml` (#195) preenche as URLs só na cópia publicada, para o launcher de desenvolvimento não se atualizar |
 | Textos de status | "Verificando atualizações…", "Baixando <arquivo> (<n> de <total>)", "Conferindo arquivos…", "Jogo atualizado", "Atualização falhou; jogando a versão instalada", "Atualizando o launcher…" | Tom direto das telas de entrada |
 | Texto do Jogar durante a atualização | "Atualizando…" | Curto, cabe ao lado do botão |
 | Aviso de falha do launcher | "Não foi possível atualizar o launcher" | Avisa sem travar; o launcher segue na versão instalada |
