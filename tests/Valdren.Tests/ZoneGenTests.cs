@@ -1550,13 +1550,17 @@ public sealed class ZoneGenTests
     // ------------------------------------------------------------ Vila de Tharn (issue #146)
 
     [Fact]
-    public void Vila_de_Tharn_regerada_da_exatamente_os_bytes_versionados()
+    public void Vila_de_Tharn_feita_a_mao_nao_e_sobrescrita_pelo_gerador()
     {
+        // Desde a #224 a Vila é composta à mão (marca 'ajustada_a_mao'): o
+        // gerador recusa sobrescrevê-la e não mexe no arquivo.
         var repo = RepositoryRoot();
         var dir = NewTempDir();
         try
         {
             var target = Path.Combine(dir, "vila-de-tharn.tmj");
+            var versioned = File.ReadAllBytes(Path.Combine(repo, "data", "zones", "vila-de-tharn.tmj"));
+            File.WriteAllBytes(target, versioned);
 
             var run = RunCli(
                 repo,
@@ -1568,8 +1572,8 @@ public sealed class ZoneGenTests
                 "--saida",
                 target);
 
-            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
-            Assert.Equal(File.ReadAllBytes(Path.Combine(repo, "data", "zones", "vila-de-tharn.tmj")), File.ReadAllBytes(target));
+            Assert.Equal(ZoneGenCli.ExitAdjusted, run.Code);
+            Assert.Equal(versioned, File.ReadAllBytes(target));
         }
         finally
         {

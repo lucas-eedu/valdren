@@ -1,5 +1,7 @@
 # Valores provisórios da Vila de Tharn (gerador v2)
 
+> **Desde a #224 (2026-12-04), a Vila é feita à mão** sobre esta base do gerador, como cena de referência. O arquivo `data/zones/vila-de-tharn.tmj` tem a marca `ajustada_a_mao = true`, e o gerador se recusa a sobrescrevê-lo. Os pontos, as saídas, a paliçada, o rio e o cais desta configuração continuam valendo. O miolo da paliçada foi refeito com praça de pedra e poço, ruas de pedra até as duas saídas, mercado em deque, casas coladas, hortas cercadas e árvores dentro e fora, com transição em todas as divisas. O roteiro, a montagem e as prévias de antes e depois estão em `docs/arte/2026-12-04-vila-de-tharn-feita-a-mao.md`.
+
 Data: 2026-12-03
 
 Status: **proposta provisória, a revisar pelo Lucas**. Entraram com a issue #146. Tudo aqui é disposição de mapa (semente, rio, posição dos carimbos e dos pontos, contorno da paliçada), gravada em `data/geracao/zonas/vila-de-tharn.json` (com `"provisorio": true`) e transformada em `data/zones/vila-de-tharn.tmj` pelo gerador v2:

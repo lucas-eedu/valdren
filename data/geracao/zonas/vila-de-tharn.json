@@ -1,6 +1,6 @@
 {
   "provisorio": true,
-  "nota": "Vila de Tharn refeita pelo gerador v2 (issue #146). Posições, semente, rio e contorno da paliçada são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-vila-de-tharn-v2.md.",
+  "nota": "Base da Vila de Tharn pelo gerador v2 (issue #146); desde a #224 a Vila é feita à mão (ajustada_a_mao) e o gerador não a sobrescreve. Posições, semente, rio e contorno da paliçada são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-vila-de-tharn-v2.md.",
   "semente": 146,
   "segura": true,
   "rios": [

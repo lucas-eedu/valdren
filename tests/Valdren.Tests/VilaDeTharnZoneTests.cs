@@ -140,7 +140,7 @@ public class VilaDeTharnZoneTests
     }
 
     [Fact]
-    public void Vila_Has96x96Tiles_IsSafe_AndComesFromGeneratorV2()
+    public void Vila_Has96x96Tiles_IsSafe_AndIsAdjustedByHandOverGeneratorV2()
     {
         var map = LoadCombined(Vila);
         Assert.Equal((96, 96), (map.Grid.Width, map.Grid.Height));
@@ -154,7 +154,8 @@ public class VilaDeTharnZoneTests
         Assert.Equal(
             "bool",
             root.GetProperty("properties").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "segura").GetProperty("type").GetString());
-        Assert.Null(Property(root, "ajustada_a_mao"));
+        // Desde a #224 a Vila é composta à mão sobre a base do gerador v2: o gerador não a sobrescreve.
+        Assert.Equal("True", Property(root, "ajustada_a_mao"));
         Assert.DoesNotContain("lpc-fazenda", root.GetProperty("tilesets").ToString(), StringComparison.Ordinal);
     }
 
