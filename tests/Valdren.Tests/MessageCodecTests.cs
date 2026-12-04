@@ -139,6 +139,9 @@ public class MessageCodecTests
             (new ChatRejected(ChatRejectReason.RateLimited), 145),
             (new StatusRequest(), 25),
             (new ServerStatusReply(21), 146),
+            (new SetAutoLoot(false), 26),
+            (new AutoLootState(true), 147),
+            (new ItemLooted("pedra-marcada", 1, LootDestination.Inventory), 148),
         ];
 
         foreach (var (message, tag) in expected)
@@ -277,6 +280,7 @@ public class MessageCodecTests
             new NpcQuestMarker(7, QuestMarker.Deliverable),
             new NpcQuestMarker(7, QuestMarker.None),
             new GatherRejected(9, GatherRejectReason.InventoryFull),
+            new GatherRejected(9, GatherRejectReason.NotYours),
             new EntitySpawned(9, "Pedra com Marca do Reino", 4, 5, EntityKind.Gatherable, 1),
             new QuestRejected("x", QuestRejectReason.InventoryFull),
             new QuestRewarded("coelhos-dos-pastos", 120, []),
@@ -453,16 +457,53 @@ public class MessageCodecTests
             new[] { QuestMarker.None, QuestMarker.Available, QuestMarker.Deliverable }.Select(m => (byte)m));
         Assert.Equal(3, Enum.GetValues<QuestMarker>().Length);
         Assert.Equal(
-            new byte[] { 0, 1, 2, 3 },
+            new byte[] { 0, 1, 2, 3, 4 },
             new[]
             {
                 GatherRejectReason.Unknown,
                 GatherRejectReason.OutOfRange,
                 GatherRejectReason.NotNeeded,
                 GatherRejectReason.InventoryFull,
+                GatherRejectReason.NotYours,
             }.Select(r => (byte)r));
-        Assert.Equal(4, Enum.GetValues<GatherRejectReason>().Length);
+        Assert.Equal(5, Enum.GetValues<GatherRejectReason>().Length);
         Assert.Equal(3, (byte)EntityKind.Gatherable);
+    }
+
+    [Fact]
+    public void RoundTrip_LootMessages()
+    {
+        IMessage[] originals =
+        [
+            new SetAutoLoot(true),
+            new SetAutoLoot(false),
+            new AutoLootState(true),
+            new AutoLootState(false),
+            new ItemLooted("pedra-marcada", 1, LootDestination.Inventory),
+            new ItemLooted("pedra-marcada", 3, LootDestination.GroundInventoryFull),
+            new ItemLooted(string.Empty, 1, LootDestination.GroundAutoLootOff),
+            new ItemLooted("x", 1, (LootDestination)200),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void LootDestination_HasFixedValues()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3 },
+            new[]
+            {
+                LootDestination.Unknown,
+                LootDestination.Inventory,
+                LootDestination.GroundInventoryFull,
+                LootDestination.GroundAutoLootOff,
+            }.Select(d => (byte)d));
+        Assert.Equal(4, Enum.GetValues<LootDestination>().Length);
     }
 
     [Fact]

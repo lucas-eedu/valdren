@@ -112,6 +112,12 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// tempo do ponto; os pontos <c>local</c> avançam os objetivos
 /// <c>ir_ate</c> depois do movimento de cada passo e na chegada à zona.
 /// </para>
+/// <para>
+/// Loot (ver <c>docs/tecnico/2026-12-04-auto-loot.md</c>): todo loot de
+/// monstro passa por um ponto único; com o auto-loot ligado vai ao
+/// inventário, e o que não cabe (ou tudo, com ele desligado) cai no chão,
+/// no tile do monstro, como item só do dono, que some depois de um tempo.
+/// </para>
 /// </remarks>
 public sealed partial class Zone
 {
@@ -676,7 +682,8 @@ public sealed partial class Zone
                 entity.LearnedSkills.Order(StringComparer.Ordinal).ToArray(),
                 entity.Quests,
                 entity.Inventory,
-                entity.Look)
+                entity.Look,
+                entity.LootPreferences)
             : null;
         lastCombatAt = entity.LastCombatAt;
         skills = SkillStateOf(entity, _clock.Elapsed);
@@ -905,7 +912,8 @@ public sealed partial class Zone
     /// no alcance e o <see cref="EntityDespawned"/> de cada uma que saiu.
     /// Jogador morto não anda nem pede troca de zona. Antes de tudo, os efeitos
     /// de skill vencidos saem. Depois do movimento dos jogadores, nesta ordem:
-    /// fechamento dos diálogos com NPC longe demais, reaparecimentos vencidos, IA e movimento dos monstros ativos, pedidos de
+    /// fechamento dos diálogos com NPC longe demais, reaparecimentos vencidos,
+    /// sumiço dos itens no chão vencidos, IA e movimento dos monstros ativos, pedidos de
     /// skill na ordem de chegada (também em zona segura, ver
     /// <c>docs/tecnico/skills.md</c>), ataques dos jogadores (com a tabela de dano de cada
     /// monstro), a fase dos chefes (fases, ajudantes, alvo e skill de área,
@@ -983,6 +991,7 @@ public sealed partial class Zone
         CheckAllLocals();
         ProcessRespawns(now);
         ProcessGatherRespawns(now);
+        ProcessLootExpiry(now);
         RunMonsterAi(now);
         ProcessSkillRequests(now);
 
@@ -1282,6 +1291,7 @@ public sealed partial class Zone
             Look = combat?.LookOrDefault ?? CharacterLookDefaults.Look,
             Quests = combat?.Quests,
             Inventory = combat?.Inventory,
+            LootPreferences = combat?.Loot,
         };
         foreach (var skillId in combat?.LearnedSkills ?? [])
         {
@@ -1425,6 +1435,15 @@ public sealed partial class Zone
 
         /// <summary>Ponto de coleta; só as entidades de item de coleta têm.</summary>
         public GatherPoint? Gather { get; init; }
+
+        /// <summary>Item no chão (loot de monstro, só do dono); só as entidades de item no chão têm.</summary>
+        public GroundLoot? Loot { get; init; }
+
+        /// <summary>
+        /// Preferências de loot do jogador (a instância do personagem em jogo);
+        /// <c>null</c> é auto-loot ligado, e em criaturas não tem sentido.
+        /// </summary>
+        public LootPreferences? LootPreferences { get; set; }
 
         /// <summary>Último marcador de missão enviado ao jogador, por id da entidade do NPC à vista (sem os <see cref="QuestMarker.None"/>).</summary>
         public Dictionary<int, QuestMarker> Markers { get; } = new();

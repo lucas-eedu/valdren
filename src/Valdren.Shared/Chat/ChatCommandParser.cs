@@ -26,6 +26,9 @@ public enum ChatCommandKind
 
     /// <summary>Texto local ou de grupo, depois da limpeza, maior que <see cref="ChatRules.MaxLength"/>.</summary>
     TooLong,
+
+    /// <summary><c>/recolher</c>: alterna o recolhimento automático do loot (o resto da linha é ignorado).</summary>
+    ToggleAutoLoot,
 }
 
 /// <summary>
@@ -62,6 +65,12 @@ public static class ChatCommandParser
 
     /// <summary>Comando de sair do grupo.</summary>
     public const string LeaveCommand = "/sair";
+
+    /// <summary>
+    /// Comando de alternar o recolhimento automático do loot. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-auto-loot.md</c>.
+    /// </summary>
+    public const string AutoLootCommand = "/recolher";
 
     /// <summary>Interpreta a linha.</summary>
     public static ChatCommand Parse(string? line)
@@ -104,6 +113,11 @@ public static class ChatCommandParser
         if (string.Equals(command, LeaveCommand, StringComparison.OrdinalIgnoreCase))
         {
             return new ChatCommand(ChatCommandKind.Leave, string.Empty);
+        }
+
+        if (string.Equals(command, AutoLootCommand, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ChatCommand(ChatCommandKind.ToggleAutoLoot, string.Empty);
         }
 
         return new ChatCommand(ChatCommandKind.Unknown, command);

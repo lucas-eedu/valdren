@@ -6,6 +6,8 @@ Status: tarefa 5.1 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`. Ap
 
 Fica fora desta tarefa: telas (5.4), largar item no chão, comércio, drops e consumíveis. Equipar e desequipar estão em `docs/tecnico/equipamento.md` (tarefa 5.2).
 
+Recolhimento automático (#231): o loot de monstro (hoje as quedas de item de missão) vai sozinho ao inventário pelo `TryAdd`; o que não cabe, ou tudo com o auto-loot desligado (`/recolher`), cai no chão como item só do dono, que o pega depois. O jogador continua sem poder largar item no chão. Ver `docs/tecnico/2026-12-04-auto-loot.md`.
+
 ## Itens
 
 Os itens são dados do jogo, em `data/items.json` (formato em `docs/tecnico/formato-de-dados.md`). O `GameData` responde `TryGetItem(id)` com comparação exata. Cada item tem tipo (`equipamento` ou `missao`), se empilha e a pilha máxima (`maxStack`: 1 sem pilha, pelo menos 2 com pilha). Equipamento nunca empilha.

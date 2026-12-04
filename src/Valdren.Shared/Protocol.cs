@@ -80,8 +80,13 @@ public static class Protocol
     /// <c>InvalidAppearance</c> (13).
     /// Versão 21: entram <c>StatusRequest</c> (tag 25) e <c>ServerStatusReply</c>
     /// (146), consulta do launcher.
+    /// Versão 22: auto-loot; entram <c>SetAutoLoot</c> (tag 26),
+    /// <c>AutoLootState</c> (147), só a quem pediu, e <c>ItemLooted</c> (148),
+    /// só ao dono do loot, com o enum <c>LootDestination</c>; o
+    /// <c>GatherRejectReason</c> ganha <c>NotYours</c> (4), para o item no
+    /// chão de outro jogador.
     /// </summary>
-    public const int Version = 21;
+    public const int Version = 22;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

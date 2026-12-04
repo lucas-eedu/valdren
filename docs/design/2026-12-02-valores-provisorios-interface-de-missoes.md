@@ -50,6 +50,6 @@ Todos em `QuestTexts`, tom sóbrio do mundo.
 | Categorias | "Principal", "Secundária", "Repetível" |
 | F sem NPC no alvo | Substituído pela #227: F conversa com o NPC mais próximo ao alcance e, sem NPC por perto, não faz nada nem mostra aviso. Ver `docs/design/2026-12-04-valores-provisorios-dialogo-pelo-teclado.md` |
 | `QuestRejected` | `OutOfRange`: "Chegue mais perto."; `WrongNpc`: "Este não é o NPC desta missão."; `AlreadyActive`: "Esta missão já está ativa."; `AlreadyCompleted`: "Você já concluiu esta missão."; `LevelTooLow`: "Seu nível ainda não basta para esta missão."; `MissingPrerequisite`: "Conclua as missões anteriores primeiro."; `TooManyActive`: "Você já tem missões demais. Abandone uma no diário (L)."; `NotActive`: "Esta missão não está ativa."; `ObjectivesIncomplete`: "Os objetivos ainda não foram cumpridos."; `InventoryFull`: "Inventário cheio: libere espaço para a recompensa."; `UnknownQuest` e o resto: "Não foi possível concluir o pedido da missão." |
-| `GatherRejected` | `OutOfRange`: "Chegue mais perto para pegar."; `NotNeeded`: "Você não precisa disto agora."; `InventoryFull`: "Inventário cheio."; o resto: "Não foi possível pegar." |
+| `GatherRejected` | `OutOfRange`: "Chegue mais perto para pegar."; `NotNeeded`: "Você não precisa disto agora."; `InventoryFull`: "Inventário cheio."; `NotYours` (desde a #231): "Este item não é seu."; o resto: "Não foi possível pegar." |
 
 Missão, NPC, monstro ou item que o cliente não conhece aparece pelo próprio id. O valor do progresso é mostrado entre 0 e a quantidade pedida.
