@@ -122,6 +122,8 @@ Limitação da arte provisória: o arco não tem animação de andar no material
 
 **Como foi feito.** O gerador do LPC guarda uma imagem-base por peça e troca as cores na hora, por paleta. O Valdren gerou os arquivos já recoloridos: corpo e cabeça saem do tom de pele `light`, e o cabelo sai da paleta base `orange`, trocando cor por cor pelas paletas `palette_definitions/body/body_ulpc.json` e `palette_definitions/hair/hair_ulpc.json` do mesmo commit. A troca só mexe nas cores da paleta; o desenho não muda. Para as animações sem linha própria no `CREDITS.csv` do gerador (por exemplo, `combat_idle` do corpo), a linha copiada é a do `idle.png` da mesma pasta, e a nota diz isso.
 
+**Pose sentada (#258, 2026-12-04).** Cada pasta de `aparencia/` ganhou um `sit.png` (3 quadros por direção: sentado no chão, de pernas cruzadas e numa cadeira), feito do `sit.png` da mesma peça do gerador, no mesmo commit e pela mesma troca de paleta. A troca foi conferida refazendo os `walk.png` que já estavam no repositório: corpos, cabeças e os cabelos `long_straight`, `buzzcut`, `curly_short` e `page` saem idênticos; em `plain` e `bob`, só uns pixels semitransparentes fora da paleta diferem por arredondamento de 1 nível de cor. Ganharam `sit.png` do gerador, sem alteração, também as roupas, calçados, luvas e elmos do catálogo (`arms/`, `feet/`, `hat/`, `legs/` e `torso/` da tabela acima). Ficaram sem `sit.png` a capa `cape/solid` (o gerador não tem) e as armas e o escudo (não fazem sentido sentado). Prévia em `docs/arte/imagens/2026-12-04-previa-pose-sentada.png`.
+
 **Ids para `data/appearance.json` (#155)**, com as 8 animações em cada pasta (`combat_idle`, `hurt`, `idle`, `shoot`, `slash`, `spellcast`, `thrust` e `walk`):
 
 | Opção | Valores | Pasta |
