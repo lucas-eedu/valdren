@@ -75,8 +75,8 @@ namespace Valdren.Client;
 /// item de coleta ao alcance, ou senão com o NPC mais próximo ao alcance
 /// (<see cref="NpcInteraction"/>); sem NPC por perto, não faz nada. Com um NPC
 /// ao alcance aparece a dica "F — Falar". O duplo clique numa missão (no
-/// <see cref="QuestTracker"/> ou no <see cref="QuestJournal"/>) e o clique
-/// no chão vazio fazem o personagem caminhar sozinho até o objetivo ou o tile
+/// <see cref="QuestTracker"/>, o painel da missão atual, ou no <see cref="QuestJournal"/>),
+/// o clique no chão vazio e o clique sem arrasto no minimapa fazem o personagem caminhar sozinho até o objetivo ou o tile
 /// (<see cref="AutoWalker"/>, por passos normais de <see cref="MoveIntent"/>);
 /// ao chegar a um NPC, a conversa abre pelo mesmo pedido da tecla F. Tecla de
 /// movimento, novo clique no chão, diálogo aberto, dano dado ou recebido e
@@ -84,18 +84,20 @@ namespace Valdren.Client;
 /// O macro de caça (<see cref="HuntMacro"/>, ligado por <c>/cacar</c> ou pelo
 /// painel da tecla <c>`</c>, <see cref="AutoHuntWindow"/>) caça sozinho em
 /// volta do ponto de partida com as marcas de uso automático da barra, pelos
-/// mesmos pedidos das teclas; tecla de movimento, clique no chão e duplo
-/// clique de missão o param (ver <c>docs/tecnico/macro-de-caca.md</c>).
+/// mesmos pedidos das teclas; tecla de movimento, clique no chão, clique no
+/// minimapa e duplo clique de missão o param (ver <c>docs/tecnico/macro-de-caca.md</c>).
 /// A conversa é mostrada na
 /// <see cref="DialogWindow"/>, onde F escolhe a primeira opção e as teclas 1 a
 /// 9 escolhem pelo número, com precedência sobre a barra; uma escolha por vez
 /// até a resposta do servidor (<see cref="DialogReplyGate"/>). As missões ativas vêm do
 /// servidor para o <see cref="ClientQuestState"/> e aparecem no
-/// <see cref="QuestTracker"/> e no <see cref="QuestJournal"/> (tecla L, com o
-/// abandono confirmado); os marcadores "!" e "?" são sempre os do último
-/// <see cref="NpcQuestMarker"/>, acima do NPC e no minimapa, que também mostra
-/// os NPCs e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos (ver
-/// <c>docs/tecnico/interface-de-missoes.md</c>). Esc esconde o diálogo (e só
+/// <see cref="QuestTracker"/> (só a missão atual, embaixo do minimapa) e no
+/// <see cref="QuestJournal"/> (tecla L, com o abandono confirmado); os
+/// marcadores "!" e "?" são sempre os do último <see cref="NpcQuestMarker"/>,
+/// acima do NPC e no minimapa redondo do canto inferior direito, que também
+/// mostra os NPCs, os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos e
+/// o objetivo da missão atual (ver <c>docs/tecnico/interface-de-missoes.md</c>
+/// e <c>docs/tecnico/minimapa.md</c>). Esc esconde o diálogo (e só
 /// isso, quando ele está aberto), senão sai da mira, depois fecha o diário,
 /// depois o livro de skills, depois o painel da caça, depois as janelas de itens e por último limpa o
 /// alvo. Recusas, o aprendizado e os avisos de missão aparecem
@@ -364,8 +366,10 @@ public partial class Main : Control
         AddChild(minimapLayer);
         _minimap = new Minimap { Name = "Minimap", Visible = false };
         minimapLayer.AddChild(_minimap);
+        _minimap.TileClicked += HandleMinimapClick;
 
-        // O rastreador de missões fica na camada do minimapa, logo abaixo dele.
+        // O painel da missão atual fica na camada do minimapa, logo abaixo do
+        // círculo, e continua visível com o minimapa desligado (#234).
         _questTracker = GD.Load<PackedScene>("res://Screens/QuestTracker.tscn").Instantiate<QuestTracker>();
         minimapLayer.AddChild(_questTracker);
 
@@ -466,7 +470,7 @@ public partial class Main : Control
         _huntWindow.SettingsChanged += ChangeHuntSettings;
         RefreshHuntWindow();
 
-        // Duplo clique numa missão (diário ou rastreador): caminhada automática até o objetivo.
+        // Duplo clique numa missão (diário ou painel da missão atual): caminhada automática até o objetivo.
         _questJournal.QuestActivated += StartQuestWalk;
         _questTracker.QuestActivated += StartQuestWalk;
 
@@ -804,7 +808,7 @@ public partial class Main : Control
     /// menos o próprio boneco). Clique no NPC ou item de coleta que já é o
     /// alvo pede a interação. O ponto vem do mundo, já com a câmera aplicada.
     /// Clique no chão vazio faz o personagem caminhar sozinho até o tile
-    /// (<see cref="WalkToClickedTile"/>); clique em entidade não mexe na caminhada.
+    /// (<see cref="WalkToTile"/>); clique em entidade não mexe na caminhada.
     /// </summary>
     private void HandleWorldClick()
     {
@@ -826,7 +830,9 @@ public partial class Main : Control
         {
             // O clique no chão para o macro de caça antes de caminhar.
             StopHunt();
-            WalkToClickedTile(point);
+            WalkToTile(
+                EntityPicking.WorldToTile(point.X, ZoneView.TileSize),
+                EntityPicking.WorldToTile(point.Y, ZoneView.TileSize));
             return;
         }
 
@@ -1129,7 +1135,7 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Duplo clique numa missão (rastreador ou diário): caminha até o
+    /// Duplo clique numa missão (painel da missão atual ou diário): caminha até o
     /// objetivo atual dela (<see cref="QuestDestinations"/>). Sem ponto no
     /// mapa ou sem caminho, só o aviso.
     /// </summary>
@@ -1154,18 +1160,32 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Clique no chão vazio: caminha até o tile, sem aviso de início (troca a
-    /// caminhada em curso). Tile bloqueado ou sem caminho: o aviso.
+    /// Clique sem arrasto no minimapa (#234): como o clique no chão, para o
+    /// macro de caça e caminha até o tile.
     /// </summary>
-    private void WalkToClickedTile(Vector2 point)
+    private void HandleMinimapClick(Vector2I tile)
+    {
+        if (!CanTarget())
+        {
+            return;
+        }
+
+        // O clique no minimapa também para o macro de caça antes de caminhar.
+        StopHunt();
+        WalkToTile(tile.X, tile.Y);
+    }
+
+    /// <summary>
+    /// Clique no chão vazio ou no minimapa: caminha até o tile, sem aviso de
+    /// início (troca a caminhada em curso). Tile bloqueado ou sem caminho: o aviso.
+    /// </summary>
+    private void WalkToTile(int tileX, int tileY)
     {
         if (_zoneView.Map is not { } map || _zoneView.ZoneId is not { } zoneId)
         {
             return;
         }
 
-        var tileX = EntityPicking.WorldToTile(point.X, ZoneView.TileSize);
-        var tileY = EntityPicking.WorldToTile(point.Y, ZoneView.TileSize);
         if (map.Grid.IsBlocked(tileX, tileY))
         {
             StopAutoWalk();
@@ -1649,7 +1669,7 @@ public partial class Main : Control
         }
     }
 
-    /// <summary>Refaz o rastreador, o diário e a camada de missões do minimapa com o estado atual.</summary>
+    /// <summary>Refaz o painel da missão atual, o diário e a camada de missões do minimapa com o estado atual.</summary>
     private void RefreshQuestViews()
     {
         var data = ClientGameData.Data;
@@ -1660,24 +1680,23 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Rastreador visível só em jogo e com missão ativa; logo abaixo do
-    /// minimapa, ou no topo quando ele está escondido.
+    /// Painel da missão atual visível só em jogo e com missão ativa, mesmo com
+    /// o minimapa desligado; a posição é fixa, embaixo do círculo (#234).
     /// </summary>
     private void UpdateQuestTrackerPlacement()
     {
         _questTracker.Visible = _inGame && _questTracker.HasQuests;
-        var top = _minimap.Visible
-            ? Minimap.Margin + _minimap.DrawnHeight + QuestTracker.Margin
-            : QuestTracker.Margin;
-        _questTracker.PlaceAt(top);
     }
 
     /// <summary>
-    /// Passa ao minimapa os marcadores recebidos (na posição do boneco do NPC)
-    /// e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos da zona atual.
+    /// Passa ao minimapa os marcadores recebidos (na posição do boneco do NPC),
+    /// os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos da zona atual
+    /// e as áreas do objetivo da missão atual na zona atual.
     /// </summary>
     private void RefreshMinimapQuests()
     {
+        _minimap.SetQuestObjective(CurrentQuestAreasHere());
+
         var markers = new List<(Vector2I Tile, QuestMarker Marker)>();
         foreach (var (entityId, marker) in _quests.Markers)
         {
@@ -1691,6 +1710,21 @@ public partial class Main : Control
             ? QuestMapPoints.LocalsToShow(map.Points, _quests.ActiveGoToLocalIds(ClientGameData.Data))
             : [];
         _minimap.SetQuestOverlay(markers, locals);
+    }
+
+    /// <summary>
+    /// Áreas do objetivo atual da missão atual (<see cref="ClientQuestState.Current"/>)
+    /// na zona desenhada, por <see cref="QuestDestinations"/>; vazia sem missão,
+    /// sem dados, sem zona ou sem ponto nesta zona.
+    /// </summary>
+    private IReadOnlyList<TileBounds> CurrentQuestAreasHere()
+    {
+        if (_quests.Current is not { } current || ClientGameData.Data is not { } data || _zoneView.ZoneId is not { } zoneId)
+        {
+            return [];
+        }
+
+        return QuestDestinations.For(current.QuestId, current.Progress, data, ZoneCatalog.Zones)?.AreasIn(zoneId) ?? [];
     }
 
     /// <summary>Marcador de missão de um NPC: guarda, troca no boneco (se existe) e no minimapa.</summary>
@@ -2948,7 +2982,7 @@ public partial class Main : Control
     {
         if (_zoneView.Map is { } map)
         {
-            _minimap.SetZone(map, _zoneView.MinimapColors);
+            _minimap.SetZone(map, _zoneView.MinimapImage, _zoneView.ZoneId ?? string.Empty);
         }
         else
         {
@@ -2960,7 +2994,7 @@ public partial class Main : Control
 
     /// <summary>
     /// O minimapa só aparece em jogo, com zona montada e ligado pela tecla M;
-    /// o rastreador acompanha (abaixo dele, ou no topo).
+    /// o painel da missão atual não depende dele (#234).
     /// </summary>
     private void UpdateMinimapVisibility()
     {
@@ -2976,7 +3010,7 @@ public partial class Main : Control
     {
         if (_selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
         {
-            _minimap.SetPlayerTile(self.Position / ZoneView.TileSize);
+            _minimap.SetPlayerTile(self.Position / ZoneView.TileSize, self.Facing);
         }
         else
         {

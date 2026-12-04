@@ -13,10 +13,10 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores e textos de inte
 | Abrir conversa pelo clique | só o segundo clique no NPC já escolhido | `Main.HandleWorldClick` | Pedido na issue; o primeiro clique só escolhe o alvo, como em monstros |
 | Teclas numéricas no diálogo | 1 a 9, com precedência sobre a barra de skills enquanto a janela está visível | `Main.DialogChoiceKeys`, `DialogWindow.MaxNumberedChoice` | A barra usa 1 a 5; com a conversa aberta o jogador está escolhendo, e usar skill por engano seria pior |
 | Escolhas numeradas | "1. texto", "2. texto"... | `DialogWindow.ShowDialog` | Mostra qual tecla usar |
-| Posição do rastreador | lado direito, logo abaixo do minimapa (margem 8 px); no topo quando o minimapa está escondido | `QuestTracker.Margin`, `Main.UpdateQuestTrackerPlacement` | Perto do minimapa, longe do HUD de combate e da barra |
-| Largura do rastreador | 220 px | `QuestTracker.Width` | Cabe nome e objetivo sem cobrir o jogo |
-| Nome da missão no rastreador | amarelo `#f0d040`, fonte padrão | `QuestTracker.TitleColor` | Mesma cor dos marcadores; separa o nome das linhas |
-| Linhas de objetivo no rastreador | fonte padrão em tamanho 13 | `QuestTracker.LineFontSize` | Um pouco menor que o nome, para caber mais linhas (valor pequeno escolhido na implementação) |
+| Posição do rastreador | Substituído pela #234: o rastreador virou o painel da missão atual, embaixo do círculo do minimapa, no canto inferior direito (x 792..952, y 472..532 em 960×540), visível mesmo com o minimapa desligado. Ver [valores provisórios do minimapa redondo](2026-12-04-valores-provisorios-minimapa-redondo.md) | `MinimapLayout.QuestPanel`, `Minimap.AnchorToBottomRight` | — |
+| Largura do rastreador | Substituído pela #234: painel da missão atual de 160 × 60 px | `MinimapLayout.ColumnWidth`, `QuestPanelHeight` | — |
+| Nome da missão no rastreador | No painel da missão atual (#234): amarelo `#f0d040`, tamanho 14, 1 linha com reticências | `QuestTracker.TitleColor`, `TitleFontSize` | Mesma cor dos marcadores; separa o nome do próximo passo |
+| Linhas de objetivo no rastreador | No painel da missão atual (#234): só o próximo passo (`QuestTexts.NextStep`), tamanho 12, até 2 linhas | `QuestTracker.LineFontSize`, `StepMaxLines` | Cabe embaixo do círculo; os outros objetivos ficam no diário |
 | Diário | centro da tela, 520×360 px | `client/Screens/QuestJournal.tscn` | Igual em espírito às janelas de itens |
 | Abandonar | pede confirmação (`ConfirmationDialog`, botões "Confirmar" e "Cancelar") | `QuestJournal` | Abandonar apaga o progresso e tira itens (regra da 6.2) |
 | Marcador acima do NPC | "!" disponível, "?" pronta para entregar, amarelo `#f0d040`, fonte padrão em tamanho 20, acima do nome | `EntityAvatar.QuestMarkerColor`, `QuestMarkerFontSize` | Pedido na issue; texto evita arte em arquivo |

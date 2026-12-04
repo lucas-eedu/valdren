@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Godot;
 using Valdren.Shared.World;
 
@@ -30,8 +31,9 @@ namespace Valdren.Client;
 /// <para>
 /// Os tiles animados do tileset viram tiras (<see cref="ZoneTileAnimations"/>):
 /// uma fonte de atlas própria com os quadros lado a lado, e os tiles originais
-/// continuam usáveis sozinhos. O minimapa recebe a cor média do tile visível
-/// mais de cima (<see cref="MinimapColors"/>). Os bits de espelhamento e
+/// continuam usáveis sozinhos. O minimapa recebe a imagem detalhada da zona,
+/// com as miniaturas das camadas compostas de baixo para cima
+/// (<see cref="MinimapImage"/>, #234). Os bits de espelhamento e
 /// rotação dos GIDs continuam ignorados: o tile é desenhado sem espelhar (ver
 /// <c>docs/tecnico/formato-de-zona.md</c>).
 /// </para>
@@ -98,10 +100,16 @@ public partial class ZoneView : Node2D
     public ZoneMap? Map { get; private set; }
 
     /// <summary>
-    /// Cores do terreno para o minimapa, em RGBA empacotado
-    /// (<see cref="MinimapTerrain.Compose"/>); <c>null</c> sem zona.
+    /// Pixels do minimapa por tile na imagem detalhada (#234). PROVISÓRIO: 4
+    /// (384×384 numa zona de 96×96; o tile de 32 px divide em blocos de 8×8).
     /// </summary>
-    public IReadOnlyList<uint>? MinimapColors { get; private set; }
+    public const int MinimapCellsPerTile = 4;
+
+    /// <summary>
+    /// Imagem detalhada do minimapa, com <see cref="MinimapCellsPerTile"/>
+    /// pixels por tile (<see cref="MinimapTerrain.ComposeDetailed"/>); <c>null</c> sem zona.
+    /// </summary>
+    public MinimapImage? MinimapImage { get; private set; }
 
     /// <summary>
     /// Luzes da zona: os pontos <c>luz</c> e os tiles com <c>luz</c>
@@ -159,7 +167,7 @@ public partial class ZoneView : Node2D
         _aboveStrength = 0f;
         ZoneId = null;
         Map = null;
-        MinimapColors = null;
+        MinimapImage = null;
         Lights = Array.Empty<ZoneLight>();
         AmbientLight = null;
     }
@@ -217,7 +225,7 @@ public partial class ZoneView : Node2D
 
         var created = new List<TileMapLayer>();
         ShaderMaterial? aboveMaterial = null;
-        IReadOnlyList<uint> minimapColors;
+        MinimapImage minimapImage;
 
         // Luzes dos pontos 'luz' e dos tiles com 'luz', para o ZoneLighting.
         var lights = ZoneLights.Collect(map, tilesets, mapPath);
@@ -245,7 +253,7 @@ public partial class ZoneView : Node2D
                 }
             }
 
-            minimapColors = ComposeMinimap(map, tilesets, images);
+            minimapImage = ComposeMinimap(map, tilesets, images);
         }
         catch
         {
@@ -267,17 +275,17 @@ public partial class ZoneView : Node2D
         _aboveMaterial = aboveMaterial;
         _aboveStrength = 0f;
         Map = map;
-        MinimapColors = minimapColors;
+        MinimapImage = minimapImage;
         Lights = lights;
         AmbientLight = map.AmbientLight;
     }
 
-    private static IReadOnlyList<uint> ComposeMinimap(ZoneMap map, IReadOnlyList<ZoneTileset> tilesets, Image[] images)
+    private static MinimapImage ComposeMinimap(ZoneMap map, IReadOnlyList<ZoneTileset> tilesets, Image[] images)
     {
         // Só os tiles usados no mapa, com cache por (tileset, id).
         var data = new byte[images.Length][];
-        var cache = new Dictionary<(int TilesetIndex, int LocalId), uint?>();
-        uint? TileColor(int tilesetIndex, int localId)
+        var cache = new Dictionary<(int TilesetIndex, int LocalId), uint[]?>();
+        uint[]? Miniature(int tilesetIndex, int localId)
         {
             if (cache.TryGetValue((tilesetIndex, localId), out var known))
             {
@@ -285,13 +293,26 @@ public partial class ZoneView : Node2D
             }
 
             data[tilesetIndex] ??= images[tilesetIndex].GetData();
-            var color = TileAverageColor.Compute(
-                data[tilesetIndex], images[tilesetIndex].GetWidth(), tilesets[tilesetIndex], localId);
-            cache[(tilesetIndex, localId)] = color;
-            return color;
+            var tileset = tilesets[tilesetIndex];
+            var width = images[tilesetIndex].GetWidth();
+            uint[]? cells;
+            if (tileset.TileWidth % MinimapCellsPerTile == 0 && tileset.TileHeight % MinimapCellsPerTile == 0)
+            {
+                cells = TileMiniature.Compute(data[tilesetIndex], width, tileset, localId, MinimapCellsPerTile);
+            }
+            else
+            {
+                // Tile que não divide em células iguais: a cor média em todas.
+                cells = TileAverageColor.Compute(data[tilesetIndex], width, tileset, localId) is { } color
+                    ? Enumerable.Repeat(color, MinimapCellsPerTile * MinimapCellsPerTile).ToArray()
+                    : null;
+            }
+
+            cache[(tilesetIndex, localId)] = cells;
+            return cells;
         }
 
-        return MinimapTerrain.Compose(map, TileColor, Minimap.Palette);
+        return MinimapTerrain.ComposeDetailed(map, Miniature, Minimap.Palette, MinimapCellsPerTile);
     }
 
     private static ShaderMaterial CreateAboveMaterial()

@@ -79,6 +79,49 @@ public class QuestTextsTests
         Assert.Equal(["Derrotar Rato de Teste: 0/2"], QuestTexts.Objectives(quest, [], TestQuests.Data));
     }
 
+    private static QuestData TwoStepQuest() => new(
+        "teste-dois-passos",
+        "Dois Passos",
+        QuestCategory.Side,
+        "Oferta.",
+        "Progresso.",
+        "Conclusão.",
+        "vigia-de-teste",
+        "vigia-de-teste",
+        1,
+        [],
+        [
+            new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: "rato-de-teste", Count: 2),
+            new QuestObjectiveData(QuestObjectiveType.Talk, NpcId: "vigia-de-teste"),
+        ]);
+
+    [Fact]
+    public void NextStep_IsTheFirstIncompleteObjective()
+    {
+        var quest = TwoStepQuest();
+
+        Assert.Equal("Derrotar Rato de Teste: 0/2", QuestTexts.NextStep(quest, [], TestQuests.Data));
+        Assert.Equal("Derrotar Rato de Teste: 1/2", QuestTexts.NextStep(quest, [1, 0], TestQuests.Data));
+        Assert.Equal("Falar com Vigia de Teste", QuestTexts.NextStep(quest, [2, 0], TestQuests.Data));
+    }
+
+    [Fact]
+    public void NextStep_UsesTheSameTextAsTheObjectiveLine()
+    {
+        var quest = TwoStepQuest();
+
+        Assert.Equal(QuestTexts.Objectives(quest, [2, 0], null)[1], QuestTexts.NextStep(quest, [2, 0], null));
+    }
+
+    [Fact]
+    public void NextStep_AllDone_IsReadyToDeliver()
+    {
+        var quest = TwoStepQuest();
+
+        Assert.Equal("Pronta: fale com Vigia de Teste.", QuestTexts.NextStep(quest, [2, 1], TestQuests.Data));
+        Assert.Equal(QuestTexts.ReadyToDeliver(quest, TestQuests.Data), QuestTexts.NextStep(quest, [5, 3], TestQuests.Data));
+    }
+
     [Fact]
     public void ReadyToDeliver_NamesTheReceiver()
     {
