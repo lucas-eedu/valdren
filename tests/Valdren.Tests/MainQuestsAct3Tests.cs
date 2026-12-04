@@ -5,14 +5,16 @@ using Valdren.Shared.World;
 namespace Valdren.Tests;
 
 /// <summary>
-/// As missões principais do ato 3, "O Sinal nas Colinas" (tarefa 8.4c), com os
-/// dados de <c>data/</c>: as 4 missões encadeadas à <c>as-marcas-da-carta</c>, o
-/// sinal do culto na torre, os mortos das Granjas, o rastro até o santuário da
-/// Orla, o Arauto Cinzento como objetivo <c>chefe</c>, o fragmento que cai dele,
-/// a recompensa por classe da última (o set e a arma do nível 10) e o percurso
-/// do ato inteiro sem rede, nas zonas reais da Vila de Tharn, das Colinas do
-/// Vigia, das Granjas Queimadas e da Orla da Mata. Valores provisórios em
-/// <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md</c>.
+/// As missões do ato 3, "O Sinal nas Colinas" (tarefa 8.4c), com os dados de
+/// <c>data/</c>: as 8 missões encadeadas à <c>as-marcas-da-carta</c> (as 4 da
+/// Capitã, mais a insígnia e a casa da granja do Tobias, as espigas da Capitã e
+/// a pedra que anda da Olna, incorporadas à cadeia na #222), o sinal do culto
+/// na torre, os mortos das Granjas, o rastro até o santuário da Orla, o Arauto
+/// Cinzento como objetivo <c>chefe</c>, o fragmento que cai dele, a recompensa
+/// por classe da última (o set e a arma do nível 10) e o percurso do ato
+/// inteiro sem rede, nas zonas reais da Vila de Tharn, das Colinas do Vigia,
+/// das Granjas Queimadas e da Orla da Mata. Valores provisórios em
+/// <c>docs/design/2026-12-03-valores-provisorios-cadeia-principal.md</c>.
 /// </summary>
 public class MainQuestsAct3Tests
 {
@@ -21,7 +23,15 @@ public class MainQuestsAct3Tests
     private const string Granjas = QuestWalkthrough.Granjas;
     private const string Orla = QuestWalkthrough.Orla;
     private const string Mareth = "mareth-ivenn";
+    private const string Tobias = "velho-tobias";
+    private const string Olna = "olna-ferreira";
     private const string Dead = "morto-das-granjas";
+    private const string Guardian = "guardiao-de-pedra";
+    private const string Insignia = "insignia-do-vigia";
+    private const string Ear = "espiga-das-granjas";
+    private const string LetterBox = "caixa-de-cartas";
+    private const string Core = "nucleo-de-guardiao";
+    private const string NorthHouse = "casa-da-granja-norte";
     private const string Acolyte = "acolito-do-culto";
     private const string Herald = "arauto-cinzento";
     private const string Sign = "sinal-do-culto";
@@ -30,20 +40,25 @@ public class MainQuestsAct3Tests
     private const string Cemetery = "cemiterio-das-granjas";
     private const string Shrine = "santuario-da-orla";
 
-    /// <summary>As 8 principais dos atos 1 e 2, já concluídas no começo do percurso.</summary>
+    /// <summary>As 11 missões dos atos 1 e 2, já concluídas no começo do percurso.</summary>
     private static readonly string[] Acts1And2 =
     [
-        "chegada-a-tharn", "coelhos-dos-pastos", "a-carroca-roubada", "ferro-e-pedra",
-        "olhos-sobre-o-vau", "o-acampamento-do-vau", "o-meio-nome", "as-marcas-da-carta",
+        "chegada-a-tharn", "coelhos-dos-pastos", "erva-para-o-templo", "a-carroca-roubada", "ferro-e-pedra",
+        "olhos-sobre-o-vau", "juncos-do-vau", "ferro-roubado", "o-acampamento-do-vau", "o-meio-nome",
+        "as-marcas-da-carta",
     ];
 
-    /// <summary>As 4 principais, na ordem do ato: quem dá, quem recebe, nível mínimo e experiência.</summary>
+    /// <summary>As 8 missões, na ordem do ato: quem dá, quem recebe, nível mínimo e experiência.</summary>
     private static readonly (string Id, string Giver, string Receiver, int MinLevel, long Experience)[] Act =
     [
-        ("o-sinal-nas-colinas", Mareth, Mareth, 7, 1500),
-        ("os-mortos-das-granjas", Mareth, Mareth, 7, 2000),
-        ("o-rastro-ate-a-mata", Mareth, Mareth, 8, 2300),
-        ("o-arauto-cinzento", Mareth, Mareth, 9, 3000),
+        ("a-insignia-do-vigia", Tobias, Tobias, 6, 1000),
+        ("o-sinal-nas-colinas", Mareth, Mareth, 7, 1150),
+        ("espigas-das-granjas", Mareth, Mareth, 7, 1000),
+        ("a-casa-da-granja-norte", Tobias, Tobias, 7, 1200),
+        ("os-mortos-das-granjas", Mareth, Mareth, 7, 1400),
+        ("o-rastro-ate-a-mata", Mareth, Mareth, 8, 1400),
+        ("pedra-que-anda", Olna, Olna, 9, 1700),
+        ("o-arauto-cinzento", Mareth, Mareth, 9, 3250),
     ];
 
     /// <summary>O set e a arma do nível 10 de cada classe (com o escudo do DK e do Healer).</summary>
@@ -80,7 +95,7 @@ public class MainQuestsAct3Tests
     // Dados
 
     [Fact]
-    public void Act3_HasTheFourMainQuestsChainedAfterTheLastOfAct2()
+    public void Act3_HasTheEightQuestsChainedAfterTheLastOfAct2()
     {
         var main = TestGameData.Real.Quests.Where(q => q.Category == QuestCategory.Main).ToArray();
 
@@ -105,11 +120,11 @@ public class MainQuestsAct3Tests
             Assert.False(string.IsNullOrWhiteSpace(quest.CompletionText), id);
             Assert.Equal((giver, receiver), (quest.GiverNpcId, quest.ReceiverNpcId));
             Assert.Equal(minLevel, quest.MinLevel);
-            Assert.InRange(quest.MinLevel, 7, 10);
+            Assert.InRange(quest.MinLevel, 6, 10);
             Assert.Equal(experience, quest.RewardsOrNone.Experience);
         }
 
-        Assert.Equal(8800, Act.Sum(a => a.Experience));
+        Assert.Equal(12100, Act.Sum(a => a.Experience));
     }
 
     [Fact]
@@ -134,6 +149,23 @@ public class MainQuestsAct3Tests
                 new QuestObjectiveData(QuestObjectiveType.GoTo, LocalId: Shrine),
             ],
             Quest("o-rastro-ate-a-mata").Objectives);
+
+        Assert.Equal(
+            [new QuestObjectiveData(QuestObjectiveType.Collect, ItemId: Insignia, Count: 1)],
+            Quest("a-insignia-do-vigia").Objectives);
+        Assert.Equal(
+            [new QuestObjectiveData(QuestObjectiveType.Collect, ItemId: Ear, Count: 6)],
+            Quest("espigas-das-granjas").Objectives);
+        Assert.Equal(
+            [
+                new QuestObjectiveData(QuestObjectiveType.GoTo, LocalId: NorthHouse),
+                new QuestObjectiveData(QuestObjectiveType.Collect, ItemId: LetterBox, Count: 1),
+            ],
+            Quest("a-casa-da-granja-norte").Objectives);
+        var core = Assert.Single(Quest("pedra-que-anda").Objectives);
+        Assert.Equal((QuestObjectiveType.Collect, Core, 2), (core.Type, core.ItemId, core.Count));
+        var coreDrop = Assert.Single(core.DropsOrEmpty);
+        Assert.Equal((Guardian, 50), (coreDrop.MonsterId, coreDrop.ChancePercent));
 
         var herald = Quest("o-arauto-cinzento").Objectives;
         Assert.Equal(2, herald.Count);
@@ -180,6 +212,13 @@ public class MainQuestsAct3Tests
         var orla = QuestWalkthrough.Map(Orla).Points;
 
         Assert.Contains(vila, p => p.Type == ZonePointType.Npc && p.Id == Mareth);
+        Assert.Contains(vila, p => p.Type == ZonePointType.Npc && p.Id == Tobias);
+        Assert.Contains(vila, p => p.Type == ZonePointType.Npc && p.Id == Olna);
+        Assert.Contains(colinas, p => p.Type == ZonePointType.Gather && p.Id == Insignia);
+        Assert.Equal(4, granjas.Count(p => p.Type == ZonePointType.Gather && p.Id == Ear));
+        Assert.Single(granjas, p => p.Type == ZonePointType.Local && p.Id == NorthHouse);
+        Assert.Contains(granjas, p => p.Type == ZonePointType.Gather && p.Id == LetterBox);
+        Assert.Contains(orla, p => p.Type == ZonePointType.Monster && p.Id == Guardian);
         Assert.Single(colinas, p => p.Type == ZonePointType.Local && p.Id == Tower);
         Assert.Contains(colinas, p => p.Type == ZonePointType.Gather && p.Id == Sign);
         Assert.Single(granjas, p => p.Type == ZonePointType.Local && p.Id == Cemetery);
@@ -190,24 +229,35 @@ public class MainQuestsAct3Tests
     }
 
     /// <summary>
-    /// Aceitar e entregar das 4 ficam no nó inicial da Capitã; cada uma tem um
-    /// só entregar em todos os diálogos; o "Até logo." continua a última escolha.
+    /// Aceitar e entregar de cada uma ficam no nó inicial de quem dá (que é
+    /// também quem recebe); cada uma tem um só entregar em todos os diálogos;
+    /// o "Até logo." continua a última escolha.
     /// </summary>
     [Fact]
-    public void Act3_AcceptAndDeliverInTheCaptainStartNode()
+    public void Act3_AcceptAndDeliverInTheGiverStartNode()
     {
-        Assert.True(TestGameData.Real.TryGetNpc(Mareth, out var npc));
-        Assert.True(TestGameData.Real.TryGetDialog(npc.DialogId, out var start));
-        Assert.Equal("mareth-boas-vindas", start.Id);
-
-        foreach (var (id, _, _, _, _) in Act)
+        DialogNodeData StartOf(string npcId)
         {
+            Assert.True(TestGameData.Real.TryGetNpc(npcId, out var npc), npcId);
+            Assert.True(TestGameData.Real.TryGetDialog(npc.DialogId, out var start), npc.DialogId);
+            return start;
+        }
+
+        Assert.Equal("mareth-boas-vindas", StartOf(Mareth).Id);
+        foreach (var (id, giver, receiver, _, _) in Act)
+        {
+            Assert.Equal(giver, receiver);
+            var start = StartOf(giver);
             Assert.Single(start.Choices, c => c.ActionId == DialogActionIds.AcceptQuest && c.QuestId == id);
             Assert.Single(start.Choices, c => c.ActionId == DialogActionIds.DeliverQuest && c.QuestId == id);
             Assert.Single(TestGameData.Real.Dialogs.SelectMany(d => d.Choices), c => c.ActionId == DialogActionIds.DeliverQuest && c.QuestId == id);
         }
 
-        Assert.Equal(("Até logo.", DialogActionIds.Close), (start.Choices[^1].Text, start.Choices[^1].ActionId));
+        foreach (var npcId in new[] { Mareth, Tobias, Olna })
+        {
+            var start = StartOf(npcId);
+            Assert.Equal(("Até logo.", DialogActionIds.Close), (start.Choices[^1].Text, start.Choices[^1].ActionId));
+        }
     }
 
     /// <summary>
@@ -235,7 +285,7 @@ public class MainQuestsAct3Tests
         }
 
         Assert.Empty(QuestRules.RewardItemsFor(quest, null));
-        Assert.All(Act.Take(3), a => Assert.Empty(Quest(a.Id).RewardsOrNone.Items));
+        Assert.All(Act.SkipLast(1), a => Assert.Empty(Quest(a.Id).RewardsOrNone.Items));
     }
 
     /// <summary>
@@ -273,10 +323,10 @@ public class MainQuestsAct3Tests
 
     /// <summary>
     /// Um personagem de cada classe que já concluiu os atos 1 e 2 aceita,
-    /// cumpre e entrega as 4 missões em ordem, com os dados reais e as zonas
-    /// reais da Vila, das Colinas, das Granjas e da Orla. No fim tem as 12
-    /// principais concluídas, nenhuma ativa, nem sinal nem fragmento no
-    /// inventário, e o set e a arma do nível 10 da classe.
+    /// cumpre e entrega as 8 missões em ordem, com os dados reais e as zonas
+    /// reais da Vila, das Colinas, das Granjas e da Orla. No fim tem as 19
+    /// missões da cadeia concluídas, nenhuma ativa, nenhum item de missão do
+    /// ato no inventário, e o set e a arma do nível 10 da classe.
     /// </summary>
     [Theory]
     [InlineData("dk")]
@@ -294,7 +344,15 @@ public class MainQuestsAct3Tests
         // nível, de 5 em 5, que passa nas 4 classes.
         var run = new QuestWalkthrough(classId, [Vila, Colinas, Granjas, Orla], new QuestLog(completed: Acts1And2), level: 25);
 
-        // 9. O Sinal nas Colinas: a torre de vigia e o sinal do culto lá dentro.
+        // 12. A Insígnia do Vigia: a insígnia ao pé da elevação da torre, para o Tobias.
+        run.Choose(Tobias, "Quem servia na torre das colinas?");
+        run.GoToColinas();
+        run.Gather(Insignia);
+        run.GoToVila();
+        run.Choose(Tobias, "Trouxe a insígnia do vigia.");
+        Assert.Equal(0, run.Inventory.CountOf(Insignia));
+
+        // 13. O Sinal nas Colinas: a torre de vigia e o sinal do culto lá dentro.
         run.Choose(Mareth, "O Tobias reconheceu as marcas.");
         Assert.True(run.Log.IsActive("o-sinal-nas-colinas"));
         run.GoToColinas();
@@ -305,7 +363,37 @@ public class MainQuestsAct3Tests
         run.GoToVila();
         run.Choose(Mareth, "Estive na torre de vigia.");
 
-        // 10. Os Mortos das Granjas: 6 mortos e o cemitério.
+        // 14. Espigas das Granjas: 6 espigas do campo sul. São 4 pontos de
+        // coleta: as duas últimas esperam os pontos reaparecerem.
+        run.Choose(Mareth, "Do que a vila precisa agora?");
+        run.Heal();
+        run.GoToGranjas();
+        for (var i = 0; i < 4; i++)
+        {
+            run.Gather(Ear);
+        }
+
+        MainQuestsAct2Tests.WaitForGatherRespawn(run, run.GoToGranjas, Dead);
+        run.Gather(Ear);
+        run.Gather(Ear);
+        Assert.Equal(6, run.Inventory.CountOf(Ear));
+        run.GoToVila();
+        run.Choose(Mareth, "Trouxe as espigas das Granjas.");
+        Assert.Equal(0, run.Inventory.CountOf(Ear));
+
+        // 15. A Casa da Granja do Norte: a casa e a caixa de cartas, para o Tobias.
+        run.Choose(Tobias, "E a granja do norte?");
+        run.Heal();
+        run.GoToGranjas();
+        run.WalkIntoLocal(Granjas, NorthHouse);
+        run.Gather(LetterBox);
+        Assert.True(run.Log.TryGetProgress("a-casa-da-granja-norte", out var house));
+        Assert.Equal([1, 1], house);
+        run.GoToVila();
+        run.Choose(Tobias, "Trouxe a caixa da granja do norte.");
+        Assert.Equal(0, run.Inventory.CountOf(LetterBox));
+
+        // 16. Os Mortos das Granjas: 6 mortos e o cemitério.
         run.Choose(Mareth, "O que se ouve das Granjas Queimadas?");
         run.Heal();
         run.GoToGranjas();
@@ -320,7 +408,7 @@ public class MainQuestsAct3Tests
         run.GoToVila();
         run.Choose(Mareth, "Os mortos das Granjas não descansam.");
 
-        // 11. O Rastro até a Mata: 6 acólitos e o santuário escondido.
+        // 17. O Rastro até a Mata: 6 acólitos e o santuário escondido.
         run.Choose(Mareth, "Para onde vai o rastro?");
         run.Heal();
         run.GoToOrla();
@@ -335,7 +423,21 @@ public class MainQuestsAct3Tests
         run.GoToVila();
         run.Choose(Mareth, "Achei o santuário na Orla da Mata.");
 
-        // 12. O Arauto Cinzento: o chefe e o fragmento que cai dele.
+        // 18. Pedra que Anda: 2 núcleos, que caem dos guardiões de pedra, para a Olna.
+        run.Choose(Olna, "Pedra que anda?");
+        run.Heal();
+        run.GoToOrla();
+        for (var i = 0; i < 10 && run.Inventory.CountOf(Core) < 2; i++)
+        {
+            run.Kill(Guardian);
+        }
+
+        Assert.Equal(2, run.Inventory.CountOf(Core));
+        run.GoToVila();
+        run.Choose(Olna, "Trouxe os núcleos dos guardiões.");
+        Assert.Equal(0, run.Inventory.CountOf(Core));
+
+        // 19. O Arauto Cinzento: o chefe e o fragmento que cai dele.
         run.Choose(Mareth, "Quem guarda o santuário?");
         run.Heal();
         run.GoToOrla();
@@ -357,7 +459,7 @@ public class MainQuestsAct3Tests
         // As recompensas, na ordem das entregas; a última lista só os itens do
         // nível 10 da classe, que estão no inventário.
         Assert.Equal(Act.Select(a => (a.Id, a.Experience)), run.Rewards.Select(r => (r.QuestId, r.Experience)));
-        Assert.All(run.Rewards.Take(3), r => Assert.Empty(r.Items));
+        Assert.All(run.Rewards.SkipLast(1), r => Assert.Empty(r.Items));
         Assert.Equal(
             Level10Items[classId].Select(itemId => new QuestRewardItemData(itemId, 1, classId)),
             run.Rewards[^1].Items);

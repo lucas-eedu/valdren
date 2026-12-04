@@ -12,7 +12,8 @@ Referências de sensação e de sistemas: **MU Online, Lineage 2, Perfect World,
 
 | Faixa | Como evolui | Status |
 | --- | --- | --- |
-| Nível 1–30 | Missões (com um pouco de experiência de monstros) | **Base — primeiro alvo** |
+| Nível 1–20 | Uma cadeia única de missões principais, cada uma levando à seguinte (só a linha principal: decidido pelo Lucas em 2026-12-03, #222), com um pouco de experiência de monstros. Hoje a cadeia chega ao 10, nos Campos de Tharn; do 10 ao 20 ela continua quando o Bosque de Ysmer existir, e até lá a subida é por caça (decidido por delegação, 2026-12-03, #222, a revisar) | **Base — primeiro alvo** |
+| Nível 20–30 | Grind em pontos de caça (#232) (decidido por delegação, 2026-12-03, #222, a revisar) | **Base — primeiro alvo** |
 | Nível 30–50 | Fim das missões, evolução por grinding; PvP liberado no 30 | Depois da base |
 
 A base **não tem crafting** nem sistemas diferenciados ainda. Ela existe para provar que o jogo é divertido do nível 1 ao 30.

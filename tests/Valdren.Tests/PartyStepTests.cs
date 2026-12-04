@@ -496,15 +496,15 @@ public class PartyStepTests
     }
 
     [Fact]
-    public void Step_Kill_RepeatableQuestDefeat_AdvancesForEachMember()
+    public void Step_Kill_QuestDefeat_AdvancesForEachMember()
     {
-        // O javali do campo de teste (10 de vida) com as missões reais: a
-        // repetível javalis-nas-cercas conta para os dois membros perto.
-        var boar = Javali(id: "javali-do-campo");
+        // Um coelho-de-chifre de teste (10 de vida) com as missões reais: o
+        // derrotar da coelhos-dos-pastos conta para os dois membros perto.
+        var rabbit = Javali(id: "coelho-de-chifre");
         var real = TestGameData.Real;
-        var data = new GameData(real.Classes, [boar], real.Levels, items: real.Items, quests: real.Quests);
-        var game = new Game(this, boar, data);
-        QuestProgressEntry[] active = [new("javalis-nas-cercas", [0])];
+        var data = new GameData(real.Classes, [rabbit], real.Levels, items: real.Items, quests: real.Quests);
+        var game = new Game(this, rabbit, data);
+        QuestProgressEntry[] active = [new("coelhos-dos-pastos", [0])];
         game.Enter(1, "Ana", activeQuests: active);
         game.Enter(2, "Bia", x: 25, activeQuests: active);
         game.Enter(3, "Cael", x: 23);
@@ -514,10 +514,10 @@ public class PartyStepTests
         game.Send(1, new SelectTarget(game.Monster));
         game.Run();
 
-        Assert.Equal([new QuestProgress("javalis-nas-cercas", 0, 1)], Sent<QuestProgress>(1));
-        Assert.Equal([new QuestProgress("javalis-nas-cercas", 0, 1)], Sent<QuestProgress>(2));
+        Assert.Equal([new QuestProgress("coelhos-dos-pastos", 0, 1)], Sent<QuestProgress>(1));
+        Assert.Equal([new QuestProgress("coelhos-dos-pastos", 0, 1)], Sent<QuestProgress>(2));
         Assert.Empty(Sent<QuestProgress>(3));
-        Assert.True(game.Character(2).Quests.TryGetProgress("javalis-nas-cercas", out var progress));
+        Assert.True(game.Character(2).Quests.TryGetProgress("coelhos-dos-pastos", out var progress));
         Assert.Equal([1], progress);
     }
 

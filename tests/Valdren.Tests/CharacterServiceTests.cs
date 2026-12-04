@@ -145,11 +145,61 @@ public class CharacterServiceTests
 
     public static TheoryData<EquipmentEntry[], string> InvalidEquipment => new()
     {
-        { [new EquipmentEntry(EquipmentSlot.Chest, "item-sumido")], "item 'item-sumido' no espaço torso não existe em items.json" },
         { [new EquipmentEntry(EquipmentSlot.Chest, "pedra-com-marca")], "item 'pedra-com-marca' no espaço torso não é equipamento" },
         { [new EquipmentEntry(EquipmentSlot.Helmet, "gibao-de-tharn")], "item 'gibao-de-tharn' no espaço elmo é do espaço torso" },
         { [new EquipmentEntry((EquipmentSlot)8, "gibao-de-tharn")], "espaço 8 fora do intervalo 0 a 7" },
     };
+
+    [Fact]
+    public async Task Enter_EquipmentItemMissingFromData_IsDroppedWithOneLogLine_WithoutDeletingAnything()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        EquipmentEntry[] saved =
+        [
+            new(EquipmentSlot.MainHand, "espada-de-desbravador"),
+            new(EquipmentSlot.Chest, "item-sumido"),
+        ];
+        _repository.SetEquipment(id, saved);
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(
+            new EquipmentEntry[] { new(EquipmentSlot.MainHand, "espada-de-desbravador") },
+            outcome.Character!.Equipment);
+        var log = _log.ToString();
+        Assert.Contains(
+            $"Item 'item-sumido' do espaço torso do equipamento do personagem {id} descartado: não existe em data/items.json.",
+            log);
+        Assert.Single(log.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+
+        // Nada é apagado na entrada: a próxima gravação troca as linhas.
+        Assert.Equal(saved, _repository.EquipmentOf(id));
+    }
+
+    [Fact]
+    public async Task Enter_EquipmentItemMissingFromData_AndAnotherProblem_IsStillUnknown()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        EquipmentEntry[] saved =
+        [
+            new(EquipmentSlot.Chest, "item-sumido"),
+            new(EquipmentSlot.Helmet, "gibao-de-tharn"),
+        ];
+        _repository.SetEquipment(id, saved);
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.Unknown), outcome);
+        var log = _log.ToString();
+        Assert.Contains($"Item 'item-sumido' do espaço torso do equipamento do personagem {id} descartado", log);
+        Assert.Contains(
+            $"Entrada recusada do personagem {id}: equipamento inválido: item 'gibao-de-tharn' no espaço elmo é do espaço torso",
+            log);
+        Assert.Equal(saved, _repository.EquipmentOf(id));
+    }
 
     [Theory]
     [InlineData(null)]
@@ -642,12 +692,73 @@ public class CharacterServiceTests
 
     public static TheoryData<InventoryEntry[], string> InvalidInventories => new()
     {
-        { [new InventoryEntry(0, "item-sumido", 1)], "item 'item-sumido' no espaço 0 não existe em items.json" },
         { [new InventoryEntry(30, "pedra-com-marca", 1)], "espaço 30 fora do intervalo 0 a 29" },
         { [new InventoryEntry(2, "pedra-com-marca", 1), new InventoryEntry(2, "capa-de-viagem", 1)], "espaço 2 repetido" },
         { [new InventoryEntry(2, "pedra-com-marca", 0)], "quantidade 0 do item 'pedra-com-marca' no espaço 2 fora de 1 a 20" },
         { [new InventoryEntry(2, "pedra-com-marca", 21)], "quantidade 21 do item 'pedra-com-marca' no espaço 2 fora de 1 a 20" },
     };
+
+    [Fact]
+    public async Task Enter_InventoryItemMissingFromData_IsDroppedWithOneLogLine_WithoutDeletingAnything()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        InventoryEntry[] saved = [new(0, "item-sumido", 1), new(1, "pedra-com-marca", 1)];
+        _repository.SetInventory(id, saved);
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal([new InventoryEntry(1, "pedra-com-marca", 1)], outcome.Character!.Inventory);
+        var log = _log.ToString();
+        Assert.Contains(
+            $"Item 'item-sumido' do espaço 0 do inventário do personagem {id} descartado: não existe em data/items.json.",
+            log);
+        Assert.Single(log.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+
+        // Nada é apagado na entrada: a próxima gravação troca as linhas.
+        Assert.Equal(saved, _repository.InventoryOf(id));
+    }
+
+    [Fact]
+    public async Task Enter_InventoryItemMissingFromData_AndAnotherProblem_IsStillUnknown()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        InventoryEntry[] saved = [new(0, "item-sumido", 1), new(2, "pedra-com-marca", 0)];
+        _repository.SetInventory(id, saved);
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.Equal(CharacterOutcome.Failed(CharacterRequestKind.Enter, RejectReason.Unknown), outcome);
+        var log = _log.ToString();
+        Assert.Contains($"Item 'item-sumido' do espaço 0 do inventário do personagem {id} descartado", log);
+        Assert.Contains(
+            $"Entrada recusada do personagem {id}: inventário inválido: quantidade 0 do item 'pedra-com-marca' no espaço 2 fora de 1 a 20",
+            log);
+        Assert.Equal(saved, _repository.InventoryOf(id));
+    }
+
+    [Fact]
+    public async Task Enter_CollectProgress_IsRecalculatedFromTheFilteredInventory()
+    {
+        await _service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        _repository.SetInventory(id, [new(0, "item-sumido", 3), new(1, "erva-de-cicatriz", 2)]);
+        _repository.SetQuests(
+            id,
+            [new Valdren.Shared.Quests.QuestProgressEntry("erva-para-o-templo", [4])],
+            "chegada-a-tharn",
+            "coelhos-dos-pastos");
+
+        var outcome = await _service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal([new InventoryEntry(1, "erva-de-cicatriz", 2)], outcome.Character!.Inventory);
+        Assert.Equal(
+            [new Valdren.Shared.Quests.QuestProgressEntry("erva-para-o-templo", [2])],
+            outcome.Character.ActiveQuests!);
+    }
 
     /// <summary>Grava um personagem direto no repositório, sem as regras da criação.</summary>
     private async Task AddRaw(string name, string classId, int level, int? hp, int? mp)

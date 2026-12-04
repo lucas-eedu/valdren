@@ -1,6 +1,6 @@
 # Valdren — próximos passos e questões em aberto
 
-Atualizado em 2026-12-03. Este é o ponto de partida de qualquer nova conversa sobre o projeto.
+Atualizado em 2026-12-04. Este é o ponto de partida de qualquer nova conversa sobre o projeto.
 
 ## Onde estamos
 
@@ -18,7 +18,7 @@ Atualizado em 2026-12-03. Este é o ponto de partida de qualquer nova conversa s
 | Gênero | MMORPG 2D em pixel art, visão de cima, mundo em tiles |
 | Objetivo | Produto comercial, construído como hobby, testado com amigos durante o desenvolvimento |
 | Referências | MU, Lineage 2, Perfect World, Karos, Ravendawn — sem cópia |
-| Escopo do jogo | Nível 1–50; missões até o 30; PvP e grinding depois do 30 |
+| Escopo do jogo | Nível 1–50; PvP e grinding depois do 30. Só a linha de missão principal, cada missão levando à seguinte (decidido pelo Lucas em 2026-12-03, #222). A cadeia leva ao nível 20: hoje chega ao 10, e do 10 ao 20 continua com o Bosque de Ysmer (até lá, caça); do 20 ao 30, grind em pontos de caça (#232) (decidido por delegação, 2026-12-03, #222, a revisar) |
 | Escopo da base | Nível 1–30, só missões, sem crafting; três regiões (1–10, 10–20, 20–30) |
 | Equipamento | Set a cada 5 níveis, arma a cada 10; visível no boneco em camadas |
 | Skills | 5 por classe |
@@ -31,7 +31,7 @@ Atualizado em 2026-12-03. Este é o ponto de partida de qualquer nova conversa s
 | Nome | Valdren |
 | Mundo e história | Premissa "A Coroa Partida": o reino de Valdren caiu na Noite das Cinzas e o jogador é um Desbravador que reconquista o norte; o continente se chama Valdren; tom sério. Regiões e cidades: Campos de Tharn (Vila de Tharn), Bosque de Ysmer (Posto Ardun), Ruínas de Caldris (Forte Kessra). Decidido em 2026-12-01: `docs/design/2026-12-01-mundo-e-historia.md`. Velho Tobias nasceu depois da queda e guarda as histórias da família (decidido em 2026-12-02, #133). |
 | Mapa | Zonas interligadas (mecânica inspirada no Albion Online): cada região é um conjunto de zonas de 96×96 tiles de 32 px (revisto em 2026-12-02, #137; antes 160×160), até 60 jogadores por zona, com saídas nas bordas e mais de um caminho entre zonas. Mapas no modo misto: o gerador faz a base de cada zona uma vez e o ajuste fino é à mão no Tiled, sem o gerador sobrescrever zona ajustada (#137). Decidido em 2026-12-01 e 2026-12-02 |
-| Região 1–10 (Campos de Tharn) | 6 zonas, NPCs, história em três atos, 12 missões principais, 12 secundárias e 5 repetíveis, 8 monstros e 2 chefes. Decidido em 2026-12-01: `docs/design/2026-12-01-regiao-campos-de-tharn.md` |
+| Região 1–10 (Campos de Tharn) | 6 zonas, NPCs, história em três atos, 8 monstros e 2 chefes. Decidido em 2026-12-01: `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Missões: uma cadeia única de 19 principais até o nível 10, só com as recompensas de missão; 7 das antigas secundárias e repetíveis viraram etapas, as outras 10 saíram e o quadro de avisos ficou desativado; ao entrar, itens que não existem mais em `data/items.json` são descartados do inventário e do equipamento, com log (decidido por delegação, 2026-12-03, #222, a revisar: `docs/design/2026-12-03-valores-provisorios-cadeia-principal.md`) |
 | Plano técnico do primeiro entregável | Movimento por tile em 8 direções; TCP com `System.IO.Pipelines`; MemoryPack; EF Core com Npgsql; mapas no Tiled (`.tmj`); dados do jogo em JSON tipado em `data/` (data-driven); arte com licença registrada (LPC, ver linha "Arte"); launcher em duas etapas (revisto em 2026-12-02, #136: visual, notícias, status e Jogar antes do teste com os amigos; atualização automática com Velopack antes dos testes maiores); launcher da etapa 1 em Avalonia 11.3.23 e `net11.0`, notícias por JSON em repositório público (decidido em 2026-12-03, #159); Velopack 1.2.161 na etapa 2, cliente por manifesto SHA-256, distribuição por GitHub Releases num repositório público até a VPS, publicação por tag em `main` (decidido em 2026-12-03, #162; workflow `publicar.yml` feito na #195, com o repositório `lucas-eedu/valdren-dist` e o segredo `DIST_TOKEN`; só Windows por ora): `docs/tecnico/2026-12-03-launcher-etapa-2.md`. Marcos 0 a 9. Decidido em 2026-12-01: `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md` |
 | Monetização | Compra única do jogo, com loja de cosméticos; nada que dê vantagem em combate ou progressão (sem *pay-to-win*). Decidido em 2026-12-01 |
 | Distribuição | Launcher próprio nos testes fechados; Steam no lançamento. Decidido em 2026-12-01 |

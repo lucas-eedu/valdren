@@ -301,7 +301,10 @@ public sealed class CharacterService
     /// Nome fora das regras, inexistente ou de outra conta:
     /// <see cref="RejectReason.CharacterNotFound"/>. Classe, nível,
     /// inventário ou equipamento salvo inválidos: <see cref="RejectReason.Unknown"/>, com log.
-    /// Skill aprendida inexistente em <c>data/skills.json</c> ou de outra classe
+    /// Item do inventário ou do equipamento que não existe em
+    /// <c>data/items.json</c> é descartado com uma linha de log, sem recusar a
+    /// entrada; o resto é validado como antes, e a próxima gravação troca as
+    /// linhas (nada é apagado do banco na entrada). Skill aprendida inexistente em <c>data/skills.json</c> ou de outra classe
     /// é descartada com uma linha de log, sem recusar a entrada. Missões
     /// inexistentes em <c>data/quests.json</c> também (ver <c>docs/tecnico/missoes.md</c>).
     /// </summary>
@@ -341,9 +344,24 @@ public sealed class CharacterService
             }
 
             // Inventário lido depois das gravações pendentes, como a posição.
-            // Entrada inválida recusa a entrada: descartar o item em silêncio
-            // faria a próxima gravação apagá-lo do banco.
-            var inventory = await _repository.LoadInventoryAsync(fresh.Id, cancellationToken);
+            // Item que não existe mais em data/items.json é descartado com uma
+            // linha de log, sem recusar a entrada (tirar um item de data/ não
+            // pode trancar o personagem); a próxima gravação troca as linhas.
+            // Qualquer outra entrada inválida recusa a entrada: descartá-la em
+            // silêncio faria a próxima gravação apagar o item do banco.
+            var inventory = new List<InventoryEntry>();
+            foreach (var entry in await _repository.LoadInventoryAsync(fresh.Id, cancellationToken))
+            {
+                if (entry is not null && !_gameData.TryGetItem(entry.ItemId, out _))
+                {
+                    await _log.WriteLineAsync(
+                        $"Item '{entry.ItemId}' do espaço {entry.Slot} do inventário do personagem {fresh.Id} descartado: não existe em data/items.json.");
+                    continue;
+                }
+
+                inventory.Add(entry!);
+            }
+
             if (!Inventory.TryFromEntries(inventory, _gameData, out var loadedInventory, out var problem))
             {
                 await _log.WriteLineAsync($"Entrada recusada do personagem {fresh.Id}: inventário inválido: {problem}.");
@@ -351,7 +369,19 @@ public sealed class CharacterService
             }
 
             // Equipamento com a mesma regra do inventário.
-            var equipment = await _repository.LoadEquipmentAsync(fresh.Id, cancellationToken);
+            var equipment = new List<EquipmentEntry>();
+            foreach (var entry in await _repository.LoadEquipmentAsync(fresh.Id, cancellationToken))
+            {
+                if (entry is not null && !_gameData.TryGetItem(entry.ItemId, out _))
+                {
+                    await _log.WriteLineAsync(
+                        $"Item '{entry.ItemId}' do espaço {EquipmentSlotName(entry.Slot)} do equipamento do personagem {fresh.Id} descartado: não existe em data/items.json.");
+                    continue;
+                }
+
+                equipment.Add(entry!);
+            }
+
             if (!Equipment.TryFromEntries(equipment, _gameData, out _, out var equipmentProblem))
             {
                 await _log.WriteLineAsync(
@@ -482,6 +512,15 @@ public sealed class CharacterService
 
         return Equipment.TryFromEntries(entries, _gameData, out equipment, out problem);
     }
+
+    /// <summary>
+    /// Nome do espaço de equipamento como nas mensagens de <see cref="Equipment"/>
+    /// (por exemplo <c>torso</c>); fora do intervalo, o número.
+    /// </summary>
+    private static string EquipmentSlotName(EquipmentSlot slot) =>
+        (int)slot >= 0 && (int)slot < GameDataLoader.EquipmentSlotNames.Count
+            ? GameDataLoader.EquipmentSlotNames[(int)slot]
+            : ((int)slot).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool IsDatabaseFailure(Exception ex) =>
         ex is DbException or DbUpdateException or InvalidOperationException or TimeoutException;
