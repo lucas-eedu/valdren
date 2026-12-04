@@ -91,6 +91,8 @@ Crafting, refino e encantamento, drops, comércio entre jogadores, PvP, guildas 
 
 Nota (2026-12-04, #236): a **troca direta** entre dois jogadores próximos (só itens, com dupla confirmação) entrou na base pela #236, **decidido por delegação, a revisar** pelo dono; ver `docs/tecnico/2026-12-04-troca-entre-jogadores.md` e `docs/design/2026-12-04-valores-provisorios-troca.md`. Loja de NPC, leilão e moeda continuam fora.
 
+Nota (2026-12-04, #237): a **loja de jogador** (venda ou compra, parado em zona segura, com título sobre a cabeça, negócio atômico e taxa) e o **ouro** (o item `ouro`, tipo `moeda`, que os monstros dão a quem recebe o abate) entraram na base pela #237, **decididos por delegação, a revisar** pelo dono; ver `docs/tecnico/2026-12-04-lojas-de-jogador.md` e `docs/design/2026-12-04-valores-provisorios-lojas.md`. Loja de NPC e leilão continuam fora.
+
 ## Anti-objetivos
 
 - Copiar ativos, nomes ou mapas dos jogos de referência.

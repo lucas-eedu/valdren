@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.Parties;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Shops;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
@@ -420,6 +421,14 @@ public sealed class GameWorld
         effective = baseStats;
         return false;
     }
+
+    /// <summary>
+    /// Liga ou desliga a placa de loja de jogador da sessão, na zona em que
+    /// ela está (ver <see cref="Zone.SetShopSign"/>); título vazio desliga.
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
+    public bool SetShopSign(long sessionId, PlayerShopKind kind, string? title) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) && zone.SetShopSign(sessionId, kind, title);
 
     /// <summary>Entrega o pedido de skill com alvo à zona da sessão (ver <see cref="Zone.UseSkill"/>).</summary>
     public void UseSkill(long sessionId, SkillData? skill, string skillId, int targetEntityId)

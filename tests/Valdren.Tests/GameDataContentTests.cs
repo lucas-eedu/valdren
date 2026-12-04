@@ -36,6 +36,18 @@ public class GameDataContentTests
     }
 
     /// <summary>
+    /// O ouro (#237, decidido por delegação, a revisar): o item <c>ouro</c>, do
+    /// tipo <c>moeda</c>, empilhável até 1.000.000.000.
+    /// </summary>
+    [Fact]
+    public void Gold_IsACurrencyItemThatStacksToOneBillion()
+    {
+        Assert.True(TestGameData.Real.TryGetItem("ouro", out var gold));
+
+        Assert.Equal(new ItemData("ouro", "Ouro", ItemType.Currency, true, 1_000_000_000), gold);
+    }
+
+    /// <summary>
     /// A aparência **decidida** em 2026-12-02 (#135): 2 gêneros, 4 tons de
     /// pele, 6 penteados e 6 cores de cabelo, com os valores LPC da tabela de
     /// <c>docs/arte/licencas.md</c>, e os ids provisórios de

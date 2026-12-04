@@ -35,6 +35,9 @@ public enum ChatCommandKind
 
     /// <summary><c>/trocar &lt;nome&gt;</c>: pedido de troca pelo nome.</summary>
     Trade,
+
+    /// <summary><c>/loja</c>: abre a montagem da loja de jogador, ou a janela da própria loja aberta (o resto da linha é ignorado).</summary>
+    Shop,
 }
 
 /// <summary>
@@ -93,6 +96,12 @@ public static class ChatCommandParser
     /// <c>docs/design/2026-12-04-valores-provisorios-troca.md</c>.
     /// </summary>
     public const string TradeCommand = "/trocar";
+
+    /// <summary>
+    /// Comando de abrir a loja de jogador. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-lojas.md</c>.
+    /// </summary>
+    public const string ShopCommand = "/loja";
 
     /// <summary>Interpreta a linha.</summary>
     public static ChatCommand Parse(string? line)
@@ -154,6 +163,11 @@ public static class ChatCommandParser
             return name.Length == 0
                 ? new ChatCommand(ChatCommandKind.MissingArgument, TradeCommand)
                 : new ChatCommand(ChatCommandKind.Trade, name);
+        }
+
+        if (string.Equals(command, ShopCommand, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ChatCommand(ChatCommandKind.Shop, string.Empty);
         }
 
         return new ChatCommand(ChatCommandKind.Unknown, command);

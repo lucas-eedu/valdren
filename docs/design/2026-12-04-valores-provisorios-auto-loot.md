@@ -15,7 +15,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 - **Inventário cheio:** o que não cabe cai no chão, no tile do monstro, com o aviso "Inventário cheio" no chat (a issue deixava "chão ou corpo" como proposta). Como antes não existia item no chão (a queda se perdia em silêncio), esta tarefa cria o item no chão do dono, que no cliente reaproveita o tipo `Gatherable` (o mesmo desenho e o mesmo clique ou tecla F dos itens de coleta).
 - **Ligado por padrão**, com opção para desligar pelo chat (`/recolher`). A opção vale **só para a sessão** (sem coluna no banco): volta a ligada a cada entrada no mundo. Guardar no personagem fica para depois, com migração.
 - **Filtro por raridade:** fica para depois.
-- **Ouro:** fica fora, porque não há moeda no jogo. Quando houver, entra pelo mesmo ponto único (`DeliverLoot`), direto na carteira.
+- **Ouro:** ficava fora, porque não havia moeda no jogo. Desde a #237 (decidido por delegação, 2026-12-04, a revisar; ver `docs/design/2026-12-04-valores-provisorios-lojas.md`), o ouro é o item `ouro` (sem carteira) e entra pelo mesmo ponto único (`DeliverLoot`), com as mesmas regras de destino.
 - **Tabela de loot de monstro** (equipamento, materiais): fora; não existe hoje e é mecânica própria. O auto-loot vale para o loot que já existe (as quedas de item de missão) e para o que vier, pelo mesmo ponto.
 - **Grupo:** sem regra nova. Cada elegível recebe o próprio sorteio (regra de antes), e o destino segue a preferência dele.
 - **Aviso no cliente:** linha no chat (não texto flutuante), porque o chat já tem as linhas de aviso e não pede cena nova do Godot.

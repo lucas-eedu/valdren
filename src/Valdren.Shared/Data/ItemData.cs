@@ -14,6 +14,9 @@ public enum ItemType
 
     /// <summary><c>consumivel</c>: usado do inventário ou da barra; restaura vida e mana.</summary>
     Consumable,
+
+    /// <summary><c>moeda</c>: dinheiro do jogo (o item <c>ouro</c>), empilhável, sem uso direto.</summary>
+    Currency,
 }
 
 /// <summary>

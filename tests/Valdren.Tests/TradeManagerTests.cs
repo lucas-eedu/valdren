@@ -128,6 +128,28 @@ public class TradeManagerTests
         _brann = _directory.Add(2, "Brann", x: 5, y: 3);
     }
 
+    [Fact]
+    public void IsBusy_WithPendingRequestOrOpenTrade()
+    {
+        Assert.False(_trades.IsBusy(1));
+        Assert.False(_trades.IsBusy(2));
+
+        // Pedido pendente: quem pediu e quem recebeu estão ocupados.
+        Assert.True(_trades.Request(1, _brann.EntityId, null));
+        Assert.True(_trades.IsBusy(1));
+        Assert.True(_trades.IsBusy(2));
+        Assert.False(_trades.IsBusy(3));
+
+        // Troca aberta: os dois continuam ocupados.
+        Assert.True(_trades.Respond(2, accept: true));
+        Assert.True(_trades.IsBusy(1));
+        Assert.True(_trades.IsBusy(2));
+
+        Assert.True(_trades.Cancel(1));
+        Assert.False(_trades.IsBusy(1));
+        Assert.False(_trades.IsBusy(2));
+    }
+
     /// <summary>Ana pede, Brann aceita; as mensagens são limpas.</summary>
     private void OpenAnaBrann()
     {

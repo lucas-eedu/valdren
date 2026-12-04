@@ -3,6 +3,7 @@ using Valdren.Server.Characters;
 using Valdren.Server.Chat;
 using Valdren.Server.Network;
 using Valdren.Server.Parties;
+using Valdren.Server.Shops;
 using Valdren.Server.Trades;
 using Valdren.Server.World;
 using Valdren.Shared.ActionBar;
@@ -12,6 +13,7 @@ using Valdren.Shared.Messages;
 using Valdren.Shared.Parties;
 using Valdren.Shared.Progression;
 using Valdren.Shared.Quests;
+using Valdren.Shared.Shops;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Server;
@@ -39,7 +41,11 @@ namespace Valdren.Server;
 /// (<see cref="TradeRequest"/>, <see cref="TradeRequestResponse"/>,
 /// <see cref="TradeSetOffer"/>, <see cref="TradeConfirm"/> e
 /// <see cref="TradeCancel"/>, entregues ao <see cref="TradeManager"/>, ver
-/// <c>docs/tecnico/2026-12-04-troca-entre-jogadores.md</c>) e, no fim, avança
+/// <c>docs/tecnico/2026-12-04-troca-entre-jogadores.md</c>), os comandos de
+/// loja de jogador (<see cref="ShopOpen"/>, <see cref="ShopClose"/>,
+/// <see cref="ShopView"/> e <see cref="ShopDeal"/>, entregues ao
+/// <see cref="PlayerShopManager"/>, ver
+/// <c>docs/tecnico/2026-12-04-lojas-de-jogador.md</c>) e, no fim, avança
 /// o mundo (todas as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
@@ -48,7 +54,8 @@ namespace Valdren.Server;
 /// chamado aqui: o passo só monta cópias imutáveis (<see cref="CharacterSnapshot"/>)
 /// e as entrega ao <see cref="ICharacterSnapshotSink"/>, ao desconectar, ao
 /// trocar de zona, na subida de nível, na morte, no renascimento, na troca
-/// concluída entre jogadores (as duas cópias juntas, pela gravação conjunta)
+/// concluída entre jogadores e no negócio de loja de jogador (as duas cópias
+/// juntas, pela gravação conjunta)
 /// e a cada <see cref="CharacterSaveInterval"/>.
 /// <para>
 /// Ordem depois de avançar o mundo (ver <c>docs/tecnico/progressao.md</c>):
@@ -88,6 +95,7 @@ public sealed class GameStep
     private readonly PartyManager _parties;
     private readonly ChatManager _chat;
     private readonly TradeManager _trades;
+    private readonly PlayerShopManager _shops;
     private TimeSpan _nextSaveAt;
     private TimeSpan _nextRegenAt;
     private TimeSpan _nextPartyStateAt;
@@ -155,6 +163,17 @@ public sealed class GameStep
             gameData,
             saver,
             log ?? TextWriter.Null);
+
+        // As lojas de jogador usam o mesmo relógio, a mesma rede, o mesmo
+        // gravador e o mesmo log; a troca diz quem está ocupado.
+        _shops = new PlayerShopManager(
+            clock,
+            sessions,
+            new ShopDirectory(_online, world, () => _utcNow()),
+            gameData,
+            _trades,
+            saver,
+            log ?? TextWriter.Null);
     }
 
     /// <summary>Mensagens de jogo recebidas de sessões dentro do jogo.</summary>
@@ -172,6 +191,9 @@ public sealed class GameStep
     /// <summary>Troca direta entre jogadores (ver <c>docs/tecnico/2026-12-04-troca-entre-jogadores.md</c>).</summary>
     public TradeManager Trades => _trades;
 
+    /// <summary>Lojas de jogador (ver <c>docs/tecnico/2026-12-04-lojas-de-jogador.md</c>).</summary>
+    public PlayerShopManager Shops => _shops;
+
     /// <summary>Executa um passo. Chamado pelo <see cref="FixedTickLoop"/>.</summary>
     public void Run()
     {
@@ -186,6 +208,10 @@ public sealed class GameStep
                     // outro lado recebe TradeClosed com Disconnected); nada muda
                     // nos inventários.
                     _trades.Remove(command.SessionId);
+
+                    // A loja dele fecha sem mensagem (quem vê recebe o ShopSign
+                    // vazio), também antes do salvamento.
+                    _shops.Remove(command.SessionId);
 
                     // A cópia sai antes de tirar a sessão da zona, com a posição final.
                     SaveSession(command.SessionId);
@@ -219,6 +245,12 @@ public sealed class GameStep
                     switch (command.Message)
                     {
                         case MoveIntent intent:
+                            // Andar fecha a loja aberta (Moved); o movimento segue normal.
+                            if (intent.Direction != Direction.None)
+                            {
+                                _shops.OwnerMoved(command.SessionId);
+                            }
+
                             _world.SetIntent(command.SessionId, intent.Direction);
                             break;
 
@@ -345,6 +377,30 @@ public sealed class GameStep
                         case TradeCancel:
                             _trades.Cancel(command.SessionId);
                             break;
+
+                        // Lojas: sessão fora do jogo é ignorada sem resposta (o gerenciador confere).
+                        // O negócio executa aqui, com a gravação conjunta.
+                        case ShopOpen open:
+                            _shops.Open(command.SessionId, open.Kind, open.Title, open.Listings);
+                            break;
+
+                        case ShopClose:
+                            _shops.Close(command.SessionId);
+                            break;
+
+                        case ShopView view:
+                            _shops.View(command.SessionId, view.OwnerEntityId);
+                            break;
+
+                        case ShopDeal deal:
+                            _shops.Deal(
+                                command.SessionId,
+                                deal.OwnerEntityId,
+                                deal.ShopId,
+                                deal.ListingIndex,
+                                deal.Quantity,
+                                deal.UnitPrice);
+                            break;
                     }
 
                     break;
@@ -421,6 +477,10 @@ public sealed class GameStep
         // expiram e as trocas abertas com morte, distância, outra zona ou
         // combate são canceladas.
         _trades.Check();
+
+        // Lojas: depois das mortes e das trocas de zona, fecham as de dono
+        // morto (Died) ou que saiu da zona da loja (Moved).
+        _shops.Check();
 
         if (_clock.Elapsed >= _nextRegenAt)
         {
@@ -1087,6 +1147,28 @@ public sealed class GameStep
             online.TryGetByName(name, out sessionId, out _) && world.HasSession(sessionId);
 
         public CharacterSnapshot? Snapshot(long sessionId) => online.Snapshot(sessionId, world, utcNow());
+    }
+
+    /// <summary>
+    /// O que o <see cref="PlayerShopManager"/> lê e muda nos jogadores em
+    /// jogo: os mesmos dados da troca (<see cref="TradeDirectory"/>), se a
+    /// zona é segura (<see cref="Zone.IsSafe"/>), as cópias do
+    /// <see cref="SaveSession"/> e a placa da loja na entidade da zona.
+    /// </summary>
+    private sealed class ShopDirectory(OnlineCharacters online, GameWorld world, Func<DateTimeOffset> utcNow)
+        : IShopDirectory
+    {
+        private readonly TradeDirectory _players = new(online, world, utcNow);
+
+        public bool TryGetPlayer(long sessionId, [NotNullWhen(true)] out TraderInfo? info) =>
+            _players.TryGetTrader(sessionId, out info);
+
+        public bool IsInSafeZone(long sessionId) => world.TryGetZoneOf(sessionId, out var zone) && zone.IsSafe;
+
+        public CharacterSnapshot? Snapshot(long sessionId) => online.Snapshot(sessionId, world, utcNow());
+
+        public void SetShopSign(long sessionId, PlayerShopKind kind, string title) =>
+            world.SetShopSign(sessionId, kind, title);
     }
 
     /// <summary>

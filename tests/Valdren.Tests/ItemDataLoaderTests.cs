@@ -209,7 +209,7 @@ public class ItemDataLoaderTests
     }
 
     [Theory]
-    [InlineData("type", "\"arma\"", "valor 'arma' não é equipamento, missao nem consumivel")]
+    [InlineData("type", "\"arma\"", "valor 'arma' não é equipamento, missao, consumivel nem moeda")]
     [InlineData("stackable", "\"sim\"", "esperado booleano (true ou false), veio texto")]
     [InlineData("stackable", "1", "esperado booleano (true ou false), veio número")]
     [InlineData("maxStack", "0", "0 é menor que o mínimo 1")]
@@ -521,6 +521,36 @@ public class ItemDataLoaderTests
         Assert.Equal(
             "items.json: pocao-x: slot: só equipamento tem espaço",
             SingleError(Load(Consumable(null, ("slot", "\"torso\"")))));
+    }
+
+    // Moeda (#237)
+
+    private static string Currency(params (string Field, string Value)[] overrides) =>
+        ItemsJson(Element(
+            [("id", "\"moeda-x\""), ("name", "\"Moeda X\""), ("type", "\"moeda\""), ("stackable", "true"), ("maxStack", "1000000000")],
+            null,
+            overrides));
+
+    [Fact]
+    public void Currency_Loads()
+    {
+        var result = Load(Currency());
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.True(result.Data!.TryGetItem("moeda-x", out var item));
+        Assert.Equal(new ItemData("moeda-x", "Moeda X", ItemType.Currency, true, 1_000_000_000), item);
+        Assert.Equal("moeda", GameDataLoader.ItemTypeNames[(int)ItemType.Currency]);
+    }
+
+    [Theory]
+    [InlineData("slot", "\"torso\"", "só equipamento tem espaço")]
+    [InlineData("bonuses", "{}", "só equipamento tem bônus")]
+    [InlineData("visual", "{ \"piece\": \"cape/solid\" }", "só equipamento tem visual")]
+    [InlineData("restoreHp", "1", "só consumível restaura vida")]
+    [InlineData("cooldownMs", "1", "só consumível tem recarga")]
+    public void EquipmentAndConsumableFieldsInCurrency_AreRefused(string field, string value, string message)
+    {
+        Assert.Equal($"items.json: moeda-x: {field}: {message}", SingleError(Load(Currency((field, value)))));
     }
 
     [Fact]

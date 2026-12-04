@@ -6,6 +6,7 @@ using Valdren.Server.Network;
 using Valdren.Server.Persistence;
 using Valdren.Server.World;
 using Valdren.Shared;
+using Valdren.Shared.Economy;
 
 if (!ServerOptions.TryParse(args, out var options, out var optionsError))
 {
@@ -26,6 +27,14 @@ var zonesDir = Path.Combine(AppContext.BaseDirectory, "data", "zones");
 // a lista completa vai para o Console.Error.
 if (!GameDataSetup.TryLoad(Path.Combine(AppContext.BaseDirectory, "data"), Console.Error, out var gameData))
 {
+    return 5;
+}
+
+// O ouro é um item do inventário: sem ele (ou com outro tipo), as lojas de
+// jogador e a fonte de ouro não funcionam, e o servidor não sobe.
+if (EconomyRules.GoldItemProblem(gameData) is { } goldProblem)
+{
+    Console.Error.WriteLine(goldProblem);
     return 5;
 }
 
@@ -82,7 +91,15 @@ try
 
     var clock = new SystemClock();
     if (!WorldLoader.TryLoadDirectory(
-            zonesDir, StartZoneId, clock, server, gameData, new ZoneOptions(), Console.Out, out var world, out var worldError))
+            zonesDir,
+            StartZoneId,
+            clock,
+            server,
+            gameData,
+            new ZoneOptions { GoldPerMonsterLevel = EconomyRules.GoldPerMonsterLevel },
+            Console.Out,
+            out var world,
+            out var worldError))
     {
         Console.Error.WriteLine(worldError);
         return 3;

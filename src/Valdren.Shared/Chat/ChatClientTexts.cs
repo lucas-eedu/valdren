@@ -70,7 +70,7 @@ public static class ChatClientTexts
 
     /// <summary>Comando desconhecido. PROVISÓRIO.</summary>
     public static string UnknownCommand(string command) =>
-        $"Comando desconhecido: {command}. Use /g, /convidar, /sair, /recolher ou /trocar.";
+        $"Comando desconhecido: {command}. Use /g, /convidar, /sair, /recolher, /trocar ou /loja.";
 
     /// <summary>Comando sem argumento: o texto do comando reconhecido.</summary>
     public static string MissingArgument(string command) => command?.ToLowerInvariant() switch

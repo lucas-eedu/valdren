@@ -19,6 +19,12 @@ public static class ItemTooltip
     /// <summary>PROVISÓRIO: tipo de consumível.</summary>
     public const string ConsumableType = "Consumível";
 
+    /// <summary>
+    /// PROVISÓRIO: tipo de moeda (o ouro). Ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-lojas.md</c>.
+    /// </summary>
+    public const string CurrencyType = "Moeda";
+
     /// <summary>PROVISÓRIO: vida restaurada por um consumível.</summary>
     public static string RestoresHp(int amount) => $"Restaura {Number(amount)} de vida";
 
@@ -86,6 +92,10 @@ public static class ItemTooltip
             }
 
             lines.Add(Cooldown(consumable.CooldownMs));
+        }
+        else if (item.Type == ItemType.Currency)
+        {
+            lines.Add(CurrencyType);
         }
         else
         {

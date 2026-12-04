@@ -67,6 +67,14 @@ public class ItemTooltipTests
     }
 
     [Fact]
+    public void Gold_IsMoeda_WithTheQuantity()
+    {
+        Assert.Equal(
+            "Ouro\nMoeda\nQuantidade: 1234 / 1000000000",
+            Tooltip("ouro", "dk", 1, quantity: 1234));
+    }
+
+    [Fact]
     public void Consumable_RestoringBoth_HasBothLines_AndTheCooldownRoundsUp()
     {
         var item = new ItemData("x", "Poção X", ItemType.Consumable, true, 10, null, new ConsumableData(5, 7, 1500));

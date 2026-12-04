@@ -99,8 +99,17 @@ public static class Protocol
     /// <c>TradeClosed</c> (156) e <c>TradeRejected</c> (157), só a quem pediu,
     /// com o registro <c>TradeOfferItem</c> e os enums <c>TradeCloseReason</c>
     /// e <c>TradeRejectReason</c>.
+    /// Versão 25: lojas de jogador e ouro; entram <c>ShopOpen</c> (tag 35),
+    /// <c>ShopClose</c> (36), <c>ShopView</c> (37), <c>ShopDeal</c> (38),
+    /// <c>ShopSign</c> (158), a quem vê o tile e logo depois do
+    /// <c>EntityAppearance</c> de quem tem loja, <c>ShopContents</c> (159),
+    /// <c>ShopClosed</c> (160), só ao dono, <c>ShopRejected</c> (161), só a quem
+    /// pediu, e <c>ShopDealCompleted</c> (162), aos dois lados do negócio, com o
+    /// registro <c>ShopListing</c> e os enums <c>PlayerShopKind</c>,
+    /// <c>ShopRejectReason</c> e <c>ShopCloseReason</c>; os itens ganham o
+    /// tipo <c>moeda</c> (o item <c>ouro</c>).
     /// </summary>
-    public const int Version = 24;
+    public const int Version = 25;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),
