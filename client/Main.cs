@@ -84,8 +84,9 @@ namespace Valdren.Client;
 /// jogador oferece o convite (ver <c>docs/tecnico/interface-de-chat-e-grupo.md</c>).
 /// Alt+Enter alterna tela cheia e janela em qualquer tela
 /// (<see cref="DisplayModeToggle"/>; ver
-/// <c>docs/tecnico/2026-12-03-resolucao-e-tela-cheia.md</c>). A rede roda fora da thread principal; aqui os eventos dela são consumidos
-/// em <see cref="_Process"/>.
+/// <c>docs/tecnico/2026-12-03-resolucao-e-tela-cheia.md</c>). A rede roda fora
+/// da thread principal; aqui os eventos dela são consumidos em
+/// <see cref="_Process"/>.
 /// </summary>
 public partial class Main : Control
 {

@@ -2,6 +2,8 @@
 
 Data: 2026-12-03. Issue #220.
 
+Status: decidido em 2026-12-03 pelo Lucas.
+
 ## Decisão
 
 **Decidido em 2026-12-03** (Lucas): o cliente abre em tela cheia, com resolução base 960×540, escala inteira e aspecto `expand`; Alt+Enter alterna entre tela cheia e janela, em qualquer tela (login, seleção, criação e jogo).
