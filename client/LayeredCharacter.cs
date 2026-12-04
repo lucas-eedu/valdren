@@ -33,6 +33,7 @@ public partial class LayeredCharacter : Node2D
     private CharacterAnimation _animation = CharacterAnimation.Idle;
     private double _elapsedMs;
     private bool _moving;
+    private bool _seated;
     private double _flashRemaining;
 
     /// <summary>Direção desenhada.</summary>
@@ -144,14 +145,35 @@ public partial class LayeredCharacter : Node2D
 
     /// <summary>
     /// Diz se o boneco está andando. Fora de uma animação que toca uma vez,
-    /// troca entre parado e andar; o relógio do andar continua enquanto anda.
+    /// troca entre parado, sentado e andar (<see cref="CharacterAnimations.Resting"/>);
+    /// o relógio do andar continua enquanto anda.
     /// </summary>
     public void SetMoving(bool moving)
     {
         _moving = moving;
-        if (_animation is CharacterAnimation.Idle or CharacterAnimation.Walk)
+        ApplyResting(CharacterAnimations.Resting(_moving, _seated));
+    }
+
+    /// <summary>Se o boneco está sentado (dono de loja aberta).</summary>
+    public bool IsSeated => _seated;
+
+    /// <summary>
+    /// Senta ou levanta o boneco. Fora de uma animação que toca uma vez, troca
+    /// para a animação de repouso (<see cref="CharacterAnimations.Resting"/>);
+    /// camada sem folha <c>sit</c> (capa, escudo, armas) fica oculta. Depois
+    /// da morte, só guarda o valor.
+    /// </summary>
+    public void SetSeated(bool seated)
+    {
+        _seated = seated;
+        ApplyResting(CharacterAnimations.Resting(_moving, _seated));
+    }
+
+    /// <summary>Com a animação de repouso (parado, andar ou sentado), troca para <paramref name="next"/>.</summary>
+    private void ApplyResting(CharacterAnimation next)
+    {
+        if (_animation is CharacterAnimation.Idle or CharacterAnimation.Walk or CharacterAnimation.Sit)
         {
-            var next = moving ? CharacterAnimation.Walk : CharacterAnimation.Idle;
             if (next != _animation)
             {
                 _animation = next;
@@ -197,7 +219,7 @@ public partial class LayeredCharacter : Node2D
         _elapsedMs += delta * 1000.0;
         if (CharacterAnimator.IsFinished(_animation, _elapsedMs))
         {
-            _animation = _moving ? CharacterAnimation.Walk : CharacterAnimation.Idle;
+            _animation = CharacterAnimations.Resting(_moving, _seated);
             _elapsedMs = 0;
         }
 

@@ -41,6 +41,19 @@ public sealed class CharacterComposition
 
     /// <summary>As camadas em ordem de desenho (de trás para a frente) na direção.</summary>
     public IReadOnlyList<ComposedLayer> For(SpriteFacing facing) => _ordered[facing];
+
+    /// <summary>
+    /// As camadas que aparecem na animação: as de <see cref="For"/>, na mesma
+    /// ordem, que têm folha para ela. Camada sem a folha (por exemplo capa,
+    /// escudo e armas na <c>sit</c>) fica oculta.
+    /// </summary>
+    /// <param name="facing">Direção.</param>
+    /// <param name="animation">Animação.</param>
+    public IReadOnlyList<ComposedLayer> Visible(SpriteFacing facing, CharacterAnimation animation)
+    {
+        var sheet = CharacterAnimations.SheetFor(animation);
+        return _ordered[facing].Where(l => l.Layer.SheetFor(sheet) is not null).ToArray();
+    }
 }
 
 /// <summary>

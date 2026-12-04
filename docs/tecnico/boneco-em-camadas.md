@@ -45,6 +45,9 @@ Cliente (Godot, conferido à mão):
 | `shoot` | 13 | 4 | tiro (arco) | 70 ms por quadro, uma vez |
 | `spellcast` | 7 | 4 | magia (skill de cajado e sem arma) | 70 ms por quadro, uma vez |
 | `hurt` | 6 | 1 | reação ao dano (quadros 0 e 1) e morte (inteira, para no último) | 100 ms por quadro |
+| `sit` | 3 | 4 | sentado no chão (só o quadro 0, `CharacterAnimations.SitFrame`), o dono de loja aberta, desde a #272 | sem tempo (quadro fixo) |
+
+- **Quem tem a `sit`:** só corpo, cabeça e cabelo (`aparencia/`) e as roupas (torso, perna, bota, luva e elmo). Capa, escudo, armas e as peças dos monstros não têm a folha, e por isso somem com o boneco sentado (`CharacterComposition.Visible`).
 
 - **Quadros grandes:** ataques de arma podem usar quadros de 128 ou 192 px (as armas "oversize" do LPC), com o mesmo número de quadros e de linhas. O quadro grande fica **centrado** no quadro de 64: deslocamento de `-(tamanho - 64) / 2` px nos dois eixos (`LpcSheet.Offset`). O quadro grande avança junto com o corpo (mesma coluna no mesmo tempo).
 - **Camadas e ordem de desenho** (de trás para a frente, `LayerOrder`), hoje igual nas 4 direções: capa (trás) < arma (trás) < escudo (trás) < corpo < perna < bota < torso < luva < cabeça < cabelo < elmo < capa (frente) < escudo (frente) < arma (frente). Botas ficam por cima da calça. A tabela é por direção para a arte final poder mudar a ordem numa direção só.

@@ -42,7 +42,9 @@ public static class CharacterAnimator
     /// milissegundos desde o começo dela. Parado: quadro 0 da <c>walk</c>.
     /// Andar: quadros 1 em diante da <c>walk</c>, em laço. Reação ao dano: os
     /// primeiros quadros da <c>hurt</c>. Morte, ataques e skill: uma vez,
-    /// parando no último quadro. Folha de uma linha usa sempre a linha 0.
+    /// parando no último quadro. Sentado: quadro fixo
+    /// <see cref="CharacterAnimations.SitFrame"/> da <c>sit</c>, sem tempo.
+    /// Folha de uma linha usa sempre a linha 0.
     /// </summary>
     /// <param name="animation">Animação.</param>
     /// <param name="facing">Direção.</param>
@@ -71,6 +73,9 @@ public static class CharacterAnimator
             case CharacterAnimation.Die:
                 column = (int)Math.Min(Math.Floor(elapsed / CharacterAnimations.HurtFrameMs), last);
                 break;
+            case CharacterAnimation.Sit:
+                column = CharacterAnimations.SitFrame;
+                break;
             default:
                 column = (int)Math.Min(Math.Floor(elapsed / CharacterAnimations.AttackFrameMs), last);
                 break;
@@ -84,7 +89,7 @@ public static class CharacterAnimator
 
     /// <summary>
     /// Se a animação que toca uma vez já terminou depois de
-    /// <paramref name="elapsedMs"/>; parado, andar e morte nunca terminam.
+    /// <paramref name="elapsedMs"/>; parado, andar, sentado e morte nunca terminam.
     /// </summary>
     public static bool IsFinished(CharacterAnimation animation, double elapsedMs) =>
         CharacterAnimations.DurationMs(animation) is { } duration && elapsedMs >= duration;

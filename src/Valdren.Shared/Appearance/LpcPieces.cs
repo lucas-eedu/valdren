@@ -8,6 +8,9 @@ namespace Valdren.Shared.Appearance;
 /// layout dos arquivos trazidos (que muda de peça para peça, principalmente
 /// nas armas) e o boneco: para cada peça, o tipo, as camadas e a folha de
 /// cada animação, com o caminho relativo a <c>client/assets/provisorio/lpc/</c>.
+/// A folha <c>sit</c> (pose sentada, #272) só entra nas peças que têm o
+/// arquivo: corpo, cabeça e cabelo de <c>aparencia/</c> e as roupas de
+/// <c>PiecesWithSit</c>; capa, escudo, armas e peças dos monstros não a têm.
 /// Sai quando a arte final entrar no formato de
 /// <c>docs/tecnico/boneco-em-camadas.md</c>. Os arquivos e as dimensões são
 /// conferidos pelos testes (<c>LpcPiecesTests</c>).
@@ -63,6 +66,36 @@ public static class LpcPieces
         ["arms/hands/gloves/male"] = "arms/hands/gloves/thin",
         ["arms/armour/plate/male"] = "arms/armour/plate/thin",
         ["hat/helmet/greathelm/male"] = "hat/helmet/greathelm/female",
+    };
+
+    /// <summary>
+    /// Roupas com <c>sit.png</c> (#258). Junto com as peças de
+    /// <see cref="AppearancePaths.Root"/>, são as únicas que ganham a folha
+    /// <c>sit</c>: as outras não têm o arquivo.
+    /// </summary>
+    private static readonly HashSet<string> PiecesWithSit = new(StringComparer.Ordinal)
+    {
+        "torso/armour/leather/male",
+        "torso/armour/leather/female",
+        "legs/pantaloons/male",
+        "legs/pantaloons/thin",
+        "feet/boots/basic/male",
+        "feet/boots/basic/thin",
+        "hat/helmet/kettle/adult",
+        "arms/hands/gloves/male",
+        "arms/hands/gloves/thin",
+        "torso/chainmail/male",
+        "torso/chainmail/female",
+        "torso/armour/plate/male",
+        "torso/armour/plate/female",
+        "legs/armour/plate/male",
+        "legs/armour/plate/thin",
+        "feet/armour/plate/male",
+        "feet/armour/plate/thin",
+        "arms/armour/plate/male",
+        "arms/armour/plate/thin",
+        "hat/helmet/greathelm/male",
+        "hat/helmet/greathelm/female",
     };
 
     private static readonly LpcPiece[] Catalog = [.. Build()];
@@ -346,9 +379,25 @@ public static class LpcPieces
         (animation, new LpcSheet(
             path, frameSize, CharacterAnimations.StandardFrames(animation), CharacterAnimations.StandardRows(animation)));
 
-    /// <summary>Peça de uma camada só, com as 6 animações em <c>&lt;peça&gt;/&lt;animação&gt;.png</c>.</summary>
-    private static LpcPiece Clothing(string id, LpcPieceKind kind, LayerSlot slot) =>
-        new(id, kind, [AllAnimations(slot, a => $"{id}/{Name(a)}.png")]);
+    /// <summary>
+    /// Peça de uma camada só, com as 6 animações em
+    /// <c>&lt;peça&gt;/&lt;animação&gt;.png</c> e, quando tem o arquivo
+    /// (<see cref="HasSitSheet"/>), a <c>sit</c> em <c>&lt;peça&gt;/sit.png</c>.
+    /// </summary>
+    private static LpcPiece Clothing(string id, LpcPieceKind kind, LayerSlot slot)
+    {
+        var sheets = CharacterAnimations.All.Select(a => Sheet(a, $"{id}/{Name(a)}.png")).ToList();
+        if (HasSitSheet(id))
+        {
+            sheets.Add(Sheet(LpcAnimation.Sit, $"{id}/sit.png"));
+        }
+
+        return new(id, kind, [Layer(slot, [.. sheets])]);
+    }
+
+    /// <summary>Se a peça tem <c>sit.png</c>: as de <c>aparencia/</c> e as de <see cref="PiecesWithSit"/>.</summary>
+    private static bool HasSitSheet(string id) =>
+        PiecesWithSit.Contains(id) || id.StartsWith(AppearancePaths.Root + "/", StringComparison.Ordinal);
 
     private static LpcLayer AllAnimations(LayerSlot slot, Func<LpcAnimation, string> path) =>
         Layer(slot, [.. CharacterAnimations.All.Select(a => Sheet(a, path(a)))]);

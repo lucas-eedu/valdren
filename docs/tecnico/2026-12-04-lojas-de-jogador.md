@@ -170,7 +170,7 @@ Na loja de venda o vendedor é o dono; na de compra, o cliente.
 - **`/loja`:** sem loja aberta, abre a montagem (`ShopSetupWindow`); com a própria loja aberta (placa na própria entidade), pede o conteúdo dela (`ShopView` da própria entidade) e a janela do dono abre com a resposta.
 - **Montagem:** tipo (venda ou compra), título, e a lista das entradas com ícone, nome, quantidade e preço (`SpinBox`) e o botão de tirar. Soltar um item arrastado do inventário acrescenta a quantidade inteira daquele espaço (somada à da entrada do mesmo item, até o total do inventário conhecido), com preço 1. Na loja de compra o item também entra pelo arrasto. "Abrir loja" manda o `ShopOpen`; a janela fecha quando o conteúdo da própria loja chega, e a montagem é esquecida.
 - **Placa:** cada `ShopSign` liga ou desliga um rótulo com o título acima do nome do boneco, dourado na venda e azul claro na compra. O `EntityDespawned` esquece a placa (ela volta com o próximo `ShopSign`).
-- **Pose:** com a própria placa ligada, o próprio boneco vira para o sul (substituto provisório da pose sentada). Andar fecha a loja no servidor.
+- **Pose:** qualquer jogador com placa aparece sentado no chão (quadro 0 da folha `sit`), virado para o sul, para todos que o veem; volta ao normal quando a placa sai. Capa, escudo e armas somem com ele sentado, porque não têm a folha `sit`. Andar fecha a loja no servidor (#272).
 - **Ver loja:** o item "Ver loja" do menu do botão direito sobre outro jogador fica ativo só quando ele tem placa; manda `ShopView`. A `ShopWindow` mostra título, tipo e dono, e cada entrada com ícone, nome, "Restam {n}" (ou "Esgotado") e o preço; para o cliente, a quantidade (`SpinBox`) e "Comprar" (ou "Vender", na loja de compra), que manda o `ShopDeal` com o id da loja, o índice e o preço vistos. Para o dono, a mesma janela mostra o que resta e o botão "Fechar loja".
 - **Linhas no chat:** cada `ShopRejected`, `ShopClosed` e `ShopDealCompleted` vira uma linha com o texto de `ShopTexts`; a placa vazia da loja vista fecha a janela com "A loja fechou.".
 - **Esc** fecha as janelas de loja (não a loja), logo depois da janela de troca.
@@ -182,7 +182,7 @@ Na loja de venda o vendedor é o dono; na de compra, o cliente.
 Com o servidor e dois clientes abertos, cada um com um personagem na Vila de Tharn, perto um do outro:
 
 1. Em A, caçar alguns monstros fora da vila: cada abate dá ouro (linha do loot e o ícone âmbar no inventário). Passar ouro a B pela troca, se precisar.
-2. Em A, na vila, digitar `/loja`: a montagem abre. Arrastar um item do inventário, ajustar quantidade e preço, escrever o título e clicar "Abrir loja". O título aparece sobre a cabeça de A nos dois clientes, e A fica virado para o sul.
+2. Em A, na vila, digitar `/loja`: a montagem abre. Arrastar um item do inventário, ajustar quantidade e preço, escrever o título e clicar "Abrir loja". O título aparece sobre a cabeça de A nos dois clientes, e A fica sentado no chão, virado para o sul, nos dois clientes.
 3. Em B, botão direito em A → "Ver loja": a janela mostra a lista. Comprar 1: os inventários mudam, os dois veem a linha do negócio no chat e o log do servidor mostra "Negócio na loja de ...".
 4. Comprar até esgotar: a loja fecha ("Tudo negociado: a loja fechou." em A, "A loja fechou." em B) e o título some.
 5. Abrir de novo e andar com A: "A loja fechou porque você se moveu.". Tentar abrir fora da vila: "Lojas só em zona segura.".
@@ -203,7 +203,6 @@ Com o servidor e dois clientes abertos, cada um com um personagem na Vila de Tha
 
 - Loja offline (a loja fecha quando o dono sai do jogo).
 - Catálogo de todos os itens para a loja de compra (hoje o item entra pelo arrasto de um que o dono já tem).
-- Pose sentada (precisa de arte, fora da esteira).
 - Editar a loja aberta (fecha e abre de novo).
 - Botão no HUD para abrir a loja.
 - Tabela de auditoria dos negócios no banco.

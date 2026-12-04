@@ -1144,7 +1144,8 @@ public partial class Main : Control
     /// <summary>
     /// Placa de loja de uma entidade: o rótulo sobre a cabeça muda; placa
     /// vazia da loja vista fecha a janela, com a linha no chat (a própria
-    /// loja já avisa pelo <see cref="ShopClosed"/>).
+    /// loja já avisa pelo <see cref="ShopClosed"/>). O boneco do dono senta
+    /// com a placa e levanta quando ela sai.
     /// </summary>
     private void HandleShopSign(ShopSign sign)
     {
@@ -1154,11 +1155,10 @@ public partial class Main : Control
             SetShopSignLabel(avatar, sign.Kind, sign.Title ?? string.Empty);
         }
 
-        // O próprio boneco fica parado, virado para o sul, com a loja aberta
-        // (substituto provisório da pose sentada).
-        if (sign.EntityId == _selfId && !string.IsNullOrEmpty(sign.Title) && avatar is not null)
+        // O dono senta com a placa e levanta quando ela sai (#272).
+        if (avatar is not null)
         {
-            avatar.Face(Valdren.Shared.Appearance.SpriteFacing.Down);
+            avatar.SetSeated(!string.IsNullOrEmpty(sign.Title));
         }
 
         if (viewedClosed)
@@ -3191,6 +3191,12 @@ public partial class Main : Control
         if (_appearances.TryGetValue(spawned.EntityId, out var known))
         {
             avatar.SetAppearance(known.Slots, known.Look);
+        }
+
+        // Placa de loja que chegou antes do avatar: o dono já nasce sentado (#272).
+        if (_shop.HasSign(spawned.EntityId))
+        {
+            avatar.SetSeated(true);
         }
 
         _avatars.Add(spawned.EntityId, avatar);
