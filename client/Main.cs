@@ -1789,10 +1789,19 @@ public partial class Main : Control
             monsterId = monster.Id;
         }
 
+        // O NPC (para a aparência: boneco, placa ou círculo) também vem pelo nome.
+        NpcData? npc = null;
+        if (spawned.Kind == EntityKind.Npc
+            && ClientGameData.Data is { } npcData
+            && npcData.TryGetNpcByName(spawned.Name, out var foundNpc))
+        {
+            npc = foundNpc;
+        }
+
         var avatar = new EntityAvatar();
         avatar.Setup(
             spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y,
-            spawned.Kind, spawned.Level, monsterId);
+            spawned.Kind, spawned.Level, monsterId, npc);
         avatar.SetTextModulate(_zoneLighting.TextCompensation);
         if (_appearances.TryGetValue(spawned.EntityId, out var known))
         {

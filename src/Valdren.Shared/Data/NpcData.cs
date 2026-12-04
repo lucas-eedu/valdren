@@ -11,4 +11,9 @@ namespace Valdren.Shared.Data;
 /// <param name="Name">Nome de exibição.</param>
 /// <param name="DialogId">Nó inicial do diálogo (id de <c>data/dialogs.json</c>).</param>
 /// <param name="Kind">Tipo do NPC (campo <c>kind</c>); padrão <see cref="NpcKind.Person"/>.</param>
-public sealed record NpcData(string Id, string Name, string DialogId, NpcKind Kind = NpcKind.Person);
+/// <param name="Appearance">
+/// Aparência do boneco (campo <c>appearance</c>, só em <see cref="NpcKind.Person"/>),
+/// ou <c>null</c> (o cliente desenha o círculo). Só o cliente usa.
+/// </param>
+public sealed record NpcData(
+    string Id, string Name, string DialogId, NpcKind Kind = NpcKind.Person, NpcAppearance? Appearance = null);

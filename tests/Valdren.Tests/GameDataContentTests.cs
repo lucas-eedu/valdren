@@ -214,7 +214,7 @@ public class GameDataContentTests
     public void Npcs_MarethIvenn_HasTheWelcomeDialog()
     {
         Assert.True(TestGameData.Real.TryGetNpc("mareth-ivenn", out var npc));
-        Assert.Equal(new NpcData("mareth-ivenn", "Capitã Mareth Ivenn", "mareth-boas-vindas"), npc);
+        Assert.Equal(new NpcData("mareth-ivenn", "Capitã Mareth Ivenn", "mareth-boas-vindas"), npc with { Appearance = null });
 
         Assert.True(TestGameData.Real.TryGetDialog(npc.DialogId, out var welcome));
         Assert.StartsWith("Mais uma leva de Desbravadores.", welcome.Text);
@@ -363,7 +363,7 @@ public class GameDataContentTests
     public void Npcs_Masters_TeachTheThreeSkillsOfTheirClass(string npcId, string name, string nodeId, string classId)
     {
         Assert.True(TestGameData.Real.TryGetNpc(npcId, out var npc));
-        Assert.Equal(new NpcData(npcId, name, nodeId), npc);
+        Assert.Equal(new NpcData(npcId, name, nodeId), npc with { Appearance = null });
         Assert.True(TestGameData.Real.TryGetDialog(nodeId, out var node));
         Assert.StartsWith("Só ensino a quem", node.Text);
 
@@ -405,7 +405,7 @@ public class GameDataContentTests
     public void Npcs_VillageFolk_AreTheProvisionalNpcs(string npcId, string name, string nodeId)
     {
         Assert.True(TestGameData.Real.TryGetNpc(npcId, out var npc));
-        Assert.Equal(new NpcData(npcId, name, nodeId), npc);
+        Assert.Equal(new NpcData(npcId, name, nodeId), npc with { Appearance = null });
         Assert.True(TestGameData.Real.TryGetDialog(nodeId, out _));
     }
 

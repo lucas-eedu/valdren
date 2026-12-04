@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Valdren.Shared.Data;
 
 namespace Valdren.Tests;
@@ -34,6 +35,21 @@ public class AppearanceDataLoaderTests
     /// <summary>Carga com os quatro elementos mínimos e os dados a mais.</summary>
     private static GameDataLoadResult LoadWith(params string[] extra) => Load(AppearanceJson([.. Minimal, .. extra]));
 
+    /// <summary>
+    /// Como <see cref="LoadWith"/>, mas tira o campo <c>appearance</c> dos NPCs do
+    /// <c>npcs.json</c> real, cujos ids de look não existem no conjunto mínimo.
+    /// </summary>
+    private static GameDataLoadResult LoadWithoutNpcAppearance(params string[] extra)
+    {
+        var files = TestGameData.RealFiles();
+        var npcs = JsonNode.Parse(files["npcs.json"])!;
+        foreach (var npc in npcs["npcs"]!.AsArray())
+            npc!.AsObject().Remove("appearance");
+        files["npcs.json"] = npcs.ToJsonString();
+        files["appearance.json"] = AppearanceJson([.. Minimal, .. extra]);
+        return GameDataLoader.Load(files);
+    }
+
     private static string SingleError(GameDataLoadResult result)
     {
         Assert.False(result.Success);
@@ -52,7 +68,7 @@ public class AppearanceDataLoaderTests
     [Fact]
     public void Valid_BuildsTheOptionsInFileOrder()
     {
-        var result = LoadWith(Element("feminino", "genero", "Feminino", "female"));
+        var result = LoadWithoutNpcAppearance(Element("feminino", "genero", "Feminino", "female"));
 
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
         Assert.Equal(
@@ -70,7 +86,7 @@ public class AppearanceDataLoaderTests
     [Fact]
     public void GameData_LooksUpByIdWithExactComparisonAndOption()
     {
-        var data = LoadWith().Data!;
+        var data = LoadWithoutNpcAppearance().Data!;
 
         Assert.True(data.TryGetAppearance("pele-clara", out var skin));
         Assert.Equal("light", skin.Lpc);
@@ -145,7 +161,7 @@ public class AppearanceDataLoaderTests
     [Fact]
     public void SameLpcInAnotherOption_IsAccepted()
     {
-        var result = LoadWith(Element("cabelo-claro", "cor-do-cabelo", "Claro", "light"));
+        var result = LoadWithoutNpcAppearance(Element("cabelo-claro", "cor-do-cabelo", "Claro", "light"));
 
         Assert.True(result.Success, string.Join(Environment.NewLine, result.Errors));
     }

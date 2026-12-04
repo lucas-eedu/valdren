@@ -186,6 +186,29 @@ public sealed class GameData
         return false;
     }
 
+    /// <summary>
+    /// NPC pelo nome de exibição (o que chega no <c>EntitySpawned</c>), com
+    /// comparação exata (ordinal); com nomes repetidos, o primeiro na ordem
+    /// do arquivo. <c>false</c> para nome desconhecido ou nulo.
+    /// </summary>
+    public bool TryGetNpcByName(string? name, [NotNullWhen(true)] out NpcData? found)
+    {
+        if (name is not null)
+        {
+            foreach (var item in Npcs)
+            {
+                if (string.Equals(item.Name, name, StringComparison.Ordinal))
+                {
+                    found = item;
+                    return true;
+                }
+            }
+        }
+
+        found = null;
+        return false;
+    }
+
     /// <summary>Itens, na ordem de <c>data/items.json</c>.</summary>
     public IReadOnlyList<ItemData> Items { get; }
 
