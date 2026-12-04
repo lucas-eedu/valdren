@@ -1,10 +1,13 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
+using Valdren.Shared.Shops;
 
 namespace Valdren.Tests;
 
@@ -139,6 +142,39 @@ public class MessageCodecTests
             (new ChatRejected(ChatRejectReason.RateLimited), 145),
             (new StatusRequest(), 25),
             (new ServerStatusReply(21), 146),
+            (new SetAutoLoot(false), 26),
+            (new AutoLootState(true), 147),
+            (new ItemLooted("pedra-marcada", 1, LootDestination.Inventory), 148),
+            (new SetActionBarSlot(0, ActionBarSlotKind.Skill, "talho-firme", false), 27),
+            (new MoveActionBarSlot(0, 1), 28),
+            (new UseItem("tonico-de-cicatriz"), 29),
+            (new ActionBarState([]), 149),
+            (new ActionBarSlotChanged(0, ActionBarSlotKind.Empty, string.Empty, false), 150),
+            (new ItemUsed("tonico-de-cicatriz", 10000), 151),
+            (new ItemUseRejected("tonico-de-cicatriz", ItemUseRejectReason.OnCooldown), 152),
+            (new TradeRequest(1, null), 30),
+            (new TradeRequestResponse(true), 31),
+            (new TradeSetOffer([]), 32),
+            (new TradeConfirm(1), 33),
+            (new TradeCancel(), 34),
+            (new TradeRequestReceived(1, "Ana", 30), 153),
+            (new TradeOpened(1, "Ana"), 154),
+            (new TradeState(1, [], [], false, false), 155),
+            (new TradeClosed("Ana", TradeCloseReason.Completed), 156),
+            (new TradeRejected(TradeRejectReason.TooFar), 157),
+            (new ShopOpen(PlayerShopKind.Sell, "Barato", []), 35),
+            (new ShopClose(), 36),
+            (new ShopView(1), 37),
+            (new ShopDeal(1, 1, 0, 1, 10), 38),
+            (new ShopSign(1, PlayerShopKind.Sell, "Barato"), 158),
+            (new ShopContents(1, 1, PlayerShopKind.Sell, "Barato", "Ana", []), 159),
+            (new ShopClosed(ShopCloseReason.Closed), 160),
+            (new ShopRejected(ShopRejectReason.TooFar), 161),
+            (new ShopDealCompleted(1, "ouro", 1, 10, 0, "Ana", false), 162),
+            (new ForceAttack(1), 39),
+            (new EntityPvpStatus(1, PvpStatus.Flagged), 163),
+            (new KarmaChanged(100), 164),
+            (new ItemDroppedOnDeath("ouro", 1), 165),
         ];
 
         foreach (var (message, tag) in expected)
@@ -277,6 +313,7 @@ public class MessageCodecTests
             new NpcQuestMarker(7, QuestMarker.Deliverable),
             new NpcQuestMarker(7, QuestMarker.None),
             new GatherRejected(9, GatherRejectReason.InventoryFull),
+            new GatherRejected(9, GatherRejectReason.NotYours),
             new EntitySpawned(9, "Pedra com Marca do Reino", 4, 5, EntityKind.Gatherable, 1),
             new QuestRejected("x", QuestRejectReason.InventoryFull),
             new QuestRewarded("coelhos-dos-pastos", 120, []),
@@ -453,16 +490,357 @@ public class MessageCodecTests
             new[] { QuestMarker.None, QuestMarker.Available, QuestMarker.Deliverable }.Select(m => (byte)m));
         Assert.Equal(3, Enum.GetValues<QuestMarker>().Length);
         Assert.Equal(
-            new byte[] { 0, 1, 2, 3 },
+            new byte[] { 0, 1, 2, 3, 4 },
             new[]
             {
                 GatherRejectReason.Unknown,
                 GatherRejectReason.OutOfRange,
                 GatherRejectReason.NotNeeded,
                 GatherRejectReason.InventoryFull,
+                GatherRejectReason.NotYours,
             }.Select(r => (byte)r));
-        Assert.Equal(4, Enum.GetValues<GatherRejectReason>().Length);
+        Assert.Equal(5, Enum.GetValues<GatherRejectReason>().Length);
         Assert.Equal(3, (byte)EntityKind.Gatherable);
+    }
+
+    [Fact]
+    public void RoundTrip_LootMessages()
+    {
+        IMessage[] originals =
+        [
+            new SetAutoLoot(true),
+            new SetAutoLoot(false),
+            new AutoLootState(true),
+            new AutoLootState(false),
+            new ItemLooted("pedra-marcada", 1, LootDestination.Inventory),
+            new ItemLooted("pedra-marcada", 3, LootDestination.GroundInventoryFull),
+            new ItemLooted(string.Empty, 1, LootDestination.GroundAutoLootOff),
+            new ItemLooted("x", 1, (LootDestination)200),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void RoundTrip_ActionBarAndItemUseMessages()
+    {
+        IMessage[] originals =
+        [
+            new SetActionBarSlot(0, ActionBarSlotKind.Skill, "talho-firme", true),
+            new SetActionBarSlot(23, ActionBarSlotKind.Item, "tonico-de-cicatriz", false),
+            new SetActionBarSlot(5, ActionBarSlotKind.Empty, string.Empty, false),
+            new SetActionBarSlot(-1, (ActionBarSlotKind)200, "x", false),
+            new MoveActionBarSlot(0, 23),
+            new UseItem("infusao-de-vigilia"),
+            new UseItem(string.Empty),
+            new ActionBarState([]),
+            new ActionBarState(
+            [
+                new ActionBarEntry(0, ActionBarSlotKind.Skill, "talho-firme", false),
+                new ActionBarEntry(12, ActionBarSlotKind.Item, "tonico-de-cicatriz", true),
+            ]),
+            new ActionBarSlotChanged(7, ActionBarSlotKind.Item, "infusao-de-vigilia", true),
+            new ActionBarSlotChanged(7, ActionBarSlotKind.Empty, string.Empty, false),
+            new ItemUsed("tonico-de-cicatriz", 10000),
+            new ItemUseRejected("tonico-de-cicatriz", ItemUseRejectReason.AlreadyFull),
+            new ItemUseRejected("x", (ItemUseRejectReason)200),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void RoundTrip_TradeMessages()
+    {
+        TradeOfferItem[] offer = [new("espada-de-desbravador", 1), new("tonico-de-cicatriz", 5)];
+        IMessage[] originals =
+        [
+            new TradeRequest(42, null),
+            new TradeRequest(0, "Ana"),
+            new TradeRequest(0, string.Empty),
+            new TradeRequestResponse(true),
+            new TradeRequestResponse(false),
+            new TradeSetOffer(offer),
+            new TradeSetOffer([]),
+            new TradeSetOffer([new TradeOfferItem("x", -3)]),
+            new TradeConfirm(7),
+            new TradeConfirm(-1),
+            new TradeCancel(),
+            new TradeRequestReceived(5, "Brann", 30),
+            new TradeOpened(5, "Brann"),
+            new TradeState(3, offer, [], true, false),
+            new TradeState(1, [], [], false, false),
+            new TradeClosed("Brann", TradeCloseReason.OfferUnavailable),
+            new TradeClosed(string.Empty, (TradeCloseReason)200),
+            new TradeRejected(TradeRejectReason.StaleRevision),
+            new TradeRejected((TradeRejectReason)200),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void TradeOfferItem_RoundTripsInsideTheOffer()
+    {
+        var decoded = Assert.IsType<TradeSetOffer>(RoundTrip(new TradeSetOffer([new TradeOfferItem("pedra", 12)])));
+
+        Assert.Equal(new TradeOfferItem("pedra", 12), Assert.Single(decoded.Items));
+        Assert.Equal("TradeSetOffer { Items = [TradeOfferItem { ItemId = pedra, Quantity = 12 }] }", decoded.ToString());
+    }
+
+    [Fact]
+    public void TradeState_EqualityIsByContentInOrder()
+    {
+        var a = new TradeOfferItem("a", 1);
+        var b = new TradeOfferItem("b", 2);
+        var state = new TradeState(2, [a, b], [b], true, false);
+
+        Assert.Equal(new TradeState(2, [a, b], [b], true, false), state);
+        Assert.Equal(new TradeState(2, [a, b], [b], true, false).GetHashCode(), state.GetHashCode());
+        Assert.NotEqual(new TradeState(2, [b, a], [b], true, false), state);
+        Assert.NotEqual(new TradeState(2, [b], [a, b], true, false), state);
+        Assert.NotEqual(new TradeState(3, [a, b], [b], true, false), state);
+        Assert.NotEqual(new TradeState(2, [a, b], [b], false, false), state);
+        Assert.NotEqual(new TradeState(2, [a, b], [b], true, true), state);
+        Assert.Contains("MyOffer = [TradeOfferItem { ItemId = a, Quantity = 1 }", state.ToString(), StringComparison.Ordinal);
+        Assert.Equal(new TradeSetOffer([a, b]), new TradeSetOffer([a, b]));
+        Assert.NotEqual(new TradeSetOffer([b, a]), new TradeSetOffer([a, b]));
+    }
+
+    [Fact]
+    public void TradeEnums_ValuesAreFixed()
+    {
+        Assert.Equal(
+            Enumerable.Range(0, 12).Select(i => (byte)i),
+            new[]
+            {
+                TradeCloseReason.Unknown,
+                TradeCloseReason.Completed,
+                TradeCloseReason.Cancelled,
+                TradeCloseReason.PartnerCancelled,
+                TradeCloseReason.Declined,
+                TradeCloseReason.Expired,
+                TradeCloseReason.TooFar,
+                TradeCloseReason.Died,
+                TradeCloseReason.InCombat,
+                TradeCloseReason.Disconnected,
+                TradeCloseReason.InventoryFull,
+                TradeCloseReason.OfferUnavailable,
+            }.Select(r => (byte)r));
+        Assert.Equal(12, Enum.GetValues<TradeCloseReason>().Length);
+        Assert.Equal(
+            Enumerable.Range(0, 18).Select(i => (byte)i),
+            new[]
+            {
+                TradeRejectReason.Unknown,
+                TradeRejectReason.TargetNotFound,
+                TradeRejectReason.CannotTradeSelf,
+                TradeRejectReason.TooFar,
+                TradeRejectReason.TargetBusy,
+                TradeRejectReason.AlreadyTrading,
+                TradeRejectReason.InCombat,
+                TradeRejectReason.Dead,
+                TradeRejectReason.TargetHasRequest,
+                TradeRejectReason.NoRequest,
+                TradeRejectReason.NotTrading,
+                TradeRejectReason.ItemNotTradable,
+                TradeRejectReason.NotEnough,
+                TradeRejectReason.OfferTooLarge,
+                TradeRejectReason.InvalidQuantity,
+                TradeRejectReason.StaleRevision,
+                TradeRejectReason.TargetInCombat,
+                TradeRejectReason.TargetDead,
+            }.Select(r => (byte)r));
+        Assert.Equal(18, Enum.GetValues<TradeRejectReason>().Length);
+    }
+
+    [Fact]
+    public void RoundTrip_ShopMessages()
+    {
+        ShopListing[] listings = [new("tonico-de-cicatriz", 5, 10), new("espada-de-desbravador", 0, 500)];
+        IMessage[] originals =
+        [
+            new ShopOpen(PlayerShopKind.Sell, "Barato", listings),
+            new ShopOpen(PlayerShopKind.Buy, string.Empty, []),
+            new ShopOpen((PlayerShopKind)200, "x", [new ShopListing("x", -3, -1)]),
+            new ShopClose(),
+            new ShopView(42),
+            new ShopView(-1),
+            new ShopDeal(42, 7, 1, 3, 500),
+            new ShopDeal(0, -1, -1, -1, -1),
+            new ShopSign(42, PlayerShopKind.Buy, "Compro"),
+            new ShopSign(42, PlayerShopKind.Unknown, string.Empty),
+            new ShopContents(42, 7, PlayerShopKind.Sell, "Barato", "Ana", listings),
+            new ShopContents(42, 7, PlayerShopKind.Buy, string.Empty, string.Empty, []),
+            new ShopClosed(ShopCloseReason.Completed),
+            new ShopClosed((ShopCloseReason)200),
+            new ShopRejected(ShopRejectReason.OwnerInventoryFull),
+            new ShopRejected((ShopRejectReason)200),
+            new ShopDealCompleted(42, "tonico-de-cicatriz", 2, 100, 2, "Brann", true),
+            new ShopDealCompleted(42, string.Empty, 0, 0, 0, string.Empty, false),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void RoundTrip_PvpMessages()
+    {
+        IMessage[] originals =
+        [
+            new ForceAttack(42),
+            new ForceAttack(-1),
+            new EntityPvpStatus(42, PvpStatus.Flagged),
+            new EntityPvpStatus(42, PvpStatus.Karma),
+            new EntityPvpStatus(0, (PvpStatus)200),
+            new KarmaChanged(100),
+            new KarmaChanged(0),
+            new ItemDroppedOnDeath("espada-de-desbravador", 1),
+            new ItemDroppedOnDeath(string.Empty, 0),
+            new DialogRejected(DialogRejectReason.Karma),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void ShopListing_RoundTripsInsideTheContents()
+    {
+        var decoded = Assert.IsType<ShopContents>(
+            RoundTrip(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [new ShopListing("pedra", 12, 3)])));
+
+        Assert.Equal(new ShopListing("pedra", 12, 3), Assert.Single(decoded.Listings));
+        Assert.Contains("Listings = [ShopListing { ItemId = pedra, Quantity = 12, UnitPrice = 3 }]", decoded.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShopContentsAndOpen_EqualityIsByContentInOrder()
+    {
+        var a = new ShopListing("a", 1, 1);
+        var b = new ShopListing("b", 2, 2);
+        var contents = new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [a, b]);
+
+        Assert.Equal(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [a, b]), contents);
+        Assert.Equal(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [a, b]).GetHashCode(), contents.GetHashCode());
+        Assert.NotEqual(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [b, a]), contents);
+        Assert.NotEqual(new ShopContents(1, 3, PlayerShopKind.Sell, "T", "Ana", [a, b]), contents);
+        Assert.NotEqual(new ShopContents(1, 2, PlayerShopKind.Buy, "T", "Ana", [a, b]), contents);
+        Assert.NotEqual(new ShopContents(1, 2, PlayerShopKind.Sell, "U", "Ana", [a, b]), contents);
+        Assert.NotEqual(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Bia", [a, b]), contents);
+        Assert.NotEqual(new ShopContents(2, 2, PlayerShopKind.Sell, "T", "Ana", [a, b]), contents);
+        Assert.Equal(new ShopOpen(PlayerShopKind.Sell, "T", [a, b]), new ShopOpen(PlayerShopKind.Sell, "T", [a, b]));
+        Assert.NotEqual(new ShopOpen(PlayerShopKind.Sell, "T", [b, a]), new ShopOpen(PlayerShopKind.Sell, "T", [a, b]));
+    }
+
+    [Fact]
+    public void ShopEnums_ValuesAreFixed()
+    {
+        Assert.Equal(
+            Enumerable.Range(0, 3).Select(i => (byte)i),
+            new[] { PlayerShopKind.Unknown, PlayerShopKind.Sell, PlayerShopKind.Buy }.Select(k => (byte)k));
+        Assert.Equal(3, Enum.GetValues<PlayerShopKind>().Length);
+        Assert.Equal(
+            Enumerable.Range(0, 5).Select(i => (byte)i),
+            new[]
+            {
+                ShopCloseReason.Unknown,
+                ShopCloseReason.Closed,
+                ShopCloseReason.Moved,
+                ShopCloseReason.Died,
+                ShopCloseReason.Completed,
+            }.Select(r => (byte)r));
+        Assert.Equal(5, Enum.GetValues<ShopCloseReason>().Length);
+        Assert.Equal(
+            Enumerable.Range(0, 25).Select(i => (byte)i),
+            new[]
+            {
+                ShopRejectReason.Unknown,
+                ShopRejectReason.InvalidKind,
+                ShopRejectReason.Dead,
+                ShopRejectReason.NotInSafeZone,
+                ShopRejectReason.InCombat,
+                ShopRejectReason.AlreadyOpen,
+                ShopRejectReason.Busy,
+                ShopRejectReason.InvalidTitle,
+                ShopRejectReason.NoListings,
+                ShopRejectReason.TooManyListings,
+                ShopRejectReason.InvalidQuantity,
+                ShopRejectReason.InvalidPrice,
+                ShopRejectReason.TotalTooHigh,
+                ShopRejectReason.ItemNotTradable,
+                ShopRejectReason.DuplicateItem,
+                ShopRejectReason.NotEnough,
+                ShopRejectReason.NotEnoughGold,
+                ShopRejectReason.ShopNotFound,
+                ShopRejectReason.TooFar,
+                ShopRejectReason.ShopChanged,
+                ShopRejectReason.OwnShop,
+                ShopRejectReason.SoldOut,
+                ShopRejectReason.OwnerUnavailable,
+                ShopRejectReason.InventoryFull,
+                ShopRejectReason.OwnerInventoryFull,
+            }.Select(r => (byte)r));
+        Assert.Equal(25, Enum.GetValues<ShopRejectReason>().Length);
+    }
+
+    [Fact]
+    public void ActionBarEntry_EqualityAndToString()
+    {
+        var a = new ActionBarState([new ActionBarEntry(3, ActionBarSlotKind.Skill, "talho-firme", true)]);
+        var b = new ActionBarState([new ActionBarEntry(3, ActionBarSlotKind.Skill, "talho-firme", true)]);
+
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.NotEqual(a, new ActionBarState([]));
+        Assert.Contains("talho-firme", a.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ActionBarSlotKind_AndItemUseRejectReason_HaveFixedValues()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1, 2 },
+            new[] { (byte)ActionBarSlotKind.Empty, (byte)ActionBarSlotKind.Skill, (byte)ActionBarSlotKind.Item });
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3, 4 },
+            new[]
+            {
+                (byte)ItemUseRejectReason.Unknown,
+                (byte)ItemUseRejectReason.NotUsable,
+                (byte)ItemUseRejectReason.NotInInventory,
+                (byte)ItemUseRejectReason.OnCooldown,
+                (byte)ItemUseRejectReason.AlreadyFull,
+            });
+    }
+
+    [Fact]
+    public void LootDestination_HasFixedValues()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3 },
+            new[]
+            {
+                LootDestination.Unknown,
+                LootDestination.Inventory,
+                LootDestination.GroundInventoryFull,
+                LootDestination.GroundAutoLootOff,
+            }.Select(d => (byte)d));
+        Assert.Equal(4, Enum.GetValues<LootDestination>().Length);
     }
 
     [Fact]
@@ -532,7 +910,7 @@ public class MessageCodecTests
     public void DialogRejectReason_ValuesAreFixed()
     {
         Assert.Equal(
-            [0, 1, 2, 3, 4, 5],
+            [0, 1, 2, 3, 4, 5, 6],
             new[]
             {
                 DialogRejectReason.Unknown,
@@ -541,7 +919,16 @@ public class MessageCodecTests
                 DialogRejectReason.NoDialogOpen,
                 DialogRejectReason.InvalidChoice,
                 DialogRejectReason.InCombat,
+                DialogRejectReason.Karma,
             }.Select(r => (int)r));
+    }
+
+    [Fact]
+    public void PvpStatus_ValuesAreFixed()
+    {
+        Assert.Equal(
+            [0, 1, 2],
+            new[] { PvpStatus.Normal, PvpStatus.Flagged, PvpStatus.Karma }.Select(s => (int)s));
     }
 
     [Fact]

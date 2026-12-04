@@ -40,9 +40,12 @@ public sealed class MigrationTests
         // A migração da vida e da mana vem depois da dos personagens, a dos
         // itens do inventário depois da vida e da mana, a do equipamento
         // depois da dos itens, a das skills aprendidas depois da do
-        // equipamento, a das missões depois da das skills, e a da aparência é
-        // a última, depois da das missões.
-        Assert.Equal(AppearanceMigration, known[^1]);
+        // equipamento, a das missões depois da das skills, a da aparência
+        // depois da das missões, a da barra de ação (#233) depois da aparência,
+        // e a do karma (#238) é a última.
+        Assert.Equal(KarmaMigration, known[^1]);
+        Assert.Equal(ActionBarMigration, known[^2]);
+        Assert.Equal(AppearanceMigration, known[^3]);
         Assert.True(known.IndexOf(QuestsMigration) < known.IndexOf(AppearanceMigration));
         Assert.True(
             known.IndexOf("20261202180000_AddCharacterSkills") < known.IndexOf("20261202190000_AddCharacterQuests"));
@@ -58,6 +61,80 @@ public sealed class MigrationTests
 
     private const string QuestsMigration = "20261202190000_AddCharacterQuests";
     private const string AppearanceMigration = "20261203041014_AddCharacterAppearance";
+    private const string ActionBarMigration = "20261204120000_AddCharacterActionBar";
+    private const string KarmaMigration = "20261204180000_AddCharacterKarma";
+
+    [Fact]
+    public async Task KarmaMigration_ColumnIsNotNullIntegerWithDefaultZero_AndOldCharacterGetsZero()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        var factory = DatabaseSetup.CreateFactory(connectionString);
+
+        // Banco só até a barra de ação, com um personagem de antes do karma.
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            await context.GetService<IMigrator>().MigrateAsync(ActionBarMigration);
+        }
+
+        await using (var connection = new NpgsqlConnection(connectionString))
+        {
+            await connection.OpenAsync();
+            await using var insert = connection.CreateCommand();
+            insert.CommandText =
+                "INSERT INTO \"Accounts\" (\"Username\", \"NormalizedUsername\", \"PasswordHash\", \"CreatedAt\") " +
+                "VALUES ('velha', 'VELHA', 'hash', now());" +
+                "INSERT INTO \"Characters\" (\"AccountId\", \"Name\", \"NormalizedName\", \"ClassId\", \"Level\", " +
+                "\"Experience\", \"ZoneId\", \"X\", \"Y\", \"CreatedAt\", \"LastSeenAt\") " +
+                "SELECT \"Id\", 'Velho', 'VELHO', 'dk', 3, 0, 'vila-de-tharn', 1, 2, now(), now() FROM \"Accounts\";";
+            await insert.ExecuteNonQueryAsync();
+        }
+
+        Assert.True(await DatabaseSetup.TryMigrateAsync(connectionString, new StringWriter(), CancellationToken.None));
+
+        await using (var context = await factory.CreateDbContextAsync())
+        {
+            var old = await context.Characters.AsNoTracking().SingleAsync(c => c.NormalizedName == "VELHO");
+            Assert.Equal(0, old.Karma);
+        }
+
+        await using var check = new NpgsqlConnection(connectionString);
+        await check.OpenAsync();
+        Assert.Contains(("Karma", "int4", (int?)null, "NO"), await ColumnsAsync(check, "Characters"));
+
+        const string defaultSql =
+            "SELECT column_default FROM information_schema.columns WHERE table_name = 'Characters' AND column_name = @name";
+        Assert.Equal("0", await ScalarAsync(check, defaultSql, "Karma"));
+    }
+
+    [Fact]
+    public async Task TryMigrate_CharacterActionBarHasTheKeyColumnsAndCascade()
+    {
+        var connectionString = await _postgres.CreateDatabaseAsync();
+        Assert.True(await DatabaseSetup.TryMigrateAsync(connectionString, new StringWriter(), CancellationToken.None));
+
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        Assert.Equal(
+            new (string, string, int?, string)[]
+            {
+                ("AutoUse", "bool", null, "NO"),
+                ("CharacterId", "int8", null, "NO"),
+                ("Kind", "int2", null, "NO"),
+                ("RefId", "varchar", 64, "NO"),
+                ("Slot", "int4", null, "NO"),
+            },
+            await ColumnsAsync(connection, "CharacterActionBar"));
+
+        const string deleteRule =
+            "SELECT rc.delete_rule FROM information_schema.referential_constraints rc WHERE rc.constraint_name = @name";
+        Assert.Equal("CASCADE", await ScalarAsync(connection, deleteRule, "FK_CharacterActionBar_Characters_CharacterId"));
+
+        const string keyColumns =
+            "SELECT string_agg(k.column_name, ',' ORDER BY k.ordinal_position) " +
+            "FROM information_schema.key_column_usage k WHERE k.constraint_name = @name";
+        Assert.Equal("CharacterId,Slot", await ScalarAsync(connection, keyColumns, "PK_CharacterActionBar"));
+    }
 
     [Fact]
     public async Task AppearanceMigration_OldCharacterGetsTheDefaultLook()

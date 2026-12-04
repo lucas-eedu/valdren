@@ -104,6 +104,9 @@ namespace Valdren.Server.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasDefaultValue("penteado-liso");
 
+                    b.Property<int>("Karma")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("LastSeenAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -146,6 +149,30 @@ namespace Valdren.Server.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("Characters");
+                });
+
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterActionBarSlot", b =>
+                {
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("AutoUse")
+                        .HasColumnType("boolean");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint");
+
+                    b.Property<string>("RefId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("CharacterId", "Slot");
+
+                    b.ToTable("CharacterActionBar");
                 });
 
             modelBuilder.Entity("Valdren.Server.Persistence.CharacterCompletedQuest", b =>
@@ -239,6 +266,15 @@ namespace Valdren.Server.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Valdren.Server.Persistence.CharacterActionBarSlot", b =>
+                {
+                    b.HasOne("Valdren.Server.Persistence.Character", null)
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

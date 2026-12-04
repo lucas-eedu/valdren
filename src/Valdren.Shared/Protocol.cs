@@ -80,8 +80,43 @@ public static class Protocol
     /// <c>InvalidAppearance</c> (13).
     /// Versão 21: entram <c>StatusRequest</c> (tag 25) e <c>ServerStatusReply</c>
     /// (146), consulta do launcher.
+    /// Versão 22: auto-loot; entram <c>SetAutoLoot</c> (tag 26),
+    /// <c>AutoLootState</c> (147), só a quem pediu, e <c>ItemLooted</c> (148),
+    /// só ao dono do loot, com o enum <c>LootDestination</c>; o
+    /// <c>GatherRejectReason</c> ganha <c>NotYours</c> (4), para o item no
+    /// chão de outro jogador.
+    /// Versão 23: barra de ação e consumíveis; entram <c>SetActionBarSlot</c>
+    /// (tag 27), <c>MoveActionBarSlot</c> (28), <c>UseItem</c> (29),
+    /// <c>ActionBarState</c> (149), enviado ao entrar no mundo logo depois do
+    /// <c>InventoryState</c>, <c>ActionBarSlotChanged</c> (150),
+    /// <c>ItemUsed</c> (151) e <c>ItemUseRejected</c> (152), com os enums
+    /// <c>ActionBarSlotKind</c> e <c>ItemUseRejectReason</c>.
+    /// Versão 24: troca direta entre jogadores; entram <c>TradeRequest</c>
+    /// (tag 30), <c>TradeRequestResponse</c> (31), <c>TradeSetOffer</c> (32),
+    /// <c>TradeConfirm</c> (33), <c>TradeCancel</c> (34),
+    /// <c>TradeRequestReceived</c> (153), só ao alvo, <c>TradeOpened</c>
+    /// (154), <c>TradeState</c> (155), cada lado com a própria visão,
+    /// <c>TradeClosed</c> (156) e <c>TradeRejected</c> (157), só a quem pediu,
+    /// com o registro <c>TradeOfferItem</c> e os enums <c>TradeCloseReason</c>
+    /// e <c>TradeRejectReason</c>.
+    /// Versão 25: lojas de jogador e ouro; entram <c>ShopOpen</c> (tag 35),
+    /// <c>ShopClose</c> (36), <c>ShopView</c> (37), <c>ShopDeal</c> (38),
+    /// <c>ShopSign</c> (158), a quem vê o tile e logo depois do
+    /// <c>EntityAppearance</c> de quem tem loja, <c>ShopContents</c> (159),
+    /// <c>ShopClosed</c> (160), só ao dono, <c>ShopRejected</c> (161), só a quem
+    /// pediu, e <c>ShopDealCompleted</c> (162), aos dois lados do negócio, com o
+    /// registro <c>ShopListing</c> e os enums <c>PlayerShopKind</c>,
+    /// <c>ShopRejectReason</c> e <c>ShopCloseReason</c>; os itens ganham o
+    /// tipo <c>moeda</c> (o item <c>ouro</c>).
+    /// Versão 26: PvP com marcação e karma (ver <c>docs/tecnico/pvp.md</c>);
+    /// entram <c>ForceAttack</c> (tag 39), <c>EntityPvpStatus</c> (163), a quem
+    /// vê o tile, inclusive o próprio, e logo depois do <c>EntityAppearance</c>
+    /// e do <c>ShopSign</c> de quem está marcado ou com karma,
+    /// <c>KarmaChanged</c> (164) e <c>ItemDroppedOnDeath</c> (165), só ao
+    /// próprio, com o enum <c>PvpStatus</c>; <c>DialogRejectReason</c> ganha
+    /// <c>Karma</c> (6).
     /// </summary>
-    public const int Version = 21;
+    public const int Version = 26;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

@@ -11,7 +11,22 @@ public enum ItemType
 
     /// <summary><c>missao</c>: item de missão, sem uso direto.</summary>
     Quest,
+
+    /// <summary><c>consumivel</c>: usado do inventário ou da barra; restaura vida e mana.</summary>
+    Consumable,
+
+    /// <summary><c>moeda</c>: dinheiro do jogo (o item <c>ouro</c>), empilhável, sem uso direto.</summary>
+    Currency,
 }
+
+/// <summary>
+/// Dados de um item do tipo <c>consumivel</c> (campos <c>restoreHp</c>,
+/// <c>restoreMp</c> e <c>cooldownMs</c>, todos obrigatórios nesse tipo).
+/// </summary>
+/// <param name="RestoreHp">Vida restaurada por uso (≥ 0).</param>
+/// <param name="RestoreMp">Mana restaurada por uso (≥ 0).</param>
+/// <param name="CooldownMs">Recarga do item depois de usado, em milissegundos (≥ 0).</param>
+public sealed record ConsumableData(int RestoreHp, int RestoreMp, int CooldownMs);
 
 /// <summary>
 /// Espaço de equipamento (campo <c>slot</c>; nomes no JSON em
@@ -132,10 +147,12 @@ public sealed record EquipmentData(
 /// <param name="Stackable">Se empilha.</param>
 /// <param name="MaxStack">Pilha máxima: 1 se não empilha, pelo menos 2 se empilha.</param>
 /// <param name="Equipment">Dados de equipamento; só em <see cref="ItemType.Equipment"/>, nulo nos outros.</param>
+/// <param name="Consumable">Dados de consumível; só em <see cref="ItemType.Consumable"/>, nulo nos outros.</param>
 public sealed record ItemData(
     string Id,
     string Name,
     ItemType Type,
     bool Stackable,
     int MaxStack,
-    EquipmentData? Equipment = null);
+    EquipmentData? Equipment = null,
+    ConsumableData? Consumable = null);

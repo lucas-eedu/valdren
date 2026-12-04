@@ -50,6 +50,12 @@ public static class ChatClientTexts
     /// <summary><c>/convidar</c> sem nome. PROVISÓRIO.</summary>
     public const string MissingInviteName = "Escreva o nome depois de /convidar.";
 
+    /// <summary>
+    /// <c>/trocar</c> sem nome. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-troca.md</c>.
+    /// </summary>
+    public const string MissingTradeName = "Use /trocar <nome>.";
+
     /// <summary>Texto acima do máximo (o mesmo da recusa do servidor). PROVISÓRIO.</summary>
     public static readonly string MessageTooLong = $"Mensagem longa demais (máximo de {ChatRules.MaxLength} caracteres).";
 
@@ -64,13 +70,15 @@ public static class ChatClientTexts
 
     /// <summary>Comando desconhecido. PROVISÓRIO.</summary>
     public static string UnknownCommand(string command) =>
-        $"Comando desconhecido: {command}. Use /g, /convidar ou /sair.";
+        $"Comando desconhecido: {command}. Use /g, /convidar, /sair, /recolher, /trocar, /loja ou /cacar.";
 
     /// <summary>Comando sem argumento: o texto do comando reconhecido.</summary>
-    public static string MissingArgument(string command) =>
-        string.Equals(command, ChatCommandParser.InviteCommand, StringComparison.OrdinalIgnoreCase)
-            ? MissingInviteName
-            : MissingPartyText;
+    public static string MissingArgument(string command) => command?.ToLowerInvariant() switch
+    {
+        ChatCommandParser.InviteCommand => MissingInviteName,
+        ChatCommandParser.TradeCommand => MissingTradeName,
+        _ => MissingPartyText,
+    };
 
     /// <summary>Convite terminado sem virar grupo. PROVISÓRIO.</summary>
     public static string InviteAnswered(string name, PartyInviteOutcome outcome) => outcome switch

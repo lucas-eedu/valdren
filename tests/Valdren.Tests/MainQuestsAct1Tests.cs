@@ -6,11 +6,12 @@ using Valdren.Shared.World;
 namespace Valdren.Tests;
 
 /// <summary>
-/// As missões principais do ato 1, "Chegada" (tarefa 8.4a), com os dados de
-/// <c>data/</c>: as 4 missões encadeadas da Capitã, os alvos nas zonas certas,
-/// a recompensa por classe da última (o set do nível 5) e o percurso do ato
+/// As missões do ato 1, "Chegada" (tarefa 8.4a), com os dados de
+/// <c>data/</c>: as 5 missões encadeadas (as 4 da Capitã e a erva do Irmão
+/// Doran, incorporada à cadeia na #222), os alvos nas zonas certas, a
+/// recompensa por classe da última (o set do nível 5) e o percurso do ato
 /// inteiro sem rede, nas zonas reais da Vila de Tharn e dos Pastos do Moinho.
-/// Valores provisórios em <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-1.md</c>.
+/// Valores provisórios em <c>docs/design/2026-12-03-valores-provisorios-cadeia-principal.md</c>.
 /// </summary>
 public class MainQuestsAct1Tests
 {
@@ -20,13 +21,15 @@ public class MainQuestsAct1Tests
     private const string Doran = "irmao-doran";
     private const string Olna = "olna-ferreira";
     private const string Stone = "pedra-trabalhada";
+    private const string Herb = "erva-de-cicatriz";
 
-    /// <summary>As 4 principais, na ordem do ato: quem dá, quem recebe, nível mínimo e experiência.</summary>
+    /// <summary>As 5 missões, na ordem do ato: quem dá, quem recebe, nível mínimo e experiência.</summary>
     private static readonly (string Id, string Giver, string Receiver, int MinLevel, long Experience)[] Act =
     [
-        ("chegada-a-tharn", Mareth, Mareth, 1, 50),
-        ("coelhos-dos-pastos", Mareth, Mareth, 1, 120),
-        ("a-carroca-roubada", Mareth, Mareth, 2, 320),
+        ("chegada-a-tharn", Mareth, Mareth, 1, 100),
+        ("coelhos-dos-pastos", Mareth, Mareth, 1, 150),
+        ("erva-para-o-templo", Doran, Doran, 2, 200),
+        ("a-carroca-roubada", Mareth, Mareth, 2, 350),
         ("ferro-e-pedra", Mareth, Olna, 3, 600),
     ];
 
@@ -52,9 +55,9 @@ public class MainQuestsAct1Tests
     // Dados
 
     [Fact]
-    public void Act1_HasTheFourMainQuestsChainedInOrder()
+    public void Act1_HasTheFiveQuestsChainedInOrder()
     {
-        // As 4 primeiras principais do arquivo; as do ato 2 (tarefa 8.4b) vêm depois.
+        // As 5 primeiras principais do arquivo; as do ato 2 (tarefa 8.4b) vêm depois.
         var main = TestGameData.Real.Quests.Where(q => q.Category == QuestCategory.Main).Take(Act.Length).ToArray();
 
         Assert.Equal(Act.Select(a => a.Id), main.Select(q => q.Id));
@@ -81,7 +84,7 @@ public class MainQuestsAct1Tests
             Assert.Equal(experience, quest.RewardsOrNone.Experience);
         }
 
-        Assert.Equal(1090, Act.Sum(a => a.Experience));
+        Assert.Equal(1400, Act.Sum(a => a.Experience));
     }
 
     [Fact]
@@ -96,6 +99,9 @@ public class MainQuestsAct1Tests
         Assert.Equal(
             [new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: "coelho-de-chifre", Count: 5)],
             Quest("coelhos-dos-pastos").Objectives);
+        Assert.Equal(
+            [new QuestObjectiveData(QuestObjectiveType.Collect, ItemId: Herb, Count: 4)],
+            Quest("erva-para-o-templo").Objectives);
         Assert.Equal(
             [
                 new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: "saqueador", Count: 6),
@@ -120,7 +126,7 @@ public class MainQuestsAct1Tests
 
     /// <summary>
     /// O alvo de cada objetivo está na zona certa: os NPCs de <c>falar</c> na
-    /// Vila; os monstros, o local e as pedras nos Pastos.
+    /// Vila; os monstros, o local, as pedras e a erva nos Pastos.
     /// </summary>
     [Fact]
     public void Act1_ObjectiveTargetsAreInTheRightZone()
@@ -135,6 +141,7 @@ public class MainQuestsAct1Tests
         Assert.Contains(pastos, p => p.Type == ZonePointType.Monster && p.Id == "saqueador");
         Assert.Single(pastos, p => p.Type == ZonePointType.Local && p.Id == "carroca-roubada");
         Assert.Equal(4, pastos.Count(p => p.Type == ZonePointType.Gather && p.Id == Stone));
+        Assert.Equal(4, pastos.Count(p => p.Type == ZonePointType.Gather && p.Id == Herb));
     }
 
     /// <summary>
@@ -159,6 +166,7 @@ public class MainQuestsAct1Tests
         }
 
         Assert.Equal(DialogActionIds.Close, StartOf(Mareth).Choices[^1].ActionId);
+        Assert.Equal(DialogActionIds.Close, StartOf(Doran).Choices[^1].ActionId);
         Assert.Equal(DialogActionIds.Close, StartOf(Olna).Choices[^1].ActionId);
     }
 
@@ -188,13 +196,22 @@ public class MainQuestsAct1Tests
         }
 
         Assert.Empty(QuestRules.RewardItemsFor(quest, null));
-        Assert.All(Act.Take(3), a => Assert.Empty(Quest(a.Id).RewardsOrNone.Items));
+
+        // Antes da última, só os tônicos da #233: 5 de cada na chegada e 5
+        // tônicos de cicatriz nos coelhos; as outras não dão item.
+        Assert.Equal(
+            [new QuestRewardItemData("tonico-de-cicatriz", 5), new QuestRewardItemData("infusao-de-vigilia", 5)],
+            Quest("chegada-a-tharn").RewardsOrNone.Items);
+        Assert.Equal([new QuestRewardItemData("tonico-de-cicatriz", 5)], Quest("coelhos-dos-pastos").RewardsOrNone.Items);
+        Assert.All(
+            Act.SkipLast(1).Where(a => a.Id is not ("chegada-a-tharn" or "coelhos-dos-pastos")),
+            a => Assert.Empty(Quest(a.Id).RewardsOrNone.Items));
     }
 
     // Percurso do ato, sem rede
 
     /// <summary>
-    /// Um personagem de cada classe aceita, cumpre e entrega as 4 missões em
+    /// Um personagem de cada classe aceita, cumpre e entrega as 5 missões em
     /// ordem, com os dados reais e as zonas reais da Vila e dos Pastos (o mesmo
     /// <see cref="QuestLog"/> e o mesmo <see cref="Valdren.Shared.Items.Inventory"/>
     /// nas duas, como na troca de zona). No fim tem as 6 peças do set do nível 5
@@ -227,7 +244,19 @@ public class MainQuestsAct1Tests
         run.GoToVila();
         run.Choose(Mareth, "Os coelhos foram abatidos.");
 
-        // 3. A Carroça Roubada: 6 saqueadores e o local da carroça.
+        // 3. Erva para o Templo: 4 maços de erva-de-cicatriz nos Pastos, para o Doran.
+        run.Choose(Doran, "Faltam curativos?");
+        run.GoToPastos();
+        for (var i = 0; i < 4; i++)
+        {
+            run.Gather(Herb);
+        }
+
+        run.GoToVila();
+        run.Choose(Doran, "Trouxe a erva-de-cicatriz.");
+        Assert.Equal(0, run.Inventory.CountOf(Herb));
+
+        // 4. A Carroça Roubada: 6 saqueadores e o local da carroça.
         run.Choose(Mareth, "O que houve com as carroças?");
         run.GoToPastos();
         for (var i = 0; i < 6; i++)
@@ -241,7 +270,7 @@ public class MainQuestsAct1Tests
         run.GoToVila();
         run.Choose(Mareth, "Achei a carroça.");
 
-        // 4. Ferro e Pedra: 3 pedras trabalhadas junto da carroça, entregues à Olna.
+        // 5. Ferro e Pedra: 3 pedras trabalhadas junto da carroça, entregues à Olna.
         run.Choose(Mareth, "O que a carroça levava?");
         run.GoToPastos();
         for (var i = 0; i < 3; i++)

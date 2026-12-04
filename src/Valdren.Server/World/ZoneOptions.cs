@@ -1,3 +1,5 @@
+using Valdren.Shared.Dialogs;
+
 namespace Valdren.Server.World;
 
 /// <summary>
@@ -58,8 +60,10 @@ public sealed record ZoneOptions
     /// Alcance padrão da conversa com NPC, em tiles (Chebyshev). PROVISÓRIO:
     /// 3, da issue da tarefa 6.1 (ver
     /// <c>docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md</c>).
+    /// Vem de <see cref="NpcInteraction.RangeTiles"/>, o mesmo alcance que o
+    /// cliente usa para a tecla F e a dica "F — Falar".
     /// </summary>
-    public const int DefaultNpcInteractRangeTiles = 3;
+    public const int DefaultNpcInteractRangeTiles = NpcInteraction.RangeTiles;
 
     /// <summary>
     /// Distância máxima (Chebyshev, sem linha de visão) para abrir e manter
@@ -67,15 +71,31 @@ public sealed record ZoneOptions
     /// </summary>
     public int NpcInteractRangeTiles { get; init; } = DefaultNpcInteractRangeTiles;
 
+    /// <summary>
+    /// Ouro por nível do monstro abatido, dividido entre os elegíveis do abate
+    /// (ver <c>EconomyRules.GoldShare</c>). Padrão 0: desligado. O servidor
+    /// liga com <c>EconomyRules.GoldPerMonsterLevel</c> (PROVISÓRIO, ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-lojas.md</c>).
+    /// </summary>
+    public int GoldPerMonsterLevel { get; init; }
+
     /// <summary>Confere os valores.</summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// Passo menor ou igual a zero, fator menor que 1 (ou não numérico),
     /// duração diagonal grande demais para milissegundos inteiros, setor
-    /// menor ou igual a zero, tempo do estado em combate menor ou igual a zero
-    /// ou alcance da conversa com NPC menor que 1.
+    /// menor ou igual a zero, tempo do estado em combate menor ou igual a zero,
+    /// alcance da conversa com NPC menor que 1 ou ouro por nível negativo.
     /// </exception>
     public void Validate()
     {
+        if (GoldPerMonsterLevel < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(GoldPerMonsterLevel),
+                GoldPerMonsterLevel,
+                "O ouro por nível do monstro não pode ser negativo.");
+        }
+
         if (NpcInteractRangeTiles < 1)
         {
             throw new ArgumentOutOfRangeException(

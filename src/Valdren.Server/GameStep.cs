@@ -3,13 +3,19 @@ using Valdren.Server.Characters;
 using Valdren.Server.Chat;
 using Valdren.Server.Network;
 using Valdren.Server.Parties;
+using Valdren.Server.Shops;
+using Valdren.Server.Trades;
 using Valdren.Server.World;
+using Valdren.Shared.ActionBar;
+using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Parties;
 using Valdren.Shared.Progression;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
+using Valdren.Shared.Shops;
 using Valdren.Shared.Stats;
 
 namespace Valdren.Server;
@@ -19,7 +25,8 @@ namespace Valdren.Server;
 /// cada item pelo handshake, põe no mundo as sessões cuja entrada com
 /// personagem foi aceita (item <see cref="IncomingCommandKind.CharacterCompleted"/>),
 /// as tira da zona em que estão, entrega as intenções de movimento e as
-/// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>), os
+/// escolhas de alvo (<see cref="SelectTarget"/>, <see cref="ClearTarget"/> e o
+/// ataque forçado <see cref="ForceAttack"/>, ver <c>docs/tecnico/pvp.md</c>), os
 /// pedidos de renascimento (<see cref="RespawnRequest"/>), os pedidos de skill
 /// (<see cref="UseSkill"/> e <see cref="UseSkillAtPoint"/>, com o id resolvido
 /// em <see cref="GameData"/>), os de mover item no inventário
@@ -33,22 +40,33 @@ namespace Valdren.Server;
 /// <see cref="PartyKick"/> e <see cref="PartyPromote"/>, entregues ao
 /// <see cref="PartyManager"/>, ver <c>docs/tecnico/grupo.md</c>), as mensagens
 /// de chat (<see cref="SendChatMessage"/>, entregues ao <see cref="ChatManager"/>,
-/// ver <c>docs/tecnico/chat.md</c>) e, no fim, avança o mundo (todas as zonas
-/// e as trocas de zona).
+/// ver <c>docs/tecnico/chat.md</c>), os comandos de troca entre jogadores
+/// (<see cref="TradeRequest"/>, <see cref="TradeRequestResponse"/>,
+/// <see cref="TradeSetOffer"/>, <see cref="TradeConfirm"/> e
+/// <see cref="TradeCancel"/>, entregues ao <see cref="TradeManager"/>, ver
+/// <c>docs/tecnico/2026-12-04-troca-entre-jogadores.md</c>), os comandos de
+/// loja de jogador (<see cref="ShopOpen"/>, <see cref="ShopClose"/>,
+/// <see cref="ShopView"/> e <see cref="ShopDeal"/>, entregues ao
+/// <see cref="PlayerShopManager"/>, ver
+/// <c>docs/tecnico/2026-12-04-lojas-de-jogador.md</c>) e, no fim, avança
+/// o mundo (todas as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
 /// a rede só enfileira, e todo efeito no jogo acontece aqui. O banco nunca é
 /// chamado aqui: o passo só monta cópias imutáveis (<see cref="CharacterSnapshot"/>)
 /// e as entrega ao <see cref="ICharacterSnapshotSink"/>, ao desconectar, ao
-/// trocar de zona, na subida de nível, na morte, no renascimento e a cada
-/// <see cref="CharacterSaveInterval"/>.
+/// trocar de zona, na subida de nível, na morte, no renascimento, na troca
+/// concluída entre jogadores e no negócio de loja de jogador (as duas cópias
+/// juntas, pela gravação conjunta)
+/// e a cada <see cref="CharacterSaveInterval"/>.
 /// <para>
 /// Ordem depois de avançar o mundo (ver <c>docs/tecnico/progressao.md</c>):
 /// dano de monstro, mudanças por skill (atributos efetivos copiados da
 /// zona), skills aprendidas com os mestres (copiadas para o personagem em
-/// jogo), abates (experiência e subida), mortes (perda e
-/// salvamento), trocas de zona, regeneração, salvamento periódico e o
+/// jogo), abates (queda do karma, experiência e subida), mortes (perda, a
+/// queda de item com karma e salvamento), karma dos matadores de jogador
+/// (aviso e salvamento), trocas de zona, trocas entre jogadores e lojas, regeneração, salvamento periódico e o
 /// <see cref="PlayerStatus"/> de quem mudou.
 /// </para>
 /// </remarks>
@@ -80,6 +98,9 @@ public sealed class GameStep
     private readonly OnlineCharacters _online = new();
     private readonly PartyManager _parties;
     private readonly ChatManager _chat;
+    private readonly TradeManager _trades;
+    private readonly PlayerShopManager _shops;
+    private readonly ICombatRandom _random;
     private TimeSpan _nextSaveAt;
     private TimeSpan _nextRegenAt;
     private TimeSpan _nextPartyStateAt;
@@ -94,6 +115,11 @@ public sealed class GameStep
     /// <param name="sessions">Rede: envio do <see cref="PlayerStatus"/>.</param>
     /// <param name="saveInterval">Intervalo do salvamento periódico; padrão <see cref="CharacterSaveInterval"/>.</param>
     /// <param name="utcNow">Relógio de parede das cópias; padrão <see cref="DateTimeOffset.UtcNow"/>.</param>
+    /// <param name="log">Log do servidor (a linha de cada troca concluída); padrão nenhum.</param>
+    /// <param name="random">
+    /// Sorteio da queda de item na morte com karma (ver <c>docs/tecnico/pvp.md</c>);
+    /// padrão <see cref="SystemCombatRandom"/>. Os testes passam um fixo.
+    /// </param>
     public GameStep(
         CommandQueue commands,
         HandshakeGate gate,
@@ -103,7 +129,9 @@ public sealed class GameStep
         GameData gameData,
         ISessionControl sessions,
         TimeSpan? saveInterval = null,
-        Func<DateTimeOffset>? utcNow = null)
+        Func<DateTimeOffset>? utcNow = null,
+        TextWriter? log = null,
+        ICombatRandom? random = null)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(gate);
@@ -125,6 +153,7 @@ public sealed class GameStep
         _sessions = sessions;
         _saveInterval = interval;
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        _random = random ?? new SystemCombatRandom();
         _nextSaveAt = clock.Elapsed + interval;
         _nextRegenAt = clock.Elapsed + RegenInterval;
         _nextPartyStateAt = clock.Elapsed + PartyRules.StateInterval;
@@ -135,6 +164,27 @@ public sealed class GameStep
 
         // O chat usa o mesmo relógio, a mesma rede e os grupos.
         _chat = new ChatManager(clock, sessions, new ChatDirectory(_online, world), _parties);
+
+        // A troca usa o mesmo relógio, a mesma rede e o mesmo gravador; as
+        // cópias da troca são as mesmas do SaveSession.
+        _trades = new TradeManager(
+            clock,
+            sessions,
+            new TradeDirectory(_online, world, () => _utcNow()),
+            gameData,
+            saver,
+            log ?? TextWriter.Null);
+
+        // As lojas de jogador usam o mesmo relógio, a mesma rede, o mesmo
+        // gravador e o mesmo log; a troca diz quem está ocupado.
+        _shops = new PlayerShopManager(
+            clock,
+            sessions,
+            new ShopDirectory(_online, world, () => _utcNow()),
+            gameData,
+            _trades,
+            saver,
+            log ?? TextWriter.Null);
     }
 
     /// <summary>Mensagens de jogo recebidas de sessões dentro do jogo.</summary>
@@ -149,6 +199,12 @@ public sealed class GameStep
     /// <summary>Chat local e de grupo (ver <c>docs/tecnico/chat.md</c>).</summary>
     public ChatManager Chat => _chat;
 
+    /// <summary>Troca direta entre jogadores (ver <c>docs/tecnico/2026-12-04-troca-entre-jogadores.md</c>).</summary>
+    public TradeManager Trades => _trades;
+
+    /// <summary>Lojas de jogador (ver <c>docs/tecnico/2026-12-04-lojas-de-jogador.md</c>).</summary>
+    public PlayerShopManager Shops => _shops;
+
     /// <summary>Executa um passo. Chamado pelo <see cref="FixedTickLoop"/>.</summary>
     public void Run()
     {
@@ -159,6 +215,15 @@ public sealed class GameStep
             switch (command.Kind)
             {
                 case IncomingCommandKind.Disconnected:
+                    // A troca e os pedidos da sessão caem antes do salvamento (o
+                    // outro lado recebe TradeClosed com Disconnected); nada muda
+                    // nos inventários.
+                    _trades.Remove(command.SessionId);
+
+                    // A loja dele fecha sem mensagem (quem vê recebe o ShopSign
+                    // vazio), também antes do salvamento.
+                    _shops.Remove(command.SessionId);
+
                     // A cópia sai antes de tirar a sessão da zona, com a posição final.
                     SaveSession(command.SessionId);
 
@@ -191,6 +256,12 @@ public sealed class GameStep
                     switch (command.Message)
                     {
                         case MoveIntent intent:
+                            // Andar fecha a loja aberta (Moved); o movimento segue normal.
+                            if (intent.Direction != Direction.None)
+                            {
+                                _shops.OwnerMoved(command.SessionId);
+                            }
+
                             _world.SetIntent(command.SessionId, intent.Direction);
                             break;
 
@@ -200,6 +271,10 @@ public sealed class GameStep
 
                         case ClearTarget:
                             _world.ClearTarget(command.SessionId);
+                            break;
+
+                        case ForceAttack force:
+                            _world.ForceAttack(command.SessionId, force.EntityId);
                             break;
 
                         case InteractWithEntity interact:
@@ -216,6 +291,22 @@ public sealed class GameStep
 
                         case AbandonQuest abandon:
                             HandleAbandonQuest(command.SessionId, abandon.QuestId);
+                            break;
+
+                        case SetAutoLoot autoLoot:
+                            HandleSetAutoLoot(command.SessionId, autoLoot.Enabled);
+                            break;
+
+                        case SetActionBarSlot setSlot:
+                            HandleSetActionBarSlot(command.SessionId, setSlot);
+                            break;
+
+                        case MoveActionBarSlot moveSlot:
+                            HandleMoveActionBarSlot(command.SessionId, moveSlot.FromSlot, moveSlot.ToSlot);
+                            break;
+
+                        case UseItem useItem:
+                            HandleUseItem(command.SessionId, useItem.ItemId);
                             break;
 
                         case RespawnRequest:
@@ -279,6 +370,52 @@ public sealed class GameStep
                         case SendChatMessage chat:
                             _chat.Send(command.SessionId, chat.Channel, chat.Text);
                             break;
+
+                        // Troca: sessão fora do jogo é ignorada sem resposta (o gerenciador confere).
+                        // A troca confirmada pelos dois executa aqui, com a gravação conjunta.
+                        case TradeRequest request:
+                            _trades.Request(command.SessionId, request.EntityId, request.Name);
+                            break;
+
+                        case TradeRequestResponse response:
+                            _trades.Respond(command.SessionId, response.Accept);
+                            break;
+
+                        case TradeSetOffer offer:
+                            _trades.SetOffer(command.SessionId, offer.Items);
+                            break;
+
+                        case TradeConfirm confirm:
+                            _trades.Confirm(command.SessionId, confirm.Revision);
+                            break;
+
+                        case TradeCancel:
+                            _trades.Cancel(command.SessionId);
+                            break;
+
+                        // Lojas: sessão fora do jogo é ignorada sem resposta (o gerenciador confere).
+                        // O negócio executa aqui, com a gravação conjunta.
+                        case ShopOpen open:
+                            _shops.Open(command.SessionId, open.Kind, open.Title, open.Listings);
+                            break;
+
+                        case ShopClose:
+                            _shops.Close(command.SessionId);
+                            break;
+
+                        case ShopView view:
+                            _shops.View(command.SessionId, view.OwnerEntityId);
+                            break;
+
+                        case ShopDeal deal:
+                            _shops.Deal(
+                                command.SessionId,
+                                deal.OwnerEntityId,
+                                deal.ShopId,
+                                deal.ListingIndex,
+                                deal.Quantity,
+                                deal.UnitPrice);
+                            break;
                     }
 
                     break;
@@ -315,12 +452,17 @@ public sealed class GameStep
         }
 
         // Skills aprendidas com o mestre: passam ao personagem em jogo e vão
-        // na próxima cópia (sem salvar na hora).
+        // na próxima cópia (sem salvar na hora). A que ainda não está na barra
+        // vai ao primeiro espaço vazio (com a barra cheia, não entra).
         foreach (var learned in _world.LearnedSkills)
         {
             if (_online.TryGet(learned.SessionId, out var learner))
             {
                 learner.Learn(learned.SkillId);
+                if (learner.ActionBar.PlaceInFirstEmpty(ActionBarSlotKind.Skill, learned.SkillId, out var placed))
+                {
+                    SendActionBarSlot(learned.SessionId, learner, placed);
+                }
             }
         }
 
@@ -340,11 +482,31 @@ public sealed class GameStep
             ApplyDeath(sessionId);
         }
 
+        // Karma do matador de jogador sem marcação e sem karma: já subiu no
+        // estado compartilhado; aqui o aviso e o salvamento (docs/tecnico/pvp.md).
+        foreach (var sessionId in _world.KarmaChangedSessions)
+        {
+            if (_online.TryGet(sessionId, out var killer))
+            {
+                _sessions.TrySend(sessionId, new KarmaChanged(killer.Pvp.Karma));
+                SaveSession(sessionId);
+            }
+        }
+
         // Troca de zona: salva já com a zona e o tile de chegada.
         foreach (var sessionId in _world.Transfers)
         {
             SaveSession(sessionId);
         }
+
+        // Trocas: depois das mortes e das trocas de zona, os pedidos vencidos
+        // expiram e as trocas abertas com morte, distância, outra zona ou
+        // combate são canceladas.
+        _trades.Check();
+
+        // Lojas: depois das mortes e das trocas de zona, fecham as de dono
+        // morto (Died) ou que saiu da zona da loja (Moved).
+        _shops.Check();
 
         if (_clock.Elapsed >= _nextRegenAt)
         {
@@ -390,9 +552,9 @@ public sealed class GameStep
     /// atributos (classe, nível e bônus do equipamento), monta a vida e a mana
     /// (cheias se nulas, cortadas no máximo), passa a aparência e as skills
     /// aprendidas à zona e envia o <see cref="PlayerStatus"/> logo depois do
-    /// <see cref="ServerWelcome"/>, o <see cref="LearnedSkills"/> logo depois
-    /// dele, então o <see cref="InventoryState"/> e, por fim, o
-    /// <see cref="ActiveQuests"/> (sempre, vazio sem missão); as missões e o
+    /// <see cref="ServerWelcome"/>, o <see cref="KarmaChanged"/> com o karma
+    /// salvo logo depois dele, o <see cref="LearnedSkills"/> em seguida, então o <see cref="InventoryState"/>, o <see cref="ActionBarState"/>
+    /// e, por fim, o <see cref="ActiveQuests"/> (sempre, vazio sem missão); as missões e o
     /// inventário passam à zona como as mesmas instâncias. Personagem salvo com
     /// vida 0 (desconectou morto) entra direto no ponto de renascimento, com
     /// vida e mana cheias, sem nova perda. Classe, nível, inventário ou
@@ -425,6 +587,9 @@ public sealed class GameStep
         var vitals = Vitals.FromStats(stats, character.CurrentHp, character.CurrentMp);
         var learned = (character.LearnedSkills ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var quests = new QuestLog(character.ActiveQuests, character.CompletedQuests);
+
+        // Karma do banco; a marcação começa vazia (só em memória).
+        var pvp = new PvpState(character.Karma);
         var online = new OnlineCharacter(
             character.Id,
             character.Name,
@@ -436,10 +601,12 @@ public sealed class GameStep
             inventory,
             equipment,
             learned,
-            quests);
+            quests,
+            pvp);
 
         // A zona recebe a mesma instância de vida e mana, das missões e do
-        // inventário do personagem em jogo.
+        // inventário do personagem em jogo. As preferências de loot são da
+        // sessão: cada entrada no mundo começa com o auto-loot ligado.
         var combat = new PlayerCombatant(
             character.Level,
             stats,
@@ -450,7 +617,9 @@ public sealed class GameStep
             learned,
             quests,
             inventory,
-            character.Look);
+            character.Look,
+            new LootPreferences(),
+            pvp);
         if (vitals.IsDead)
         {
             vitals.RestoreFull();
@@ -462,14 +631,23 @@ public sealed class GameStep
             _world.JoinAt(sessionId, character.Name, character.ZoneId, character.X, character.Y, combat);
         }
 
+        // Barra de ação: a carregada (já saneada pelo serviço, saneada de novo
+        // aqui contra as aprendidas) ou, sem nenhuma linha salva, a padrão.
+        var learnedSet = new HashSet<string>(learned, StringComparer.Ordinal);
+        online.ActionBar = character.ActionBar is null && !character.HasSavedActionBar
+            ? ActionBar.DefaultFor(_gameData, cls.Id, learned)
+            : ActionBar.FromEntries(character.ActionBar ?? [], _gameData, cls.Id, learnedSet.Contains, out _);
+
         _online.Add(sessionId, online);
         _sessions.TrySend(sessionId, online.ToStatus());
+        _sessions.TrySend(sessionId, new KarmaChanged(pvp.Karma));
         _sessions.TrySend(sessionId, new LearnedSkills(learned));
         _sessions.TrySend(
             sessionId,
             new InventoryState(
                 Inventory.SlotCount,
                 inventory.ToEntries().Select(e => new InventorySlotState(e.Slot, e.ItemId, e.Quantity)).ToArray()));
+        _sessions.TrySend(sessionId, new ActionBarState(online.ActionBar.ToEntries()));
         _sessions.TrySend(
             sessionId,
             new ActiveQuests(quests.ActiveEntries().Select(q => new QuestProgressState(q.QuestId, q.Progress.ToArray())).ToArray()));
@@ -489,6 +667,148 @@ public sealed class GameStep
         {
             _world.AbandonQuest(sessionId, questId);
         }
+    }
+
+    /// <summary>
+    /// Pedido de ligar ou desligar o auto-loot: entregue à zona da sessão (ver
+    /// <see cref="Zone.SetAutoLoot"/>), que responde o <see cref="AutoLootState"/>;
+    /// sessão fora do jogo: ignorado. Não vai ao banco.
+    /// </summary>
+    private void HandleSetAutoLoot(long sessionId, bool enabled)
+    {
+        if (_online.TryGet(sessionId, out _))
+        {
+            _world.SetAutoLoot(sessionId, enabled);
+        }
+    }
+
+    /// <summary>
+    /// Pedido de trocar um espaço da barra de ação (ver
+    /// <c>docs/tecnico/barra-de-acao.md</c>). Sessão fora do jogo ou espaço
+    /// fora de 0 a 23: ignorado sem resposta. Aceito: um
+    /// <see cref="ActionBarSlotChanged"/> por espaço mudado. Recusado: o
+    /// <see cref="ActionBarSlotChanged"/> com o valor atual do espaço pedido.
+    /// As skills aprendidas que a zona ainda não copiou também contam. Não
+    /// salva na hora.
+    /// </summary>
+    private void HandleSetActionBarSlot(long sessionId, SetActionBarSlot request)
+    {
+        if (!_online.TryGet(sessionId, out var character) || !ActionBar.IsValidSlot(request.Slot))
+        {
+            return;
+        }
+
+        bool IsLearned(string skillId) =>
+            character.LearnedSkills.Contains(skillId) || _world.IsSkillLearnedInZone(sessionId, skillId);
+
+        if (!character.ActionBar.TrySet(
+                request.Slot,
+                request.Kind,
+                request.RefId ?? string.Empty,
+                request.AutoUse,
+                _gameData,
+                character.ClassId,
+                IsLearned,
+                out var changed))
+        {
+            SendActionBarSlot(sessionId, character, request.Slot);
+            return;
+        }
+
+        foreach (var slot in changed)
+        {
+            SendActionBarSlot(sessionId, character, slot);
+        }
+    }
+
+    /// <summary>
+    /// Pedido de trocar dois espaços da barra de ação: com os dois válidos e
+    /// diferentes, troca os conteúdos (com a marca de automático) e manda os
+    /// dois <see cref="ActionBarSlotChanged"/>; senão, ignora sem resposta.
+    /// </summary>
+    private void HandleMoveActionBarSlot(long sessionId, int fromSlot, int toSlot)
+    {
+        if (!_online.TryGet(sessionId, out var character)
+            || !character.ActionBar.TryMove(fromSlot, toSlot, out var changed))
+        {
+            return;
+        }
+
+        foreach (var slot in changed)
+        {
+            SendActionBarSlot(sessionId, character, slot);
+        }
+    }
+
+    /// <summary>Manda o valor atual de um espaço da barra.</summary>
+    private void SendActionBarSlot(long sessionId, OnlineCharacter character, int slot)
+    {
+        var entry = character.ActionBar.SlotAt(slot);
+        _sessions.TrySend(sessionId, new ActionBarSlotChanged(slot, entry.Kind, entry.RefId, entry.AutoUse));
+    }
+
+    /// <summary>
+    /// Pedido de usar um consumível (ver <see cref="ConsumableRules"/>).
+    /// Sessão fora do jogo ou jogador morto: ignorado sem resposta. Recusa:
+    /// <see cref="ItemUseRejected"/>, sem gastar nada. Aceito: tira uma
+    /// unidade, restaura vida e mana até o máximo pela zona, manda os
+    /// <see cref="InventorySlotChanged"/> dos espaços mudados e o
+    /// <see cref="ItemUsed"/>; o <see cref="PlayerStatus"/> sai no fim do
+    /// passo. Vale em combate e em zona segura. A recarga é por item, fica no
+    /// personagem em jogo e não é gravada.
+    /// </summary>
+    private void HandleUseItem(long sessionId, string? itemId)
+    {
+        if (!_online.TryGet(sessionId, out var character)
+            || character.Vitals.IsDead
+            || !_world.HasSession(sessionId))
+        {
+            return;
+        }
+
+        var id = itemId ?? string.Empty;
+        var now = _clock.Elapsed;
+        var cooldownEnd = character.ItemCooldownEnd(id);
+        var vitals = character.Vitals;
+        var reason = ConsumableRules.Check(
+            _gameData,
+            id,
+            id.Length == 0 ? 0 : character.Inventory.CountOf(id),
+            cooldownEnd is { } end ? (long)end.TotalMilliseconds : null,
+            (long)now.TotalMilliseconds,
+            vitals.CurrentHp,
+            vitals.MaxHp,
+            vitals.CurrentMp,
+            vitals.MaxMp,
+            out var consumable);
+        if (reason is { } rejected)
+        {
+            _sessions.TrySend(sessionId, new ItemUseRejected(id, rejected));
+            return;
+        }
+
+        var change = character.Inventory.TryRemove(id, 1);
+        if (!change.Success)
+        {
+            _sessions.TrySend(sessionId, new ItemUseRejected(id, ItemUseRejectReason.NotInInventory));
+            return;
+        }
+
+        _world.RestorePlayer(sessionId, consumable!.RestoreHp, consumable.RestoreMp);
+        character.SetItemCooldownEnd(id, now + TimeSpan.FromMilliseconds(consumable.CooldownMs));
+        character.StatusChanged = true;
+
+        foreach (var slot in change.ChangedSlots)
+        {
+            var content = character.Inventory[slot];
+            _sessions.TrySend(
+                sessionId,
+                content.IsEmpty
+                    ? new InventorySlotChanged(slot, string.Empty, 0)
+                    : new InventorySlotChanged(slot, content.ItemId, content.Quantity));
+        }
+
+        _sessions.TrySend(sessionId, new ItemUsed(id, consumable.CooldownMs));
     }
 
     /// <summary>
@@ -581,7 +901,8 @@ public sealed class GameStep
     /// de um ou vários níveis (atributos recalculados, vida e mana cheias com
     /// as máximas novas, <see cref="EntityLevelUp"/> na área de interesse e
     /// salvamento) e o <see cref="PlayerStatus"/> no fim do passo. No teto ou
-    /// com a curva vazia, nada muda e nada é enviado.
+    /// com a curva vazia, nada muda e nada é enviado. Antes, com karma, o
+    /// karma cai (ver <see cref="ReduceKarma"/>).
     /// </summary>
     private void ApplyKill(MonsterKill kill)
     {
@@ -589,6 +910,9 @@ public sealed class GameStep
         {
             return;
         }
+
+        // O karma cai caçando (docs/tecnico/pvp.md); o ouro do abate já veio pela zona.
+        ReduceKarma(kill.SessionId, character);
 
         var amount = ExperienceRules.KillExperience(kill.BaseExperience, character.Level, kill.MonsterLevel);
         var gain = ExperienceRules.ApplyGain(_gameData, character.Level, character.Experience, amount);
@@ -687,10 +1011,37 @@ public sealed class GameStep
     }
 
     /// <summary>
-    /// Morte do jogador por dano de monstro: perde a porcentagem da
-    /// experiência do nível (sem ficar negativa nem cair de nível), recebe o
+    /// Queda do karma por um abate de monstro que deu um <see cref="MonsterKill"/>
+    /// ao jogador (ver <see cref="PvpRules.ReduceByMonsterKill"/>). Se mudou:
+    /// o jogador recebe o <see cref="KarmaChanged"/> e quem o vê recebe o
+    /// <see cref="EntityPvpStatus"/> se o status mudou. Não salva na hora: a
+    /// cópia sai nos gatilhos de sempre.
+    /// </summary>
+    private void ReduceKarma(long sessionId, OnlineCharacter character)
+    {
+        var before = character.Pvp.Karma;
+        if (before <= 0)
+        {
+            return;
+        }
+
+        character.Pvp.Karma = PvpRules.ReduceByMonsterKill(before);
+        if (character.Pvp.Karma == before)
+        {
+            return;
+        }
+
+        _sessions.TrySend(sessionId, new KarmaChanged(character.Pvp.Karma));
+        _world.RefreshPvpStatus(sessionId);
+    }
+
+    /// <summary>
+    /// Morte do jogador (por monstro ou por jogador): perde a porcentagem da
+    /// experiência do nível (sem ficar negativa nem cair de nível), o dobro
+    /// com karma (<see cref="PvpRules.DeathLossMultiplierPercent"/>), recebe o
     /// <see cref="ExperienceLost"/> (mesmo com 0), o <see cref="PlayerStatus"/>
-    /// no fim do passo, e a cópia é salva.
+    /// no fim do passo e, com karma, o sorteio da queda de um item (ver
+    /// <see cref="DropOnDeath"/>); por fim a cópia é salva, já sem o item.
     /// </summary>
     private void ApplyDeath(long sessionId)
     {
@@ -699,11 +1050,101 @@ public sealed class GameStep
             return;
         }
 
-        var loss = ExperienceRules.DeathLoss(_gameData, character.Level, character.Experience);
+        var karma = character.Pvp.Karma;
+        var loss = ExperienceRules.DeathLoss(
+            _gameData, character.Level, character.Experience, PvpRules.DeathLossMultiplierPercent(karma));
         character.SetProgress(character.Level, character.Experience - loss, character.Stats);
         character.StatusChanged = true;
         _sessions.TrySend(sessionId, new ExperienceLost(loss));
+        if (karma > 0)
+        {
+            DropOnDeath(sessionId, character);
+        }
+
         SaveSession(sessionId);
+    }
+
+    /// <summary>
+    /// Queda de um item na morte com karma (ver <c>docs/tecnico/pvp.md</c>):
+    /// <see cref="PvpRules.ShouldDrop"/> decide se cai e
+    /// <see cref="PvpRules.PickDrop"/> escolhe entre os espaços não vazios do
+    /// inventário e os ocupados do equipamento (nessa ordem), sem item de
+    /// missão nem moeda. Item do inventário: sai a pilha inteira do espaço,
+    /// com o <see cref="InventorySlotChanged"/>. Item equipado: sai do espaço
+    /// e os atributos são recalculados como na troca de equipamento (a zona
+    /// envia o <see cref="EntityAppearance"/> a quem vê). O item vai ao chão,
+    /// no tile da morte, sem dono, e o jogador recebe o <see cref="ItemDroppedOnDeath"/>.
+    /// </summary>
+    private void DropOnDeath(long sessionId, OnlineCharacter character)
+    {
+        if (!PvpRules.ShouldDrop(character.Pvp.Karma, _random))
+        {
+            return;
+        }
+
+        var candidates = new List<(int InventorySlot, EquipmentSlot? Equipped)>();
+        for (var slot = 0; slot < Inventory.SlotCount; slot++)
+        {
+            var content = character.Inventory[slot];
+            if (!content.IsEmpty && _gameData.TryGetItem(content.ItemId, out var item) && PvpRules.CanDropOnDeath(item))
+            {
+                candidates.Add((slot, null));
+            }
+        }
+
+        for (var i = 0; i < Equipment.SlotCount; i++)
+        {
+            var equipped = (EquipmentSlot)i;
+            if (character.Equipment[equipped] is { } itemId
+                && _gameData.TryGetItem(itemId, out var item)
+                && PvpRules.CanDropOnDeath(item))
+            {
+                candidates.Add((-1, equipped));
+            }
+        }
+
+        var index = PvpRules.PickDrop(candidates.Count, _random);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var pick = candidates[index];
+        string droppedId;
+        int quantity;
+        if (pick.Equipped is { } equipmentSlot)
+        {
+            if (!character.Equipment.TryTake(equipmentSlot, out var takenId))
+            {
+                return;
+            }
+
+            droppedId = takenId;
+            quantity = 1;
+
+            // Os atributos acompanham, como no ChangeEquipment, sem curar.
+            var baseStats = _gameData.TryGetClass(character.ClassId, out var cls)
+                ? StatCalculator.Compute(cls, character.Level, [character.Equipment.TotalBonuses()])
+                : character.Stats;
+            _world.SetPlayerEquipment(sessionId, baseStats, character.Equipment.AppearanceIds(), out var effective);
+            character.SetStats(effective);
+            character.Vitals.SetMax(effective.MaxHp, effective.MaxMp);
+            character.StatusChanged = true;
+        }
+        else
+        {
+            if (!character.Inventory.TryTakeSlot(pick.InventorySlot, out var taken) || taken.IsEmpty)
+            {
+                return;
+            }
+
+            droppedId = taken.ItemId;
+            quantity = taken.Quantity;
+            _sessions.TrySend(sessionId, new InventorySlotChanged(pick.InventorySlot, string.Empty, 0));
+        }
+
+        _world.DropFreeLoot(sessionId, droppedId, quantity);
+        _sessions.TrySend(sessionId, new ItemDroppedOnDeath(droppedId, quantity));
     }
 
     /// <summary>
@@ -818,6 +1259,69 @@ public sealed class GameStep
             state = null;
             return false;
         }
+    }
+
+    /// <summary>
+    /// O que o <see cref="TradeManager"/> lê dos jogadores em jogo: o
+    /// personagem em jogo (<see cref="OnlineCharacters"/>, com o inventário,
+    /// a vida e as cópias do <see cref="SaveSession"/>) e a entidade na zona
+    /// (<see cref="GameWorld"/>: zona, tile e combate). Só vale quem tem os dois.
+    /// </summary>
+    private sealed class TradeDirectory(OnlineCharacters online, GameWorld world, Func<DateTimeOffset> utcNow)
+        : ITradeDirectory
+    {
+        public bool TryGetTrader(long sessionId, [NotNullWhen(true)] out TraderInfo? info)
+        {
+            if (online.TryGet(sessionId, out var character)
+                && world.TryGetZoneOf(sessionId, out var zone)
+                && zone.TryGetEntity(sessionId, out var entity))
+            {
+                info = new TraderInfo(
+                    character.Name,
+                    entity.EntityId,
+                    character.CharacterId,
+                    character.Inventory,
+                    zone.ZoneId,
+                    entity.X,
+                    entity.Y,
+                    character.Vitals.IsDead,
+                    entity.InCombat);
+                return true;
+            }
+
+            info = null;
+            return false;
+        }
+
+        public bool TryFindByEntity(long askingSessionId, int entityId, out long sessionId) =>
+            world.TryFindPlayerInZoneOf(askingSessionId, entityId, out sessionId) && online.TryGet(sessionId, out _);
+
+        public bool TryFindByName(string name, out long sessionId) =>
+            online.TryGetByName(name, out sessionId, out _) && world.HasSession(sessionId);
+
+        public CharacterSnapshot? Snapshot(long sessionId) => online.Snapshot(sessionId, world, utcNow());
+    }
+
+    /// <summary>
+    /// O que o <see cref="PlayerShopManager"/> lê e muda nos jogadores em
+    /// jogo: os mesmos dados da troca (<see cref="TradeDirectory"/>), se a
+    /// zona é segura (<see cref="Zone.IsSafe"/>), as cópias do
+    /// <see cref="SaveSession"/> e a placa da loja na entidade da zona.
+    /// </summary>
+    private sealed class ShopDirectory(OnlineCharacters online, GameWorld world, Func<DateTimeOffset> utcNow)
+        : IShopDirectory
+    {
+        private readonly TradeDirectory _players = new(online, world, utcNow);
+
+        public bool TryGetPlayer(long sessionId, [NotNullWhen(true)] out TraderInfo? info) =>
+            _players.TryGetTrader(sessionId, out info);
+
+        public bool IsInSafeZone(long sessionId) => world.TryGetZoneOf(sessionId, out var zone) && zone.IsSafe;
+
+        public CharacterSnapshot? Snapshot(long sessionId) => online.Snapshot(sessionId, world, utcNow());
+
+        public void SetShopSign(long sessionId, PlayerShopKind kind, string title) =>
+            world.SetShopSign(sessionId, kind, title);
     }
 
     /// <summary>

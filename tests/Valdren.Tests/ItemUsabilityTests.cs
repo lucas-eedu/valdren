@@ -40,11 +40,29 @@ public class ItemUsabilityTests
         Assert.Equal(expected, ItemUsability.Check(Item("capa-de-viagem"), "mago", level));
     }
 
+    [Theory]
+    [InlineData("dk", 1)]
+    [InlineData("mago", 30)]
+    [InlineData("", 0)]
+    public void Consumable_NeverRed(string classId, int level)
+    {
+        Assert.Equal(ItemUseBlock.None, ItemUsability.Check(Item("tonico-de-cicatriz"), classId, level));
+        Assert.True(ItemUsability.CanUse(Item("infusao-de-vigilia"), classId, level));
+    }
+
     [Fact]
     public void QuestItem_AlwaysUsable()
     {
         Assert.True(ItemUsability.CanUse(Item("carta-do-comprador"), "dk", 1));
         Assert.True(ItemUsability.CanUse(Item("pedra-com-marca"), "mago", 0));
+    }
+
+    [Theory]
+    [InlineData("dk", 1)]
+    [InlineData("arqueiro", 0)]
+    public void Gold_IsNeverHighlighted(string classId, int level)
+    {
+        Assert.Equal(ItemUseBlock.None, ItemUsability.Check(Item("ouro"), classId, level));
     }
 
     [Theory]

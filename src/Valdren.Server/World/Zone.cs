@@ -5,7 +5,9 @@ using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
+using Valdren.Shared.Shops;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
@@ -89,6 +91,15 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// ser atacado.
 /// </para>
 /// <para>
+/// PvP (ver <c>docs/tecnico/pvp.md</c>): fora da zona segura, a partir do
+/// nível 20 e fora do mesmo grupo, o jogador também bate em outro jogador
+/// marcado ou com karma, ou no escolhido de propósito pelo
+/// <see cref="ForceAttack"/>. Quem bate em quem não tem karma fica marcado
+/// por 30 s; quem mata um jogador sem marcação e sem karma ganha karma. O
+/// karma vive no estado compartilhado com o personagem em jogo; a marcação,
+/// só em memória.
+/// </para>
+/// <para>
 /// Progressão (ver <c>docs/tecnico/progressao.md</c>): a zona registra por
 /// passo os abates de monstros de ponto (<see cref="Kills"/>, com quem
 /// recebe a experiência) e as mortes de jogadores (<see cref="Deaths"/>); a
@@ -112,6 +123,12 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// tempo do ponto; os pontos <c>local</c> avançam os objetivos
 /// <c>ir_ate</c> depois do movimento de cada passo e na chegada à zona.
 /// </para>
+/// <para>
+/// Loot (ver <c>docs/tecnico/2026-12-04-auto-loot.md</c>): todo loot de
+/// monstro passa por um ponto único; com o auto-loot ligado vai ao
+/// inventário, e o que não cabe (ou tudo, com ele desligado) cai no chão,
+/// no tile do monstro, como item só do dono, que some depois de um tempo.
+/// </para>
 /// </remarks>
 public sealed partial class Zone
 {
@@ -133,6 +150,12 @@ public sealed partial class Zone
     private readonly ICombatRandom _behaviorRandom;
     private readonly MonsterAiOptions _aiOptions;
     private readonly double _diagonalFactor;
+
+    // Ouro por nível do monstro abatido (0 = desligado; ver ZoneOptions.GoldPerMonsterLevel).
+    private readonly int _goldPerMonsterLevel;
+
+    // Bônus de grupo da zona (propriedades bonus_grupo_xp e bonus_grupo_loot do mapa; padrão sem bônus).
+    private ZonePartyBonus _partyBonus;
 
     // Lista para ordem estável de envio e de passo; dicionários para achar pela sessão e pelo id.
     private readonly List<Entity> _entities = [];
@@ -248,6 +271,7 @@ public sealed partial class Zone
         _aiOptions = ai;
         _diagonalFactor = effective.DiagonalFactor;
         _npcRange = effective.NpcInteractRangeTiles;
+        _goldPerMonsterLevel = effective.GoldPerMonsterLevel;
     }
 
     /// <summary>
@@ -255,7 +279,9 @@ public sealed partial class Zone
     /// colisão, o primeiro ponto <c>entrada</c> (se houver) é o ponto de
     /// entrada, o primeiro ponto <c>renascimento</c> (se houver) é o ponto de
     /// renascimento, as saídas do mapa ficam guardadas, inativas, e a propriedade
-    /// <c>segura</c> do mapa marca a zona como segura. Cada ponto
+    /// <c>segura</c> do mapa marca a zona como segura e as propriedades
+    /// <c>bonus_grupo_xp</c> e <c>bonus_grupo_loot</c> dão o bônus de grupo
+    /// (<see cref="PartyBonus"/>). Cada ponto
     /// <c>monstro</c> é resolvido contra os dados do jogo e faz surgir
     /// <c>quantidade</c> monstros, cada um num tile livre sorteado a no máximo
     /// <c>raio</c> (Chebyshev) do ponto, fora das saídas. Cada ponto
@@ -309,6 +335,7 @@ public sealed partial class Zone
             zoneId, map.Grid, entryTile, respawnTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random, behaviorRandom, aiOptions)
         {
             _npcData = gameData,
+            _partyBonus = map.PartyBonus,
         };
         foreach (var point in spawnPoints)
         {
@@ -337,6 +364,12 @@ public sealed partial class Zone
 
     /// <summary>Zona segura: escolher alvo vale, mas nenhum ataque acontece.</summary>
     public bool IsSafe => _isSafe;
+
+    /// <summary>
+    /// Bônus de grupo da zona, lido do mapa em <see cref="FromMap"/> (sem bônus
+    /// nas zonas criadas sem mapa). Só vale com 2 ou mais elegíveis no abate.
+    /// </summary>
+    public ZonePartyBonus PartyBonus => _partyBonus;
 
     /// <summary>Diz se a zona tem ponto de entrada (só assim aceita <see cref="Join"/>).</summary>
     public bool HasEntry => _entry is not null;
@@ -676,7 +709,9 @@ public sealed partial class Zone
                 entity.LearnedSkills.Order(StringComparer.Ordinal).ToArray(),
                 entity.Quests,
                 entity.Inventory,
-                entity.Look)
+                entity.Look,
+                entity.LootPreferences,
+                entity.SharedPvp)
             : null;
         lastCombatAt = entity.LastCombatAt;
         skills = SkillStateOf(entity, _clock.Elapsed);
@@ -777,9 +812,11 @@ public sealed partial class Zone
     /// <summary>
     /// Escolhe o alvo da entidade da sessão. Só vale entidade desta zona,
     /// visível à sessão (área de interesse) e diferente da própria; o resto é
-    /// ignorado, sem exceção e sem mudar o alvo atual. Jogador e NPC podem ser
-    /// escolhidos, mas não são atacados. Trocar de alvo não muda o ritmo do
-    /// ataque. Jogador morto não escolhe alvo.
+    /// ignorado, sem exceção e sem mudar o alvo atual. NPC pode ser escolhido,
+    /// mas não é atacado; jogador só é atacado pelas regras de PvP (ver
+    /// <c>docs/tecnico/pvp.md</c>): por esta escolha, só o marcado ou com
+    /// karma. A escolha aceita tira o alvo forçado do <see cref="ForceAttack"/>.
+    /// Trocar de alvo não muda o ritmo do ataque. Jogador morto não escolhe alvo.
     /// </summary>
     public void SetTarget(long sessionId, int entityId)
     {
@@ -793,14 +830,16 @@ public sealed partial class Zone
         }
 
         entity.TargetId = entityId;
+        entity.ForcedTargetId = null;
     }
 
-    /// <summary>Tira o alvo da entidade da sessão; sessão fora da zona: nada acontece.</summary>
+    /// <summary>Tira o alvo (e o forçado) da entidade da sessão; sessão fora da zona: nada acontece.</summary>
     public void ClearTarget(long sessionId)
     {
         if (_bySession.TryGetValue(sessionId, out var entity))
         {
             entity.TargetId = null;
+            entity.ForcedTargetId = null;
         }
     }
 
@@ -879,6 +918,31 @@ public sealed partial class Zone
     }
 
     /// <summary>
+    /// Liga ou desliga a placa de loja de jogador da entidade da sessão (ver
+    /// <c>docs/tecnico/2026-12-04-lojas-de-jogador.md</c>) e envia o
+    /// <see cref="ShopSign"/> às sessões que veem o tile dela, inclusive a
+    /// própria. Título vazio (ou nulo) desliga: o <see cref="ShopSign"/> vai
+    /// com o título <c>""</c> e o tipo <see cref="PlayerShopKind.Unknown"/>.
+    /// Quem entra na visão depois recebe o <see cref="ShopSign"/> logo depois
+    /// do <see cref="EntityAppearance"/>. A placa fica só nesta entidade: a
+    /// troca de zona e o renascimento criam outra, sem placa.
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está na zona.</returns>
+    public bool SetShopSign(long sessionId, PlayerShopKind kind, string? title)
+    {
+        if (!_bySession.TryGetValue(sessionId, out var entity))
+        {
+            return false;
+        }
+
+        var text = title ?? string.Empty;
+        entity.ShopTitle = text;
+        entity.ShopKind = text.Length == 0 ? PlayerShopKind.Unknown : kind;
+        SendToViewers(entity, new ShopSign(entity.Id, entity.ShopKind, entity.ShopTitle));
+        return true;
+    }
+
+    /// <summary>
     /// Força o estado "em combate" da entidade da sessão: <c>true</c> marca o
     /// último combate agora (dura <see cref="ZoneOptions.CombatTimeoutMs"/>),
     /// <c>false</c> limpa. Usado pelos testes. Sessão fora da zona: nada muda.
@@ -904,11 +968,14 @@ public sealed partial class Zone
     /// e ela recebe o <see cref="EntitySpawned"/> de cada entidade que entrou
     /// no alcance e o <see cref="EntityDespawned"/> de cada uma que saiu.
     /// Jogador morto não anda nem pede troca de zona. Antes de tudo, os efeitos
-    /// de skill vencidos saem. Depois do movimento dos jogadores, nesta ordem:
-    /// fechamento dos diálogos com NPC longe demais, reaparecimentos vencidos, IA e movimento dos monstros ativos, pedidos de
+    /// de skill vencidos saem e, logo depois, as marcações de PvP vencidas
+    /// (quem vê recebe o <see cref="EntityPvpStatus"/> quando o status muda;
+    /// ver <c>docs/tecnico/pvp.md</c>). Depois do movimento dos jogadores, nesta ordem:
+    /// fechamento dos diálogos com NPC longe demais, reaparecimentos vencidos,
+    /// sumiço dos itens no chão vencidos, IA e movimento dos monstros ativos, pedidos de
     /// skill na ordem de chegada (também em zona segura, ver
     /// <c>docs/tecnico/skills.md</c>), ataques dos jogadores (com a tabela de dano de cada
-    /// monstro), a fase dos chefes (fases, ajudantes, alvo e skill de área,
+    /// monstro e, pelas regras de PvP, contra jogadores), a fase dos chefes (fases, ajudantes, alvo e skill de área,
     /// ver <c>docs/tecnico/chefes.md</c>), ataques dos monstros (com as mortes de jogadores, em
     /// <see cref="Deaths"/>) e mortes dos monstros (com os abates, em
     /// <see cref="Kills"/>); ver <c>docs/tecnico/monstros.md</c> e
@@ -922,11 +989,13 @@ public sealed partial class Zone
         _kills.Clear();
         _deaths.Clear();
         _statusChangedSessions.Clear();
+        _karmaChangedSessions.Clear();
         RollHealed();
         RollLearnedSkills();
         RollQuestSaves();
 
         ExpireEffects(now);
+        ExpirePvpFlags(now);
 
         foreach (var entity in _entities)
         {
@@ -983,6 +1052,7 @@ public sealed partial class Zone
         CheckAllLocals();
         ProcessRespawns(now);
         ProcessGatherRespawns(now);
+        ProcessLootExpiry(now);
         RunMonsterAi(now);
         ProcessSkillRequests(now);
 
@@ -1028,6 +1098,11 @@ public sealed partial class Zone
     /// O monstro de ponto golpeado reage (ver <see cref="Provoke"/>) e soma o
     /// dano efetivo (limitado à vida que tinha antes do golpe) na tabela de
     /// dano por jogador, que decide quem recebe a experiência do abate.
+    /// Alvo jogador vale pelas regras de PvP (<see cref="CanHitPlayer"/>, ver
+    /// <c>docs/tecnico/pvp.md</c>), com o mesmo alcance, a mesma linha de
+    /// visão e o mesmo cálculo de dano; o golpe aplica a marcação
+    /// (<see cref="OnPlayerHitPlayer"/>) e, com a vida do alvo em 0, ele
+    /// morre com quem bateu como matador.
     /// </summary>
     private void TryAttack(Entity attacker, TimeSpan now)
     {
@@ -1038,7 +1113,7 @@ public sealed partial class Zone
             || attacker.Vitals is not { IsDead: false }
             || now < attacker.NextAttackAt
             || !_byId.TryGetValue(targetId, out var target)
-            || target.Kind != EntityKind.Monster
+            || !(target.Kind == EntityKind.Monster || CanHitPlayer(attacker, target, now))
             || target.Brain is { State: MonsterState.Return }
             || target.Stats is not { } targetStats
             || target.Vitals is not { IsDead: false } targetVitals
@@ -1061,6 +1136,15 @@ public sealed partial class Zone
         if (target.Brain is not null && !targetVitals.IsDead)
         {
             Provoke(target, attacker, now);
+        }
+
+        if (target.HasSession)
+        {
+            OnPlayerHitPlayer(attacker, target, now);
+            if (targetVitals.IsDead)
+            {
+                KillPlayer(target, attacker);
+            }
         }
     }
 
@@ -1183,7 +1267,9 @@ public sealed partial class Zone
 
     /// <summary>
     /// Envia ao receptor o <see cref="EntitySpawned"/> da entidade, logo
-    /// depois o <see cref="EntityAppearance"/> se ela é um jogador, o
+    /// depois o <see cref="EntityAppearance"/> se ela é um jogador (seguido
+    /// do <see cref="ShopSign"/> de quem tem loja e do
+    /// <see cref="EntityPvpStatus"/> de quem está marcado ou com karma), o
     /// <see cref="EntityDied"/> se ela é um jogador morto, e um
     /// <see cref="EffectApplied"/> por efeito ativo dela, com o tempo restante.
     /// </summary>
@@ -1198,6 +1284,16 @@ public sealed partial class Zone
         if (subject.HasSession)
         {
             Send(receiver, AppearanceOf(subject));
+            if (subject.ShopTitle.Length > 0)
+            {
+                Send(receiver, new ShopSign(subject.Id, subject.ShopKind, subject.ShopTitle));
+            }
+
+            var pvp = subject.Pvp.StatusAt(_clock.Elapsed);
+            if (pvp != PvpStatus.Normal)
+            {
+                Send(receiver, new EntityPvpStatus(subject.Id, pvp));
+            }
         }
 
         if (subject.Npc is not null)
@@ -1282,7 +1378,11 @@ public sealed partial class Zone
             Look = combat?.LookOrDefault ?? CharacterLookDefaults.Look,
             Quests = combat?.Quests,
             Inventory = combat?.Inventory,
+            LootPreferences = combat?.Loot,
+            Pvp = combat?.Pvp ?? new PvpState(),
+            SharedPvp = combat?.Pvp,
         };
+        entity.LastSentPvpStatus = entity.Pvp.StatusAt(_clock.Elapsed);
         foreach (var skillId in combat?.LearnedSkills ?? [])
         {
             entity.LearnedSkills.Add(skillId);
@@ -1411,6 +1511,15 @@ public sealed partial class Zone
         /// </summary>
         public CharacterLook Look { get; set; } = CharacterLookDefaults.Look;
 
+        /// <summary>
+        /// Tipo da loja de jogador aberta; <see cref="PlayerShopKind.Unknown"/>
+        /// sem loja. Não passa para a entidade nova da troca de zona nem do renascimento.
+        /// </summary>
+        public PlayerShopKind ShopKind { get; set; }
+
+        /// <summary>Título da placa da loja de jogador; vazio sem loja.</summary>
+        public string ShopTitle { get; set; } = string.Empty;
+
         /// <summary>Dados do NPC; só as entidades de NPC vindas de ponto <c>npc</c> têm.</summary>
         public NpcData? Npc { get; init; }
 
@@ -1425,6 +1534,38 @@ public sealed partial class Zone
 
         /// <summary>Ponto de coleta; só as entidades de item de coleta têm.</summary>
         public GatherPoint? Gather { get; init; }
+
+        /// <summary>Item no chão (loot de monstro, só do dono); só as entidades de item no chão têm.</summary>
+        public GroundLoot? Loot { get; init; }
+
+        /// <summary>
+        /// Preferências de loot do jogador (a instância do personagem em jogo);
+        /// <c>null</c> é auto-loot ligado, e em criaturas não tem sentido.
+        /// </summary>
+        public LootPreferences? LootPreferences { get; set; }
+
+        /// <summary>
+        /// Estado de PvP do jogador, com o karma e a marcação: a instância do
+        /// personagem em jogo (<see cref="SharedPvp"/>) ou, quando ele entrou
+        /// sem ela, uma própria da entidade. Em criaturas fica vazio e sem uso.
+        /// </summary>
+        public PvpState Pvp { get; init; } = new();
+
+        /// <summary>
+        /// O estado de PvP recebido no perfil de combate (a instância do
+        /// personagem em jogo); <c>null</c> se o jogador entrou sem ele. É o
+        /// que a troca de zona leva adiante.
+        /// </summary>
+        public PvpState? SharedPvp { get; init; }
+
+        /// <summary>
+        /// Id do jogador escolhido pelo <c>ForceAttack</c> (ataque forçado);
+        /// <c>null</c> sem alvo forçado. Qualquer outra escolha de alvo o limpa.
+        /// </summary>
+        public int? ForcedTargetId { get; set; }
+
+        /// <summary>Último status de PvP enviado a quem vê; o <c>EntityPvpStatus</c> sai quando o calculado muda.</summary>
+        public PvpStatus LastSentPvpStatus { get; set; }
 
         /// <summary>Último marcador de missão enviado ao jogador, por id da entidade do NPC à vista (sem os <see cref="QuestMarker.None"/>).</summary>
         public Dictionary<int, QuestMarker> Markers { get; } = new();

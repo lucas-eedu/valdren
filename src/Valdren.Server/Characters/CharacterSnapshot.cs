@@ -1,3 +1,4 @@
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Items;
 using Valdren.Shared.Quests;
 
@@ -34,6 +35,12 @@ namespace Valdren.Server.Characters;
 /// ciclo (<see cref="QuestLog.ActiveEntries"/>); nulo é nenhuma.
 /// </param>
 /// <param name="CompletedQuests">Ids das missões concluídas, em ordem ordinal; nulo é nenhuma.</param>
+/// <param name="ActionBar">
+/// Espaços ocupados da barra de ação, em ordem de espaço: um array montado no
+/// ciclo (<see cref="Valdren.Shared.ActionBar.ActionBar.ToEntries"/>); nulo é
+/// nenhum (a gravação troca as linhas por nenhuma).
+/// </param>
+/// <param name="Karma">Karma do personagem (0 é sem karma; ver <c>docs/tecnico/pvp.md</c>).</param>
 public sealed record CharacterSnapshot(
     long CharacterId,
     string ZoneId,
@@ -48,8 +55,13 @@ public sealed record CharacterSnapshot(
     IReadOnlyList<EquipmentEntry> Equipment,
     IReadOnlyList<string>? LearnedSkills = null,
     IReadOnlyList<QuestProgressEntry>? ActiveQuests = null,
-    IReadOnlyList<string>? CompletedQuests = null)
+    IReadOnlyList<string>? CompletedQuests = null,
+    IReadOnlyList<ActionBarEntry>? ActionBar = null,
+    int Karma = 0)
 {
+    /// <summary>A barra de ação; vazia quando <see cref="ActionBar"/> é nulo.</summary>
+    public IReadOnlyList<ActionBarEntry> ActionBarOrEmpty => ActionBar ?? [];
+
     /// <summary>As skills aprendidas; vazio quando <see cref="LearnedSkills"/> é nulo.</summary>
     public IReadOnlyList<string> LearnedSkillsOrEmpty => LearnedSkills ?? [];
 
@@ -78,7 +90,9 @@ public sealed record CharacterSnapshot(
         && Equipment.SequenceEqual(other.Equipment)
         && LearnedSkillsOrEmpty.SequenceEqual(other.LearnedSkillsOrEmpty, StringComparer.Ordinal)
         && ActiveQuestsOrEmpty.SequenceEqual(other.ActiveQuestsOrEmpty)
-        && CompletedQuestsOrEmpty.SequenceEqual(other.CompletedQuestsOrEmpty, StringComparer.Ordinal);
+        && CompletedQuestsOrEmpty.SequenceEqual(other.CompletedQuestsOrEmpty, StringComparer.Ordinal)
+        && ActionBarOrEmpty.SequenceEqual(other.ActionBarOrEmpty)
+        && Karma == other.Karma;
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -118,6 +132,12 @@ public sealed record CharacterSnapshot(
             hash.Add(questId, StringComparer.Ordinal);
         }
 
+        foreach (var entry in ActionBarOrEmpty)
+        {
+            hash.Add(entry);
+        }
+
+        hash.Add(Karma);
         return hash.ToHashCode();
     }
 
@@ -136,7 +156,9 @@ public sealed record CharacterSnapshot(
             .Append(", Equipment = [").AppendJoin(", ", Equipment).Append(']')
             .Append(", LearnedSkills = [").AppendJoin(", ", LearnedSkillsOrEmpty).Append(']')
             .Append(", ActiveQuests = [").AppendJoin(", ", ActiveQuestsOrEmpty).Append(']')
-            .Append(", CompletedQuests = [").AppendJoin(", ", CompletedQuestsOrEmpty).Append(']');
+            .Append(", CompletedQuests = [").AppendJoin(", ", CompletedQuestsOrEmpty).Append(']')
+            .Append(", ActionBar = [").AppendJoin(", ", ActionBarOrEmpty).Append(']')
+            .Append(", Karma = ").Append(Karma);
         return true;
     }
 }
@@ -149,4 +171,13 @@ public interface ICharacterSnapshotSink
 {
     /// <summary>Entrega a cópia para gravação e retorna na hora.</summary>
     void Submit(CharacterSnapshot snapshot);
+
+    /// <summary>
+    /// Gravação conjunta (troca entre jogadores): entrega duas ou mais cópias
+    /// de personagens diferentes para serem gravadas juntas, numa única
+    /// transação, e retorna na hora. Nenhuma cópia individual entregue depois
+    /// passa à frente do grupo.
+    /// </summary>
+    /// <param name="snapshots">Cópias, uma por personagem (pelo menos duas).</param>
+    void SubmitTogether(IReadOnlyList<CharacterSnapshot> snapshots);
 }

@@ -129,6 +129,26 @@ public sealed class Inventory
         return -1;
     }
 
+    /// <summary>
+    /// Tira a pilha inteira do espaço (a queda do item na morte com karma, ver
+    /// <c>docs/tecnico/pvp.md</c>). Espaço fora do intervalo ou vazio: nada muda.
+    /// </summary>
+    /// <param name="slot">Espaço.</param>
+    /// <param name="taken">O conteúdo tirado, no sucesso; vazio na recusa.</param>
+    /// <returns><c>false</c> se o espaço não existe ou está vazio.</returns>
+    public bool TryTakeSlot(int slot, out InventorySlot taken)
+    {
+        if (!IsValidSlot(slot) || _slots[slot].IsEmpty)
+        {
+            taken = InventorySlot.Empty;
+            return false;
+        }
+
+        taken = _slots[slot];
+        _slots[slot] = InventorySlot.Empty;
+        return true;
+    }
+
     /// <summary>Diz se o número é um espaço válido (0 a <see cref="SlotCount"/> − 1).</summary>
     public static bool IsValidSlot(int slot) => slot is >= 0 and < SlotCount;
 

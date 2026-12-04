@@ -16,7 +16,7 @@ Status: regras da tarefa 6.1 (issue #64). Aplica a decisão 9 do plano técnico 
 ## NPC na zona
 
 - Cada ponto `npc` do mapa (`docs/tecnico/formato-de-zona.md`) é resolvido contra `data/npcs.json` em `Zone.FromMap`. Id inexistente, tile bloqueado ou dentro de saída falham na carga, com mensagem em português citando a zona, o tile e o id; o `WorldLoader` devolve o erro e o servidor sai com código 3, como nos monstros.
-- O NPC vira uma entidade `EntityKind.Npc`, parada, sem IA e sem perfil de combate, com nível 1 no `EntitySpawned`. Aparece e some pelas regras de setor como as outras entidades. O `kind` não muda isso: o quadro de avisos também é `EntityKind.Npc` na rede (o tipo fica só nos dados; sem mudança de protocolo nem no cliente).
+- O NPC vira uma entidade `EntityKind.Npc`, parada, sem IA e sem perfil de combate, com nível 1 no `EntitySpawned`. Aparece e some pelas regras de setor como as outras entidades. O `kind` não muda isso: o quadro de avisos também é `EntityKind.Npc` na rede (o tipo fica só nos dados, sem mudança de protocolo). Desde a #221, o cliente acha o NPC pelo nome que chega no `EntitySpawned` (`GameData.TryGetNpcByName`) só para desenhar a aparência: boneco em camadas para `pessoa` com `appearance`, placa de madeira para `quadro` e o círculo verde quando o NPC não tem aparência ou o nome não está nos dados (ver `docs/tecnico/boneco-em-camadas.md`).
 - NPC nunca recebe dano: o ataque básico só atinge monstro, a skill `inimigo` recusa o NPC com `InvalidTarget` e a área no chão só atinge monstros (`docs/tecnico/combate.md`). Vale também em zona não segura.
 
 ## Regras do diálogo
@@ -26,10 +26,11 @@ A zona guarda por jogador o diálogo aberto: a entidade do NPC, o nó atual e o 
 ### Interagir (`InteractWithEntity`)
 
 1. Jogador morto ou fora da zona: ignorado, sem resposta.
-2. Item de coleta (`EntityKind.Gatherable`, tarefa 6.2) visível: é o pedido de pegar o item, com as respostas `GatherRejected` e sem abrir nem fechar diálogo (`docs/tecnico/missoes.md`).
-3. Entidade inexistente, de outra zona, fora da área de interesse, o próprio jogador ou que não é NPC nem item de coleta: `DialogRejected(InvalidTarget)`.
+2. Item de coleta (`EntityKind.Gatherable`, tarefa 6.2) visível: é o pedido de pegar o item, com as respostas `GatherRejected` e sem abrir nem fechar diálogo (`docs/tecnico/missoes.md`). O item no chão do auto-loot (#231) também chega como `Gatherable` e é conferido antes: só o dono pega (`GatherRejected(NotYours)` para os outros; ver `docs/tecnico/2026-12-04-auto-loot.md`).
+3. Entidade inexistente, de outra zona, fora da área de interesse, o próprio jogador ou que não é NPC, item no chão nem item de coleta: `DialogRejected(InvalidTarget)`.
 4. NPC a mais de `ZoneOptions.NpcInteractRangeTiles` (3, **provisório**) pela distância de Chebyshev: `DialogRejected(OutOfRange)`. Não exige linha de visão (**provisório**).
-5. Aceito: avança os objetivos `falar` do NPC nas missões ativas (`QuestProgress`), abre o diálogo no nó inicial do NPC (substitui o que estava aberto, com o mesmo NPC ou outro) e envia `DialogShown` com o nome do NPC, o texto do nó e os textos das escolhas visíveis. O `falar` vem antes das escolhas, para a entrega já aparecer na mesma conversa.
+5. Jogador com karma maior que 0 (#238, decidido por delegação, a revisar): `DialogRejected(Karma)`, sem abrir o diálogo e sem avançar `falar`; os NPCs não atendem quem carrega karma (ver `docs/tecnico/pvp.md`). Item de coleta, item no chão, troca e loja de jogador continuam liberados.
+6. Aceito: avança os objetivos `falar` do NPC nas missões ativas (`QuestProgress`), abre o diálogo no nó inicial do NPC (substitui o que estava aberto, com o mesmo NPC ou outro) e envia `DialogShown` com o nome do NPC, o texto do nó e os textos das escolhas visíveis. O `falar` vem antes das escolhas, para a entrega já aparecer na mesma conversa.
 
 Vale em zona segura e fora dela.
 
@@ -71,13 +72,15 @@ A versão 13 acrescenta as mensagens do aprendizado (`SkillLearned`, `SkillLearn
 | `DialogClosed` | 125 | servidor → só o jogador | `NpcEntityId` |
 | `DialogRejected` | 126 | servidor → só o jogador | `Reason` (`DialogRejectReason`) |
 
-`DialogRejectReason : byte`: `Unknown = 0`, `InvalidTarget = 1`, `OutOfRange = 2`, `NoDialogOpen = 3`, `InvalidChoice = 4`, `InCombat = 5` (versão 18: ação recusada porque o jogador está em combate; o diálogo continua aberto; texto no cliente: "Você está em combate. Volte quando a luta acabar."). Nenhuma tag antiga mudou.
+`DialogRejectReason : byte`: `Unknown = 0`, `InvalidTarget = 1`, `OutOfRange = 2`, `NoDialogOpen = 3`, `InvalidChoice = 4`, `InCombat = 5` (versão 18: ação recusada porque o jogador está em combate; o diálogo continua aberto; texto no cliente: "Você está em combate. Volte quando a luta acabar."), `Karma = 6` (versão 26, #238: o jogador tem karma e o NPC não atende; texto no cliente: "Ninguém aqui fala com quem carrega sangue inocente."). Nenhuma tag antiga mudou.
 
 O `GameStep` repassa os dois pedidos ao `GameWorld`, que entrega à zona da sessão (como o `SelectTarget`).
 
 ## Janela de diálogo no cliente
 
-A janela de diálogo (`client/Screens/DialogWindow.cs`) veio da 4.3 e foi completada na 6.4. O primeiro clique esquerdo num NPC só o escolhe como alvo; o segundo clique nele, já escolhido, ou a tecla F com ele no alvo, manda `InteractWithEntity` (F sem NPC nem item de coleta no alvo só mostra "Selecione um NPC."). O `DialogShown` abre a janela no centro inferior da tela, com o nome do NPC, a fala e um botão numerado por escolha ("1. texto"); o clique num botão, ou a tecla do número (1 a 9, com precedência sobre a barra de skills enquanto a janela está visível), manda `ChooseDialogOption` com o índice da lista. `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela; Esc a esconde só no cliente. `DialogRejected` vira um aviso curto na tela. Marcadores de NPC, rastreador e diário de missões estão em `docs/tecnico/interface-de-missoes.md`.
+A janela de diálogo (`client/Screens/DialogWindow.cs`) veio da 4.3, foi completada na 6.4 e ganhou o controle pelo teclado na #227. O primeiro clique esquerdo num NPC só o escolhe como alvo; o segundo clique nele, já escolhido, manda `InteractWithEntity`. A tecla F (`InteractKey`, em `src/Valdren.Shared/Dialogs/`) manda `InteractWithEntity` do alvo, quando é NPC ou item de coleta ao alcance, ou senão do NPC mais próximo ao alcance (`NpcInteraction`, 3 tiles, o mesmo alcance do servidor); sem NPC por perto, não faz nada (o antigo aviso "Selecione um NPC." saiu). Com um NPC ao alcance e a janela fechada, aparece a dica "F — Falar". O `DialogShown` abre a janela no centro inferior da tela, com o nome do NPC, a fala, um botão numerado por escolha ("1. texto") e um rodapé com as teclas; o clique num botão, a tecla do número (1 a 9, com precedência sobre a barra de skills enquanto a janela está visível) ou a tecla F (a primeira opção visível; decidido por delegação, 2026-12-03, a revisar) manda `ChooseDialogOption` com o índice da lista, uma escolha por vez até a resposta do servidor (`DialogReplyGate`, prazo de 1000 ms). `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela; Esc, o primeiro da cadeia do Esc, a esconde só no cliente. `DialogRejected` vira um aviso curto na tela. A ordem das escolhas em `data/dialogs.json` põe as de missão primeiro e, nos nós de conversa, "Até logo." antes de "Voltar.", para o F repetido percorrer as falas e terminar (ver `docs/design/2026-12-04-valores-provisorios-dialogo-pelo-teclado.md`). Marcadores de NPC, rastreador e diário de missões estão em `docs/tecnico/interface-de-missoes.md`.
+
+Desde a #228, a chegada da caminhada automática a um NPC (duplo clique numa missão) abre a conversa pelo mesmo `InteractWithEntity` da tecla F, com o NPC escolhido como alvo antes; ver `docs/tecnico/caminhada-automatica.md`.
 
 ## Testes
 
@@ -87,6 +90,8 @@ A janela de diálogo (`client/Screens/DialogWindow.cs`) veio da 4.3 e foi comple
 - `tests/Valdren.Tests/DialogActionRegistryTests.cs`: o registro cobre exatamente `DialogActionIds.All` (`fechar`, `ensinar-skill`, `aceitar_missao`, `entregar_missao` e `curar`); `curar` com jogador fora da zona é ignorada e mantém o diálogo.
 - `tests/Valdren.Tests/HealActionTests.cs`: a ação `curar` pelo diálogo; fora de combate enche vida e mana, fecha com `DialogClosed` e a sessão entra em `StatusChangedSessions` no passo seguinte; em combate só `DialogRejected(InCombat)`, sem mudar vida nem mana e com o diálogo aberto no mesmo nó; fora de combate de novo, a mesma escolha cura.
 - `tests/Valdren.Tests/GameDataContentTests.cs`: os nove NPCs da Vila, as conversas da Capitã e os diálogos do Irmão Doran, de Olna e do Velho Tobias (sem missão e sempre com saída `fechar`).
+- `tests/Valdren.Tests/DialogKeyOrderContentTests.cs` (#227): em todo nó de `data/dialogs.json`, as escolhas de missão vêm antes das outras e a primeira é aceitar ou entregar; o nó inicial de cada NPC termina com `fechar`; nos nós de conversa, "Até logo." vem antes de "Voltar."; e seguir a primeira escolha sem condição a partir do nó inicial chega a uma ação sem repetir nó.
+- `tests/Valdren.Tests/InteractKeyTests.cs`, `NpcInteractionTests.cs` e `DialogReplyGateTests.cs` (#227): a tecla F, o NPC mais próximo (com o alcance igual ao do servidor) e o portão de uma escolha por vez.
 - `tests/Valdren.Tests/QuestTests.cs`: as ações de missão pelo diálogo, o `falar` ao conversar e a coleta pelo `InteractWithEntity` (ver `docs/tecnico/missoes.md`).
 - `tests/Valdren.Tests/SkillLearningTests.cs`: a ação `ensinar-skill` na zona e pelo diálogo (ver `docs/tecnico/mestres-e-barra-de-skills.md`).
 - `tests/Valdren.Tests/MessageCodecTests.cs`, `GameStepTests.cs`, `TharnDraftZonesTests.cs` e `WorldLoaderTests.cs`: tags e ida e volta das mensagens, o repasse do `GameStep`, os NPCs da Vila nas posições provisórias e as falhas de carga dos pontos `npc`.

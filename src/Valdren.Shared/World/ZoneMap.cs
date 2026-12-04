@@ -39,6 +39,11 @@ namespace Valdren.Shared.World;
 /// entram em <see cref="Points"/>. As luzes dos tiles com <c>luz</c> ficam de
 /// fora: quem as junta é <see cref="ZoneLights.Collect"/>.
 /// </param>
+/// <param name="PartyBonus">
+/// Bônus de grupo da zona (propriedades <c>bonus_grupo_xp</c> e
+/// <c>bonus_grupo_loot</c> do mapa, tipo <c>int</c>, de 0 a 500); ausentes
+/// são 0. Só vale com 2 ou mais elegíveis no abate (ver <c>docs/tecnico/grupo.md</c>).
+/// </param>
 public sealed record ZoneMap(
     ZoneGrid Grid,
     IReadOnlyList<ZoneExit> Exits,
@@ -51,7 +56,8 @@ public sealed record ZoneMap(
     ZoneTileLayer? Objects = null,
     ZoneTileLayer? Above = null,
     ZoneColor? AmbientLight = null,
-    IReadOnlyList<ZoneLight>? Lights = null)
+    IReadOnlyList<ZoneLight>? Lights = null,
+    ZonePartyBonus PartyBonus = default)
 {
     private static readonly IReadOnlyList<ZoneLight> NoLights = Array.Empty<ZoneLight>();
 
@@ -81,4 +87,26 @@ public sealed record ZoneMap(
             yield return (TmjZoneReader.AboveLayer, Above);
         }
     }
+}
+
+/// <summary>
+/// Bônus de grupo de uma zona, em pontos percentuais (ver
+/// <c>docs/tecnico/grupo.md</c>). Só vale com 2 ou mais elegíveis no abate;
+/// o padrão (<c>default</c>) é sem bônus.
+/// </summary>
+/// <param name="ExperiencePercent">
+/// Pontos percentuais somados ao bônus por membro na experiência total do
+/// abate em grupo (propriedade <c>bonus_grupo_xp</c>).
+/// </param>
+/// <param name="LootPercent">
+/// Aumento percentual da chance de cada <c>drops</c> do monstro em grupo
+/// (propriedade <c>bonus_grupo_loot</c>).
+/// </param>
+public readonly record struct ZonePartyBonus(int ExperiencePercent, int LootPercent)
+{
+    /// <summary>Menor valor aceito em cada bônus.</summary>
+    public const int MinPercent = 0;
+
+    /// <summary>Maior valor aceito em cada bônus (limite contra erro de digitação).</summary>
+    public const int MaxPercent = 500;
 }

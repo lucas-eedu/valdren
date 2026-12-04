@@ -38,6 +38,24 @@ public class ItemActionsTests
     }
 
     [Fact]
+    public void InventoryDoubleClick_OnConsumable_UsesTheItem()
+    {
+        var state = new ClientItemState();
+        state.Apply(new InventoryState(30, [new InventorySlotState(5, "tonico-de-cicatriz", 3)]));
+
+        Assert.Equal(new UseItem("tonico-de-cicatriz"), ItemActions.InventoryDoubleClick(state, 5, TestGameData.Real));
+    }
+
+    [Fact]
+    public void InventoryDoubleClick_OnGold_SendsNothing()
+    {
+        var state = new ClientItemState();
+        state.Apply(new InventoryState(30, [new InventorySlotState(2, "ouro", 500)]));
+
+        Assert.Null(ItemActions.InventoryDoubleClick(state, 2, TestGameData.Real));
+    }
+
+    [Fact]
     public void InventoryDoubleClick_WithoutData_SendsNothing()
     {
         Assert.Null(ItemActions.InventoryDoubleClick(State(), 0, null));

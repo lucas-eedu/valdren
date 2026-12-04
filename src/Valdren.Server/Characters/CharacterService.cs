@@ -2,6 +2,7 @@ using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Valdren.Server.Persistence;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
@@ -40,19 +41,29 @@ public sealed class CharacterService
     private readonly TextWriter _log;
     private readonly Func<DateTimeOffset> _utcNow;
     private readonly CharacterReservations _reservations;
+    private readonly string? _startingQuestId;
 
     /// <summary>Cria o serviço.</summary>
     /// <param name="repository">Repositório dos personagens.</param>
     /// <param name="saver">Gravador do ciclo: a entrada espera as gravações pendentes do personagem.</param>
     /// <param name="gameData">Dados do jogo: as classes aceitas vêm de <c>data/classes.json</c>.</param>
     /// <param name="birthZoneId">Zona em que o personagem novo nasce.</param>
-    /// <param name="birthX">Coluna do tile de nascimento (o ponto de entrada da zona).</param>
+    /// <param name="birthX">
+    /// Coluna do tile de nascimento: o tile em frente ao NPC da missão 1 ou,
+    /// sem ele, o ponto de entrada da zona inicial (ver <c>FirstAccessPoint</c>).
+    /// </param>
     /// <param name="birthY">Fileira do tile de nascimento.</param>
     /// <param name="log">Onde registrar falhas do banco.</param>
     /// <param name="utcNow">Relógio de parede; padrão <see cref="DateTimeOffset.UtcNow"/>.</param>
     /// <param name="reservations">
     /// Reserva dos personagens no mundo, a mesma do <c>HandshakeGate</c>: apagar
     /// recusa personagem reservado. Nula cria uma nova.
+    /// </param>
+    /// <param name="startingQuestId">
+    /// Missão que todo personagem novo já tem ativa, com o progresso inicial
+    /// (a missão 1 da cadeia principal); <c>null</c> é nenhuma. Id que não
+    /// existe em <c>data/quests.json</c> cria o personagem sem missão, com
+    /// uma linha de log.
     /// </param>
     public CharacterService(
         ICharacterRepository repository,
@@ -63,7 +74,8 @@ public sealed class CharacterService
         int birthY,
         TextWriter log,
         Func<DateTimeOffset>? utcNow = null,
-        CharacterReservations? reservations = null)
+        CharacterReservations? reservations = null,
+        string? startingQuestId = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(saver);
@@ -80,6 +92,7 @@ public sealed class CharacterService
         _log = log;
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
         _reservations = reservations ?? new CharacterReservations();
+        _startingQuestId = startingQuestId;
     }
 
     /// <summary>
@@ -207,8 +220,9 @@ public sealed class CharacterService
     /// <summary>
     /// Cria o personagem na conta, com nível 1 e experiência 0, no ponto de
     /// nascimento, vestindo o equipamento inicial da classe (vida e mana
-    /// cheias já com os bônus), com o inventário vazio e a aparência pedida.
-    /// Recusas, nesta ordem: <see cref="RejectReason.InvalidName"/>,
+    /// cheias já com os bônus), com o inventário vazio, a aparência pedida,
+    /// a missão inicial (se houver) já ativa com o progresso inicial e a skill
+    /// inicial da classe (se houver) já aprendida, tudo numa única transação. Recusas, nesta ordem: <see cref="RejectReason.InvalidName"/>,
     /// <see cref="RejectReason.InvalidClass"/>,
     /// <see cref="RejectReason.InvalidAppearance"/> (sem consultar o banco),
     /// <see cref="RejectReason.CharacterLimitReached"/> e
@@ -283,7 +297,16 @@ public sealed class CharacterService
                 LastSeenAt = now,
             };
 
-            return await _repository.TryAddAsync(character, startingEquipment.ToEntries(), cancellationToken)
+            var startingQuests = await StartingQuestsAsync();
+
+            // Skill inicial da classe (data/classes.json, startingSkill): já
+            // aprendida, para ir ao espaço 1 da barra; sem ela, nenhuma.
+            IReadOnlyList<string> startingSkills = _gameData.StartingSkillOf(cls.Id) is { } startingSkill
+                ? [startingSkill.Id]
+                : [];
+
+            return await _repository.TryAddAsync(
+                    character, startingEquipment.ToEntries(), startingQuests, startingSkills, cancellationToken)
                 ? CharacterOutcome.Created()
                 : CharacterOutcome.Failed(kind, RejectReason.NameInUse);
         }
@@ -301,9 +324,17 @@ public sealed class CharacterService
     /// Nome fora das regras, inexistente ou de outra conta:
     /// <see cref="RejectReason.CharacterNotFound"/>. Classe, nível,
     /// inventário ou equipamento salvo inválidos: <see cref="RejectReason.Unknown"/>, com log.
-    /// Skill aprendida inexistente em <c>data/skills.json</c> ou de outra classe
-    /// é descartada com uma linha de log, sem recusar a entrada. Missões
+    /// Item do inventário ou do equipamento que não existe em
+    /// <c>data/items.json</c> é descartado com uma linha de log, sem recusar a
+    /// entrada; o resto é validado como antes, e a próxima gravação troca as
+    /// linhas (nada é apagado do banco na entrada). Skill aprendida inexistente em <c>data/skills.json</c> ou de outra classe
+    /// é descartada com uma linha de log, sem recusar a entrada. Sem a skill
+    /// inicial da classe (<see cref="ClassData.StartingSkill"/>) entre as
+    /// aprendidas, ela é acrescentada à lista devolvida, sem log e sem gravar
+    /// no banco na entrada: a próxima cópia de salvamento a grava. Missões
     /// inexistentes em <c>data/quests.json</c> também (ver <c>docs/tecnico/missoes.md</c>).
+    /// A barra de ação é lida e saneada depois das skills (ver
+    /// <see cref="LoadActionBarAsync"/>); sem nenhuma linha salva, vem a barra padrão.
     /// </summary>
     public async Task<CharacterOutcome> EnterAsync(long accountId, string? name, CancellationToken cancellationToken = default)
     {
@@ -341,9 +372,24 @@ public sealed class CharacterService
             }
 
             // Inventário lido depois das gravações pendentes, como a posição.
-            // Entrada inválida recusa a entrada: descartar o item em silêncio
-            // faria a próxima gravação apagá-lo do banco.
-            var inventory = await _repository.LoadInventoryAsync(fresh.Id, cancellationToken);
+            // Item que não existe mais em data/items.json é descartado com uma
+            // linha de log, sem recusar a entrada (tirar um item de data/ não
+            // pode trancar o personagem); a próxima gravação troca as linhas.
+            // Qualquer outra entrada inválida recusa a entrada: descartá-la em
+            // silêncio faria a próxima gravação apagar o item do banco.
+            var inventory = new List<InventoryEntry>();
+            foreach (var entry in await _repository.LoadInventoryAsync(fresh.Id, cancellationToken))
+            {
+                if (entry is not null && !_gameData.TryGetItem(entry.ItemId, out _))
+                {
+                    await _log.WriteLineAsync(
+                        $"Item '{entry.ItemId}' do espaço {entry.Slot} do inventário do personagem {fresh.Id} descartado: não existe em data/items.json.");
+                    continue;
+                }
+
+                inventory.Add(entry!);
+            }
+
             if (!Inventory.TryFromEntries(inventory, _gameData, out var loadedInventory, out var problem))
             {
                 await _log.WriteLineAsync($"Entrada recusada do personagem {fresh.Id}: inventário inválido: {problem}.");
@@ -351,7 +397,19 @@ public sealed class CharacterService
             }
 
             // Equipamento com a mesma regra do inventário.
-            var equipment = await _repository.LoadEquipmentAsync(fresh.Id, cancellationToken);
+            var equipment = new List<EquipmentEntry>();
+            foreach (var entry in await _repository.LoadEquipmentAsync(fresh.Id, cancellationToken))
+            {
+                if (entry is not null && !_gameData.TryGetItem(entry.ItemId, out _))
+                {
+                    await _log.WriteLineAsync(
+                        $"Item '{entry.ItemId}' do espaço {EquipmentSlotName(entry.Slot)} do equipamento do personagem {fresh.Id} descartado: não existe em data/items.json.");
+                    continue;
+                }
+
+                equipment.Add(entry!);
+            }
+
             if (!Equipment.TryFromEntries(equipment, _gameData, out _, out var equipmentProblem))
             {
                 await _log.WriteLineAsync(
@@ -377,6 +435,18 @@ public sealed class CharacterService
                 }
             }
 
+            // Personagem criado antes da skill inicial (ou sem ela no banco):
+            // ganha a skill inicial da classe na entrada, sem log e sem gravar
+            // agora; a próxima cópia de salvamento a grava.
+            if (_gameData.StartingSkillOf(fresh.ClassId) is { } startingSkill
+                && string.Equals(startingSkill.ClassId, fresh.ClassId, StringComparison.Ordinal)
+                && !learned.Contains(startingSkill.Id, StringComparer.Ordinal))
+            {
+                learned.Add(startingSkill.Id);
+            }
+
+            var actionBar = await LoadActionBarAsync(fresh.Id, fresh.ClassId, learned, cancellationToken);
+
             var (activeQuests, completedQuests) = await LoadQuestsAsync(fresh.Id, loadedInventory, cancellationToken);
 
             // Aparência: id que sumiu de data/appearance.json vira o padrão da
@@ -401,7 +471,10 @@ public sealed class CharacterService
                 learned.Order(StringComparer.Ordinal).ToArray(),
                 activeQuests,
                 completedQuests,
-                look));
+                look,
+                actionBar.Entries,
+                actionBar.HasSaved,
+                fresh.Karma));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {
@@ -409,6 +482,50 @@ public sealed class CharacterService
             return CharacterOutcome.Failed(kind, RejectReason.Unknown);
         }
     }
+
+    /// <summary>
+    /// Carrega a barra de ação do personagem (ver <c>docs/tecnico/barra-de-acao.md</c>):
+    /// entrada salva com espaço fora de 0 a 23, tipo inválido, skill
+    /// inexistente, de outra classe ou não aprendida, item inexistente ou que
+    /// não é consumível, ou referência repetida (fica a do menor espaço) é
+    /// descartada com uma linha de log por entrada, sem recusar a entrada e
+    /// sem apagar nada do banco. Sem nenhuma linha salva (personagem novo ou
+    /// anterior à barra), monta a barra padrão: as aprendidas em
+    /// <see cref="GameData.InBarOrder"/> a partir do espaço 0.
+    /// </summary>
+    private async Task<(ActionBarEntry[] Entries, bool HasSaved)> LoadActionBarAsync(
+        long characterId, string classId, IReadOnlyCollection<string> learned, CancellationToken cancellationToken)
+    {
+        var saved = await _repository.LoadActionBarAsync(characterId, cancellationToken);
+        if (saved.Count == 0)
+        {
+            return (ActionBar.DefaultFor(_gameData, classId, learned).ToEntries(), false);
+        }
+
+        var known = new HashSet<string>(learned, StringComparer.Ordinal);
+        var bar = ActionBar.FromEntries(saved, _gameData, classId, known.Contains, out var discarded);
+        foreach (var drop in discarded)
+        {
+            await _log.WriteLineAsync(
+                $"Espaço {drop.Entry.Slot} da barra de ação do personagem {characterId} ('{drop.Entry.RefId}', tipo {(int)drop.Entry.Kind}) descartado: {DiscardText(drop.Reason)}.");
+        }
+
+        return (bar.ToEntries(), true);
+    }
+
+    /// <summary>Texto do motivo de um descarte da barra, para o log.</summary>
+    private static string DiscardText(ActionBarDiscardReason reason) => reason switch
+    {
+        ActionBarDiscardReason.SlotOutOfRange => "espaço fora de 0 a 23",
+        ActionBarDiscardReason.InvalidKind => "tipo inválido",
+        ActionBarDiscardReason.UnknownSkill => "skill não existe em data/skills.json",
+        ActionBarDiscardReason.WrongClass => "skill de outra classe",
+        ActionBarDiscardReason.NotLearned => "skill não aprendida",
+        ActionBarDiscardReason.UnknownItem => "item não existe em data/items.json",
+        ActionBarDiscardReason.NotConsumable => "item não é consumível",
+        ActionBarDiscardReason.DuplicateRef => "skill ou item repetido na barra",
+        _ => "espaço repetido",
+    };
 
     /// <summary>
     /// Carrega as missões do personagem: missão (ativa ou concluída) que não
@@ -461,6 +578,29 @@ public sealed class CharacterService
             completed.Order(StringComparer.Ordinal).ToArray());
     }
 
+    /// <summary>
+    /// Missões ativas do personagem novo: a missão inicial com o progresso
+    /// inicial (inventário vazio, então zero em cada objetivo); vazia sem
+    /// missão inicial ou com id que não existe em <c>data/quests.json</c>
+    /// (com uma linha de log).
+    /// </summary>
+    private async Task<IReadOnlyList<QuestProgressEntry>> StartingQuestsAsync()
+    {
+        if (_startingQuestId is null)
+        {
+            return [];
+        }
+
+        if (!_gameData.TryGetQuest(_startingQuestId, out var quest))
+        {
+            await _log.WriteLineAsync(
+                $"Missão inicial '{_startingQuestId}' não existe em data/quests.json; o personagem é criado sem missão ativa.");
+            return [];
+        }
+
+        return [new QuestProgressEntry(quest.Id, QuestRules.InitialProgress(quest, _ => 0))];
+    }
+
     /// <summary>Monta o equipamento inicial da classe (<see cref="ClassData.StartingEquipment"/>).</summary>
     private bool TryStartingEquipment(
         ClassData cls,
@@ -482,6 +622,15 @@ public sealed class CharacterService
 
         return Equipment.TryFromEntries(entries, _gameData, out equipment, out problem);
     }
+
+    /// <summary>
+    /// Nome do espaço de equipamento como nas mensagens de <see cref="Equipment"/>
+    /// (por exemplo <c>torso</c>); fora do intervalo, o número.
+    /// </summary>
+    private static string EquipmentSlotName(EquipmentSlot slot) =>
+        (int)slot >= 0 && (int)slot < GameDataLoader.EquipmentSlotNames.Count
+            ? GameDataLoader.EquipmentSlotNames[(int)slot]
+            : ((int)slot).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool IsDatabaseFailure(Exception ex) =>
         ex is DbException or DbUpdateException or InvalidOperationException or TimeoutException;

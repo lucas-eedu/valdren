@@ -77,7 +77,7 @@ public sealed class EquipmentPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], [], CancellationToken.None));
 
         EquipmentEntry[] full =
         [
@@ -107,7 +107,7 @@ public sealed class EquipmentPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], [], CancellationToken.None));
 
         InventoryEntry[] goodInventory = [new(0, "pedra-com-marca", 5)];
         EquipmentEntry[] goodEquipment = [new(EquipmentSlot.Chest, "gibao-de-tharn")];
@@ -145,7 +145,7 @@ public sealed class EquipmentPersistenceTests
             new(EquipmentSlot.Chest, "gibao-de-tharn"),
         ];
         await Assert.ThrowsAnyAsync<Exception>(
-            () => repository.TryAddAsync(NewCharacter(accountId, "Aldric"), repeated, CancellationToken.None));
+            () => repository.TryAddAsync(NewCharacter(accountId, "Aldric"), repeated, [], [], CancellationToken.None));
 
         Assert.Equal(0, await repository.CountByAccountAsync(accountId, CancellationToken.None));
         Assert.Equal(0, await CountEquipmentAsync(factory));
@@ -157,10 +157,10 @@ public sealed class EquipmentPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var accountId = await AddAccountAsync(factory);
-        Assert.True(await repository.TryAddAsync(NewCharacter(accountId, "Aldric"), [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(NewCharacter(accountId, "Aldric"), [], [], [], CancellationToken.None));
 
         Assert.False(await repository.TryAddAsync(
-            NewCharacter(accountId, "ALDRIC"), [new(EquipmentSlot.Chest, "gibao-de-tharn")], CancellationToken.None));
+            NewCharacter(accountId, "ALDRIC"), [new(EquipmentSlot.Chest, "gibao-de-tharn")], [], [], CancellationToken.None));
 
         Assert.Equal(1, await repository.CountByAccountAsync(accountId, CancellationToken.None));
         Assert.Equal(0, await CountEquipmentAsync(factory));
@@ -204,7 +204,7 @@ public sealed class EquipmentPersistenceTests
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
         Assert.True(await repository.TryAddAsync(
-            character, [new(EquipmentSlot.Chest, "gibao-de-tharn")], CancellationToken.None));
+            character, [new(EquipmentSlot.Chest, "gibao-de-tharn")], [], [], CancellationToken.None));
         Assert.Equal(1, await CountEquipmentAsync(factory));
 
         await using (var context = await factory.CreateDbContextAsync())

@@ -97,7 +97,9 @@ As mensagens de problema são:
 - `item 'x' no espaço <nome> é do espaço <outro>`;
 - `item 'x' no espaço mao_secundaria com a arma de duas mãos 'y' no espaço mao_principal`.
 
-Equipamento inválido recusa a entrada com `RejectReason.Unknown` e uma linha de log (`Entrada recusada do personagem <id>: equipamento inválido: <problema>.`), sem descartar nada. O equipamento vai ao ciclo no `LoadedCharacter.Equipment`; o `GameStep` monta o `Equipment` do personagem em jogo (`OnlineCharacter.Equipment`) e, se mesmo assim a carga falhar ali, fecha a sessão sem entrar.
+Desde a #222 (decidido por delegação, 2026-12-03, a revisar), antes do `Equipment.TryFromEntries` o `CharacterService.EnterAsync` **descarta** a entrada cujo item não existe mais em `data/items.json`, com uma linha de log por entrada (`Item '<id>' do espaço <nome> do equipamento do personagem <id> descartado: não existe em data/items.json.`, com o nome do espaço como nas mensagens acima, por exemplo `torso`), sem recusar a entrada. Nada é apagado do banco na entrada: a próxima gravação do personagem troca as linhas.
+
+As outras falhas continuam recusando a entrada com `RejectReason.Unknown` e uma linha de log (`Entrada recusada do personagem <id>: equipamento inválido: <problema>.`), sem descartar nada. O equipamento filtrado vai ao ciclo no `LoadedCharacter.Equipment`; o `GameStep` monta o `Equipment` do personagem em jogo (`OnlineCharacter.Equipment`) e, se mesmo assim a carga falhar ali, fecha a sessão sem entrar.
 
 ## Gravação
 
@@ -111,7 +113,7 @@ Tabela `CharacterEquipment` (migração `20261202170000_AddCharacterEquipment`):
 
 - `tests/Valdren.Tests/EquipmentTests.cs`: equipar e trocar, cada recusa sem mudar nada, duas mãos com a secundária ocupada (com e sem lugar no inventário), secundária bloqueada, desequipar com e sem lugar, soma dos bônus, aparência e a carga, sem rede nem banco.
 - `tests/Valdren.Tests/EquipmentStepTests.cs`: atributos com os bônus e `EntityAppearance` ao entrar, `EquipItem` e `UnequipItem` com as mudanças, `EntityAppearance` a quem vê, `PlayerStatus` sem cura, `EquipmentRejected` em cada recusa (inclusive jogador morto) e a cópia com o equipamento.
-- `tests/Valdren.Tests/CharacterServiceTests.cs`: personagem novo com o equipamento inicial e vida e mana cheias com os bônus; carga e recusa do equipamento salvo.
+- `tests/Valdren.Tests/CharacterServiceTests.cs`: personagem novo com o equipamento inicial e vida e mana cheias com os bônus; carga e recusa do equipamento salvo; item inexistente descartado com uma linha de log e o banco intacto (`Enter_EquipmentItemMissingFromData_IsDroppedWithOneLogLine_WithoutDeletingAnything`) e, junto de outra falha, ainda recusado (`Enter_EquipmentItemMissingFromData_AndAnotherProblem_IsStillUnknown`).
 - `tests/Valdren.Tests/GameDataLoaderTests.cs`: `startingEquipment` válido e cada recusa.
 - `tests/Valdren.Tests/ProgressionTests.cs`: a subida de nível mantém os bônus.
 - `tests/Valdren.Tests/Persistence/EquipmentPersistenceTests.cs` (Testcontainers): salvar e carregar, troca do equipamento inteiro, criação com o equipamento inicial, erro no meio da transação (da cópia e da criação) sem gravação parcial e exclusão em cascata.

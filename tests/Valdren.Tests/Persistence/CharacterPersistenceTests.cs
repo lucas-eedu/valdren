@@ -74,9 +74,9 @@ public sealed class CharacterPersistenceTests
             LastSeenAt = DateTimeOffset.UtcNow,
         };
 
-        Assert.True(await repository.TryAddAsync(New(ana, "Ana"), [], CancellationToken.None));
-        Assert.False(await repository.TryAddAsync(New(outra, "ANA"), [], CancellationToken.None));
-        Assert.True(await repository.TryAddAsync(New(outra, "Brann"), [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(New(ana, "Ana"), [], [], [], CancellationToken.None));
+        Assert.False(await repository.TryAddAsync(New(outra, "ANA"), [], [], [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(New(outra, "Brann"), [], [], [], CancellationToken.None));
         Assert.Equal(1, await repository.CountByAccountAsync(ana, CancellationToken.None));
         Assert.Equal(["Brann"], (await repository.ListByAccountAsync(outra, CancellationToken.None)).Select(c => c.Name));
         Assert.Null(await repository.FindByAccountAndNormalizedNameAsync(outra, "ANA", CancellationToken.None));
@@ -321,6 +321,39 @@ public sealed class CharacterPersistenceTests
     }
 
     [Fact]
+    public async Task Karma_IsSavedAndReadBackOnEnter_AndNewCharacterStartsWithZero()
+    {
+        var factory = await MigratedFactoryAsync();
+        var ana = await AddAccountAsync(factory, "conta_ana");
+        var repository = new EfCharacterRepository(factory);
+        var service = new CharacterService(
+            repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 12, 34, new StringWriter());
+        Assert.True((await service.CreateAsync(ana, "Aldric", "dk")).Success);
+        var created = await ReadAsync(factory, "Aldric");
+        Assert.Equal(0, created.Karma);
+        Assert.Equal(0, (await service.EnterAsync(ana, "Aldric")).Character!.Karma);
+
+        Assert.True(await repository.SaveSnapshotAsync(
+            new CharacterSnapshot(created.Id, "vila-de-tharn", 12, 34, 1, 0, 47, 9, DateTimeOffset.UtcNow, [], [], Karma: 300),
+            CancellationToken.None));
+
+        Assert.Equal(300, (await ReadAsync(factory, "Aldric")).Karma);
+        Assert.Equal(300, (await service.EnterAsync(ana, "Aldric")).Character!.Karma);
+
+        // Gravação conjunta (troca e loja): o karma de cada cópia vai junto.
+        Assert.True((await service.CreateAsync(ana, "Brann", "dk")).Success);
+        var brann = (await ReadAsync(factory, "Brann")).Id;
+        Assert.True(await repository.SaveSnapshotsAsync(
+            [
+                new CharacterSnapshot(created.Id, "vila-de-tharn", 12, 34, 1, 0, 47, 9, DateTimeOffset.UtcNow, [], [], Karma: 295),
+                new CharacterSnapshot(brann, "vila-de-tharn", 12, 34, 1, 0, 47, 9, DateTimeOffset.UtcNow, [], [], Karma: 100),
+            ],
+            CancellationToken.None));
+        Assert.Equal(295, (await ReadAsync(factory, "Aldric")).Karma);
+        Assert.Equal(100, (await ReadAsync(factory, "Brann")).Karma);
+    }
+
+    [Fact]
     public async Task CharacterWithoutSavedHpAndMp_LoadsNull()
     {
         var factory = await MigratedFactoryAsync();
@@ -338,6 +371,8 @@ public sealed class CharacterPersistenceTests
                 CreatedAt = DateTimeOffset.UtcNow,
                 LastSeenAt = DateTimeOffset.UtcNow,
             },
+            [],
+            [],
             [],
             CancellationToken.None));
 

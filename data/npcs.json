@@ -1,14 +1,108 @@
 {
   "provisorio": true,
   "npcs": [
-    { "id": "mareth-ivenn", "name": "Capitã Mareth Ivenn", "dialog": "mareth-boas-vindas" },
-    { "id": "mestre-bram", "name": "Bram, mestre de armas", "dialog": "bram-inicio" },
-    { "id": "mestra-kaela", "name": "Kaela, mestra do arco", "dialog": "kaela-inicio" },
-    { "id": "mestre-velmor", "name": "Velmor, mestre de magia", "dialog": "velmor-inicio" },
-    { "id": "irma-ilsa", "name": "Irmã Ilsa, mestra curandeira", "dialog": "ilsa-inicio" },
+    {
+      "id": "mareth-ivenn", "name": "Capitã Mareth Ivenn", "dialog": "mareth-boas-vindas",
+      "appearance": {
+        "gender": "feminino", "skinTone": "pele-morena", "hairstyle": "penteado-chanel", "hairColor": "cabelo-castanho-escuro",
+        "pieces": [
+          { "piece": "torso/chainmail/male", "modulate": "#9098a0" },
+          { "piece": "legs/pantaloons/male", "modulate": "#5a4a3a" },
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "arms/hands/gloves/male", "modulate": "#5a4a3a" },
+          { "piece": "cape/solid", "modulate": "#7a2a2a" },
+          { "piece": "weapon/sword/arming" }
+        ]
+      }
+    },
+    {
+      "id": "mestre-bram", "name": "Bram, mestre de armas", "dialog": "bram-inicio",
+      "appearance": {
+        "gender": "masculino", "skinTone": "pele-escura", "hairstyle": "penteado-raspado", "hairColor": "cabelo-preto",
+        "pieces": [
+          { "piece": "torso/armour/plate/male", "modulate": "#c8ccd4" },
+          { "piece": "legs/armour/plate/male", "modulate": "#c8ccd4" },
+          { "piece": "feet/armour/plate/male", "modulate": "#c8ccd4" },
+          { "piece": "arms/armour/plate/male", "modulate": "#c8ccd4" },
+          { "piece": "weapon/sword/arming", "modulate": "#d0d8e8" },
+          { "piece": "shield/crusader", "modulate": "#a07848" }
+        ]
+      }
+    },
+    {
+      "id": "mestra-kaela", "name": "Kaela, mestra do arco", "dialog": "kaela-inicio",
+      "appearance": {
+        "gender": "feminino", "skinTone": "pele-oliva", "hairstyle": "penteado-longo", "hairColor": "cabelo-ruivo",
+        "pieces": [
+          { "piece": "torso/armour/leather/male", "modulate": "#6a8a4a" },
+          { "piece": "legs/pantaloons/male", "modulate": "#6a8a4a" },
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "arms/hands/gloves/male", "modulate": "#6a8a4a" },
+          { "piece": "cape/solid", "modulate": "#5a6a48" },
+          { "piece": "weapon/ranged/bow/normal", "modulate": "#806040" }
+        ]
+      }
+    },
+    {
+      "id": "mestre-velmor", "name": "Velmor, mestre de magia", "dialog": "velmor-inicio",
+      "appearance": {
+        "gender": "masculino", "skinTone": "pele-clara", "hairstyle": "penteado-longo", "hairColor": "cabelo-preto",
+        "pieces": [
+          { "piece": "torso/armour/leather/male", "modulate": "#6a6ac0" },
+          { "piece": "legs/pantaloons/male", "modulate": "#6a6ac0" },
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "cape/solid", "modulate": "#6a6ac0" },
+          { "piece": "weapon/magic/simple" }
+        ]
+      }
+    },
+    {
+      "id": "irma-ilsa", "name": "Irmã Ilsa, mestra curandeira", "dialog": "ilsa-inicio",
+      "appearance": {
+        "gender": "feminino", "skinTone": "pele-escura", "hairstyle": "penteado-pajem", "hairColor": "cabelo-preto",
+        "pieces": [
+          { "piece": "torso/armour/leather/male", "modulate": "#e8e0c0" },
+          { "piece": "legs/pantaloons/male", "modulate": "#e8e0c0" },
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "cape/solid", "modulate": "#e8e0c0" }
+        ]
+      }
+    },
     { "id": "quadro-de-avisos-tharn", "name": "Quadro de avisos", "kind": "quadro", "dialog": "quadro-tharn-avisos" },
-    { "id": "irmao-doran", "name": "Irmão Doran", "dialog": "doran-inicio" },
-    { "id": "olna-ferreira", "name": "Olna, a ferreira", "dialog": "olna-inicio" },
-    { "id": "velho-tobias", "name": "Velho Tobias", "dialog": "tobias-inicio" }
+    {
+      "id": "irmao-doran", "name": "Irmão Doran", "dialog": "doran-inicio",
+      "appearance": {
+        "gender": "masculino", "skinTone": "pele-morena", "hairstyle": "penteado-raspado", "hairColor": "cabelo-castanho-escuro",
+        "pieces": [
+          { "piece": "torso/armour/leather/male", "modulate": "#d8d0b8" },
+          { "piece": "legs/pantaloons/male", "modulate": "#d8d0b8" },
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "cape/solid", "modulate": "#d8d0b8" }
+        ]
+      }
+    },
+    {
+      "id": "olna-ferreira", "name": "Olna, a ferreira", "dialog": "olna-inicio",
+      "appearance": {
+        "gender": "feminino", "skinTone": "pele-oliva", "hairstyle": "penteado-cacheado", "hairColor": "cabelo-castanho",
+        "pieces": [
+          { "piece": "torso/armour/leather/male", "modulate": "#7a5a3a" },
+          { "piece": "legs/pantaloons/male", "modulate": "#8a7a5a" },
+          { "piece": "feet/boots/basic/male" },
+          { "piece": "arms/hands/gloves/male", "modulate": "#5a4a3a" }
+        ]
+      }
+    },
+    {
+      "id": "velho-tobias", "name": "Velho Tobias", "dialog": "tobias-inicio",
+      "appearance": {
+        "gender": "masculino", "skinTone": "pele-clara", "hairstyle": "penteado-liso", "hairColor": "cabelo-grisalho",
+        "pieces": [
+          { "piece": "torso/armour/leather/male", "modulate": "#a08868" },
+          { "piece": "legs/pantaloons/male", "modulate": "#8a7a5a" },
+          { "piece": "feet/boots/basic/male" }
+        ]
+      }
+    }
   ]
 }

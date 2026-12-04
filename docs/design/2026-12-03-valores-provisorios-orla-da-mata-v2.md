@@ -17,7 +17,7 @@ Este traçado substitui o de `docs/design/2026-12-02-valores-provisorios-orla-da
 - Zona 5 dos Campos de Tharn, níveis 8 a 10: começo do Bosque de Ysmer, mata fechando, um santuário escondido, culto, o Arauto Cinzento (chefe da região, nível 10, grupo de 2 a 4) e a saída para o Bosque de Ysmer (`docs/design/2026-12-01-regiao-campos-de-tharn.md`).
 - Zona de 96×96 tiles (#137), feita pelo gerador v2. A Orla **não** é zona segura: o `.tmj` não tem `segura`.
 - O rascunho `santuario-arauto` de `tools/carimbos/` é usado como está, e o chão de mata usa o bloco `mata_escura` (decisão do dono na issue, 2026-12-03). Nenhum carimbo usa `lpc-fazenda` (depende da #206).
-- As três saídas mantêm os nomes e as zonas de destino; só a do Bosque é reservada. Os 14 pontos mantêm os nomes, tipos, ids, quantidades, raios e níveis. Nenhum número de `data/monsters.json` muda.
+- As três saídas mantêm os nomes e as zonas de destino; só a do Bosque é reservada. Desde a #239 há uma quarta, `saida_pedreira`, na borda leste, para a Pedreira Velha (ver `docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md`). Os 14 pontos mantêm os nomes, tipos, ids, quantidades, raios e níveis. Nenhum número de `data/monsters.json` muda.
 
 ## Gerador
 

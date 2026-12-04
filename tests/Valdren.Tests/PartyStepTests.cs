@@ -78,6 +78,60 @@ public class PartyStepTests
             zone.Kills);
     }
 
+    /// <summary>
+    /// Bônus de grupo da zona (#239): com 2 elegíveis numa zona de +30, cada um
+    /// recebe ⌊⌊100 × 140 / 100⌋ / 2⌋ = 70; na mesma zona sem bônus, os 55 de hoje.
+    /// </summary>
+    [Theory]
+    [InlineData(30, 70L)]
+    [InlineData(0, 55L)]
+    public void Zone_Kill_InGroup_AddsTheZonePartyBonus(int zoneBonus, long expectedShare)
+    {
+        var zone = Zone.FromMap(
+            Field,
+            MonsterTestWorld.Map(MonsterTestWorld.Open(80, 20), [MonsterTestWorld.Point(20, 10, "javali")])
+                with { PartyBonus = new ZonePartyBonus(zoneBonus, 50) },
+            _clock,
+            _sessions,
+            random: new FixedCombatRandom(10),
+            gameData: MonsterTestWorld.Data(Javali()),
+            behaviorRandom: new FixedCombatRandom(0));
+        Assert.Equal(new ZonePartyBonus(zoneBonus, 50), zone.PartyBonus);
+        zone.SetParties(new FixedParties([1, 2]));
+        var monster = Assert.Single(zone.MonsterIds);
+        var ana = zone.JoinAt(1, "Ana", 21, 10, MonsterTestWorld.Combatant("dk"));
+        var bia = zone.JoinAt(2, "Bia", 22, 10, MonsterTestWorld.Combatant("dk"));
+        zone.SetTarget(1, monster);
+
+        zone.Step();
+
+        Assert.Equal(
+            [new MonsterKill(1, ana, monster, "javali", 1, expectedShare, 2), new MonsterKill(2, bia, monster, "javali", 1, expectedShare, 2)],
+            zone.Kills);
+    }
+
+    /// <summary>Solo numa zona com bônus de grupo: a experiência é a base, sem bônus.</summary>
+    [Fact]
+    public void Zone_Kill_Solo_InZoneWithPartyBonus_IsTheBase()
+    {
+        var zone = Zone.FromMap(
+            Field,
+            MonsterTestWorld.Map(MonsterTestWorld.Open(80, 20), [MonsterTestWorld.Point(20, 10, "javali")])
+                with { PartyBonus = new ZonePartyBonus(30, 50) },
+            _clock,
+            _sessions,
+            random: new FixedCombatRandom(10),
+            gameData: MonsterTestWorld.Data(Javali()),
+            behaviorRandom: new FixedCombatRandom(0));
+        var monster = Assert.Single(zone.MonsterIds);
+        var ana = zone.JoinAt(1, "Ana", 21, 10, MonsterTestWorld.Combatant("dk"));
+        zone.SetTarget(1, monster);
+
+        zone.Step();
+
+        Assert.Equal(new MonsterKill(1, ana, monster, "javali", 1, 100), Assert.Single(zone.Kills));
+    }
+
     [Fact]
     public void Zone_Kill_WithoutParty_IsTheSoloKill()
     {
@@ -160,6 +214,54 @@ public class PartyStepTests
         var firstAna = _sessions.Sends.FindIndex(s => s.SessionId == 1 && s.Message is QuestProgress);
         var firstBia = _sessions.Sends.FindIndex(s => s.SessionId == 2 && s.Message is QuestProgress);
         Assert.True(firstAna < firstBia);
+    }
+
+    [Fact]
+    public void Zone_Drops_FollowEachMembersOwnAutoLoot()
+    {
+        // Ana com o auto-loot ligado (padrão) e Bia com ele desligado: a pedra
+        // de Ana vai ao inventário; a de Bia cai no chão, no tile do rato, e só ela a pega.
+        var zone = Zone.FromMap(
+            "zona-de-missoes",
+            MonsterTestWorld.Map(
+                MonsterTestWorld.Open(80, 20),
+                [new ZonePoint(1, 1, ZonePointType.Entry, null), new ZonePoint(20, 10, ZonePointType.Monster, "rato-de-teste")]),
+            _clock,
+            _sessions,
+            random: new FixedCombatRandom(10),
+            gameData: TestQuests.Data,
+            behaviorRandom: new FixedCombatRandom(0));
+        zone.SetParties(new FixedParties([1, 2]));
+        var (ana, _, anaBag) = QuestPlayer(true);
+        var (bia, _, biaBag) = QuestPlayer(true);
+        zone.JoinAt(1, "Ana", 19, 10, ana with { Loot = new LootPreferences() });
+        zone.JoinAt(2, "Bia", 21, 10, bia with { Loot = new LootPreferences() });
+        Assert.True(zone.SetAutoLoot(2, false));
+        _sessions.Sends.Clear();
+
+        _clock.Advance(TimeSpan.FromMilliseconds(1500));
+        zone.Step();
+        zone.SetTarget(1, Assert.Single(zone.MonsterIds));
+        _clock.Advance(TimeSpan.FromMilliseconds(Tick));
+        zone.Step();
+        Assert.Empty(zone.MonsterIds);
+
+        Assert.Equal(1, anaBag.CountOf(Stone));
+        Assert.Equal([new ItemLooted(Stone, 1, LootDestination.Inventory)], Sent<ItemLooted>(1));
+        Assert.Equal(0, biaBag.CountOf(Stone));
+        Assert.Equal([new ItemLooted(Stone, 1, LootDestination.GroundAutoLootOff)], Sent<ItemLooted>(2));
+        var dropped = Assert.Single(zone.LootIds);
+        Assert.True(zone.TryGetLoot(dropped, out var itemId, out var quantity, out var owner));
+        Assert.Equal((Stone, 1, 2L), (itemId, quantity, owner));
+
+        zone.Interact(1, dropped);
+        Assert.Equal([new GatherRejected(dropped, GatherRejectReason.NotYours)], Sent<GatherRejected>(1));
+        Assert.Equal(1, anaBag.CountOf(Stone));
+
+        zone.Interact(2, dropped);
+        Assert.Empty(Sent<GatherRejected>(2));
+        Assert.Equal(1, biaBag.CountOf(Stone));
+        Assert.Empty(zone.LootIds);
     }
 
     /// <summary>Um DK com inventário e, se pedido, com teste-derrotar e teste-coletar ativas.</summary>
@@ -496,15 +598,15 @@ public class PartyStepTests
     }
 
     [Fact]
-    public void Step_Kill_RepeatableQuestDefeat_AdvancesForEachMember()
+    public void Step_Kill_QuestDefeat_AdvancesForEachMember()
     {
-        // O javali do campo de teste (10 de vida) com as missões reais: a
-        // repetível javalis-nas-cercas conta para os dois membros perto.
-        var boar = Javali(id: "javali-do-campo");
+        // Um coelho-de-chifre de teste (10 de vida) com as missões reais: o
+        // derrotar da coelhos-dos-pastos conta para os dois membros perto.
+        var rabbit = Javali(id: "coelho-de-chifre");
         var real = TestGameData.Real;
-        var data = new GameData(real.Classes, [boar], real.Levels, items: real.Items, quests: real.Quests);
-        var game = new Game(this, boar, data);
-        QuestProgressEntry[] active = [new("javalis-nas-cercas", [0])];
+        var data = new GameData(real.Classes, [rabbit], real.Levels, items: real.Items, quests: real.Quests);
+        var game = new Game(this, rabbit, data);
+        QuestProgressEntry[] active = [new("coelhos-dos-pastos", [0])];
         game.Enter(1, "Ana", activeQuests: active);
         game.Enter(2, "Bia", x: 25, activeQuests: active);
         game.Enter(3, "Cael", x: 23);
@@ -514,10 +616,10 @@ public class PartyStepTests
         game.Send(1, new SelectTarget(game.Monster));
         game.Run();
 
-        Assert.Equal([new QuestProgress("javalis-nas-cercas", 0, 1)], Sent<QuestProgress>(1));
-        Assert.Equal([new QuestProgress("javalis-nas-cercas", 0, 1)], Sent<QuestProgress>(2));
+        Assert.Equal([new QuestProgress("coelhos-dos-pastos", 0, 1)], Sent<QuestProgress>(1));
+        Assert.Equal([new QuestProgress("coelhos-dos-pastos", 0, 1)], Sent<QuestProgress>(2));
         Assert.Empty(Sent<QuestProgress>(3));
-        Assert.True(game.Character(2).Quests.TryGetProgress("javalis-nas-cercas", out var progress));
+        Assert.True(game.Character(2).Quests.TryGetProgress("coelhos-dos-pastos", out var progress));
         Assert.Equal([1], progress);
     }
 

@@ -32,14 +32,18 @@ A primeira frase diz a quem o mestre ensina, porque quem é de outra classe só 
 - Velmor: "Só ensino a quem estudou a chama e o gelo. Fogo mal contido queima primeiro a mão que o acende."
 - Ilsa: "Só ensino a quem carrega o cetro. Curar é segurar a vida dos outros; não é ofício para mãos trêmulas."
 
-Escolhas de cada nó, na ordem: as três skills da classe em ordem de nível ("Aprender <skill> (nível N)."), com a ação `ensinar-skill`, a condição `classId` da classe do mestre e **sem** `minLevel`, para a recusa por nível aparecer com o motivo; por último "Até logo." (`fechar`), sem condição.
+Escolhas de cada nó, na ordem: as skills da classe em ordem de nível ("Aprender <skill> (nível N)."), com a ação `ensinar-skill`, a condição `classId` da classe do mestre e **sem** `minLevel`, para a recusa por nível aparecer com o motivo; por último "Até logo." (`fechar`), sem condição.
+
+**Nota (#230, 2026-12-04):** o personagem novo já nasce com a skill inicial da classe aprendida (decisão do Lucas, 2026-12-03), e os mestres deixaram de oferecê-la (decidido por delegação, a revisar): Bram, Kaela e Velmor oferecem as skills dos níveis 5 e 10; Irmã Ilsa, Toque de Alívio (nível 1) e Guarda Partilhada (nível 10). Na barra, a skill inicial fica sempre no espaço 1, antes da ordem por nível. Valores e motivos em `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`.
+
+**Nota (#233, 2026-12-04):** a barra de 5 espaços nas teclas 1 a 5 foi substituída pela barra de ação de 24 espaços, com teclas configuráveis, consumíveis e uso automático (decisão do Lucas, 2026-12-03). Os valores da linha "Barra" e o tempo dos avisos "logo acima da barra" abaixo valem só para a barra antiga; os novos estão em `docs/design/2026-12-04-valores-provisorios-barra-de-acao.md`.
 
 ## Regras de detalhe
 
 | Valor | Escolha | Motivo |
 | --- | --- | --- |
-| Custo para aprender | nenhum | Os documentos não preveem custo; ainda não há moeda no jogo. |
-| Skill inicial | nenhuma; a do nível 1 se aprende com o mestre | Pedido da issue (só as aprendidas); a vila é zona segura e o mestre fica perto da entrada. |
+| Custo para aprender | nenhum | Os documentos não preveem custo; quando este valor foi fixado não havia moeda no jogo (o ouro entrou na #237, sem mudar este custo). |
+| Skill inicial | desde a #230, a `startingSkill` da classe já vem aprendida na criação e no espaço 1 da barra; o mestre não a oferece | Decisão do Lucas (2026-12-03, #230); antes, nenhuma, e a do nível 1 se aprendia com o mestre. |
 | Alcance para aprender | o mesmo da conversa, `ZoneOptions.NpcInteractRangeTiles` (3) | Uma regra só para falar e aprender. |
 | Diálogo depois de aprender | fecha (`DialogClosed`); na recusa continua aberto | Confirmação clara; na recusa o jogador escolhe outra. |
 | Skill salva inválida na carga | descartada com log, sem recusar a entrada | Mudar `data/` não pode trancar o personagem. |
@@ -50,7 +54,7 @@ Escolhas de cada nó, na ordem: as três skills da classe em ordem de nível ("A
 | Valor | Escolha | Motivo |
 | --- | --- | --- |
 | Iniciar conversa | clique esquerdo no NPC escolhe o alvo e já manda `InteractWithEntity` | Convenção do gênero; evita tecla nova. |
-| Janela de diálogo | painel no centro inferior: nome, fala, um botão por escolha; Esc só esconde no cliente | Mínimo para aprender; a 6.4 completa. |
+| Janela de diálogo | painel no centro inferior (desde a #240, à direita do chat, x 396..784 em 960×540; ver `2026-12-04-valores-provisorios-telas-em-960x540.md`): nome, fala, um botão por escolha; Esc só esconde no cliente | Mínimo para aprender; a 6.4 completa. |
 | Barra | 5 espaços de 40×40 px, centro inferior, 8 px da borda, 4 px entre os espaços, número da tecla no canto | Mesma margem do HUD (`CombatHud.Margin`); o espaço entre os espaços não estava no plano e foi escolhido pequeno. |
 | Recarga | camada preta a 60 % sobre o ícone e os segundos restantes arredondados para cima | Leitura rápida. |
 | Falta de mana | tom `#c03030` a 50 % sobre o ícone | Cor da barra de vida do HUD, para alerta. |
@@ -72,5 +76,5 @@ Escolhas de cada nó, na ordem: as três skills da classe em ordem de nível ("A
 ## Pontos para revisar
 
 - Custo para aprender (moeda ou item) quando houver economia.
-- Se a skill do nível 1 deve vir aprendida na criação, para o jogador não precisar achar o mestre antes do primeiro combate.
+- ~~Se a skill do nível 1 deve vir aprendida na criação~~: decidido pelo Lucas na #230 (vem aprendida, no espaço 1).
 - A disposição final dos mestres na vila (tarefa 8.1e) e se cada um fica no lugar da sua classe (quartel, templo).

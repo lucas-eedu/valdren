@@ -7,7 +7,8 @@ Status: **proposta provisória, a revisar pelo Lucas**. Os números estão em `d
 O que já é **decidido** e não muda aqui:
 
 - Atributos fixos por classe, crescendo com o nível, sem distribuição de pontos (estilo Lineage 2), em `docs/design/2026-11-30-base-do-jogo.md`.
-- Os papéis das quatro classes (DK tanque e dano corpo a corpo, Arqueiro dano físico à distância, Mago dano mágico em área, Healer cura e buffs), na mesma tabela.
+- Os papéis das quatro classes (DK tanque e dano físico, Arqueiro dano físico à distância, Mago dano mágico em área, Healer cura e buffs), na mesma tabela.
+- Todas as classes atacam à distância (decidido pelo Lucas em 2026-12-03, #229); o alcance do DK passou de 1 para 3 tiles (provisório, ver `docs/design/2026-12-04-valores-provisorios-combate-a-distancia.md`).
 - O escopo da base: níveis 1 a 30.
 - O jogo é data-driven (item 9 do plano técnico).
 
@@ -28,13 +29,13 @@ A regeneração fica em **décimos de ponto por segundo** (`20` = 2,0 pontos por
 | Defesa física | 10 / 3 | 6 / 2 | 4 / 1 | 6 / 2 |
 | Defesa mágica | 6 / 2 | 5 / 2 | 8 / 3 | 10 / 4 |
 | Intervalo do ataque básico (ms) | 1500 / 0 | 1200 / 0 | 1600 / 0 | 1400 / 0 |
-| Alcance do ataque básico (tiles) | 1 / 0 | 6 / 0 | 5 / 0 | 4 / 0 |
+| Alcance do ataque básico (tiles) | 3 / 0 | 6 / 0 | 5 / 0 | 4 / 0 |
 | Regeneração de vida (décimos/s) | 20 / 3 | 15 / 2 | 10 / 2 | 12 / 2 |
 | Regeneração de mana (décimos/s) | 5 / 1 | 6 / 1 | 15 / 3 | 14 / 3 |
 
 ## Valores nos níveis 1, 5, 10, 20 e 30
 
-Intervalo e alcance não mudam com o nível (DK 1500 ms e 1 tile, Arqueiro 1200 ms e 6, Mago 1600 ms e 5, Healer 1400 ms e 4).
+Intervalo e alcance não mudam com o nível (DK 1500 ms e 3 tiles, Arqueiro 1200 ms e 6, Mago 1600 ms e 5, Healer 1400 ms e 4).
 
 ### DK
 
@@ -88,13 +89,13 @@ Intervalo e alcance não mudam com o nível (DK 1500 ms e 1 tile, Arqueiro 1200 
 
 | Escolha | Motivo |
 | --- | --- |
-| DK com mais vida e defesa física | Papel **decidido** de tanque corpo a corpo; ataque físico só abaixo do Arqueiro para o tanque também causar dano. |
+| DK com mais vida e defesa física | Papel **decidido** de tanque e dano físico; ataque físico só abaixo do Arqueiro para o tanque também causar dano. |
 | Arqueiro com maior ataque físico e alcance 6 | Papel **decidido** de dano físico à distância; vida e defesas medianas como contrapartida. |
 | Mago com maior ataque mágico e mana, menor vida e defesa física | Papel **decidido** de dano mágico em área; o "canhão de vidro" clássico. |
 | Healer com maior defesa mágica e mana logo abaixo do Mago | Papel **decidido** de cura e buffs; escudo na mão justifica defesas acima do Mago. |
 | Crescimento linear | Simples de ler e revisar; uma curva entra trocando só os números de `data/`. |
 | Intervalo e alcance sem ganho por nível | O ritmo e o alcance vêm da arma e das skills; o campo existe para poder mudar sem código. |
-| Alcances 1 / 6 / 5 / 4 tiles | Corpo a corpo, arco mais longo, cajado e cetro intermediários, numa zona de 160×160 tiles. |
+| Alcances 3 / 6 / 5 / 4 tiles | DK com golpe que viaja, o mais curto das quatro (era 1, corpo a corpo, até a #229); arco mais longo, cajado e cetro intermediários, numa zona de 160×160 tiles. |
 | Intervalos 1200–1600 ms | Ataque básico automático perceptível a 20 passos por segundo; o Arqueiro ataca mais vezes, o Mago mais devagar. |
 | Regeneração ≈ 1,5–3 % do máximo por segundo | Encher fora de combate em 35–60 s, sem tornar o descanso instantâneo. |
 | Em combate, um quarto da regeneração | Fixado na issue como provisório. |

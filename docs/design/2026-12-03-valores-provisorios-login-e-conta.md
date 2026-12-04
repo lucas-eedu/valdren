@@ -10,7 +10,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Textos e valores de inte
 | --- | --- | --- | --- |
 | Rótulos do login | "Usuário", "Senha", "Lembrar usuário", "Entrar" (azul, `PrimaryButton`), "Sair" | `LoginScreen.tscn` | Os da issue |
 | Botões laterais | "Criar conta", "Opções", "Sair" | `LoginScreen.tscn` | Os da issue |
-| Painel de criação | título "Criar conta" (`TitleLabel`); "Usuário", "Senha", "Confirmar senha", "Criar" (`PrimaryButton`), "Voltar" | `LoginScreen.tscn` | Issue; "Criar" azul como já previsto na #152 |
+| Painel de criação | título "Criar conta" (`TitleLabel`); "Usuário", "Senha", "Confirmar senha" (desde a #240, como placeholder dos campos, sem rótulo acima; dicas em fonte 13, ver `2026-12-04-valores-provisorios-telas-em-960x540.md`), "Criar" (`PrimaryButton`), "Voltar" | `LoginScreen.tscn` | Issue; "Criar" azul como já previsto na #152 |
 | Painel de opções | título "Opções"; "Servidor", "Porta", "Voltar" | `LoginScreen.tscn` | Servidor e porta saem do login; volume e tela cheia ainda não existem no cliente |
 
 ## Dicas ao vivo da criação de conta

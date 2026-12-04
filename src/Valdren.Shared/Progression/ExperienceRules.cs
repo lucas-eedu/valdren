@@ -124,12 +124,15 @@ public static class ExperienceRules
     /// Experiência perdida ao morrer:
     /// <c>floor(experienceToNext(nível) × deathLossPercent(nível) / 100)</c>,
     /// limitada à experiência atual (nunca negativa, nunca cai de nível). No
-    /// teto e com a curva vazia, 0.
+    /// teto e com a curva vazia, 0. O <paramref name="multiplierPercent"/>
+    /// multiplica a porcentagem do nível (200 dobra, na morte com karma; ver
+    /// <c>docs/tecnico/pvp.md</c>), com o mesmo limite.
     /// </summary>
     /// <param name="data">Dados com a curva de níveis.</param>
     /// <param name="level">Nível atual.</param>
     /// <param name="experience">Experiência dentro do nível atual.</param>
-    public static long DeathLoss(GameData data, int level, long experience)
+    /// <param name="multiplierPercent">Multiplicador da porcentagem, em porcentagem; padrão 100 (sem mudança).</param>
+    public static long DeathLoss(GameData data, int level, long experience, int multiplierPercent = 100)
     {
         ArgumentNullException.ThrowIfNull(data);
 
@@ -138,7 +141,7 @@ public static class ExperienceRules
             return 0;
         }
 
-        var loss = (long)data.ExperienceToNext(level) * data.DeathLossPercent(level) / 100;
+        var loss = (long)data.ExperienceToNext(level) * data.DeathLossPercent(level) * Math.Max(0, multiplierPercent) / 10_000;
         return Math.Clamp(loss, 0, experience);
     }
 }

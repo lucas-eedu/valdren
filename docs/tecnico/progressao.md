@@ -58,7 +58,7 @@ A recompensa de missão entregue (campo `rewards.experience` de `data/quests.jso
 
 ## Morte do jogador
 
-Detectada quando o dano de monstro (fase 5, `TryMonsterAttack`) leva a vida do jogador a 0. No mesmo passo:
+Detectada quando o dano de monstro (fase 5, `TryMonsterAttack`) leva a vida do jogador a 0. Desde a #238, também o golpe de outro jogador (ataque básico ou skill de alvo único, pelas regras de PvP de `docs/tecnico/pvp.md`): a morte é a mesma, e o matador pode ganhar karma. No mesmo passo:
 
 - a intenção de movimento vira `None` e o alvo do jogador é limpo;
 - todo monstro de ponto com esse jogador de alvo, em `Chase` ou `Flee`, passa a `Return` sem alvo (e sem último atacante), sem se mover neste passo;
@@ -68,6 +68,8 @@ Detectada quando o dano de monstro (fase 5, `TryMonsterAttack`) leva a vida do j
 Jogador morto não anda (`SetIntent` é ignorado), não pede troca de zona, não ataca, não escolhe alvo (`SetTarget` é ignorado), não é percebido nem atacado e **não regenera** (o pulso do `GameStep` pula vida 0). Quem passa a ver um jogador morto depois (entrada, passo que muda de setor, chegada por troca de zona) recebe o `EntitySpawned` dele seguido do `EntityDied`.
 
 **Perda:** `perda = floor(experienceToNext(nível) × deathLossPercent(nível) / 100)`, limitada à experiência atual (nunca negativa, nunca cai de nível; nenhum item é perdido). No nível 30 a perda é 0. O jogador recebe `ExperienceLost(perda)` (mesmo com 0) e o `PlayerStatus` no fim do passo. A morte **salva** (vida 0 e a experiência nova).
+
+**Exceção do karma (#238, decidido por delegação, a revisar):** quem morre com karma maior que 0, por monstro ou por jogador, perde o **dobro** da porcentagem (`ExperienceRules.DeathLoss` com multiplicador 200, com o mesmo limite) e tem 25% de chance de derrubar um item no chão, sem dono (nunca item de missão nem o `ouro`). É a única exceção à regra "a morte não perde itens". Sem karma, a perda é a normal, inclusive na morte em PvP. Regras em `docs/tecnico/pvp.md`.
 
 ## Renascimento
 
@@ -84,7 +86,7 @@ Quem desconectou morto entra direto no ponto de renascimento, com vida e mana ch
 
 Na zona: movimento dos jogadores (morto não anda nem pede saída), reaparecimentos, IA dos monstros, ataques dos jogadores (tabela de dano), ataques dos monstros (mortes de jogadores) e mortes dos monstros (abates).
 
-No `GameStep`, depois de `GameWorld.Step()`: dano de monstro (marca o `PlayerStatus`), abates (experiência e subida), mortes (perda e salvamento), trocas de zona (salvamento), regeneração (pula mortos), salvamento periódico e o `PlayerStatus` de quem mudou. O `RespawnRequest` é tratado com os outros comandos, antes do passo do mundo.
+No `GameStep`, depois de `GameWorld.Step()`: dano de monstro (marca o `PlayerStatus`), abates (queda do karma, experiência e subida), mortes (perda, queda de item com karma e salvamento), karma dos matadores de jogador (`KarmaChanged` e salvamento), trocas de zona (salvamento), regeneração (pula mortos), salvamento periódico e o `PlayerStatus` de quem mudou. O `RespawnRequest` é tratado com os outros comandos, antes do passo do mundo.
 
 ## Mensagens
 
@@ -114,5 +116,5 @@ Além dos gatilhos de `docs/tecnico/personagens.md` (desconexão, troca de zona,
 
 - A parte do cliente (experiência, nível, tela de morte e botão de renascer, tarefa 3.6) está em `docs/tecnico/interface-de-combate.md`.
 - Experiência de recompensa de missão em grupo: a entrega continua individual (cada um entrega a própria missão); só o abate é dividido (7.2, `docs/tecnico/grupo.md`).
-- Saque e perda de itens (a morte não perde itens, **decidido**).
+- Saque e perda de itens (a morte não perde itens, **decidido**; exceção: a morte com karma, ver `docs/tecnico/pvp.md`).
 - Ponto de renascimento por região (entra com a segunda região).

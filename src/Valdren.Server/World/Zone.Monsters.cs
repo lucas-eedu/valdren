@@ -1,5 +1,6 @@
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
+using Valdren.Shared.Economy;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Parties;
 using Valdren.Shared.Stats;
@@ -65,8 +66,9 @@ public sealed partial class Zone
     public IReadOnlyList<MonsterKill> Kills => _kills;
 
     /// <summary>
-    /// Sessões cujo jogador morreu por dano de monstro no último
-    /// <see cref="Step"/>, na ordem das mortes; a lista é refeita a cada passo.
+    /// Sessões cujo jogador morreu por dano de monstro ou de outro jogador
+    /// (PvP) no último <see cref="Step"/>, na ordem das mortes; a lista é
+    /// refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> Deaths => _deaths;
 
@@ -677,10 +679,20 @@ public sealed partial class Zone
     /// (inclusive ele) e a sessão entra em <see cref="Deaths"/>. Exceções dos
     /// chefes (ver <c>docs/tecnico/chefes.md</c>): chefe cujo comportamento
     /// escolhe outro alvo (o Arauto, pelo dano) segue perseguindo o novo
-    /// alvo; ajudante chamado não volta, some.
+    /// alvo; ajudante chamado não volta, some. Morte por jogador (com
+    /// <paramref name="killer"/>): o status de PvP da vítima é lido antes de
+    /// limpar a marcação dela, e o karma do matador sobe pelas regras de
+    /// <c>docs/tecnico/pvp.md</c> (ver <see cref="ApplyPvpKill"/>). Em toda
+    /// morte a marcação da vítima some e, se o status mudou, quem a vê recebe
+    /// o <see cref="EntityPvpStatus"/>.
     /// </summary>
-    private void KillPlayer(Entity player)
+    /// <param name="player">Jogador que morreu.</param>
+    /// <param name="killer">Jogador que deu o golpe que zerou a vida; <c>null</c> na morte por monstro.</param>
+    private void KillPlayer(Entity player, Entity? killer = null)
     {
+        var victimStatus = player.Pvp.StatusAt(_clock.Elapsed);
+        player.Pvp.FlaggedUntil = null;
+        player.ForcedTargetId = null;
         player.Intent = Direction.None;
         player.TargetId = null;
         ClearEffects(player, notify: true);
@@ -711,6 +723,11 @@ public sealed partial class Zone
 
         SendToViewers(player, new EntityDied(player.Id));
         _deaths.Add(player.SessionId);
+        UpdatePvpStatus(player, _clock.Elapsed);
+        if (killer is not null)
+        {
+            ApplyPvpKill(killer, victimStatus);
+        }
     }
 
     /// <summary>
@@ -778,7 +795,12 @@ public sealed partial class Zone
     /// zona e para os elegíveis (ver <see cref="BossCreditOf"/>), e cada um
     /// deles sorteia logo depois as quedas de item de missão do chefe
     /// (decisão do dono, #132); de monstro que não é chefe, o <c>chefe</c>
-    /// avança junto com o <c>derrotar</c>. Ajudante chamado por chefe sai sem abate, sem
+    /// avança junto com o <c>derrotar</c>. Com <see cref="ZoneOptions.GoldPerMonsterLevel"/>
+    /// maior que 0, cada elegível recebe ainda, logo depois das missões dele,
+    /// a parte de ouro (<c>EconomyRules.GoldShare</c>) pelo <see cref="DeliverLoot"/>,
+    /// e depois sorteia os <c>drops</c> do monstro (ver <see cref="RollMonsterDrops"/>).
+    /// A experiência em grupo soma o bônus de grupo da zona (<see cref="PartyBonus"/>).
+    /// Ajudante chamado por chefe sai sem abate, sem ouro, sem
     /// missão e sem reaparecimento; chefe que morre leva junto os ajudantes
     /// vivos (somem, ver <c>docs/tecnico/chefes.md</c>).
     /// </summary>
@@ -793,7 +815,8 @@ public sealed partial class Zone
                 : [];
             if (eligible.Count > 0)
             {
-                var share = PartyRules.ShareBaseExperience(data.ExperienceAt(monster.Level), eligible.Count);
+                var share = PartyRules.ShareBaseExperience(
+                    data.ExperienceAt(monster.Level), eligible.Count, _partyBonus.ExperiencePercent);
                 foreach (var member in eligible)
                 {
                     _kills.Add(new MonsterKill(
@@ -813,14 +836,24 @@ public sealed partial class Zone
             {
                 foreach (var player in BossCreditOf(monster.Brain, eligible))
                 {
-                    OnBossCredited(player, data);
+                    OnBossCredited(player, data, monster.X, monster.Y);
                 }
             }
 
-            // Depois derrotar e, em monstro que não é chefe, queda de item, para cada elegível, na mesma ordem.
+            // Depois derrotar e, em monstro que não é chefe, queda de item, para cada
+            // elegível, na mesma ordem; logo depois das missões, o ouro dele
+            // (ZoneOptions.GoldPerMonsterLevel; 0 = desligado), pelo ponto único do loot;
+            // por último, os drops do monstro (#239), com o bônus de loot da zona em grupo.
+            var gold = EconomyRules.GoldShare(monster.Level, eligible.Count, _goldPerMonsterLevel);
             foreach (var member in eligible)
             {
-                OnMonsterKilled(member, data);
+                OnMonsterKilled(member, data, monster.X, monster.Y);
+                if (gold > 0)
+                {
+                    DeliverLoot(member, EconomyRules.GoldItemId, gold, monster.X, monster.Y);
+                }
+
+                RollMonsterDrops(member, data, eligible.Count, monster.X, monster.Y);
             }
 
             // Sai da zona: os efeitos somem sem mensagem (quem o via recebe o EntityDespawned).

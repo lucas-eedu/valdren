@@ -4,10 +4,11 @@
     {
       "id": "dk",
       "name": "DK",
-      "role": "Tanque e dano corpo a corpo",
+      "role": "Tanque e dano físico",
       "weapon": "Espada e escudo",
       "description": "Guerreiro de armadura que segura a linha de frente. Aguenta o golpe que cairia nos companheiros e responde com a espada.",
       "basicAttack": "fisico",
+      "startingSkill": "talho-firme",
       "startingEquipment": [
         "espada-de-desbravador",
         "escudo-de-tabuas",
@@ -32,7 +33,7 @@
       "magicDefensePerLevel": 2,
       "attackIntervalMs": 1500,
       "attackIntervalMsPerLevel": 0,
-      "attackRangeTiles": 1,
+      "attackRangeTiles": 3,
       "attackRangeTilesPerLevel": 0,
       "hpRegenTenths": 20,
       "hpRegenTenthsPerLevel": 3,
@@ -46,6 +47,7 @@
       "weapon": "Arco (duas mãos)",
       "description": "Atirador paciente que derruba o inimigo antes que ele chegue perto. Frágil de perto, certeiro de longe.",
       "basicAttack": "fisico",
+      "startingSkill": "flecha-certeira",
       "startingEquipment": [
         "arco-de-freixo",
         "capuz-do-batedor",
@@ -83,6 +85,7 @@
       "weapon": "Cajado (duas mãos)",
       "description": "Estudioso das artes arcanas que queima grupos inteiros de inimigos. Pouca vida, muita mana.",
       "basicAttack": "magico",
+      "startingSkill": "seta-de-brasa",
       "startingEquipment": [
         "cajado-de-aprendiz",
         "capuz-do-aprendiz",
@@ -120,6 +123,7 @@
       "weapon": "Cetro e escudo",
       "description": "Mantém o grupo de pé com curas e proteções. No norte sem lei, é quem decide se a expedição volta.",
       "basicAttack": "magico",
+      "startingSkill": "lampejo-do-cetro",
       "startingEquipment": [
         "cetro-do-templo",
         "escudo-de-tabuas",

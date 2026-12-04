@@ -96,8 +96,8 @@ Limitação da arte provisória: o arco não tem animação de andar no material
 
 | Campo | Valor |
 | --- | --- |
-| Onde está | `client/assets/provisorio/icones/` (`mao_principal.png`, `mao_secundaria.png`, `elmo.png`, `torso.png`, `perna.png`, `luva.png`, `bota.png`, `capa.png`, `missao.png`) |
-| Origem | Gerados por `tools/gerar-icones-provisorios.cs`, no próprio repositório: nove ícones de 32×32 de cor sólida com borda mais escura, um por espaço de equipamento e um para item de missão |
+| Onde está | `client/assets/provisorio/icones/` (`mao_principal.png`, `mao_secundaria.png`, `elmo.png`, `torso.png`, `perna.png`, `luva.png`, `bota.png`, `capa.png`, `missao.png`, `consumivel.png`, `moeda.png`) |
+| Origem | Gerados por `tools/gerar-icones-provisorios.cs`, no próprio repositório: onze ícones de 32×32 de cor sólida com borda mais escura, um por espaço de equipamento, um para item de missão, um para consumível (`consumivel.png`, `#9050b0`, desde a #233) e um para moeda (`moeda.png`, `#e8b830`, desde a #237), sem ativo de terceiros |
 | Licença | Sem ativo de terceiros; não há licença de terceiros a registrar |
 | Uso | Só nas telas de inventário e equipamento (tarefa 5.4, `docs/tecnico/telas-de-itens.md`), até a arte final |
 

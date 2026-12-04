@@ -69,48 +69,42 @@ layout_mode = 2
 theme_type_variation = &"TitleLabel"
 text = "Criar conta"
 
-[node name="UsernameLabel" type="Label" parent="FormPanel/CreatePanel"]
-layout_mode = 2
-text = "Usuário"
-
 [node name="UsernameEdit" type="LineEdit" parent="FormPanel/CreatePanel"]
 layout_mode = 2
 focus_next = NodePath("../PasswordEdit")
 focus_previous = NodePath("../BackButton")
+placeholder_text = "Usuário"
 max_length = 20
 
 [node name="UsernameHint" type="Label" parent="FormPanel/CreatePanel"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 13
 autowrap_mode = 3
-
-[node name="PasswordLabel" type="Label" parent="FormPanel/CreatePanel"]
-layout_mode = 2
-text = "Senha"
 
 [node name="PasswordEdit" type="LineEdit" parent="FormPanel/CreatePanel"]
 layout_mode = 2
 focus_next = NodePath("../ConfirmEdit")
 focus_previous = NodePath("../UsernameEdit")
+placeholder_text = "Senha"
 max_length = 128
 secret = true
 
 [node name="PasswordHint" type="Label" parent="FormPanel/CreatePanel"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 13
 autowrap_mode = 3
-
-[node name="ConfirmLabel" type="Label" parent="FormPanel/CreatePanel"]
-layout_mode = 2
-text = "Confirmar senha"
 
 [node name="ConfirmEdit" type="LineEdit" parent="FormPanel/CreatePanel"]
 layout_mode = 2
 focus_next = NodePath("../CreateButton")
 focus_previous = NodePath("../PasswordEdit")
+placeholder_text = "Confirmar senha"
 max_length = 128
 secret = true
 
 [node name="ConfirmHint" type="Label" parent="FormPanel/CreatePanel"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 13
 autowrap_mode = 3
 
 [node name="CreateButton" type="Button" parent="FormPanel/CreatePanel"]

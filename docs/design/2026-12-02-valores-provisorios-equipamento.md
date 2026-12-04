@@ -106,7 +106,7 @@ Motivo: o documento da região **decide** nascer com o set e a arma iniciais equ
 
 ### Peças comuns antigas
 
-`gibao-de-tharn`, `calcas-de-lavrador`, `botas-de-couro-cru` e `capa-de-viagem` ficam em `data/items.json` sem mudança, mas saem do equipamento inicial e não fazem parte de nenhum set. Motivo: a carga do equipamento salvo recusa a entrada de personagem com item que não existe em `items.json` (`docs/tecnico/equipamento.md`), então apagá-las trancaria os personagens já criados; vários testes também as usam. Nenhuma missão as entrega. Dá para apagá-las depois editando só `data/`.
+`gibao-de-tharn`, `calcas-de-lavrador`, `botas-de-couro-cru` e `capa-de-viagem` ficam em `data/items.json` sem mudança, mas saem do equipamento inicial e não fazem parte de nenhum set. Motivo: a carga do equipamento salvo recusa a entrada de personagem com item que não existe em `items.json` (`docs/tecnico/equipamento.md`), então apagá-las trancaria os personagens já criados (desde a #222, o item inexistente é descartado com log, sem recusar a entrada; ver `docs/tecnico/personagens.md`); vários testes também as usam. Nenhuma missão as entrega. Dá para apagá-las depois editando só `data/`.
 
 ### Pontos para o Lucas revisar
 

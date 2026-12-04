@@ -72,6 +72,12 @@ public sealed class Character
     /// <summary>Id da cor do cabelo, fixo depois da criação.</summary>
     public string HairColorId { get; set; } = CharacterLookDefaults.HairColorId;
 
+    /// <summary>
+    /// Karma (ver <c>docs/tecnico/pvp.md</c>), de 0 até o teto; 0 é sem
+    /// karma. Personagens anteriores à coluna entram com 0.
+    /// </summary>
+    public int Karma { get; set; }
+
     /// <summary>Momento da criação, em UTC.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 

@@ -15,7 +15,13 @@
         { "type": "falar", "npcId": "irmao-doran" },
         { "type": "falar", "npcId": "olna-ferreira" }
       ],
-      "rewards": { "experience": 50 }
+      "rewards": {
+        "experience": 100,
+        "items": [
+          { "itemId": "tonico-de-cicatriz", "quantity": 5 },
+          { "itemId": "infusao-de-vigilia", "quantity": 5 }
+        ]
+      }
     },
     {
       "id": "coelhos-dos-pastos",
@@ -23,7 +29,7 @@
       "category": "principal",
       "offerText": "A vila come o que a paliçada protege, e hoje ela protege pouco. Os coelhos-de-chifre engordam nos Pastos do Moinho, logo depois do portão sul. Traga a carne de cinco deles; o cozinheiro do posto faz o resto.",
       "progressText": "Cinco coelhos, Desbravador. Nos pastos, depois do portão sul. A fome não espera.",
-      "completionText": "Carne de verdade, enfim. Hoje ninguém dorme com fome em Tharn. Guarde a força: os pastos não têm só coelhos.",
+      "completionText": "Carne de verdade, enfim. Hoje ninguém dorme com fome em Tharn. Antes de voltar aos pastos, passe no templo: o Irmão Doran precisa de alguém que conheça o caminho do moinho.",
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
       "minLevel": 1,
@@ -31,7 +37,26 @@
       "objectives": [
         { "type": "derrotar", "monsterId": "coelho-de-chifre", "count": 5 }
       ],
-      "rewards": { "experience": 120 }
+      "rewards": {
+        "experience": 150,
+        "items": [{ "itemId": "tonico-de-cicatriz", "quantity": 5 }]
+      }
+    },
+    {
+      "id": "erva-para-o-templo",
+      "name": "Erva para o Templo",
+      "category": "principal",
+      "offerText": "Os curativos acabam antes dos feridos. Em volta do moinho abandonado, nos Pastos, cresce a erva-de-cicatriz, de folha larga e cheiro amargo. Traga quatro maços. Cuidado com os javalis: eles também gostam dela.",
+      "progressText": "Quatro maços de erva-de-cicatriz, em volta do moinho dos Pastos.",
+      "completionText": "Boa erva, bem colhida. Com isto eu fecho ferida por uma semana. A Capitã mandou chamar você: alguma coisa aconteceu com as carroças do sul.",
+      "giverNpcId": "irmao-doran",
+      "receiverNpcId": "irmao-doran",
+      "minLevel": 2,
+      "requiredQuests": ["coelhos-dos-pastos"],
+      "objectives": [
+        { "type": "coletar", "itemId": "erva-de-cicatriz", "count": 4 }
+      ],
+      "rewards": { "experience": 200 }
     },
     {
       "id": "a-carroca-roubada",
@@ -43,12 +68,12 @@
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
       "minLevel": 2,
-      "requiredQuests": ["coelhos-dos-pastos"],
+      "requiredQuests": ["erva-para-o-templo"],
       "objectives": [
         { "type": "derrotar", "monsterId": "saqueador", "count": 6 },
         { "type": "ir_ate", "localId": "carroca-roubada" }
       ],
-      "rewards": { "experience": 320 }
+      "rewards": { "experience": 350 }
     },
     {
       "id": "ferro-e-pedra",
@@ -100,7 +125,7 @@
       "category": "principal",
       "offerText": "A Olna tem razão: quem rouba pedra do reino rouba para alguém. Os saqueadores voltam todos para o mesmo lugar, um acampamento cercado na margem norte do Vau do Tharn, depois da ponte quebrada. Vou atacá-lo, e não ataco o que não vi. Atravesse o rio, chegue ao canto da paliçada e veja o que há lá dentro.",
       "progressText": "O acampamento fica na margem norte do Vau, depois da ponte quebrada. A ponte não passa: atravesse pelo vau raso, a oeste, ou pelo tronco caído, a leste.",
-      "completionText": "Paliçada de tronco, duas entradas, arqueiros nos cantos. Não é bando de estrada: é gente que pretende ficar. Então vamos tirá-los de lá.",
+      "completionText": "Paliçada de tronco, duas entradas, arqueiros nos cantos. Não é bando de estrada: é gente que pretende ficar. Então vamos tirá-los de lá. Mas não ataco com o templo despreparado. O Irmão Doran quer falar com você antes.",
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
       "minLevel": 4,
@@ -111,6 +136,46 @@
       "rewards": { "experience": 500 }
     },
     {
+      "id": "juncos-do-vau",
+      "name": "Juncos do Vau",
+      "category": "principal",
+      "offerText": "A Capitã vai atacar o acampamento do Vau, e ataque traz feridos. O chão do templo é pedra fria, e não tenho onde deitá-los. Os juncos do vau raso, a oeste da ponte quebrada, dão boas esteiras. Traga cinco feixes antes que o sangue chegue.",
+      "progressText": "Cinco feixes de junco, do vau raso a oeste da ponte quebrada, no Vau do Tharn.",
+      "completionText": "Junco seco e bem cortado. Esta noite trançamos as esteiras. Passe na forja: a Olna também se prepara para o ataque, e ferro é o que mais lhe falta.",
+      "giverNpcId": "irmao-doran",
+      "receiverNpcId": "irmao-doran",
+      "minLevel": 4,
+      "requiredQuests": ["olhos-sobre-o-vau"],
+      "objectives": [
+        { "type": "coletar", "itemId": "junco-do-vau", "count": 5 }
+      ],
+      "rewards": { "experience": 600 }
+    },
+    {
+      "id": "ferro-roubado",
+      "name": "Ferro Roubado",
+      "category": "principal",
+      "offerText": "Os saqueadores do Vau carregam ferro velho das ruínas, mais do que precisam para as próprias lâminas. Tire deles. Cinco pedaços de ferro bom e a minha forja volta a esquentar por uns dias.",
+      "progressText": "Cinco pedaços de ferro, tirados dos saqueadores. O acampamento deles fica no Vau do Tharn.",
+      "completionText": "Ferro do reino, bem trabalhado. Desperdício nas mãos deles. Agora a forja tem o que fazer, e o posto vai ao Vau com lâmina nova. A Capitã está à sua espera.",
+      "giverNpcId": "olna-ferreira",
+      "receiverNpcId": "olna-ferreira",
+      "minLevel": 5,
+      "requiredQuests": ["juncos-do-vau"],
+      "objectives": [
+        {
+          "type": "coletar",
+          "itemId": "ferro-saqueado",
+          "count": 5,
+          "drops": [
+            { "monsterId": "saqueador", "chancePercent": 50 },
+            { "monsterId": "saqueador-arqueiro", "chancePercent": 50 }
+          ]
+        }
+      ],
+      "rewards": { "experience": 800 }
+    },
+    {
       "id": "o-acampamento-do-vau",
       "name": "O Acampamento do Vau",
       "category": "principal",
@@ -119,13 +184,13 @@
       "completionText": "Os que sobraram já não dormem tranquilos. Os nossos ouviram um nome gritado lá dentro: Brask, a quem chamam de Meio-Nome. É ele quem manda naquele acampamento.",
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
-      "minLevel": 4,
-      "requiredQuests": ["olhos-sobre-o-vau"],
+      "minLevel": 5,
+      "requiredQuests": ["ferro-roubado"],
       "objectives": [
         { "type": "derrotar", "monsterId": "saqueador", "count": 8 },
         { "type": "derrotar", "monsterId": "saqueador-arqueiro", "count": 4 }
       ],
-      "rewards": { "experience": 960 }
+      "rewards": { "experience": 1000 }
     },
     {
       "id": "o-meio-nome",
@@ -160,7 +225,7 @@
       "category": "principal",
       "offerText": "Leve a carta ao Velho Tobias e mostre a ele as marcas da margem. Se alguém em Tharn ainda as reconhece, é ele. Não fale disto com mais ninguém: quem paga por pedra do reino pode ter ouvidos dentro da paliçada.",
       "progressText": "O Velho Tobias, na casa do canto sudeste da vila. Mostre a ele as marcas da carta.",
-      "completionText": "Deixe eu ver de perto. Esta marca eu conheço desde menino: os pedreiros do rei a gravavam nas pedras da torre de vigia das colinas. Foi de lá que os guardas acenderam o alarme na Noite das Cinzas. Alguém está desmontando aquela torre pedra por pedra, e alguém paga por isso. Quem, eu não sei. Deixe a carta comigo. Guardo o que esta vila já esqueceu, e isto também vou guardar. Diga à Capitã o que eu disse.",
+      "completionText": "Deixe eu ver de perto. Esta marca eu conheço desde menino: os pedreiros do rei a gravavam nas pedras da torre de vigia das colinas. Foi de lá que os guardas acenderam o alarme na Noite das Cinzas. Alguém está desmontando aquela torre pedra por pedra, e alguém paga por isso. Quem, eu não sei. Deixe a carta comigo. Guardo o que esta vila já esqueceu, e isto também vou guardar. Antes de levar isto à Capitã, escute um pedido de velho.",
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "velho-tobias",
       "minLevel": 5,
@@ -176,7 +241,23 @@
           ]
         }
       ],
-      "rewards": { "experience": 900 }
+      "rewards": { "experience": 950 }
+    },
+    {
+      "id": "a-insignia-do-vigia",
+      "name": "A Insígnia do Vigia",
+      "category": "principal",
+      "offerText": "Um antepassado meu servia na torre de vigia das colinas. Estava lá quando acenderam o alarme na Noite das Cinzas, e não voltou. Usava a insígnia dos guardas do rei. Na minha família se conta que caiu ao pé da torre. Se a insígnia ainda estiver por lá, ao pé da elevação da torre, traga-a para mim.",
+      "progressText": "A insígnia dos guardas do rei, ao pé da elevação da torre, nas Colinas do Vigia.",
+      "completionText": "O brasão está gasto, mas é a insígnia dos guardas do rei, onde a família sempre disse que ele caiu. Só pode ser dele. Depois de tantas gerações, alguma coisa dele voltou para casa. Agora vá à Capitã e conte o que eu disse das marcas da torre.",
+      "giverNpcId": "velho-tobias",
+      "receiverNpcId": "velho-tobias",
+      "minLevel": 6,
+      "requiredQuests": ["as-marcas-da-carta"],
+      "objectives": [
+        { "type": "coletar", "itemId": "insignia-do-vigia", "count": 1 }
+      ],
+      "rewards": { "experience": 1000 }
     },
     {
       "id": "o-sinal-nas-colinas",
@@ -188,12 +269,45 @@
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
       "minLevel": 7,
-      "requiredQuests": ["as-marcas-da-carta"],
+      "requiredQuests": ["a-insignia-do-vigia"],
       "objectives": [
         { "type": "ir_ate", "localId": "torre-de-vigia" },
         { "type": "coletar", "itemId": "sinal-do-culto", "count": 1 }
       ],
-      "rewards": { "experience": 1500 }
+      "rewards": { "experience": 1150 }
+    },
+    {
+      "id": "espigas-das-granjas",
+      "name": "Espigas das Granjas",
+      "category": "principal",
+      "offerText": "A torre pode esperar um dia; a vila não. No campo sul das Granjas Queimadas ainda nasce trigo, sem ninguém para colher. Traga seis espigas. Quem foi lá diz que os mortos andam entre as casas queimadas: não se demore.",
+      "progressText": "Seis espigas do campo sul das Granjas Queimadas. Não se demore entre as casas.",
+      "completionText": "Pão de trigo de Tharn, depois de tantos anos. O Velho Tobias soube que você foi às Granjas e mandou chamar: a família dele tinha terra lá.",
+      "giverNpcId": "mareth-ivenn",
+      "receiverNpcId": "mareth-ivenn",
+      "minLevel": 7,
+      "requiredQuests": ["o-sinal-nas-colinas"],
+      "objectives": [
+        { "type": "coletar", "itemId": "espiga-das-granjas", "count": 6 }
+      ],
+      "rewards": { "experience": 1000 }
+    },
+    {
+      "id": "a-casa-da-granja-norte",
+      "name": "A Casa da Granja do Norte",
+      "category": "principal",
+      "offerText": "Uma antepassada minha morava na granja do norte, a primeira depois da estrada. Quando o fogo veio, na Noite das Cinzas, ela guardou numa caixa as cartas da família. Na minha casa sempre se falou dessa caixa. Entre na casa dela e veja se ainda está lá. Se estiver, traga.",
+      "progressText": "A casa da granja do norte, nas Granjas Queimadas. A caixa deve estar lá dentro.",
+      "completionText": "As cartas estão queimadas nas bordas, mas dá para ler. A letra dela, de antes da queda. Ninguém da família chegou a ler isto. Vou ler devagar, uma por noite. Agora vá à Capitã. Os mortos das Granjas não vão esperar.",
+      "giverNpcId": "velho-tobias",
+      "receiverNpcId": "velho-tobias",
+      "minLevel": 7,
+      "requiredQuests": ["espigas-das-granjas"],
+      "objectives": [
+        { "type": "ir_ate", "localId": "casa-da-granja-norte" },
+        { "type": "coletar", "itemId": "caixa-de-cartas", "count": 1 }
+      ],
+      "rewards": { "experience": 1200 }
     },
     {
       "id": "os-mortos-das-granjas",
@@ -205,12 +319,12 @@
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
       "minLevel": 7,
-      "requiredQuests": ["o-sinal-nas-colinas"],
+      "requiredQuests": ["a-casa-da-granja-norte"],
       "objectives": [
         { "type": "derrotar", "monsterId": "morto-das-granjas", "count": 6 },
         { "type": "ir_ate", "localId": "cemiterio-das-granjas" }
       ],
-      "rewards": { "experience": 2000 }
+      "rewards": { "experience": 1400 }
     },
     {
       "id": "o-rastro-ate-a-mata",
@@ -218,7 +332,7 @@
       "category": "principal",
       "offerText": "As pegadas do cemitério vão para a Orla da Mata, onde começa o Bosque de Ysmer. Os acólitos do culto andam pelas trilhas de lá, sempre em dois. Abata seis deles e siga o rastro até onde ele levar. Um culto que se esconde no mato tem o que esconder.",
       "progressText": "Seis acólitos nas trilhas da Orla da Mata. O rastro some na mata a oeste: procure uma passagem estreita entre as árvores.",
-      "completionText": "Um santuário escondido na mata, de muro de pedra, com guardiões de pedra na entrada. Lá dentro reza um sacerdote de cinza que já não respira; os acólitos o chamam de Arauto Cinzento. Se alguém sabe o que o culto procura nas ruínas, é ele.",
+      "completionText": "Um santuário escondido na mata, de muro de pedra, com guardiões de pedra na entrada. Lá dentro reza um sacerdote de cinza que já não respira; os acólitos o chamam de Arauto Cinzento. Se alguém sabe o que o culto procura nas ruínas, é ele. Antes de entrar, fale com a Olna: ela quer ver de perto essas pedras que andam.",
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
       "minLevel": 8,
@@ -227,7 +341,28 @@
         { "type": "derrotar", "monsterId": "acolito-do-culto", "count": 6 },
         { "type": "ir_ate", "localId": "santuario-da-orla" }
       ],
-      "rewards": { "experience": 2300 }
+      "rewards": { "experience": 1400 }
+    },
+    {
+      "id": "pedra-que-anda",
+      "name": "Pedra que Anda",
+      "category": "principal",
+      "offerText": "Dizem que na Orla da Mata há pedra que anda e luta. Pedra não anda. Se alguma anda, tem alguma coisa dentro dela. Derrube esses guardiões e traga dois desses miolos. Quero ver com os meus olhos.",
+      "progressText": "Dois núcleos dos guardiões de pedra, perto do santuário da Orla da Mata.",
+      "completionText": "Pedra lisa, morna na mão, com veios que não são de pedra nenhuma que eu conheça. Não sei forjar isto. Ainda. Vá à Capitã. Ela não vai esperar o Arauto sair do santuário.",
+      "giverNpcId": "olna-ferreira",
+      "receiverNpcId": "olna-ferreira",
+      "minLevel": 9,
+      "requiredQuests": ["o-rastro-ate-a-mata"],
+      "objectives": [
+        {
+          "type": "coletar",
+          "itemId": "nucleo-de-guardiao",
+          "count": 2,
+          "drops": [ { "monsterId": "guardiao-de-pedra", "chancePercent": 50 } ]
+        }
+      ],
+      "rewards": { "experience": 1700 }
     },
     {
       "id": "o-arauto-cinzento",
@@ -239,7 +374,7 @@
       "giverNpcId": "mareth-ivenn",
       "receiverNpcId": "mareth-ivenn",
       "minLevel": 9,
-      "requiredQuests": ["o-rastro-ate-a-mata"],
+      "requiredQuests": ["pedra-que-anda"],
       "objectives": [
         { "type": "chefe", "monsterId": "arauto-cinzento" },
         {
@@ -252,7 +387,7 @@
         }
       ],
       "rewards": {
-        "experience": 3000,
+        "experience": 3250,
         "items": [
           { "itemId": "elmo-da-vigilia", "quantity": 1, "classId": "dk" },
           { "itemId": "couraca-da-vigilia", "quantity": 1, "classId": "dk" },
@@ -286,285 +421,6 @@
           { "itemId": "escudo-do-relicario", "quantity": 1, "classId": "healer" }
         ]
       }
-    },
-    {
-      "id": "javalis-nas-cercas",
-      "name": "Javalis nas Cercas",
-      "category": "repetivel",
-      "offerText": "Aviso da guarda: javalis do campo reviram as cercas dos Pastos do Moinho e espantam quem trabalha a terra. Abata seis e volte a este quadro. Paga-se sempre que o serviço for feito.",
-      "progressText": "O aviso continua pregado: seis javalis nos Pastos do Moinho.",
-      "completionText": "A guarda risca seu nome ao pé do aviso e deixa o pagamento. O aviso continua pregado: os javalis sempre voltam.",
-      "giverNpcId": "quadro-de-avisos-tharn",
-      "receiverNpcId": "quadro-de-avisos-tharn",
-      "minLevel": 2,
-      "objectives": [
-        { "type": "derrotar", "monsterId": "javali-do-campo", "count": 6 }
-      ],
-      "rewards": { "experience": 90 }
-    },
-    {
-      "id": "a-dobradica-de-tobias",
-      "name": "A Dobradiça da Casa",
-      "category": "secundaria",
-      "offerText": "A porta da minha casa range e não fecha. A dobradiça é de antes da queda, ferro do reino; a casa passou de pai para filho desde então. Pergunte à Olna se ela ainda sabe trabalhar um ferro desses. Eu esperaria, mas na minha idade esperar é luxo.",
-      "progressText": "Falou com a Olna? A forja fica a leste do terreiro.",
-      "completionText": "Ela conserta, se sobrar ferro? Sempre falta ferro. Mesmo assim, obrigado: faz tempo que alguém se dá ao trabalho de perguntar por mim.",
-      "giverNpcId": "velho-tobias",
-      "receiverNpcId": "velho-tobias",
-      "minLevel": 1,
-      "objectives": [
-        { "type": "falar", "npcId": "olna-ferreira" }
-      ],
-      "rewards": { "experience": 40 }
-    },
-    {
-      "id": "os-nomes-do-altar",
-      "name": "Os Nomes do Altar",
-      "category": "secundaria",
-      "offerText": "Quero gravar no altar os nomes de quem morreu em Tharn na Noite das Cinzas. Ninguém mais sabe esses nomes, a não ser o Velho Tobias, que os ouviu da família. Vá à casa dele, no canto sudeste da vila, e peça que lhe diga os nomes.",
-      "progressText": "O Velho Tobias mora no canto sudeste, depois da forja. Ele fala devagar; tenha paciência.",
-      "completionText": "Tantos nomes. Vou gravar um por dia, até o último. Um templo sem memória é só um telhado.",
-      "giverNpcId": "irmao-doran",
-      "receiverNpcId": "irmao-doran",
-      "minLevel": 1,
-      "objectives": [
-        { "type": "falar", "npcId": "velho-tobias" }
-      ],
-      "rewards": { "experience": 40 }
-    },
-    {
-      "id": "erva-para-o-templo",
-      "name": "Erva para o Templo",
-      "category": "secundaria",
-      "offerText": "Os curativos acabam antes dos feridos. Em volta do moinho abandonado, nos Pastos, cresce a erva-de-cicatriz, de folha larga e cheiro amargo. Traga quatro maços. Cuidado com os javalis: eles também gostam dela.",
-      "progressText": "Quatro maços de erva-de-cicatriz, em volta do moinho dos Pastos.",
-      "completionText": "Boa erva, bem colhida. Com isto eu fecho ferida por uma semana. Volte quando quiser; ferido, de preferência não.",
-      "giverNpcId": "irmao-doran",
-      "receiverNpcId": "irmao-doran",
-      "minLevel": 2,
-      "objectives": [
-        { "type": "coletar", "itemId": "erva-de-cicatriz", "count": 4 }
-      ],
-      "rewards": { "experience": 80 }
-    },
-    {
-      "id": "o-moinho-do-pai",
-      "name": "O Moinho do Pai",
-      "category": "secundaria",
-      "offerText": "O moinho dos Pastos era do meu pai, o último moleiro de Tharn. Ninguém mói nele desde que ele morreu. Não peço que o conserte; peço que vá até lá e me diga se ainda está de pé. Os saqueadores rondam por perto, então vá armado.",
-      "progressText": "O moinho fica a nordeste, nos Pastos, dentro do cercado caído.",
-      "completionText": "De pé, mas sem as pás. Então ainda está lá. Meu pai dizia que pedra bem assentada dura mais que reino. Parece que tinha razão.",
-      "giverNpcId": "velho-tobias",
-      "receiverNpcId": "velho-tobias",
-      "minLevel": 3,
-      "objectives": [
-        { "type": "ir_ate", "localId": "moinho-abandonado" }
-      ],
-      "rewards": { "experience": 150 }
-    },
-    {
-      "id": "a-ponte-do-tharn",
-      "name": "A Ponte do Tharn",
-      "category": "secundaria",
-      "offerText": "Meu avô contava que, antes da queda, a ponte do Tharn levava as carroças de trigo das granjas até a vila. Dizem que caiu. Vá até ela, no Vau, e me diga o que sobrou. Quero saber se um dia ela volta a servir.",
-      "progressText": "A ponte fica no Vau do Tharn, no fim da trilha que sai dos Pastos.",
-      "completionText": "Partida no meio. Então as granjas ficaram mesmo do outro lado do rio, sozinhas. Obrigado por ir. Certas perguntas a gente só faz quando já sabe a resposta.",
-      "giverNpcId": "velho-tobias",
-      "receiverNpcId": "velho-tobias",
-      "minLevel": 3,
-      "objectives": [
-        { "type": "ir_ate", "localId": "ponte-do-tharn" }
-      ],
-      "rewards": { "experience": 150 }
-    },
-    {
-      "id": "ferro-roubado",
-      "name": "Ferro Roubado",
-      "category": "secundaria",
-      "offerText": "Os saqueadores do Vau carregam ferro velho das ruínas, mais do que precisam para as próprias lâminas. Tire deles. Cinco pedaços de ferro bom e a minha forja volta a esquentar por uns dias.",
-      "progressText": "Cinco pedaços de ferro, tirados dos saqueadores. O acampamento deles fica no Vau do Tharn.",
-      "completionText": "Ferro do reino, bem trabalhado. Desperdício nas mãos deles. Agora a forja tem o que fazer.",
-      "giverNpcId": "olna-ferreira",
-      "receiverNpcId": "olna-ferreira",
-      "minLevel": 4,
-      "objectives": [
-        {
-          "type": "coletar",
-          "itemId": "ferro-saqueado",
-          "count": 5,
-          "drops": [
-            { "monsterId": "saqueador", "chancePercent": 50 },
-            { "monsterId": "saqueador-arqueiro", "chancePercent": 50 }
-          ]
-        }
-      ],
-      "rewards": { "experience": 240 }
-    },
-    {
-      "id": "mordidas-de-lobo",
-      "name": "Mordidas de Lobo",
-      "category": "secundaria",
-      "offerText": "Três Desbravadores voltaram das colinas esta semana com mordidas fundas. Os lobos de lá caçam em bando e não temem gente. Abata seis e dê aos outros uma chance de voltar inteiros.",
-      "progressText": "Seis lobos das colinas. Eles andam em bando: não lute sozinho contra muitos.",
-      "completionText": "Seis a menos. Os bandos vão rarear por uns dias. Vou avisar quem sair para lá que o caminho está mais seguro, mas não seguro.",
-      "giverNpcId": "irmao-doran",
-      "receiverNpcId": "irmao-doran",
-      "minLevel": 5,
-      "objectives": [
-        { "type": "derrotar", "monsterId": "lobo-das-colinas", "count": 6 }
-      ],
-      "rewards": { "experience": 350 }
-    },
-    {
-      "id": "a-insignia-do-vigia",
-      "name": "A Insígnia do Vigia",
-      "category": "secundaria",
-      "offerText": "Um antepassado meu servia na torre de vigia das colinas. Estava lá quando acenderam o alarme na Noite das Cinzas, e não voltou. Usava a insígnia dos guardas do rei. Na minha família se conta que caiu ao pé da torre. Se a insígnia ainda estiver por lá, ao pé da elevação da torre, traga-a para mim.",
-      "progressText": "A insígnia dos guardas do rei, ao pé da elevação da torre, nas Colinas do Vigia.",
-      "completionText": "O brasão está gasto, mas é a insígnia dos guardas do rei, onde a família sempre disse que ele caiu. Só pode ser dele. Depois de tantas gerações, alguma coisa dele voltou para casa.",
-      "giverNpcId": "velho-tobias",
-      "receiverNpcId": "velho-tobias",
-      "minLevel": 6,
-      "objectives": [
-        { "type": "coletar", "itemId": "insignia-do-vigia", "count": 1 }
-      ],
-      "rewards": { "experience": 480 }
-    },
-    {
-      "id": "descanso-aos-mortos",
-      "name": "Descanso aos Mortos",
-      "category": "secundaria",
-      "offerText": "Nas Granjas Queimadas os mortos se levantam e andam pelos campos. Não sei por quê, e isso me tira o sono. Sei que eram gente de Tharn e merecem descanso. Derrube oito deles. Que seja o fim que não tiveram.",
-      "progressText": "Oito mortos das Granjas. São lentos, mas aguentam golpes.",
-      "completionText": "Oito corpos que não andam mais. Vou rezar por eles, mesmo sem saber quem eram. Alguém precisa fazer isso.",
-      "giverNpcId": "irmao-doran",
-      "receiverNpcId": "irmao-doran",
-      "minLevel": 6,
-      "objectives": [
-        { "type": "derrotar", "monsterId": "morto-das-granjas", "count": 8 }
-      ],
-      "rewards": { "experience": 480 }
-    },
-    {
-      "id": "a-casa-da-granja-norte",
-      "name": "A Casa da Granja do Norte",
-      "category": "secundaria",
-      "offerText": "Uma antepassada minha morava na granja do norte, a primeira depois da estrada. Quando o fogo veio, na Noite das Cinzas, ela guardou numa caixa as cartas da família. Na minha casa sempre se falou dessa caixa. Entre na casa dela e veja se ainda está lá. Se estiver, traga.",
-      "progressText": "A casa da granja do norte, nas Granjas Queimadas. A caixa deve estar lá dentro.",
-      "completionText": "As cartas estão queimadas nas bordas, mas dá para ler. A letra dela, de antes da queda. Ninguém da família chegou a ler isto. Vou ler devagar, uma por noite.",
-      "giverNpcId": "velho-tobias",
-      "receiverNpcId": "velho-tobias",
-      "minLevel": 7,
-      "objectives": [
-        { "type": "ir_ate", "localId": "casa-da-granja-norte" },
-        { "type": "coletar", "itemId": "caixa-de-cartas", "count": 1 }
-      ],
-      "rewards": { "experience": 630 }
-    },
-    {
-      "id": "paginas-do-culto",
-      "name": "Páginas do Culto",
-      "category": "secundaria",
-      "offerText": "Os acólitos que rondam a Orla da Mata pregam alguma coisa, e eu quero saber o quê. Eles carregam páginas escritas à mão. Traga três. E não leia em voz alta.",
-      "progressText": "Três páginas dos acólitos do culto, na Orla da Mata.",
-      "completionText": "São preces, mas não a nenhum deus que eu conheça. Não entendo metade, e a metade que entendo me assusta. Vou guardar isto longe do altar.",
-      "giverNpcId": "irmao-doran",
-      "receiverNpcId": "irmao-doran",
-      "minLevel": 8,
-      "objectives": [
-        {
-          "type": "coletar",
-          "itemId": "pagina-do-culto",
-          "count": 3,
-          "drops": [ { "monsterId": "acolito-do-culto", "chancePercent": 40 } ]
-        }
-      ],
-      "rewards": { "experience": 800 }
-    },
-    {
-      "id": "pedra-que-anda",
-      "name": "Pedra que Anda",
-      "category": "secundaria",
-      "offerText": "Dizem que na Orla da Mata há pedra que anda e luta. Pedra não anda. Se alguma anda, tem alguma coisa dentro dela. Derrube esses guardiões e traga dois desses miolos. Quero ver com os meus olhos.",
-      "progressText": "Dois núcleos dos guardiões de pedra, perto do santuário da Orla da Mata.",
-      "completionText": "Pedra lisa, morna na mão, com veios que não são de pedra nenhuma que eu conheça. Não sei forjar isto. Ainda.",
-      "giverNpcId": "olna-ferreira",
-      "receiverNpcId": "olna-ferreira",
-      "minLevel": 9,
-      "objectives": [
-        {
-          "type": "coletar",
-          "itemId": "nucleo-de-guardiao",
-          "count": 2,
-          "drops": [ { "monsterId": "guardiao-de-pedra", "chancePercent": 50 } ]
-        }
-      ],
-      "rewards": { "experience": 990 }
-    },
-    {
-      "id": "juncos-do-vau",
-      "name": "Juncos do Vau",
-      "category": "repetivel",
-      "offerText": "Aviso da guarda: os telhados da vila deixam passar a chuva. Os juncos do vau raso, no Vau do Tharn, servem de palha. Traga cinco feixes e volte a este quadro. Paga-se sempre que o serviço for feito.",
-      "progressText": "O aviso continua pregado: cinco feixes de junco do vau raso.",
-      "completionText": "A guarda risca seu nome ao pé do aviso e deixa o pagamento. Ainda há telhados furados em Tharn.",
-      "giverNpcId": "quadro-de-avisos-tharn",
-      "receiverNpcId": "quadro-de-avisos-tharn",
-      "minLevel": 3,
-      "objectives": [
-        { "type": "coletar", "itemId": "junco-do-vau", "count": 5 }
-      ],
-      "rewards": { "experience": 110 }
-    },
-    {
-      "id": "peles-para-o-inverno",
-      "name": "Peles para o Inverno",
-      "category": "repetivel",
-      "offerText": "Aviso da guarda: o inverno no norte não perdoa, e a vila tem mais gente do que mantas. Traga cinco peles dos lobos das colinas. Paga-se sempre que o serviço for feito.",
-      "progressText": "O aviso continua pregado: cinco peles de lobo das colinas.",
-      "completionText": "A guarda risca seu nome ao pé do aviso e deixa o pagamento. As noites continuam frias.",
-      "giverNpcId": "quadro-de-avisos-tharn",
-      "receiverNpcId": "quadro-de-avisos-tharn",
-      "minLevel": 5,
-      "objectives": [
-        {
-          "type": "coletar",
-          "itemId": "pele-de-lobo",
-          "count": 5,
-          "drops": [ { "monsterId": "lobo-das-colinas", "chancePercent": 50 } ]
-        }
-      ],
-      "rewards": { "experience": 260 }
-    },
-    {
-      "id": "espigas-das-granjas",
-      "name": "Espigas das Granjas",
-      "category": "repetivel",
-      "offerText": "Aviso da guarda: no campo sul das Granjas Queimadas ainda nasce trigo, sem ninguém para colher. Traga seis espigas; os mortos que andam por lá não comem. Paga-se sempre que o serviço for feito.",
-      "progressText": "O aviso continua pregado: seis espigas do campo sul das Granjas Queimadas.",
-      "completionText": "A guarda risca seu nome ao pé do aviso e deixa o pagamento. Pão de trigo de Tharn, depois de tantos anos.",
-      "giverNpcId": "quadro-de-avisos-tharn",
-      "receiverNpcId": "quadro-de-avisos-tharn",
-      "minLevel": 6,
-      "objectives": [
-        { "type": "coletar", "itemId": "espiga-das-granjas", "count": 6 }
-      ],
-      "rewards": { "experience": 360 }
-    },
-    {
-      "id": "acolitos-na-trilha",
-      "name": "Acólitos na Trilha",
-      "category": "repetivel",
-      "offerText": "Aviso da guarda: acólitos do culto atacam quem passa pelas trilhas da Orla da Mata. Abata seis. Paga-se sempre que o serviço for feito.",
-      "progressText": "O aviso continua pregado: seis acólitos do culto na Orla da Mata.",
-      "completionText": "A guarda risca seu nome ao pé do aviso e deixa o pagamento. Eles sempre voltam, e ninguém sabe de onde.",
-      "giverNpcId": "quadro-de-avisos-tharn",
-      "receiverNpcId": "quadro-de-avisos-tharn",
-      "minLevel": 8,
-      "objectives": [
-        { "type": "derrotar", "monsterId": "acolito-do-culto", "count": 6 }
-      ],
-      "rewards": { "experience": 600 }
     }
   ]
 }

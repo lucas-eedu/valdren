@@ -1,8 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.World;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 
@@ -28,6 +30,7 @@ public sealed class OnlineCharacter
     /// <param name="equipment">Equipamento do personagem.</param>
     /// <param name="learnedSkills">Ids das skills aprendidas; nulo é nenhuma.</param>
     /// <param name="quests">Missões do personagem; nulo é nenhuma (um estado vazio novo).</param>
+    /// <param name="pvp">Estado de PvP, com o karma vindo do banco; nulo é sem karma (um estado novo).</param>
     public OnlineCharacter(
         long characterId,
         string name,
@@ -39,7 +42,8 @@ public sealed class OnlineCharacter
         Inventory inventory,
         Equipment equipment,
         IEnumerable<string>? learnedSkills = null,
-        QuestLog? quests = null)
+        QuestLog? quests = null,
+        PvpState? pvp = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(classId);
@@ -58,6 +62,7 @@ public sealed class OnlineCharacter
         Inventory = inventory;
         Equipment = equipment;
         Quests = quests ?? new QuestLog();
+        Pvp = pvp ?? new PvpState();
         foreach (var skillId in learnedSkills ?? [])
         {
             _learnedSkills.Add(skillId);
@@ -70,6 +75,13 @@ public sealed class OnlineCharacter
     /// </summary>
     public QuestLog Quests { get; }
 
+    /// <summary>
+    /// Estado de PvP (karma e marcação; ver <c>docs/tecnico/pvp.md</c>): a
+    /// mesma instância que a zona usa (mutável, só na thread do ciclo). O
+    /// karma vem do banco e vai na cópia; a marcação começa vazia e não é gravada.
+    /// </summary>
+    public PvpState Pvp { get; }
+
     private readonly HashSet<string> _learnedSkills = new(StringComparer.Ordinal);
 
     /// <summary>Ids das skills aprendidas com o mestre (sem ordem; só na thread do ciclo).</summary>
@@ -81,6 +93,30 @@ public sealed class OnlineCharacter
     {
         ArgumentNullException.ThrowIfNull(skillId);
         return _learnedSkills.Add(skillId);
+    }
+
+    /// <summary>
+    /// Barra de ação do personagem (mutável, só na thread do ciclo; ver
+    /// <c>docs/tecnico/barra-de-acao.md</c>). Vazia até o <see cref="GameStep"/>
+    /// trocá-la pela carregada na entrada.
+    /// </summary>
+    public ActionBar ActionBar { get; set; } = new();
+
+    private readonly Dictionary<string, TimeSpan> _itemCooldowns = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Fim da recarga do item, no relógio do ciclo; <c>null</c> sem recarga
+    /// registrada. A recarga fica no personagem em jogo: sobrevive à troca de
+    /// zona e à morte e não é gravada.
+    /// </summary>
+    public TimeSpan? ItemCooldownEnd(string itemId) =>
+        _itemCooldowns.TryGetValue(itemId, out var end) ? end : null;
+
+    /// <summary>Marca o fim da recarga do item, no relógio do ciclo.</summary>
+    public void SetItemCooldownEnd(string itemId, TimeSpan end)
+    {
+        ArgumentNullException.ThrowIfNull(itemId);
+        _itemCooldowns[itemId] = end;
     }
 
     /// <summary>Inventário do personagem (mutável, só na thread do ciclo).</summary>
@@ -283,7 +319,9 @@ public sealed class OnlineCharacters
             character.Equipment.ToEntries(),
             character.LearnedSkills.Order(StringComparer.Ordinal).ToArray(),
             character.Quests.ActiveEntries(),
-            character.Quests.CompletedIds);
+            character.Quests.CompletedIds,
+            character.ActionBar.ToEntries(),
+            character.Pvp.Karma);
     }
 
     /// <summary>Monta a cópia de todos os personagens dentro do jogo.</summary>

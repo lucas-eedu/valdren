@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Valdren.Server.Accounts;
 using Valdren.Server.Characters;
 using Valdren.Server.Persistence;
+using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Quests;
 
@@ -79,7 +80,7 @@ public sealed class QuestPersistenceTests
     private static async Task<long> AddCharacterAsync(EfCharacterRepository repository, long accountId, string name)
     {
         var character = NewCharacter(accountId, name);
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], [], CancellationToken.None));
         return character.Id;
     }
 
@@ -372,6 +373,102 @@ public sealed class QuestPersistenceTests
         Assert.Empty(outcome.Character!.ActiveQuests!);
         Assert.Empty(outcome.Character.CompletedQuests!);
         Assert.Equal((0, 0), await CountAsync(factory));
+    }
+
+    // Missão inicial na criação (#223)
+
+    private static async Task<int> CountEquipmentAsync(IDbContextFactory<ValdrenDbContext> factory)
+    {
+        await using var context = await factory.CreateDbContextAsync();
+        return await context.CharacterEquipment.CountAsync();
+    }
+
+    [Fact]
+    public async Task TryAdd_WithStartingQuest_SavesCharacterEquipmentAndQuestTogether()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var accountId = await AddAccountAsync(factory);
+        var character = NewCharacter(accountId, "Aldric");
+
+        Assert.True(await repository.TryAddAsync(
+            character,
+            [new EquipmentEntry(EquipmentSlot.MainHand, "espada-de-desbravador")],
+            [new QuestProgressEntry("chegada-a-tharn", [0, 0])],
+            [],
+            CancellationToken.None));
+
+        var loaded = await repository.LoadQuestsAsync(character.Id, CancellationToken.None);
+        Assert.Equal([new QuestProgressEntry("chegada-a-tharn", [0, 0])], loaded.Active);
+        Assert.Empty(loaded.Completed);
+        Assert.Equal(1, await CountEquipmentAsync(factory));
+        Assert.Equal((1, 0), await CountAsync(factory));
+    }
+
+    [Fact]
+    public async Task TryAdd_RepeatedName_SavesNoQuestRow()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var accountId = await AddAccountAsync(factory);
+        await AddCharacterAsync(repository, accountId, "Aldric");
+
+        Assert.False(await repository.TryAddAsync(
+            NewCharacter(accountId, "ALDRIC"),
+            [new EquipmentEntry(EquipmentSlot.MainHand, "espada-de-desbravador")],
+            [new QuestProgressEntry("chegada-a-tharn", [0, 0])],
+            [],
+            CancellationToken.None));
+
+        Assert.Equal(1, await repository.CountByAccountAsync(accountId, CancellationToken.None));
+        Assert.Equal(0, await CountEquipmentAsync(factory));
+        Assert.Equal((0, 0), await CountAsync(factory));
+    }
+
+    [Fact]
+    public async Task TryAdd_ErrorInTheStartingQuest_LeavesNoCharacterNorEquipment()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var accountId = await AddAccountAsync(factory);
+
+        // Id maior que a coluna (64): falha na gravação das missões, depois do personagem.
+        await Assert.ThrowsAnyAsync<Exception>(() => repository.TryAddAsync(
+            NewCharacter(accountId, "Aldric"),
+            [new EquipmentEntry(EquipmentSlot.MainHand, "espada-de-desbravador")],
+            [new QuestProgressEntry(new string('x', ValdrenDbContext.QuestIdMaxLength + 1), [0])],
+            [],
+            CancellationToken.None));
+
+        Assert.Equal(0, await repository.CountByAccountAsync(accountId, CancellationToken.None));
+        Assert.Equal(0, await CountEquipmentAsync(factory));
+        Assert.Equal((0, 0), await CountAsync(factory));
+    }
+
+    [Fact]
+    public async Task NewCharacter_WithStartingQuest_EntersWithItActive()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var accountId = await AddAccountAsync(factory);
+        var service = new CharacterService(
+            repository,
+            new CharacterSaver(repository, TextWriter.Null),
+            TestGameData.Real,
+            "vila-de-tharn",
+            56,
+            22,
+            new StringWriter(),
+            startingQuestId: "chegada-a-tharn");
+
+        Assert.True((await service.CreateAsync(accountId, "Aldric", "mago")).Success);
+        var outcome = await service.EnterAsync(accountId, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(("vila-de-tharn", 56, 22), (outcome.Character!.ZoneId, outcome.Character.X, outcome.Character.Y));
+        Assert.Equal([new QuestProgressEntry("chegada-a-tharn", [0, 0])], outcome.Character.ActiveQuests!);
+        Assert.Empty(outcome.Character.CompletedQuests!);
+        Assert.Equal((1, 0), await CountAsync(factory));
     }
 
     private sealed class SavedQuestsComparer : IEqualityComparer<SavedQuests>

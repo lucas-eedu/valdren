@@ -54,7 +54,10 @@ public static class GameDataLoader
     /// personagem novo já nasce vestindo; validações extras (ver
     /// <c>docs/tecnico/formato-de-dados.md</c>): cada item é
     /// <c>equipamento</c>, permite a classe e exige o nível 1; no máximo um
-    /// item por espaço; nada na mão secundária com arma de duas mãos.
+    /// item por espaço; nada na mão secundária com arma de duas mãos. Opcional
+    /// também: <c>startingSkill</c>, id de <c>skills.json</c> da skill que o
+    /// personagem novo já nasce sabendo; precisa ser da própria classe, do
+    /// nível 1, de alvo <c>inimigo</c> e com ao menos um efeito <c>dano</c>.
     /// </summary>
     public static DataFileSpec ClassesSpec { get; } = new(
         "classes",
@@ -66,6 +69,8 @@ public static class GameDataLoader
             new DataFieldSpec(ClassDescriptionField, DataFieldKind.Text, Required: false),
             new DataFieldSpec(
                 StartingEquipmentField, DataFieldKind.ReferenceList, Required: false, ReferencedCollection: "items"),
+            new DataFieldSpec(
+                StartingSkillField, DataFieldKind.Reference, Required: false, ReferencedCollection: "skills"),
             .. StatField("maxHp", 1),
             .. StatField("maxMp", 1),
             .. StatField("physicalAttack", 0),
@@ -96,7 +101,10 @@ public static class GameDataLoader
     /// tamanho de grupo (os dois ou nenhum; <c>minGroupSize</c> ≥ 2,
     /// <c>maxGroupSize</c> ≥ <c>minGroupSize</c>), conferido contra a
     /// <c>quantidade</c> dos pontos na montagem da zona; <c>phases</c>, as
-    /// fases do chefe (só com <c>boss: true</c>; ver <c>docs/tecnico/chefes.md</c>).
+    /// fases do chefe (só com <c>boss: true</c>; ver <c>docs/tecnico/chefes.md</c>);
+    /// <c>drops</c>, a tabela de loot (cada item com <c>itemId</c> de
+    /// <c>items.json</c> sem repetir, <c>chancePercent</c> de 1 a 100 e
+    /// <c>quantity</c> de 1 ao <c>maxStack</c> do item; ver <c>docs/tecnico/monstros.md</c>).
     /// </summary>
     public static DataFileSpec MonstersSpec { get; } = new(
         "monsters",
@@ -127,9 +135,17 @@ public static class GameDataLoader
             new DataFieldSpec(
                 MaxGroupSizeField, DataFieldKind.Integer, Required: false, MinValue: MinGroupSize, AtLeastField: MinGroupSizeField),
             new DataFieldSpec(PhasesField, DataFieldKind.ObjectList, Required: false),
+            new DataFieldSpec(MonsterDropsField, DataFieldKind.ObjectList, Required: false),
         ]);
 
     private const string BossField = "boss";
+    private const string MonsterDropsField = "drops";
+
+    private static readonly DataFieldSpec MonsterDropItemId = new("itemId", DataFieldKind.Text);
+    private static readonly DataFieldSpec MonsterDropChance = new("chancePercent", DataFieldKind.Integer, MinValue: 1);
+    private static readonly DataFieldSpec MonsterDropQuantity = new("quantity", DataFieldKind.Integer, MinValue: 1);
+
+    private static readonly DataFieldSpec[] MonsterDropFields = [MonsterDropItemId, MonsterDropChance, MonsterDropQuantity];
     private const string MonsterSkillsField = "skills";
     private const string MinGroupSizeField = "minGroupSize";
     private const string MaxGroupSizeField = "maxGroupSize";
@@ -235,7 +251,7 @@ public static class GameDataLoader
     private const string SkillClassField = "classId";
 
     /// <summary>Valores de <c>type</c> dos itens no JSON, na ordem de <see cref="ItemType"/>.</summary>
-    public static IReadOnlyList<string> ItemTypeNames { get; } = ["equipamento", "missao"];
+    public static IReadOnlyList<string> ItemTypeNames { get; } = ["equipamento", "missao", "consumivel", "moeda"];
 
     /// <summary>Valores de <c>slot</c> dos itens no JSON, na ordem de <see cref="EquipmentSlot"/>.</summary>
     public static IReadOnlyList<string> EquipmentSlotNames { get; } =
@@ -262,6 +278,8 @@ public static class GameDataLoader
     /// diferentes de 0. Opcional, só em <c>equipamento</c>: <c>visual</c>, a
     /// peça do boneco (<c>piece</c>, do catálogo <see cref="LpcPieces"/> e do
     /// tipo do espaço) e a cor (<c>modulate</c>, <c>#RRGGBB</c>, opcional).
+    /// Só em <c>consumivel</c> (obrigatórios nele): <c>restoreHp</c> e
+    /// <c>restoreMp</c> (≥ 0, soma ≥ 1) e <c>cooldownMs</c> (≥ 0).
     /// </summary>
     public static DataFileSpec ItemsSpec { get; } = new(
         "items",
@@ -277,7 +295,14 @@ public static class GameDataLoader
             new DataFieldSpec("twoHanded", DataFieldKind.Boolean, Required: false),
             new DataFieldSpec("bonuses", DataFieldKind.Object, Required: false),
             new DataFieldSpec(VisualField, DataFieldKind.Object, Required: false),
+            new DataFieldSpec(RestoreHpField, DataFieldKind.Integer, Required: false, MinValue: 0),
+            new DataFieldSpec(RestoreMpField, DataFieldKind.Integer, Required: false, MinValue: 0),
+            new DataFieldSpec(CooldownMsField, DataFieldKind.Integer, Required: false, MinValue: 0),
         ]);
+
+    private const string RestoreHpField = "restoreHp";
+    private const string RestoreMpField = "restoreMp";
+    private const string CooldownMsField = "cooldownMs";
 
     /// <summary>
     /// Especificação de <c>data/dialogs.json</c>: um elemento por nó, com o
@@ -308,7 +333,9 @@ public static class GameDataLoader
     /// Especificação de <c>data/npcs.json</c>: nome de exibição, o nó
     /// inicial do diálogo (<c>dialog</c>, id de <c>dialogs.json</c>) e o
     /// tipo opcional (<c>kind</c>: <c>pessoa</c> ou <c>quadro</c>; ausente é
-    /// <c>pessoa</c>).
+    /// <c>pessoa</c>) e a aparência opcional do boneco (<c>appearance</c>, só
+    /// em <c>pessoa</c>: o look com ids de <c>appearance.json</c> e as peças
+    /// LPC do catálogo, uma por tipo; ver <c>docs/tecnico/formato-de-dados.md</c>).
     /// </summary>
     public static DataFileSpec NpcsSpec { get; } = new(
         "npcs",
@@ -316,9 +343,15 @@ public static class GameDataLoader
             new DataFieldSpec("name", DataFieldKind.Text),
             new DataFieldSpec("dialog", DataFieldKind.Reference, ReferencedCollection: "dialogs"),
             new DataFieldSpec(NpcKindField, DataFieldKind.Choice, Required: false, AllowedValues: NpcKindNames),
+            new DataFieldSpec(NpcAppearanceField, DataFieldKind.Object, Required: false),
         ]);
 
     private const string NpcKindField = "kind";
+    private const string NpcAppearanceField = "appearance";
+    private const string NpcPiecesField = "pieces";
+
+    /// <summary>Chaves do look em <c>appearance</c> dos NPCs, na ordem de <see cref="CharacterLooks.Options"/>.</summary>
+    private static readonly string[] NpcLookFields = ["gender", "skinTone", "hairstyle", "hairColor"];
 
     /// <summary>Valores de <c>category</c> das missões no JSON, na ordem de <see cref="QuestCategory"/>.</summary>
     public static IReadOnlyList<string> QuestCategoryNames { get; } = ["principal", "secundaria", "repetivel"];
@@ -541,10 +574,21 @@ public static class GameDataLoader
         if (collections.TryGetValue(SkillsSpec.Collection, out var skillItems))
         {
             ValidateSkills(skillItems, errors);
+
+            if (collections.TryGetValue(ClassesSpec.Collection, out var startingSkillClasses))
+            {
+                ValidateStartingSkill(startingSkillClasses, skillItems, errors);
+            }
         }
 
         if (collections.TryGetValue(MonstersSpec.Collection, out var groupMonsters))
         {
+            // O item dos drops só é conferido contra items.json quando a coleção existe;
+            // sem ela, o erro dela já foi registrado.
+            ValidateMonsterDrops(
+                groupMonsters,
+                collections.TryGetValue(ItemsSpec.Collection, out var dropItems) ? dropItems : null,
+                errors);
             ValidateMonsterGroupSize(groupMonsters, errors);
             ValidateMonsterPhases(groupMonsters, skillItems, errors);
 
@@ -600,6 +644,18 @@ public static class GameDataLoader
             ValidateAppearance(appearanceItems, errors);
         }
 
+        if (collections.TryGetValue(NpcsSpec.Collection, out var appearanceNpcs))
+        {
+            // O look só é conferido contra appearance.json quando a coleção
+            // carregou sem erros; com erros nela (ou sem o arquivo), o erro
+            // dela já basta. Sem a coleção e sem erro dela (arquivo fora das
+            // especificações), a aparência é recusada.
+            var appearanceFailed = errors.Exists(e => e.File == AppearanceSpec.FileName);
+            var appearanceMissing = appearanceItems is null && !appearanceFailed;
+            ValidateNpcAppearance(
+                appearanceNpcs, appearanceMissing, appearanceFailed ? null : appearanceItems, errors);
+        }
+
         if (errors.Count > 0)
         {
             return new GameDataLoadResult(null, errors);
@@ -617,7 +673,8 @@ public static class GameDataLoader
                 i.Values.TryGetValue(StartingEquipmentField, out var starting)
                     ? starting.EnumerateArray().Select(e => e.GetString()!).ToArray()
                     : null,
-                i.Values.ContainsKey(ClassDescriptionField) ? i.Text(ClassDescriptionField) : null))
+                i.Values.ContainsKey(ClassDescriptionField) ? i.Text(ClassDescriptionField) : null,
+                i.Values.ContainsKey(StartingSkillField) ? i.Text(StartingSkillField) : null))
             : [];
         var monsters = collections.TryGetValue(MonstersSpec.Collection, out var monsterItems)
             ? monsterItems.Select(ReadMonster)
@@ -641,7 +698,8 @@ public static class GameDataLoader
             : [];
 
         var npcs = collections.TryGetValue(NpcsSpec.Collection, out var npcList)
-            ? npcList.Select(i => new NpcData(i.Id, i.Text("name"), i.Text("dialog"), ReadNpcKind(i)))
+            ? npcList.Select(i => new NpcData(
+                i.Id, i.Text("name"), i.Text("dialog"), ReadNpcKind(i), ReadNpcAppearance(i)))
             : [];
 
         var quests = collections.TryGetValue(QuestsSpec.Collection, out var questList)
@@ -727,6 +785,185 @@ public static class GameDataLoader
                     file, null, AppearanceOptionField, $"nenhum elemento com a opção {AppearanceOptionNames[option]}"));
             }
         }
+    }
+
+    /// <summary>
+    /// Validações da <c>appearance</c> dos NPCs depois da especificação: só
+    /// em NPC <c>pessoa</c>; só as chaves do look e <c>pieces</c>, sem
+    /// repetir; as quatro chaves do look obrigatórias, texto e com id de
+    /// <c>appearance.json</c> na opção certa (conferido só quando
+    /// <paramref name="appearance"/> veio; com <paramref name="appearanceMissing"/>,
+    /// a aparência é recusada); <c>pieces</c> opcional, lista de objetos de peça (ver
+    /// <see cref="ValidatePieceObject"/>), sem peça de corpo, cabeça ou cabelo
+    /// e sem dois do mesmo tipo.
+    /// </summary>
+    /// <param name="npcs">NPCs já passados pela especificação.</param>
+    /// <param name="appearanceMissing">Se a coleção de aparência não existe e não teve erro próprio (a aparência é recusada).</param>
+    /// <param name="appearance">Valores de aparência sem erros, ou <c>null</c> (não confere os ids).</param>
+    /// <param name="errors">Lista de erros.</param>
+    private static void ValidateNpcAppearance(
+        List<ParsedItem> npcs, bool appearanceMissing, List<ParsedItem>? appearance, List<DataError> errors)
+    {
+        var file = NpcsSpec.FileName;
+        Dictionary<string, int>? optionById = null;
+        if (appearance is not null)
+        {
+            optionById = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var value in appearance)
+            {
+                if (TryChoice(value, AppearanceOptionField, AppearanceOptionNames, out var option))
+                {
+                    optionById.TryAdd(value.Id, option);
+                }
+            }
+        }
+
+        foreach (var npc in npcs)
+        {
+            if (!npc.Values.TryGetValue(NpcAppearanceField, out var element)
+                || element.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (ReadNpcKind(npc) == NpcKind.NoticeBoard)
+            {
+                errors.Add(new DataError(file, npc.Id, NpcAppearanceField, "quadro não tem aparência"));
+                continue;
+            }
+
+            if (appearanceMissing)
+            {
+                errors.Add(new DataError(
+                    file,
+                    npc.Id,
+                    NpcAppearanceField,
+                    $"{AppearanceSpec.FileName} não foi carregado; sem ele a aparência não pode ser conferida"));
+                continue;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var look = new JsonElement?[NpcLookFields.Length];
+            JsonElement? pieces = null;
+            foreach (var property in element.EnumerateObject())
+            {
+                var path = $"{NpcAppearanceField}.{property.Name}";
+                if (!seen.Add(property.Name))
+                {
+                    errors.Add(new DataError(file, npc.Id, path, "campo repetido"));
+                    continue;
+                }
+
+                var lookIndex = Array.IndexOf(NpcLookFields, property.Name);
+                if (lookIndex >= 0)
+                {
+                    look[lookIndex] = property.Value;
+                }
+                else if (property.Name == NpcPiecesField)
+                {
+                    pieces = property.Value;
+                }
+                else
+                {
+                    errors.Add(new DataError(file, npc.Id, path, "campo desconhecido"));
+                }
+            }
+
+            for (var i = 0; i < NpcLookFields.Length; i++)
+            {
+                var path = $"{NpcAppearanceField}.{NpcLookFields[i]}";
+                if (look[i] is not { } value)
+                {
+                    errors.Add(new DataError(file, npc.Id, path, "campo obrigatório ausente"));
+                    continue;
+                }
+
+                if (ValidateValue(new DataFieldSpec(NpcLookFields[i], DataFieldKind.Text), value, out _) is { } problem)
+                {
+                    errors.Add(new DataError(file, npc.Id, path, problem));
+                    continue;
+                }
+
+                var option = (int)CharacterLooks.Options[i];
+                var id = value.GetString()!;
+                if (optionById is not null && (!optionById.TryGetValue(id, out var found) || found != option))
+                {
+                    errors.Add(new DataError(
+                        file,
+                        npc.Id,
+                        path,
+                        $"id '{id}' não existe em {AppearanceSpec.FileName} como {AppearanceOptionNames[option]}"));
+                }
+            }
+
+            if (pieces is { } list)
+            {
+                ValidateNpcPieces(file, npc.Id, list, errors);
+            }
+        }
+    }
+
+    /// <summary>Confere a lista <c>appearance.pieces</c> de um NPC (ver <see cref="ValidateNpcAppearance"/>).</summary>
+    private static void ValidateNpcPieces(string file, string npc, JsonElement pieces, List<DataError> errors)
+    {
+        var listPath = $"{NpcAppearanceField}.{NpcPiecesField}";
+        if (pieces.ValueKind != JsonValueKind.Array)
+        {
+            errors.Add(new DataError(file, npc, listPath, $"esperado lista de objetos, veio {Describe(pieces.ValueKind)}"));
+            return;
+        }
+
+        var kinds = new HashSet<LpcPieceKind>();
+        var position = 0;
+        foreach (var entry in pieces.EnumerateArray())
+        {
+            var path = $"{listPath}[{position}]";
+            position++;
+            if (entry.ValueKind != JsonValueKind.Object)
+            {
+                errors.Add(new DataError(file, npc, path, $"esperado objeto, veio {Describe(entry.ValueKind)}"));
+                continue;
+            }
+
+            ValidatePieceObject(
+                file,
+                npc,
+                path,
+                entry,
+                (_, found) => found.Kind switch
+                {
+                    LpcPieceKind.Body or LpcPieceKind.Head =>
+                        $"peça de {LpcPieces.KindName(found.Kind)} não entra em {NpcPiecesField}; use gender e skinTone",
+                    LpcPieceKind.Hair =>
+                        $"peça de {LpcPieces.KindName(found.Kind)} não entra em {NpcPiecesField}; use hairstyle e hairColor",
+                    _ when !kinds.Add(found.Kind) => $"já há peça de {LpcPieces.KindName(found.Kind)}",
+                    _ => null,
+                },
+                errors);
+        }
+    }
+
+    /// <summary>A aparência do NPC, ou <c>null</c> sem o campo (só depois da validação).</summary>
+    private static NpcAppearance? ReadNpcAppearance(ParsedItem item)
+    {
+        if (!item.Values.TryGetValue(NpcAppearanceField, out var element))
+        {
+            return null;
+        }
+
+        var look = new Messages.CharacterLook(
+            element.GetProperty(NpcLookFields[0]).GetString()!,
+            element.GetProperty(NpcLookFields[1]).GetString()!,
+            element.GetProperty(NpcLookFields[2]).GetString()!,
+            element.GetProperty(NpcLookFields[3]).GetString()!);
+        var pieces = element.TryGetProperty(NpcPiecesField, out var list)
+            ? list.EnumerateArray()
+                .Select(p => new NpcAppearancePiece(
+                    p.GetProperty(VisualPieceField).GetString()!,
+                    p.TryGetProperty(VisualModulateField, out var color) ? color.GetString() : null))
+                .ToArray()
+            : [];
+        return new NpcAppearance(look, pieces);
     }
 
     private const string ChoicesField = "choices";
@@ -1699,6 +1936,21 @@ public static class GameDataLoader
                 }
             }
 
+            if (type == ItemType.Consumable)
+            {
+                ValidateConsumable(file, item, errors);
+            }
+            else if (type is not null)
+            {
+                foreach (var (field, problem) in ConsumableFields)
+                {
+                    if (item.Values.ContainsKey(field))
+                    {
+                        errors.Add(new DataError(file, item.Id, field, problem));
+                    }
+                }
+            }
+
             if (hasStackable && TryInteger(item, "maxStack", out var maxStack) && maxStack >= 1)
             {
                 if (!stackable && maxStack != 1)
@@ -1750,6 +2002,40 @@ public static class GameDataLoader
         }
     }
 
+    /// <summary>Campos que só existem em <c>consumivel</c>, com o texto do problema quando aparecem em outro tipo.</summary>
+    private static readonly (string Field, string OnlyConsumable)[] ConsumableFields =
+    [
+        (RestoreHpField, "só consumível restaura vida"),
+        (RestoreMpField, "só consumível restaura mana"),
+        (CooldownMsField, "só consumível tem recarga"),
+    ];
+
+    /// <summary>
+    /// Confere um consumível: os três campos obrigatórios e a soma de
+    /// <c>restoreHp</c> e <c>restoreMp</c> pelo menos 1 (quando os dois são
+    /// inteiros válidos).
+    /// </summary>
+    private static void ValidateConsumable(string file, ParsedItem item, List<DataError> errors)
+    {
+        foreach (var (field, _) in ConsumableFields)
+        {
+            if (!item.Values.ContainsKey(field))
+            {
+                errors.Add(new DataError(file, item.Id, field, "campo obrigatório ausente em consumível"));
+            }
+        }
+
+        if (TryInteger(item, RestoreHpField, out var hp)
+            && TryInteger(item, RestoreMpField, out var mp)
+            && hp >= 0
+            && mp >= 0
+            && hp + mp < 1)
+        {
+            errors.Add(new DataError(
+                file, item.Id, RestoreHpField, $"{RestoreHpField} + {RestoreMpField} precisa ser pelo menos 1, veio {hp + mp}"));
+        }
+    }
+
     private const string VisualField = "visual";
     private const string VisualPieceField = "piece";
     private const string VisualModulateField = "modulate";
@@ -1763,17 +2049,50 @@ public static class GameDataLoader
     /// espaço é válido); <c>modulate</c> opcional, cor <c>#RRGGBB</c>.
     /// </summary>
     private static void ValidateVisual(
-        string file, string item, JsonElement visual, EquipmentSlot? slot, List<DataError> errors)
+        string file, string item, JsonElement visual, EquipmentSlot? slot, List<DataError> errors) =>
+        ValidatePieceObject(
+            file,
+            item,
+            VisualField,
+            visual,
+            (pieceId, found) => slot is { } s && found.Kind != LpcPieces.KindFor(s)
+                ? $"peça '{pieceId}' é de {LpcPieces.KindName(found.Kind)}, o item é de {EquipmentSlotNames[(int)s]}"
+                : null,
+            errors);
+
+    /// <summary>
+    /// Confere um objeto de peça LPC (o <c>visual</c> dos itens e cada
+    /// elemento de <c>appearance.pieces</c> dos NPCs): só as chaves
+    /// <c>piece</c> e <c>modulate</c>, sem repetição; <c>piece</c>
+    /// obrigatória, texto e do catálogo <see cref="LpcPieces"/>, mais a
+    /// conferência extra de quem chama; <c>modulate</c> opcional, cor
+    /// <c>#RRGGBB</c>. Os erros usam <paramref name="path"/> como prefixo do campo.
+    /// </summary>
+    /// <param name="file">Arquivo dos erros.</param>
+    /// <param name="item">Elemento dos erros.</param>
+    /// <param name="path">Caminho do objeto, por exemplo <c>visual</c> ou <c>appearance.pieces[0]</c>.</param>
+    /// <param name="element">O objeto.</param>
+    /// <param name="check">Conferência extra da peça achada no catálogo: devolve o problema ou <c>null</c>.</param>
+    /// <param name="errors">Lista de erros.</param>
+    /// <returns>A peça do catálogo, quando <c>piece</c> é válida e passou na conferência extra; senão <c>null</c>.</returns>
+    private static LpcPiece? ValidatePieceObject(
+        string file,
+        string item,
+        string path,
+        JsonElement element,
+        Func<string, LpcPiece, string?> check,
+        List<DataError> errors)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);
         JsonElement? piece = null;
         JsonElement? modulate = null;
-        foreach (var property in visual.EnumerateObject())
+        LpcPiece? result = null;
+        foreach (var property in element.EnumerateObject())
         {
-            var path = $"{VisualField}.{property.Name}";
+            var propertyPath = $"{path}.{property.Name}";
             if (!seen.Add(property.Name))
             {
-                errors.Add(new DataError(file, item, path, "campo repetido"));
+                errors.Add(new DataError(file, item, propertyPath, "campo repetido"));
                 continue;
             }
 
@@ -1786,12 +2105,12 @@ public static class GameDataLoader
                     modulate = property.Value;
                     break;
                 default:
-                    errors.Add(new DataError(file, item, path, "campo desconhecido"));
+                    errors.Add(new DataError(file, item, propertyPath, "campo desconhecido"));
                     break;
             }
         }
 
-        var piecePath = $"{VisualField}.{VisualPieceField}";
+        var piecePath = $"{path}.{VisualPieceField}";
         if (piece is not { } pieceValue)
         {
             errors.Add(new DataError(file, item, piecePath, "campo obrigatório ausente"));
@@ -1807,13 +2126,13 @@ public static class GameDataLoader
             {
                 errors.Add(new DataError(file, item, piecePath, $"peça '{pieceId}' não existe no catálogo"));
             }
-            else if (slot is { } s && found.Kind != LpcPieces.KindFor(s))
+            else if (check(pieceId, found) is { } extra)
             {
-                errors.Add(new DataError(
-                    file,
-                    item,
-                    piecePath,
-                    $"peça '{pieceId}' é de {LpcPieces.KindName(found.Kind)}, o item é de {EquipmentSlotNames[(int)s]}"));
+                errors.Add(new DataError(file, item, piecePath, extra));
+            }
+            else
+            {
+                result = found;
             }
         }
 
@@ -1822,11 +2141,97 @@ public static class GameDataLoader
         {
             var came = color.ValueKind == JsonValueKind.String ? $"'{color.GetString()}'" : Describe(color.ValueKind);
             errors.Add(new DataError(
-                file, item, $"{VisualField}.{VisualModulateField}", $"esperado cor #RRGGBB, veio {came}"));
+                file, item, $"{path}.{VisualModulateField}", $"esperado cor #RRGGBB, veio {came}"));
         }
+
+        return result;
     }
 
     private const string StartingEquipmentField = "startingEquipment";
+
+    /// <summary>Campo opcional com o id da skill inicial da classe.</summary>
+    private const string StartingSkillField = "startingSkill";
+
+    /// <summary>
+    /// Validações do <c>startingSkill</c> das classes depois das referências:
+    /// a skill é da própria classe (<c>classId</c>), exige o nível 1, tem alvo
+    /// <c>inimigo</c> e ao menos um efeito <c>dano</c>. Id que não existe em
+    /// <c>skills.json</c> já foi registrado como referência e é pulado aqui;
+    /// campos da skill com erro próprio também.
+    /// </summary>
+    private static void ValidateStartingSkill(
+        List<ParsedItem> classes, List<ParsedItem> skills, List<DataError> errors)
+    {
+        var file = ClassesSpec.FileName;
+        var byId = new Dictionary<string, ParsedItem>(StringComparer.Ordinal);
+        foreach (var skill in skills)
+        {
+            byId.TryAdd(skill.Id, skill);
+        }
+
+        foreach (var cls in classes)
+        {
+            if (!cls.Values.TryGetValue(StartingSkillField, out var element)
+                || element.ValueKind != JsonValueKind.String
+                || element.GetString() is not { } skillId
+                || !byId.TryGetValue(skillId, out var skill))
+            {
+                continue;
+            }
+
+            if (!skill.Values.TryGetValue(SkillClassField, out var classElement)
+                || classElement.ValueKind != JsonValueKind.String
+                || !string.Equals(classElement.GetString(), cls.Id, StringComparison.Ordinal))
+            {
+                var owner = skill.Values.TryGetValue(SkillClassField, out var ownerElement)
+                    && ownerElement.ValueKind == JsonValueKind.String
+                    ? $"da classe '{ownerElement.GetString()}'"
+                    : "sem classId";
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    StartingSkillField,
+                    $"a skill '{skillId}' é {owner}; a skill inicial precisa ser da classe '{cls.Id}'"));
+            }
+
+            if (TryInteger(skill, "requiredLevel", out var level) && level != StatCalculator.MinLevel)
+            {
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    StartingSkillField,
+                    $"a skill '{skillId}' exige o nível {level}; a skill inicial precisa ser do nível {StatCalculator.MinLevel}"));
+            }
+
+            if (TryChoice(skill, "targetType", TargetTypeNames, out var target)
+                && target != (int)SkillTargetType.Enemy)
+            {
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    StartingSkillField,
+                    $"a skill '{skillId}' tem alvo {TargetTypeNames[target]}; a skill inicial precisa de alvo {TargetTypeNames[(int)SkillTargetType.Enemy]}"));
+            }
+
+            if (skill.Values.TryGetValue("effects", out var effects)
+                && effects.ValueKind == JsonValueKind.Array
+                && !effects.EnumerateArray().Any(e =>
+                    e.ValueKind == JsonValueKind.Object
+                    && e.TryGetProperty(EffectTypeField, out var type)
+                    && type.ValueKind == JsonValueKind.String
+                    && string.Equals(
+                        type.GetString(),
+                        EffectTypeNames[(int)SkillEffectType.Damage],
+                        StringComparison.Ordinal)))
+            {
+                errors.Add(new DataError(
+                    file,
+                    cls.Id,
+                    StartingSkillField,
+                    $"a skill '{skillId}' não tem efeito {EffectTypeNames[(int)SkillEffectType.Damage]}; a skill inicial precisa causar dano"));
+            }
+        }
+    }
 
     /// <summary>Campo opcional com o texto curto da classe (tela de criação).</summary>
     private const string ClassDescriptionField = "description";
@@ -2010,13 +2415,21 @@ public static class GameDataLoader
                     : null);
         }
 
+        var consumable = type == ItemType.Consumable
+            ? new ConsumableData(
+                item.Integer(RestoreHpField),
+                item.Integer(RestoreMpField),
+                item.Integer(CooldownMsField))
+            : null;
+
         return new ItemData(
             item.Id,
             item.Text("name"),
             type,
             item.Values["stackable"].GetBoolean(),
             item.Integer("maxStack"),
-            equipment);
+            equipment,
+            consumable);
     }
 
     private const string EffectTypeField = "type";
@@ -2426,7 +2839,119 @@ public static class GameDataLoader
         item.Values.TryGetValue(MaxGroupSizeField, out var maxGroup) ? maxGroup.GetInt32() : null,
         item.Values.TryGetValue(PhasesField, out var phases)
             ? phases.EnumerateArray().Select(ReadPhase).ToArray()
+            : null,
+        item.Values.TryGetValue(MonsterDropsField, out var drops)
+            ? drops.EnumerateArray()
+                .Select(d => new MonsterDropData(
+                    d.GetProperty(MonsterDropItemId.Name).GetString()!,
+                    d.GetProperty(MonsterDropChance.Name).GetInt32(),
+                    d.GetProperty(MonsterDropQuantity.Name).GetInt32()))
+                .ToArray()
             : null);
+
+    /// <summary>
+    /// Tabela de loot dos monstros (<c>drops</c>, já uma lista não vazia de
+    /// objetos): em cada item, só <c>itemId</c>, <c>chancePercent</c> e
+    /// <c>quantity</c>, todos obrigatórios; <c>itemId</c> existente em
+    /// <c>items.json</c> (conferido quando a coleção carregou) e sem repetir
+    /// no mesmo monstro; <c>chancePercent</c> de 1 a 100; <c>quantity</c> de 1
+    /// ao <c>maxStack</c> do item (1 em item que não empilha).
+    /// </summary>
+    private static void ValidateMonsterDrops(List<ParsedItem> monsters, List<ParsedItem>? items, List<DataError> errors)
+    {
+        var file = MonstersSpec.FileName;
+        Dictionary<string, ParsedItem>? itemById = null;
+        if (items is not null)
+        {
+            itemById = new Dictionary<string, ParsedItem>(StringComparer.Ordinal);
+            foreach (var item in items)
+            {
+                itemById.TryAdd(item.Id, item);
+            }
+        }
+
+        foreach (var monster in monsters)
+        {
+            if (!monster.Values.TryGetValue(MonsterDropsField, out var drops)
+                || ValidateValue(MonstersSpec.Fields.First(f => f.Name == MonsterDropsField), drops, out _) is not null)
+            {
+                continue;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var index = 0;
+            foreach (var drop in drops.EnumerateArray())
+            {
+                var path = $"{MonsterDropsField}[{index}]";
+                index++;
+                var values = ReadObjectFields(file, monster.Id, path, drop, errors);
+                foreach (var name in values.Keys)
+                {
+                    if (!MonsterDropFields.Any(f => f.Name == name))
+                    {
+                        errors.Add(new DataError(file, monster.Id, $"{path}.{name}", "campo desconhecido"));
+                    }
+                }
+
+                ParsedItem? dropItem = null;
+                foreach (var field in MonsterDropFields)
+                {
+                    var fieldPath = $"{path}.{field.Name}";
+                    if (!values.TryGetValue(field.Name, out var value))
+                    {
+                        errors.Add(new DataError(file, monster.Id, fieldPath, "campo obrigatório ausente"));
+                        continue;
+                    }
+
+                    if (ValidateValue(field, value, out var number) is { } problem)
+                    {
+                        errors.Add(new DataError(file, monster.Id, fieldPath, problem));
+                        continue;
+                    }
+
+                    if (field == MonsterDropItemId)
+                    {
+                        var id = value.GetString()!;
+                        if (!seen.Add(id))
+                        {
+                            errors.Add(new DataError(file, monster.Id, fieldPath, $"item '{id}' repetido em {MonsterDropsField}"));
+                        }
+                        else if (itemById is not null && !itemById.TryGetValue(id, out dropItem))
+                        {
+                            errors.Add(new DataError(file, monster.Id, fieldPath, $"id '{id}' não existe em {ItemsSpec.FileName}"));
+                        }
+                    }
+                    else if (field == MonsterDropChance && number > MaxDropChancePercent)
+                    {
+                        errors.Add(new DataError(
+                            file, monster.Id, fieldPath, $"{number} é maior que o máximo {MaxDropChancePercent}"));
+                    }
+                    else if (field == MonsterDropQuantity
+                        && dropItem is not null
+                        && MaxStackOf(dropItem) is { } maxStack
+                        && number > maxStack)
+                    {
+                        errors.Add(new DataError(
+                            file,
+                            monster.Id,
+                            fieldPath,
+                            $"{number} é maior que a pilha máxima {maxStack} do item '{dropItem.Id}'"));
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Pilha máxima do item: 1 em item que não empilha; <c>null</c> sem os campos válidos.</summary>
+    private static int? MaxStackOf(ParsedItem item)
+    {
+        if (TryBoolean(item, "stackable", out var stackable) && !stackable)
+        {
+            return 1;
+        }
+
+        return TryInteger(item, "maxStack", out var maxStack) ? maxStack : null;
+    }
 
     private static BossPhaseData ReadPhase(JsonElement phase)
     {

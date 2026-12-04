@@ -56,6 +56,35 @@ public class ItemTooltipTests
     }
 
     [Fact]
+    public void Consumable_ShowsWhatItRestoresAndTheCooldown()
+    {
+        Assert.Equal(
+            "Tônico de cicatriz\nConsumível\nRestaura 60 de vida\nRecarga: 10 s\nQuantidade: 3 / 50",
+            Tooltip("tonico-de-cicatriz", "dk", 1, quantity: 3));
+        Assert.Equal(
+            "Infusão de vigília\nConsumível\nRestaura 40 de mana\nRecarga: 10 s\nQuantidade: 1 / 50",
+            Tooltip("infusao-de-vigilia", "mago", 1));
+    }
+
+    [Fact]
+    public void Gold_IsMoeda_WithTheQuantity()
+    {
+        Assert.Equal(
+            "Ouro\nMoeda\nQuantidade: 1234 / 1000000000",
+            Tooltip("ouro", "dk", 1, quantity: 1234));
+    }
+
+    [Fact]
+    public void Consumable_RestoringBoth_HasBothLines_AndTheCooldownRoundsUp()
+    {
+        var item = new ItemData("x", "Poção X", ItemType.Consumable, true, 10, null, new ConsumableData(5, 7, 1500));
+
+        Assert.Equal(
+            "Poção X\nConsumível\nRestaura 5 de vida\nRestaura 7 de mana\nRecarga: 2 s\nQuantidade: 2 / 10",
+            ItemTooltip.Build(item, 2, "dk", 1, Data));
+    }
+
+    [Fact]
     public void WrongClass_AddsTheClassWarning()
     {
         Assert.Equal(

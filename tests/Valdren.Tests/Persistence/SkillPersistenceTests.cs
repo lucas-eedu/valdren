@@ -79,7 +79,7 @@ public sealed class SkillPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], [], CancellationToken.None));
         Assert.Empty(await repository.LoadSkillsAsync(character.Id, CancellationToken.None));
 
         Assert.True(await repository.SaveSnapshotAsync(
@@ -111,8 +111,8 @@ public sealed class SkillPersistenceTests
         var accountId = await AddAccountAsync(factory);
         var aldric = NewCharacter(accountId, "Aldric");
         var brena = NewCharacter(accountId, "Brena", "mago");
-        Assert.True(await repository.TryAddAsync(aldric, [], CancellationToken.None));
-        Assert.True(await repository.TryAddAsync(brena, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(aldric, [], [], [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(brena, [], [], [], CancellationToken.None));
 
         Assert.True(await repository.SaveSnapshotAsync(Snapshot(aldric.Id, 1, [], "talho-firme"), CancellationToken.None));
         Assert.True(await repository.SaveSnapshotAsync(Snapshot(brena.Id, 1, [], "seta-de-brasa"), CancellationToken.None));
@@ -128,7 +128,7 @@ public sealed class SkillPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], [], CancellationToken.None));
 
         InventoryEntry[] goodInventory = [new(0, "pedra-com-marca", 5)];
         Assert.True(await repository.SaveSnapshotAsync(
@@ -158,7 +158,7 @@ public sealed class SkillPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], [], CancellationToken.None));
         Assert.True(await repository.SaveSnapshotAsync(
             Snapshot(character.Id, 1, [], "talho-firme", "postura-de-muralha"), CancellationToken.None));
         Assert.Equal(2, await CountSkillsAsync(factory));
@@ -201,7 +201,7 @@ public sealed class SkillPersistenceTests
     }
 
     [Fact]
-    public async Task NewCharacter_EntersWithoutAnySkill()
+    public async Task NewCharacter_IsCreatedAndEntersWithTheStartingSkill()
     {
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
@@ -210,10 +210,28 @@ public sealed class SkillPersistenceTests
             repository, new CharacterSaver(repository, TextWriter.Null), TestGameData.Real, "vila-de-tharn", 1, 1, new StringWriter());
 
         Assert.True((await service.CreateAsync(accountId, "Aldric", "mago")).Success);
+        var created = (await repository.ListByAccountAsync(accountId, CancellationToken.None)).Single();
+        Assert.Equal(["seta-de-brasa"], await repository.LoadSkillsAsync(created.Id, CancellationToken.None));
+
         var outcome = await service.EnterAsync(accountId, "Aldric");
 
         Assert.True(outcome.Success);
-        Assert.Empty(outcome.Character!.LearnedSkills!);
+        Assert.Equal(["seta-de-brasa"], outcome.Character!.LearnedSkills!);
+        Assert.Equal(1, await CountSkillsAsync(factory));
+    }
+
+    [Fact]
+    public async Task TryAdd_WithSkillsAndRepeatedName_SavesNothing()
+    {
+        var factory = await MigratedFactoryAsync();
+        var repository = new EfCharacterRepository(factory);
+        var accountId = await AddAccountAsync(factory);
+        Assert.True(await repository.TryAddAsync(NewCharacter(accountId, "Aldric"), [], [], [], CancellationToken.None));
+
+        Assert.False(await repository.TryAddAsync(
+            NewCharacter(accountId, "ALDRIC"), [], [], ["talho-firme"], CancellationToken.None));
+
+        Assert.Equal(1, await repository.CountByAccountAsync(accountId, CancellationToken.None));
         Assert.Equal(0, await CountSkillsAsync(factory));
     }
 }

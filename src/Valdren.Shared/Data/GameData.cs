@@ -186,6 +186,29 @@ public sealed class GameData
         return false;
     }
 
+    /// <summary>
+    /// NPC pelo nome de exibição (o que chega no <c>EntitySpawned</c>), com
+    /// comparação exata (ordinal); com nomes repetidos, o primeiro na ordem
+    /// do arquivo. <c>false</c> para nome desconhecido ou nulo.
+    /// </summary>
+    public bool TryGetNpcByName(string? name, [NotNullWhen(true)] out NpcData? found)
+    {
+        if (name is not null)
+        {
+            foreach (var item in Npcs)
+            {
+                if (string.Equals(item.Name, name, StringComparison.Ordinal))
+                {
+                    found = item;
+                    return true;
+                }
+            }
+        }
+
+        found = null;
+        return false;
+    }
+
     /// <summary>Itens, na ordem de <c>data/items.json</c>.</summary>
     public IReadOnlyList<ItemData> Items { get; }
 
@@ -242,8 +265,24 @@ public sealed class GameData
     }
 
     /// <summary>
+    /// Skill inicial da classe (<see cref="ClassData.StartingSkill"/>): a que o
+    /// personagem novo já nasce sabendo. <c>null</c> para classe desconhecida
+    /// ou nula, classe sem skill inicial ou id que não existe nos dados.
+    /// </summary>
+    public SkillData? StartingSkillOf(string? classId) =>
+        TryGetClass(classId, out var cls) && TryGetSkill(cls.StartingSkill, out var skill) ? skill : null;
+
+    /// <summary>
+    /// Diz se a skill é a skill inicial de alguma classe (comparação exata).
+    /// </summary>
+    public bool IsStartingSkill(string skillId) =>
+        Classes.Any(c => string.Equals(c.StartingSkill, skillId, StringComparison.Ordinal));
+
+    /// <summary>
     /// Ordem da barra de skills: as skills dos ids dados que existem nos
-    /// dados, em ordem de <see cref="SkillData.RequiredLevel"/>, com empate
+    /// dados; primeiro as que são skill inicial de alguma classe (ver
+    /// <see cref="IsStartingSkill"/>), para a inicial ficar no espaço 1;
+    /// depois em ordem de <see cref="SkillData.RequiredLevel"/>, com empate
     /// pela ordem do arquivo. Ids desconhecidos ou repetidos são ignorados.
     /// </summary>
     /// <param name="skillIds">Ids das skills aprendidas.</param>
@@ -252,9 +291,26 @@ public sealed class GameData
         ArgumentNullException.ThrowIfNull(skillIds);
         var wanted = new HashSet<string>(skillIds, StringComparer.Ordinal);
 
-        // OrderBy é estável: o empate fica na ordem do arquivo.
-        return Skills.Where(s => wanted.Contains(s.Id)).OrderBy(s => s.RequiredLevel).ToArray();
+        // OrderBy e ThenBy são estáveis: o empate fica na ordem do arquivo.
+        return Skills
+            .Where(s => wanted.Contains(s.Id))
+            .OrderBy(s => IsStartingSkill(s.Id) ? 0 : 1)
+            .ThenBy(s => s.RequiredLevel)
+            .ToArray();
     }
+
+    /// <summary>
+    /// Todas as skills da classe (aprendidas ou não), em ordem de
+    /// <see cref="SkillData.RequiredLevel"/>, com empate pela ordem do
+    /// arquivo; vazia para classe nula ou sem skills. Usada no livro de skills.
+    /// </summary>
+    public IReadOnlyList<SkillData> ClassSkills(string? classId) =>
+        classId is null
+            ? []
+            : Skills
+                .Where(s => string.Equals(s.ClassId, classId, StringComparison.Ordinal))
+                .OrderBy(s => s.RequiredLevel)
+                .ToArray();
 
     /// <summary>Classes, na ordem de <c>data/classes.json</c>.</summary>
     public IReadOnlyList<ClassData> Classes { get; }

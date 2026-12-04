@@ -7,7 +7,7 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
 - `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`), `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`), `DialogNodeData` (com `DialogChoiceData`), `NpcData`, `QuestData` (com `QuestObjectiveData`, `QuestDropData` e os enums `QuestCategory` e `QuestObjectiveType`) e `AppearanceOptionData` (com o enum `AppearanceOption`): um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`). `DialogActionIds` lista as ações de diálogo conhecidas e `DialogRules.VisibleChoices` é a regra das escolhas visíveis.
-- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `Quests`, `Appearance`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `TryGetQuest`, `TryGetAppearance`, `IsAppearance(id, opção)`, `UnlockedSkills(classe, nível)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
+- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `Quests`, `Appearance`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `TryGetQuest`, `TryGetAppearance`, `IsAppearance(id, opção)`, `UnlockedSkills(classe, nível)`, `StartingSkillOf(classe)`, `IsStartingSkill(id)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
 - `DataError`: um erro, com arquivo, id (ou posição) e campo.
@@ -51,6 +51,7 @@ As classes jogáveis, na ordem em que aparecem na tela de criação (a primeira 
 | `basicAttack` | texto | `fisico` ou `magico` (`AttackType.Physical`, `Magic`). Tipo do ataque básico: qual ataque da classe e qual defesa do alvo entram no dano (ver `docs/tecnico/combate.md`). |
 | `description` | texto | Opcional; não vazio se presente (ausente é `null` em `ClassData.Description`). Texto curto da classe no painel da tela de criação de personagem (#157). Provisório: ver `docs/design/2026-12-03-valores-provisorios-criacao-de-personagem.md`. Vazio é recusado, por exemplo `classes.json: dk: description: texto vazio`. |
 | `startingEquipment` | lista de referências | Opcional. Ids de `items.json` que o personagem novo já nasce vestindo, cada um no espaço do próprio `slot` (`ClassData.StartingEquipment`; ausente é nenhum). Lista não vazia e sem repetição. |
+| `startingSkill` | referência | Opcional (#230). Id de `skills.json` da skill que o personagem novo já nasce sabendo, no espaço 1 da barra (`ClassData.StartingSkill`; ausente é `null`, nenhuma). Provisório: ver `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`. |
 | `maxHp` / `maxHpPerLevel` | inteiro | Vida máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `maxMp` / `maxMpPerLevel` | inteiro | Mana máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `physicalAttack` / `physicalAttackPerLevel` | inteiro | Ataque físico (pelo menos 0) / ganho (pelo menos 0). |
@@ -75,6 +76,15 @@ O campo `startingEquipment` (tarefa 5.2) é uma lista de referências para `item
 - nada na mão secundária quando a lista tem arma de duas mãos: `classes.json: dk: startingEquipment[0]: item 'escudo' na mao_secundaria com a arma de duas mãos 'montante'`.
 
 Hoje as quatro classes têm `startingEquipment` (arma, e escudo no DK e no Healer, mais gibão, calças e botas); os itens são provisórios: ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`. O uso na criação do personagem está em `docs/tecnico/equipamento.md`. Quem troca `items.json` por itens de teste precisa tirar o campo das classes reais, senão as referências quebram.
+
+O campo `startingSkill` (#230) é uma referência para `skills.json`. Além da regra de toda referência (id existente, por exemplo `classes.json: dk: startingSkill: id 'sumida' não existe em skills.json`), a validação extra, feita depois de resolver as referências, exige:
+
+- a skill da própria classe (`classId`): `classes.json: dk: startingSkill: a skill 'seta' é da classe 'mago'; a skill inicial precisa ser da classe 'dk'`;
+- `requiredLevel` 1: `classes.json: dk: startingSkill: a skill 'golpe-alto' exige o nível 5; a skill inicial precisa ser do nível 1`;
+- alvo `inimigo`: `classes.json: dk: startingSkill: a skill 'muralha' tem alvo proprio; a skill inicial precisa de alvo inimigo`;
+- ao menos um efeito `dano`: `classes.json: dk: startingSkill: a skill 'rasteira' não tem efeito dano; a skill inicial precisa causar dano`.
+
+Hoje: DK `talho-firme`, Arqueiro `flecha-certeira`, Mago `seta-de-brasa` e Healer `lampejo-do-cetro` (provisório). Consultas: `GameData.StartingSkillOf(classe)` e `GameData.IsStartingSkill(id)`. O uso na criação e na entrada está em `docs/tecnico/mestres-e-barra-de-skills.md`. Quem troca `skills.json` por skills de teste precisa tirar o campo das classes reais (como faz `TestSkills`), senão as referências quebram.
 
 Hoje: `dk`, `arqueiro`, `mago`, `healer`. O servidor só aceita criar personagem com um desses ids (`InvalidClass` para o resto); o cliente monta a tela de criação e o nome da classe na lista de personagens a partir deste arquivo.
 
@@ -106,6 +116,7 @@ Os monstros. Faixas e comportamentos da tabela de monstros **decidida** de `docs
 | `skills` | lista de referências | **Opcional** (tarefa 8.3); ausente é nenhuma (`MonsterData.Skills` nulo, `SkillIds` vazia). Ids de `skills.json` que a IA usa, na ordem de preferência (ver `docs/tecnico/monstros.md`); cada um precisa ser **skill de monstro** (sem `classId`). Monstro que não é chefe só lista skill de alvo `inimigo`; os alvos `area_no_chao` e `proprio` são só de chefe (tarefa 8.7, ver `docs/tecnico/chefes.md`). |
 | `minGroupSize` / `maxGroupSize` | inteiro | **Opcionais** (tarefa 8.3), os dois ou nenhum; ausentes, o monstro não tem tamanho de grupo. `minGroupSize` pelo menos 2; `maxGroupSize` pelo menos `minGroupSize`. É a faixa aceita para a `quantidade` dos pontos `monstro` deste monstro, conferida na montagem da zona (ver `docs/tecnico/formato-de-zona.md`). |
 | `phases` | lista de objetos | **Opcional** (tarefa 8.7), só em monstro com `boss: true`; ausente é nenhuma (`MonsterData.Phases` nulo, `PhaseList` vazia). As fases do chefe (`BossPhaseData`), em ordem decrescente de vida (ver a tabela abaixo e `docs/tecnico/chefes.md`). |
+| `drops` | lista de objetos | **Opcional** (#239); ausente é nenhuma (`MonsterData.Drops` nulo, `DropList` vazia). A tabela de loot do monstro (`MonsterDropData`), na ordem do sorteio: cada elegível do abate sorteia cada item (ver "Loot dos monstros" em `docs/tecnico/monstros.md`). Campos de cada item na tabela abaixo. |
 
 Cada fase de `phases` é um objeto com estes campos (nenhum outro):
 
@@ -138,9 +149,27 @@ Validações dos campos opcionais das tarefas 8.3 e 8.7, uma mensagem por caso:
 - `selfSkillId` fora da lista ou sem alvo `proprio`: `monsters.json: brask-o-meio-nome: phases[0].selfSkillId: a skill 'chuva-de-cinzas' não está na lista skills do chefe` e `… a skill 'x' tem alvo inimigo; selfSkillId precisa de alvo proprio`;
 - fase vazia: `monsters.json: brask-o-meio-nome: phases[0]: fase sem chamado nem selfSkillId`; campo a mais: `monsters.json: brask-o-meio-nome: phases[0].cor: campo desconhecido`.
 
-Todos os campos são obrigatórios, menos `boss`, `skills`, `minGroupSize`, `maxGroupSize` e `phases`. Hoje os chefes são `brask-o-meio-nome` (nível 5) e `arauto-cinzento` (nível 10), com `minLevel = maxLevel` e ganho por nível 0. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
+Cada item de `drops` é um objeto com estes campos, todos obrigatórios (nenhum outro):
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `itemId` | texto | Id de `items.json` (conferido quando a coleção carregou), sem repetir no mesmo monstro. |
+| `chancePercent` | inteiro | De 1 a 100: a chance de sair, antes do bônus de grupo da zona. |
+| `quantity` | inteiro | De 1 ao `maxStack` do item (1 em item que não empilha): unidades entregues a cada sucesso. |
+
+Validações de `drops`, uma mensagem por caso (citam o arquivo, o monstro e o campo):
+
+- `drops` vazia ou que não é lista de objetos: `monsters.json: cavador-morto: drops: lista vazia` e `… drops: esperado lista de objetos, veio texto` (como em toda lista de objetos);
+- item inexistente: `monsters.json: cavador-morto: drops[0].itemId: id 'ferro' não existe em items.json`; repetido: `… drops[1].itemId: item 'pedra' repetido em drops`;
+- chance fora de 1–100: `monsters.json: cavador-morto: drops[0].chancePercent: 0 é menor que o mínimo 1` e `… 101 é maior que o máximo 100`;
+- quantidade menor que 1 ou maior que a pilha: `monsters.json: cavador-morto: drops[0].quantity: 0 é menor que o mínimo 1` e `… 6 é maior que a pilha máxima 5 do item 'pedra'`;
+- campo de outro tipo, ausente ou a mais: `… drops[0].chancePercent: esperado número inteiro, veio texto`, `… drops[0].quantity: campo obrigatório ausente` e `… drops[0].cor: campo desconhecido`.
+
+Todos os campos são obrigatórios, menos `boss`, `skills`, `minGroupSize`, `maxGroupSize`, `phases` e `drops`. Hoje os chefes são `brask-o-meio-nome` (nível 5) e `arauto-cinzento` (nível 10), com `minLevel = maxLevel` e ganho por nível 0. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
 
 Hoje, os 8 monstros e os 2 chefes dos Campos de Tharn, nesta ordem: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`), `saqueador` (2–7, `agressivo`, grupo de 2 a 3), `saqueador-arqueiro` (4–7, alcance 5), `lobo-das-colinas` (5–7, grupo de 3 a 4), `morto-das-granjas` (6–8, passo 500), `acolito-do-culto` (7–10, ataque básico `magico`, skills `marca-da-fraqueza` e `lanca-de-cinza`), `guardiao-de-pedra` (8–10, passo 550, perseguição 6), `brask-o-meio-nome` (chefe, 5, perseguição 8, skill `furia-do-meio-nome`, fase de 50 %) e `arauto-cinzento` (chefe, 10, skill `chuva-de-cinzas`, fases de 66 % e 33 %). "Foge" e "anda em grupo" são comportamento do código (`docs/tecnico/monstros.md`), não campos deste arquivo; o grupo vem da `quantidade` do ponto no mapa, dentro de `minGroupSize`–`maxGroupSize` quando o monstro os tem. As outras diferenças de comportamento (atacar de longe, lento, resistente, perto do santuário) vêm só dos números.
+
+Depois deles, os 4 monstros dos pontos de caça (#239, valores **provisórios** em `docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md`), os únicos com `drops`: `cavador-morto` (20–24) e `capataz-morto` (23–27), da Pedreira Velha; `cavaleiro-morto` (26–30, grupo de 3 a 4) e `besteiro-morto` (27–30, grupo de 2 a 3, alcance 5), da Guarnição Caída.
 
 ## `data/levels.json`
 
@@ -168,7 +197,7 @@ O `GameData` guarda a curva em `Levels` (ordem do arquivo) e responde `Experienc
 
 ## `data/skills.json`
 
-As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje: 16 skills, as 12 da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`) e, no fim do arquivo, as 4 skills de monstro: as 2 da tarefa 8.3 (`marca-da-fraqueza` e `lanca-de-cinza`, do Acólito do culto; valores em `docs/design/2026-12-02-valores-provisorios-monstros.md`) e as 2 dos chefes da tarefa 8.7 (`furia-do-meio-nome`, do Brask, e `chuva-de-cinzas`, do Arauto Cinzento; valores em `docs/design/2026-12-02-valores-provisorios-chefes.md`). As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
+As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje: 16 skills, as 12 da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; desde a #230, o `lampejo-do-cetro` do Healer é do nível 1; valores em `docs/design/2026-12-02-valores-provisorios-skills.md` e `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`) e, no fim do arquivo, as 4 skills de monstro: as 2 da tarefa 8.3 (`marca-da-fraqueza` e `lanca-de-cinza`, do Acólito do culto; valores em `docs/design/2026-12-02-valores-provisorios-monstros.md`) e as 2 dos chefes da tarefa 8.7 (`furia-do-meio-nome`, do Brask, e `chuva-de-cinzas`, do Arauto Cinzento; valores em `docs/design/2026-12-02-valores-provisorios-chefes.md`). As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
@@ -209,17 +238,17 @@ O campo `effects` usa o tipo de campo `DataFieldKind.ObjectList` (lista não vaz
 - skill de monstro (sem `classId`) com o alvo `aliado` (aceita `inimigo`, `area_no_chao` e `proprio` desde a tarefa 8.7; área e próprio só servem a chefe, conferido em `monsters.json`): `skills.json: x: targetType: skill de monstro (sem classId) só aceita os alvos inimigo, area_no_chao e proprio, veio aliado`;
 - skill de monstro com mana (monstro não tem mana): `skills.json: x: manaCost: skill de monstro (sem classId) precisa de manaCost 0, veio 5`.
 
-O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetSkill(id)`, `UnlockedSkills(classe, nível)` (as skills da classe com `requiredLevel` até o nível, na ordem do arquivo, nunca as de monstro, nem para classe nula: **liberadas**, não conhecidas; desde a tarefa 4.3 o personagem só usa a que aprendeu com o mestre, ver `docs/tecnico/mestres-e-barra-de-skills.md`) e `InBarOrder(ids)` (a ordem da barra: `requiredLevel`, empate pela ordem do arquivo). Quem monta o `GameData` à mão (testes) pode deixar as skills vazias (parâmetro opcional).
+O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetSkill(id)`, `UnlockedSkills(classe, nível)` (as skills da classe com `requiredLevel` até o nível, na ordem do arquivo, nunca as de monstro, nem para classe nula: **liberadas**, não conhecidas; desde a tarefa 4.3 o personagem só usa a que aprendeu com o mestre, ver `docs/tecnico/mestres-e-barra-de-skills.md`) e `InBarOrder(ids)` (a ordem da barra: desde a #230, primeiro as que são skill inicial de alguma classe, depois `requiredLevel`, empate pela ordem do arquivo). Quem monta o `GameData` à mão (testes) pode deixar as skills vazias (parâmetro opcional).
 
 ## `data/items.json`
 
-Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md`; os itens de exemplo são provisórios: ver `docs/design/2026-12-02-valores-provisorios-itens.md`. Hoje: 102 itens, 87 equipamentos e 15 itens de missão (a `carta-de-brask` entrou na tarefa 8.4b, ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-2.md`; os dois últimos, `sinal-do-culto` e `fragmento-de-metal-escuro`, na tarefa 8.4c, ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md`). As calças e as botas entraram na tarefa 5.2, para o set inicial; ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`.
+Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md`; os itens de exemplo são provisórios: ver `docs/design/2026-12-02-valores-provisorios-itens.md`. Hoje: 102 itens, 87 equipamentos, 13 itens de missão (desde a cadeia única da #222) e 2 consumíveis (`tonico-de-cicatriz` e `infusao-de-vigilia`, desde a #233, ver `docs/design/2026-12-04-valores-provisorios-barra-de-acao.md`) (a `carta-de-brask` entrou na tarefa 8.4b, ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-2.md`; os dois últimos, `sinal-do-culto` e `fragmento-de-metal-escuro`, na tarefa 8.4c, ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md`). As calças e as botas entraram na tarefa 5.2, para o set inicial; ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
 | `id` | texto | Convenção de id; é o que o banco grava no inventário (`CharacterItems.ItemId`). |
 | `name` | texto | Não vazio. |
-| `type` | texto | `equipamento` ou `missao` (`ItemType.Equipment`, `Quest`). |
+| `type` | texto | `equipamento`, `missao`, `consumivel` ou `moeda` (`ItemType.Equipment`, `Quest`, `Consumable`, `Currency`; o consumível desde a #233, a moeda desde a #237). `moeda` é o tipo do item `ouro`, sem campo próprio: os de equipamento e de consumível são recusados nele. |
 | `stackable` | booleano | Obrigatório. Equipamento nunca empilha. |
 | `maxStack` | inteiro | Pelo menos 1; **exatamente 1** quando `stackable` é `false` e **pelo menos 2** quando é `true`. |
 | `slot` | texto | Só em `equipamento` (obrigatório nele): `mao_principal`, `mao_secundaria`, `elmo`, `torso`, `perna`, `luva`, `bota` ou `capa` (`EquipmentSlot`, na ordem do design). |
@@ -228,11 +257,18 @@ Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md
 | `twoHanded` | booleano | Só em `equipamento` (obrigatório): `true` só com `slot` `mao_principal`. |
 | `bonuses` | objeto | Só em `equipamento` (obrigatório, pode ser `{}`): chaves entre `maxHp`, `maxMp`, `physicalAttack`, `magicAttack`, `physicalDefense` e `magicDefense`, valores inteiros diferentes de 0 (negativo vale); chave ausente vale 0. |
 | `visual` | objeto | Só em `equipamento`, **opcional** (ausente: a peça não aparece no boneco). Chaves: `piece` (texto, obrigatória), id de uma peça do catálogo `LpcPieces` (a pasta da peça relativa a `client/assets/provisorio/lpc/`, por exemplo `torso/armour/leather/male`), do tipo aceito no `slot` do item; `modulate` (texto, opcional), cor `#RRGGBB` multiplicada na peça. Vira `EquipmentData.Visual` (`ItemVisual`). Ver `docs/tecnico/boneco-em-camadas.md`. |
+| `restoreHp` | inteiro | Só em `consumivel` (obrigatório): vida restaurada por uso, pelo menos 0. Vira `ConsumableData.RestoreHp`. |
+| `restoreMp` | inteiro | Só em `consumivel` (obrigatório): mana restaurada por uso, pelo menos 0; `restoreHp + restoreMp` precisa ser pelo menos 1. Vira `ConsumableData.RestoreMp`. |
+| `cooldownMs` | inteiro | Só em `consumivel` (obrigatório): recarga do item depois de usado, em milissegundos, pelo menos 0. Vira `ConsumableData.CooldownMs`. |
 
 Tipo de peça aceito em cada espaço: `mao_principal` arma, `mao_secundaria` escudo, `elmo` elmo, `torso` torso, `perna` perna (calça), `luva` luva, `bota` bota, `capa` capa.
 
-Os campos `slot` a `visual` são opcionais na especificação (`GameDataLoader.ItemsSpec`) porque dependem do tipo; a validação extra dos itens (só com os campos que já passaram pela especificação) cobra as regras por tipo. Mensagens:
+Os campos `slot` a `cooldownMs` são opcionais na especificação (`GameDataLoader.ItemsSpec`) porque dependem do tipo; a validação extra dos itens (só com os campos que já passaram pela especificação) cobra as regras por tipo. Mensagens:
 
+- campo de consumível fora do tipo (#233): `items.json: x: restoreHp: só consumível restaura vida`, `restoreMp: só consumível restaura mana` e `cooldownMs: só consumível tem recarga`;
+- campo de consumível ausente: `items.json: x: cooldownMs: campo obrigatório ausente em consumível` (vale para os três);
+- consumível que não restaura nada: `items.json: x: restoreHp: restoreHp + restoreMp precisa ser pelo menos 1, veio 0`;
+- campo de equipamento num consumível: a mesma mensagem do item de missão (por exemplo `items.json: x: slot: só equipamento tem espaço`);
 - campo de equipamento num item `missao`: `items.json: carta-x: slot: só equipamento tem espaço`, `allowedClasses: só equipamento tem classes permitidas`, `requiredLevel: só equipamento tem nível exigido`, `twoHanded: só equipamento tem duas mãos` e `bonuses: só equipamento tem bônus`;
 - campo de equipamento ausente: `items.json: espada-x: slot: campo obrigatório ausente em equipamento` (vale para os cinco);
 - equipamento empilhável: `items.json: espada-x: stackable: equipamento não empilha`;
@@ -299,14 +335,34 @@ Os NPCs (tarefa 6.1). A posição vem dos pontos `npc` das zonas (`docs/tecnico/
 | `name` | texto | Nome de exibição, não vazio (vai no `EntitySpawned` e no `DialogShown`). |
 | `dialog` | referência | Id do nó inicial em `dialogs.json`, por exemplo `npcs.json: ferreira: dialog: id 'sumido' não existe em dialogs.json`. |
 | `kind` | texto | **Opcional** (tarefa 6.5): `pessoa` ou `quadro` (`NpcKind.Person`, `NoticeBoard`; lista em `GameDataLoader.NpcKindNames`); ausente é `pessoa`. Valor desconhecido: `npcs.json: aviso: kind: valor 'placa' não é pessoa nem quadro`; de outro tipo: `npcs.json: aviso: kind: esperado texto, veio número`. Fica só nos dados e no `NpcData.Kind`: na rede todo NPC continua `EntityKind.Npc`. |
+| `appearance` | objeto | **Opcional** (#221), só em NPC `pessoa`: a aparência do boneco em camadas no cliente (`NpcData.Appearance`, `NpcAppearance`). Ausente: o cliente desenha o círculo verde. Regras abaixo. |
 
 Missão dada por um NPC `quadro` precisa ser `repetivel` (ver `data/quests.json` abaixo).
 
-Hoje o arquivo tem a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`), os quatro mestres de classe e o quadro de avisos da Vila de Tharn (`quadro-de-avisos-tharn`, "Quadro de avisos", `kind: "quadro"`, nó inicial `quadro-tharn-avisos`; valores provisórios em `docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md`). O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
+**Campo `appearance`.** Formato (valores provisórios em `docs/design/2026-12-03-valores-provisorios-aparencia-dos-npcs.md`):
+
+```json
+"appearance": {
+  "gender": "feminino", "skinTone": "pele-morena", "hairstyle": "penteado-chanel", "hairColor": "cabelo-castanho-escuro",
+  "pieces": [ { "piece": "torso/chainmail/male", "modulate": "#9098a0" }, { "piece": "weapon/sword/arming" } ]
+}
+```
+
+- Só em NPC `pessoa`: `npcs.json: quadro-de-avisos-tharn: appearance: quadro não tem aparência`.
+- Só as chaves `gender`, `skinTone`, `hairstyle`, `hairColor` e `pieces`, sem repetir: `npcs.json: bram: appearance.eyes: campo desconhecido`, `npcs.json: bram: appearance.gender: campo repetido`.
+- As quatro chaves do look são obrigatórias (`npcs.json: bram: appearance.hairColor: campo obrigatório ausente`), texto, e com id de `appearance.json` na opção certa (`genero`, `pele`, `penteado`, `cor-do-cabelo`), com comparação exata: `npcs.json: bram: appearance.gender: id 'pele-clara' não existe em appearance.json como genero`. A conferência só é feita quando `appearance.json` carregou sem erros (com erro nele, o erro dele basta); sem a coleção nas especificações, a aparência é recusada: `npcs.json: bram: appearance: appearance.json não foi carregado; sem ele a aparência não pode ser conferida`.
+- `pieces` é opcional (ausente = nenhuma peça); se vier, é uma lista de objetos (`appearance.pieces: esperado lista de objetos, veio objeto`; `appearance.pieces[0]: esperado objeto, veio texto`). Cada objeto segue as regras do `visual` de `items.json` (só `piece`, obrigatória e do catálogo `LpcPieces`, e `modulate` opcional em `#RRGGBB`), com o caminho do elemento: `npcs.json: bram: appearance.pieces[2].piece: peça 'x' não existe no catálogo`, `npcs.json: bram: appearance.pieces[0].modulate: esperado cor #RRGGBB, veio '9098a0'`.
+- Peça de corpo, cabeça ou cabelo não entra em `pieces`: `appearance.pieces[0].piece: peça de corpo não entra em pieces; use gender e skinTone` (cabeça igual; cabelo: `use hairstyle e hairColor`).
+- Uma peça por tipo: `appearance.pieces[2].piece: já há peça de torso`.
+- Peça de variante feminina (`.../female`, `.../thin`) é aceita, mas o recomendado é usar a variante `male`, como nos itens: a montagem troca sozinha no corpo feminino.
+
+A montagem é a de `CharacterLayers.ComposeNpc` (ver `docs/tecnico/boneco-em-camadas.md`). O cliente acha o NPC pelo nome que chega no `EntitySpawned` (`GameData.TryGetNpcByName`, comparação exata, o primeiro com nomes repetidos); o protocolo não muda.
+
+Hoje o arquivo tem a Capitã Mareth Ivenn (`mareth-ivenn`, nó inicial `mareth-boas-vindas`), os quatro mestres de classe e o quadro de avisos da Vila de Tharn (`quadro-de-avisos-tharn`, "Quadro de avisos", `kind: "quadro"`, nó inicial `quadro-tharn-avisos`; valores provisórios em `docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md`). O `GameData` guarda os NPCs em `Npcs` (ordem do arquivo) e responde `TryGetNpc(id)` e `TryGetNpcByName(nome)`. Quem monta o `GameData` à mão (testes) pode deixar os nós e os NPCs vazios (parâmetros opcionais).
 
 ## `data/quests.json`
 
-As missões (tarefa 6.2). As regras de jogo (aceitar, entregar, abandonar, avanço dos objetivos, coleta, marcadores, protocolo e gravação) estão em `docs/tecnico/missoes.md`; os cinco tipos de objetivo são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Hoje o arquivo tem 29 missões provisórias, nesta ordem: as 4 principais do ato 1 "Chegada" (tarefa 8.4a: `chegada-a-tharn`, `coelhos-dos-pastos`, `a-carroca-roubada` e `ferro-e-pedra`, encadeadas por `requiredQuests`; a `coelhos-dos-pastos` é a missão de exemplo da 6.3, ver `docs/design/2026-12-02-valores-provisorios-missoes.md`), ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-1.md`; as 4 principais do ato 2 "O Vau" (tarefa 8.4b: `olhos-sobre-o-vau`, `o-acampamento-do-vau`, `o-meio-nome` e `as-marcas-da-carta`, encadeadas à `ferro-e-pedra`; a `o-meio-nome` tem o primeiro objetivo `chefe` real), ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-2.md`; as 4 principais do ato 3 "O Sinal nas Colinas" (tarefa 8.4c: `o-sinal-nas-colinas`, `os-mortos-das-granjas`, `o-rastro-ate-a-mata` e `o-arauto-cinzento`, encadeadas à `as-marcas-da-carta`; a `o-arauto-cinzento` tem o objetivo `chefe` do Arauto Cinzento e dá o set e a arma do nível 10 da classe), ver `docs/design/2026-12-02-valores-provisorios-missoes-ato-3.md`; a repetível do quadro de avisos `javalis-nas-cercas`, ver `docs/design/2026-12-02-valores-provisorios-quadro-de-avisos.md`; e as 12 secundárias e as outras 4 repetíveis da região (tarefa 8.5), ver `docs/design/2026-12-02-valores-provisorios-missoes-secundarias.md`. As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` e nunca aparecem no jogo.
+As missões (tarefa 6.2). As regras de jogo (aceitar, entregar, abandonar, avanço dos objetivos, coleta, marcadores, protocolo e gravação) estão em `docs/tecnico/missoes.md`; os cinco tipos de objetivo são **decididos** em `docs/design/2026-12-01-regiao-campos-de-tharn.md`. Desde a #222 o arquivo tem uma cadeia única de 19 missões provisórias, todas `principal`, cada uma exigindo a anterior por `requiredQuests` (a primeira, `chegada-a-tharn`, sem pré-requisito), nesta ordem: `chegada-a-tharn`, `coelhos-dos-pastos`, `erva-para-o-templo`, `a-carroca-roubada`, `ferro-e-pedra` (ato 1); `olhos-sobre-o-vau`, `juncos-do-vau`, `ferro-roubado`, `o-acampamento-do-vau`, `o-meio-nome`, `as-marcas-da-carta` (ato 2); `a-insignia-do-vigia`, `o-sinal-nas-colinas`, `espigas-das-granjas`, `a-casa-da-granja-norte`, `os-mortos-das-granjas`, `o-rastro-ate-a-mata`, `pedra-que-anda` e `o-arauto-cinzento` (ato 3). A `o-meio-nome` tem o primeiro objetivo `chefe` real; a `ferro-e-pedra` dá o set do nível 5 e a `o-arauto-cinzento` o set e a arma do nível 10 da classe. Valores em `docs/design/2026-12-03-valores-provisorios-cadeia-principal.md` (a origem de cada missão está nos documentos dos atos 1, 2 e 3, das secundárias e do quadro de avisos, de 2026-12-02). O formato continua aceitando as três categorias (`principal`, `secundaria`, `repetivel`) e o quadro de avisos, que hoje não dá nenhuma missão; os dados de teste cobrem as três. As missões de teste ficam em `tests/Valdren.Tests/GameData/missoes-de-teste/` e nunca aparecem no jogo.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
@@ -396,14 +452,15 @@ Recusa, cada caso com uma mensagem:
 - lista de referências (`allowedClasses` e `startingEquipment`, tipo de campo `DataFieldKind.ReferenceList`) que não é lista, vazia, com elemento que não é texto, vazio ou repetido; cada elemento vira uma referência, com erro no campo `<nome>[n]`;
 - campo desconhecido, no envelope ou no elemento, e campo repetido no mesmo objeto;
 - `id` ausente, fora da convenção ou repetido na coleção;
-- referência a id que não existe na coleção alvo (campo do tipo referência ou lista de referências: o `classId` de `skills.json`, o `allowedClasses` de `items.json`, o `startingEquipment` de `classes.json` e o `dialog` de `npcs.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
+- referência a id que não existe na coleção alvo (campo do tipo referência ou lista de referências: o `classId` de `skills.json`, o `allowedClasses` de `items.json`, o `startingEquipment` e o `startingSkill` de `classes.json` e o `dialog` de `npcs.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
 - `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`;
 - atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`;
 - número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`;
 - curva de níveis fora das regras de `data/levels.json` (seção acima);
 - skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo;
-- item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
+- item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, campos de consumível fora do tipo, faltando ou somando 0 (#233), pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
 - equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos;
+- skill inicial fora das regras de `startingSkill` em `data/classes.json` (seção acima): de outra classe, acima do nível 1, com alvo diferente de `inimigo` ou sem efeito de dano;
 - nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, `skillId` ausente com `ensinar-skill`, presente em outra escolha ou inexistente, `questId` ausente com `aceitar_missao` ou `entregar_missao`, presente em outra escolha ou inexistente, campo desconhecido, ou nó sem escolha sem condição;
 - missão fora das regras de `data/quests.json` (seção acima): categoria, nível, NPC, objetivo (tipo, campos, valores, referências, item que não é de missão, chefe sem `boss`, quedas), item coletado em duas missões, pré-requisito inexistente, da própria missão ou em ciclo, recompensa inválida (experiência negativa, item inexistente, do tipo `missao` ou repetido, quantidade menor que 1, lista vazia, campo desconhecido, `classId` inexistente, que não é texto ou de classe que não pode usar o equipamento).
 

@@ -70,14 +70,18 @@ public sealed partial class Zone
 
     /// <summary>
     /// Pedido de conversa com uma entidade. Sessão fora da zona ou jogador
-    /// morto: ignorado sem resposta. Item de coleta visível: pedido de pegar o
+    /// morto: ignorado sem resposta. Item no chão visível: pedido de pegar o
+    /// loot (só o dono; ver <c>docs/tecnico/2026-12-04-auto-loot.md</c>).
+    /// Item de coleta visível: pedido de pegar o
     /// item (ver <c>docs/tecnico/missoes.md</c>), sem abrir nem fechar
     /// diálogo. Entidade inexistente, fora da área de interesse, o próprio
-    /// jogador ou que não é NPC nem item de coleta:
+    /// jogador ou que não é NPC, item no chão nem item de coleta:
     /// <see cref="DialogRejected"/> com <see cref="DialogRejectReason.InvalidTarget"/>.
     /// NPC a mais de <see cref="ZoneOptions.NpcInteractRangeTiles"/>
     /// (Chebyshev, sem linha de visão): <see cref="DialogRejectReason.OutOfRange"/>.
-    /// Aceito: avança os objetivos <c>falar</c> do NPC, abre o diálogo no nó
+    /// Jogador com karma: <see cref="DialogRejectReason.Karma"/>, sem abrir o
+    /// diálogo (item de coleta e item no chão continuam liberados; ver
+    /// <c>docs/tecnico/pvp.md</c>). Aceito: avança os objetivos <c>falar</c> do NPC, abre o diálogo no nó
     /// inicial do NPC (substituindo o que estava aberto) e envia
     /// <see cref="DialogShown"/> só ao jogador, com as escolhas de missão que
     /// cabem. Vale em zona segura e fora dela.
@@ -88,6 +92,15 @@ public sealed partial class Zone
     {
         if (!_bySession.TryGetValue(sessionId, out var player) || IsDeadPlayer(player))
         {
+            return;
+        }
+
+        if (entityId != player.Id
+            && _byId.TryGetValue(entityId, out var dropped)
+            && dropped.Loot is { } loot
+            && Sees(player, dropped.X, dropped.Y))
+        {
+            PickUpLoot(player, dropped, loot);
             return;
         }
 
@@ -114,6 +127,13 @@ public sealed partial class Zone
         if (!IsInNpcRange(player, npcEntity))
         {
             Send(player, new DialogRejected(DialogRejectReason.OutOfRange));
+            return;
+        }
+
+        // Com karma, os NPCs não atendem (docs/tecnico/pvp.md).
+        if (player.Pvp.Karma > 0)
+        {
+            Send(player, new DialogRejected(DialogRejectReason.Karma));
             return;
         }
 

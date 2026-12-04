@@ -5,17 +5,23 @@ using Valdren.Client.Interface;
 using Valdren.Client.Network;
 using Valdren.Client.Screens;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Chat;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
+using Valdren.Shared.Dialogs;
+using Valdren.Shared.Hunting;
 using Valdren.Shared.Interface;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Navigation;
 using Valdren.Shared.Parties;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
+using Valdren.Shared.Shops;
 using Valdren.Shared.Skills;
+using Valdren.Shared.Trade;
 using Valdren.Shared.World;
-using SharedSkillBar = Valdren.Shared.Skills.SkillBar;
 
 namespace Valdren.Client;
 
@@ -57,22 +63,48 @@ namespace Valdren.Client;
 /// janelas de inventário e equipamento, espelhos do estado enviado pelo
 /// servidor; todo gesto nelas vira pedido (<see cref="ItemActions"/>) e Esc
 /// as fecha antes de limpar o alvo (ver <c>docs/tecnico/telas-de-itens.md</c>).
-/// As teclas 1 a 5 usam as skills da barra (<see cref="SkillBar"/>), com a
-/// mira de área (<see cref="AreaAimIndicator"/>) para as skills de chão (ver
-/// <c>docs/tecnico/mestres-e-barra-de-skills.md</c>). O primeiro clique num
-/// NPC só o escolhe como alvo; o segundo clique nele, ou a tecla F com ele no
-/// alvo, abre a conversa (<see cref="InteractWithEntity"/>, que também pega o
-/// item de coleta), mostrada na <see cref="DialogWindow"/>, onde as teclas 1 a
-/// 9 escolhem a opção com precedência sobre a barra. As missões ativas vêm do
+/// As teclas do mapa (<see cref="ActionBarKeymap"/>, salvo pelo
+/// <see cref="KeymapPreferences"/>) e o clique esquerdo usam os 24 espaços da
+/// barra de ação (<see cref="ActionBarHud"/>, com o estado no
+/// <see cref="ClientActionBar"/>): skill com a mira de área
+/// (<see cref="AreaAimIndicator"/>) para as de chão, consumível com
+/// <see cref="UseItem"/>. A tecla K abre o livro de skills
+/// (<see cref="SkillBookWindow"/>), de onde as skills aprendidas são
+/// arrastadas para a barra; os consumíveis vêm do inventário (ver
+/// <c>docs/tecnico/barra-de-acao.md</c>). O primeiro clique num
+/// NPC só o escolhe como alvo; o segundo clique nele abre a conversa
+/// (<see cref="InteractWithEntity"/>, que também pega o item de coleta). A
+/// tecla F (<see cref="InteractKey"/>) conversa com o alvo, quando é NPC ou
+/// item de coleta ao alcance, ou senão com o NPC mais próximo ao alcance
+/// (<see cref="NpcInteraction"/>); sem NPC por perto, não faz nada. Com um NPC
+/// ao alcance aparece a dica "F — Falar". O duplo clique numa missão (no
+/// <see cref="QuestTracker"/>, o painel da missão atual, ou no <see cref="QuestJournal"/>),
+/// o clique no chão vazio e o clique sem arrasto no minimapa fazem o personagem caminhar sozinho até o objetivo ou o tile
+/// (<see cref="AutoWalker"/>, por passos normais de <see cref="MoveIntent"/>);
+/// ao chegar a um NPC, a conversa abre pelo mesmo pedido da tecla F. Tecla de
+/// movimento, novo clique no chão, diálogo aberto, dano dado ou recebido e
+/// morte cancelam a caminhada (ver <c>docs/tecnico/caminhada-automatica.md</c>).
+/// O macro de caça (<see cref="HuntMacro"/>, ligado por <c>/cacar</c> ou pelo
+/// painel da tecla <c>`</c>, <see cref="AutoHuntWindow"/>) caça sozinho em
+/// volta do ponto de partida com as marcas de uso automático da barra, pelos
+/// mesmos pedidos das teclas; tecla de movimento, clique no chão, clique no
+/// minimapa e duplo clique de missão o param (ver <c>docs/tecnico/macro-de-caca.md</c>).
+/// A conversa é mostrada na
+/// <see cref="DialogWindow"/>, onde F escolhe a primeira opção e as teclas 1 a
+/// 9 escolhem pelo número, com precedência sobre a barra; uma escolha por vez
+/// até a resposta do servidor (<see cref="DialogReplyGate"/>). As missões ativas vêm do
 /// servidor para o <see cref="ClientQuestState"/> e aparecem no
-/// <see cref="QuestTracker"/> e no <see cref="QuestJournal"/> (tecla L, com o
-/// abandono confirmado); os marcadores "!" e "?" são sempre os do último
-/// <see cref="NpcQuestMarker"/>, acima do NPC e no minimapa, que também mostra
-/// os NPCs e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos (ver
-/// <c>docs/tecnico/interface-de-missoes.md</c>). Esc sai da mira, depois
-/// esconde o diálogo, depois fecha o diário, depois as janelas de itens e por
-/// último limpa o alvo. Recusas, o aprendizado e os avisos de missão aparecem
-/// como aviso curto acima da barra. O chat (<see cref="ChatWindow"/>, com o
+/// <see cref="QuestTracker"/> (só a missão atual, embaixo do minimapa) e no
+/// <see cref="QuestJournal"/> (tecla L, com o abandono confirmado); os
+/// marcadores "!" e "?" são sempre os do último <see cref="NpcQuestMarker"/>,
+/// acima do NPC e no minimapa redondo do canto inferior direito, que também
+/// mostra os NPCs, os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos e
+/// o objetivo da missão atual (ver <c>docs/tecnico/interface-de-missoes.md</c>
+/// e <c>docs/tecnico/minimapa.md</c>). Esc esconde o diálogo (e só
+/// isso, quando ele está aberto), senão sai da mira, depois fecha o diário,
+/// depois o livro de skills, depois o painel da caça, depois as janelas de itens e por último limpa o
+/// alvo. Recusas, o aprendizado e os avisos de missão aparecem
+/// como aviso curto acima da fileira de buffs. O chat (<see cref="ChatWindow"/>, com o
 /// histórico em <see cref="ChatLog"/>) abre com Enter: enquanto digita, Enter
 /// envia, Esc cancela, WASD não move e nenhum atalho age; a linha passa pelo
 /// <see cref="ChatCommandParser"/> (texto local, <c>/g</c>, <c>/convidar</c>,
@@ -82,8 +114,11 @@ namespace Valdren.Client;
 /// clique que escolhe o membro como alvo) e no minimapa; o convite recebido
 /// aparece no <see cref="PartyInviteDialog"/>; o botão direito em outro
 /// jogador oferece o convite (ver <c>docs/tecnico/interface-de-chat-e-grupo.md</c>).
-/// A rede roda fora da thread principal; aqui os eventos dela são consumidos
-/// em <see cref="_Process"/>.
+/// Alt+Enter alterna tela cheia e janela em qualquer tela
+/// (<see cref="DisplayModeToggle"/>; ver
+/// <c>docs/tecnico/2026-12-03-resolucao-e-tela-cheia.md</c>). A rede roda fora
+/// da thread principal; aqui os eventos dela são consumidos em
+/// <see cref="_Process"/>.
 /// </summary>
 public partial class Main : Control
 {
@@ -126,16 +161,26 @@ public partial class Main : Control
     /// </summary>
     private const int AimZIndex = 6;
 
-    // Teclas físicas da barra de skills, na ordem dos espaços.
-    private static readonly Key[] SkillKeys = [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5];
-
     // Teclas físicas das escolhas do diálogo (1 a 9), com precedência sobre a barra
     // enquanto a janela está visível. PROVISÓRIO.
     private static readonly Key[] DialogChoiceKeys =
         [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5, Key.Key6, Key.Key7, Key.Key8, Key.Key9];
 
-    // Id do único item do menu do botão direito num jogador.
+    // Ids dos itens do menu do botão direito num jogador.
     private const int InviteMenuId = 1;
+    private const int TradeMenuId = 2;
+    private const int ShopMenuId = 3;
+    private const int AttackMenuId = 4;
+
+    // Último karma recebido do servidor (KarmaChanged); nulo antes do primeiro,
+    // para a entrada sem karma não virar linha no chat. Limpo na volta ao login.
+    private int? _selfKarma;
+
+    // Troca aberta do próprio jogador, como o servidor a enviou.
+    private readonly ClientTradeState _trade = new();
+
+    // Lojas de jogador: a montagem da própria, a loja vista e as placas (#237).
+    private readonly ClientShopState _shop = new();
 
     // Missões ativas e marcadores dos NPCs, como o servidor os enviou.
     private readonly ClientQuestState _quests = new();
@@ -148,6 +193,9 @@ public partial class Main : Control
     private readonly List<(int EntityId, Vector2 Tile)> _partyMinimapPoints = new();
 
     private readonly Dictionary<int, EntityAvatar> _avatars = new();
+
+    /// <summary>Escolhe o projétil de cada dano pela última skill de quem atacou (#229).</summary>
+    private readonly ProjectileSelector _projectiles = new();
 
     // Última aparência recebida de cada jogador (equipamento e Look); aplicada também ao boneco criado depois dela.
     private readonly Dictionary<int, (string[] Slots, CharacterLook? Look)> _appearances = new();
@@ -195,21 +243,53 @@ public partial class Main : Control
     private DialogWindow _dialogWindow = null!;
     private QuestTracker _questTracker = null!;
     private QuestJournal _questJournal = null!;
-    private SkillBar _skillBar = null!;
+    private ActionBarHud _actionBarHud = null!;
+    private SkillBookWindow _skillBook = null!;
     private AreaAimIndicator _areaAim = null!;
     private Label _noticeLabel = null!;
     private ulong _noticeHideAtMs;
+
+    // Dica "F — Falar", visível com um NPC ao alcance e o diálogo escondido.
+    private Label _talkHintLabel = null!;
+
+    // Uma escolha de diálogo por vez, até a resposta do servidor (ou o prazo).
+    private readonly DialogReplyGate _replyGate = new();
+
+    // Caminhada automática (#228): criada no primeiro uso, com as saídas de todas as zonas embutidas.
+    private AutoWalker? _autoWalker;
+
+    // Contorno do destino da caminhada no mundo.
+    private AutoWalkMarker _walkMarker = null!;
+
+    // A caminhada atravessou uma saída: espera o próprio boneco na zona nova e o fim do carregamento.
+    private bool _walkAwaitingZone;
+
+    // Macro de caça (#232): a máquina, o painel, o contorno da área e os ajustes da máquina.
+    private readonly HuntMacro _hunt = new();
+    private AutoHuntWindow _huntWindow = null!;
+    private AutoWalkMarker _huntMarker = null!;
+    private HuntSettings _huntSettings = HuntSettings.Default;
     private ChatWindow _chatWindow = null!;
     private PartyFrame _partyFrame = null!;
     private PartyInviteDialog _inviteDialog = null!;
+    private TradeWindow _tradeWindow = null!;
+    private TradeRequestDialog _tradeRequestDialog = null!;
+    private ShopSetupWindow _shopSetupWindow = null!;
+    private ShopWindow _shopWindow = null!;
     private PopupMenu _playerMenu = null!;
 
     // Jogador do menu do botão direito aberto.
     private int _playerMenuTargetId;
     private string _playerMenuTargetName = string.Empty;
 
-    // Estado da barra de skills do personagem em jogo; nulo fora do jogo ou sem dados.
-    private SharedSkillBar? _skills;
+    // Estado da barra de ação do personagem em jogo; nulo fora do jogo ou sem dados.
+    private ClientActionBar? _skills;
+
+    // Buffs e debuffs da própria entidade, para a fileira acima da barra.
+    private readonly ActiveEffectsView _effects = new();
+
+    // Teclas da barra, lidas das preferências da máquina.
+    private ActionBarKeymap _keymap = new();
 
     // Skill de área em mira; nula fora da mira.
     private SkillData? _aimingSkill;
@@ -243,10 +323,19 @@ public partial class Main : Control
     private string? _pendingDeleteName;
     private int? _selfId;
 
+    // Ainda não se mexeu desde a entrada no mundo: ligado no ServerWelcome e
+    // desligado no primeiro EntityMoved do próprio personagem. Enquanto ligado,
+    // o próprio boneco se vira para o NPC vizinho (SpriteFacingRules.TowardAdjacent).
+    private bool _faceNpcUntilMoved;
+
     // Último centro do próprio boneco passado ao esmaecer da camada acima; sem
     // boneco, o círculo fica aqui enquanto só a força desce.
     private Vector2 _lastAboveCenter = Vector2.Zero;
     private bool _inGame;
+
+    // Recolher automático do loot: espelho do servidor, ligado a cada entrada
+    // no mundo e atualizado pelo AutoLootState.
+    private bool _autoLoot = true;
     private bool _minimapEnabled = true;
     private ulong _loadingHideAtMs;
 
@@ -297,8 +386,10 @@ public partial class Main : Control
         AddChild(minimapLayer);
         _minimap = new Minimap { Name = "Minimap", Visible = false };
         minimapLayer.AddChild(_minimap);
+        _minimap.TileClicked += HandleMinimapClick;
 
-        // O rastreador de missões fica na camada do minimapa, logo abaixo dele.
+        // O painel da missão atual fica na camada do minimapa, logo abaixo do
+        // círculo, e continua visível com o minimapa desligado (#234).
         _questTracker = GD.Load<PackedScene>("res://Screens/QuestTracker.tscn").Instantiate<QuestTracker>();
         minimapLayer.AddChild(_questTracker);
 
@@ -309,11 +400,21 @@ public partial class Main : Control
         _hud = new CombatHud { Name = "CombatHud", Visible = false };
         hudLayer.AddChild(_hud);
 
-        // A barra de skills e a linha dos avisos curtos ficam na camada do HUD.
-        _skillBar = new SkillBar { Name = "SkillBar", Visible = false };
-        hudLayer.AddChild(_skillBar);
+        // A barra de ação e a linha dos avisos curtos ficam na camada do HUD.
+        _keymap = KeymapPreferences.Load();
+        _actionBarHud = new ActionBarHud { Name = "ActionBarHud", Visible = false };
+        hudLayer.AddChild(_actionBarHud);
+        _actionBarHud.Keymap = _keymap;
+        _actionBarHud.Items = _items;
+        _actionBarHud.Effects = _effects;
+        _actionBarHud.SlotPressed += PressSlot;
+        _actionBarHud.AutoUseToggled += ToggleAutoUse;
+        _actionBarHud.SlotDropped += HandleActionBarDrop;
+        _actionBarHud.SlotDraggedOut += slot => SendActionBar(new SetActionBarSlot(slot, ActionBarSlotKind.Empty, string.Empty, false));
         _noticeLabel = CreateNoticeLabel();
         hudLayer.AddChild(_noticeLabel);
+        _talkHintLabel = CreateTalkHintLabel();
+        hudLayer.AddChild(_talkHintLabel);
 
         // O chat e o quadro do grupo também ficam na camada do HUD.
         _chatWindow = GD.Load<PackedScene>("res://Screens/ChatWindow.tscn").Instantiate<ChatWindow>();
@@ -329,12 +430,23 @@ public partial class Main : Control
         // Menu do botão direito num jogador no mundo.
         _playerMenu = new PopupMenu { Name = "PlayerMenu" };
         _playerMenu.AddItem(ChatClientTexts.InviteToParty, InviteMenuId);
+        _playerMenu.AddItem(TradeTexts.ProposeTrade, TradeMenuId);
+        _playerMenu.AddItem(ShopTexts.ViewShop, ShopMenuId);
+        _playerMenu.AddItem(PvpTexts.AttackMenu, AttackMenuId);
         _playerMenu.IdPressed += HandlePlayerMenu;
         AddChild(_playerMenu);
 
         // A mira de área fica no mundo, por cima dos bonecos e da camada 'acima'.
         _areaAim = new AreaAimIndicator { Name = "AreaAim", Visible = false, ZIndex = AimZIndex };
         _world.AddChild(_areaAim);
+
+        // O destino da caminhada automática fica na mesma altura da mira.
+        _walkMarker = new AutoWalkMarker { Name = "AutoWalkMarker", Visible = false, ZIndex = AimZIndex };
+        _world.AddChild(_walkMarker);
+
+        // O contorno da área de caça, enquanto o macro está ligado, também.
+        _huntMarker = new AutoWalkMarker { Name = "HuntAreaMarker", Visible = false, ZIndex = AimZIndex };
+        _world.AddChild(_huntMarker);
 
         var deathLayer = new CanvasLayer { Name = "DeathLayer", Layer = 8 };
         AddChild(deathLayer);
@@ -364,11 +476,68 @@ public partial class Main : Control
         _questJournal.AbandonRequested += RequestAbandonQuest;
         _questJournal.CloseRequested += _questJournal.Close;
 
+        // Livro de skills (tecla K), na camada das janelas.
+        _skillBook = new SkillBookWindow { Name = "SkillBook" };
+        windowsLayer.AddChild(_skillBook);
+        _skillBook.KeymapChanged += keymap =>
+        {
+            _keymap = keymap;
+            _actionBarHud.Keymap = keymap;
+        };
+
+        // Painel do macro de caça (tecla `), na camada das janelas.
+        _huntSettings = HuntPreferences.Load();
+        _huntWindow = new AutoHuntWindow { Name = "AutoHunt" };
+        windowsLayer.AddChild(_huntWindow);
+        _huntWindow.ToggleRequested += ToggleHunt;
+        _huntWindow.SettingsChanged += ChangeHuntSettings;
+        RefreshHuntWindow();
+
+        // Duplo clique numa missão (diário ou painel da missão atual): caminhada automática até o objetivo.
+        _questJournal.QuestActivated += StartQuestWalk;
+        _questTracker.QuestActivated += StartQuestWalk;
+
         // O convite de grupo fica na camada das janelas.
         _inviteDialog = GD.Load<PackedScene>("res://Screens/PartyInviteDialog.tscn").Instantiate<PartyInviteDialog>();
         windowsLayer.AddChild(_inviteDialog);
         _inviteDialog.Answered += AnswerInvite;
         _inviteDialog.TimedOut += _party.ClearInvite;
+
+        // A janela da troca e o pedido de troca recebido também (#236).
+        _tradeWindow = new TradeWindow { Name = "TradeWindow" };
+        windowsLayer.AddChild(_tradeWindow);
+        _tradeWindow.ItemDropped += OfferDroppedItem;
+        _tradeWindow.EntryClicked += RemoveOfferedItem;
+        _tradeWindow.ConfirmRequested += ConfirmTrade;
+        _tradeWindow.CancelRequested += CancelTrade;
+        _tradeRequestDialog = new TradeRequestDialog { Name = "TradeRequestDialog" };
+        windowsLayer.AddChild(_tradeRequestDialog);
+        _tradeRequestDialog.Answered += accept => SendPartyRequest(new TradeRequestResponse(accept));
+
+        // A montagem da própria loja e a janela da loja vista (#237).
+        _shopSetupWindow = new ShopSetupWindow { Name = "ShopSetupWindow" };
+        windowsLayer.AddChild(_shopSetupWindow);
+        _shopSetupWindow.ItemDropped += AddDroppedShopItem;
+        _shopSetupWindow.KindChanged += kind => _shop.SetKind(kind);
+        _shopSetupWindow.TitleChanged += title => _shop.SetTitle(title);
+        _shopSetupWindow.QuantityChanged += (index, quantity) => _shop.SetQuantity(index, quantity);
+        _shopSetupWindow.PriceChanged += (index, price) => _shop.SetPrice(index, price);
+        _shopSetupWindow.RemoveRequested += RemoveShopEntry;
+        _shopSetupWindow.OpenRequested += RequestOpenShop;
+        _shopSetupWindow.CloseRequested += _shopSetupWindow.Close;
+        _shopWindow = new ShopWindow { Name = "ShopWindow" };
+        windowsLayer.AddChild(_shopWindow);
+        _shopWindow.DealRequested += RequestShopDeal;
+        _shopWindow.CloseShopRequested += () => SendPartyRequest(new ShopClose());
+        _shopWindow.CloseRequested += CloseShopWindow;
+
+        // Alt+Enter alterna tela cheia e janela, em qualquer tela (#220). Fica
+        // como o último filho de propósito: no Godot o _Input corre na ordem
+        // inversa da árvore, então ele recebe a tecla antes do ChatWindow, do
+        // CharacterListScreen e dos LineEdit, e o Alt+Enter não envia o chat,
+        // não entra no mundo nem confirma o login.
+        var displayModeToggle = new DisplayModeToggle { Name = "DisplayModeToggle" };
+        AddChild(displayModeToggle);
 
         ShowLoginScreen(string.Empty);
     }
@@ -391,10 +560,28 @@ public partial class Main : Control
         if (_inGame && !_loadingScreen.Visible && _connection is not null
             && _movement.TryGetChange(_chatWindow.IsTyping, out var direction))
         {
-            // Só envia quando a direção muda, inclusive None ao soltar as teclas.
-            _connection.Send(new MoveIntent(direction));
+            // Tecla de movimento mudou: a caminhada automática para e vale a
+            // direção das teclas, sem repetir a que a caminhada já mandou. O
+            // macro de caça também para, do mesmo jeito.
+            if (_hunt.IsActive)
+            {
+                ApplyHuntUpdate(_hunt.Stop(direction));
+            }
+            else if (_autoWalker is { IsActive: true } walker)
+            {
+                _walkAwaitingZone = false;
+                SendWalkDirection(walker.Stop(direction));
+                RefreshWalkMarkers();
+            }
+            else
+            {
+                // Só envia quando a direção muda, inclusive None ao soltar as teclas.
+                _connection.Send(new MoveIntent(direction));
+            }
         }
 
+        UpdateAutoWalk();
+        UpdateHunt();
         UpdateMinimapMarker();
         UpdateAboveFade(delta);
         UpdateLighting(delta);
@@ -403,6 +590,8 @@ public partial class Main : Control
         {
             _noticeLabel.Text = string.Empty;
         }
+
+        UpdateTalkHint();
 
         if (_aimingSkill is not null && _selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
         {
@@ -498,26 +687,53 @@ public partial class Main : Control
                 ToggleWindow(_equipmentWindow);
                 break;
             case Key.F:
-                InteractWithTarget();
+                PressInteractKey();
                 break;
             case Key.L:
                 ToggleJournal();
                 break;
+            case Key.K:
+                ToggleSkillBook();
+                break;
+            case Key.Quoteleft:
+                ToggleHuntWindow();
+                break;
             case Key.Escape:
-                // Esc: sai da mira; senão esconde o diálogo; senão fecha o
-                // diário; senão fecha as janelas de itens; sem nada disso,
+                // Esc: com o diálogo visível, só o esconde (sem escolha e sem
+                // mexer em outra janela); senão, com a janela de troca visível,
+                // cancela a troca; senão fecha as janelas de loja (a loja
+                // continua aberta); senão sai da mira; senão fecha o
+                // diário; senão fecha o livro de skills; senão fecha o painel
+                // da caça; senão fecha as janelas de itens; sem nada disso,
                 // limpa o alvo.
-                if (_aimingSkill is not null)
+                if (_dialogWindow.Visible)
+                {
+                    CloseDialog();
+                }
+                else if (_tradeWindow.Visible)
+                {
+                    CancelTrade();
+                }
+                else if (_shopWindow.Visible || _shopSetupWindow.Visible)
+                {
+                    CloseShopWindow();
+                    _shopSetupWindow.Close();
+                }
+                else if (_aimingSkill is not null)
                 {
                     CancelAim();
-                }
-                else if (_dialogWindow.Visible)
-                {
-                    _dialogWindow.Close();
                 }
                 else if (_questJournal.Visible)
                 {
                     _questJournal.Close();
+                }
+                else if (_skillBook.Visible)
+                {
+                    _skillBook.Close();
+                }
+                else if (_huntWindow.Visible)
+                {
+                    _huntWindow.Close();
                 }
                 else if (!CloseItemWindows())
                 {
@@ -526,13 +742,19 @@ public partial class Main : Control
 
                 break;
             default:
-                var slot = Array.IndexOf(SkillKeys, key.PhysicalKeycode);
+                // Teclas da barra: sem modificador, pela tecla física do mapa.
+                if (key.CtrlPressed || key.AltPressed || key.MetaPressed)
+                {
+                    return;
+                }
+
+                var slot = _keymap.SlotForKey(ActionBarHud.KeyName(key.PhysicalKeycode));
                 if (slot < 0)
                 {
                     return;
                 }
 
-                PressSkill(slot);
+                PressSlot(slot);
                 break;
         }
 
@@ -647,7 +869,8 @@ public partial class Main : Control
     /// Clique esquerdo em jogo: escolhe a entidade sob o ponto (qualquer uma,
     /// menos o próprio boneco). Clique no NPC ou item de coleta que já é o
     /// alvo pede a interação. O ponto vem do mundo, já com a câmera aplicada.
-    /// Clique no chão vazio não faz nada.
+    /// Clique no chão vazio faz o personagem caminhar sozinho até o tile
+    /// (<see cref="WalkToTile"/>); clique em entidade não mexe na caminhada.
     /// </summary>
     private void HandleWorldClick()
     {
@@ -667,6 +890,11 @@ public partial class Main : Control
 
         if (picked is not { } id)
         {
+            // O clique no chão para o macro de caça antes de caminhar.
+            StopHunt();
+            WalkToTile(
+                EntityPicking.WorldToTile(point.X, ZoneView.TileSize),
+                EntityPicking.WorldToTile(point.Y, ZoneView.TileSize));
             return;
         }
 
@@ -674,7 +902,7 @@ public partial class Main : Control
         // coleta) já escolhido, abre a conversa (ou pega o item).
         if (id == _targetId && IsInteractable(id))
         {
-            _connection?.Send(new InteractWithEntity(id));
+            RequestInteract(id);
         }
         else
         {
@@ -702,7 +930,9 @@ public partial class Main : Control
 
     /// <summary>
     /// Botão direito em jogo: sobre outro jogador, abre o menu "Convidar para
-    /// o grupo"; em monstro, NPC, item de coleta, no próprio boneco ou no
+    /// o grupo", "Propor troca", "Ver loja" (ativo só com placa de loja) e
+    /// "Atacar" (sempre ativo; o servidor ignora o pedido inválido, ver
+    /// <c>docs/tecnico/pvp.md</c>); em monstro, NPC, item de coleta, no próprio boneco ou no
     /// chão, nada.
     /// </summary>
     private void OpenPlayerMenu()
@@ -722,25 +952,55 @@ public partial class Main : Control
 
         _playerMenuTargetId = id;
         _playerMenuTargetName = avatar.DisplayName;
+
+        // "Ver loja" só fica ativo sobre quem tem placa de loja.
+        _playerMenu.SetItemDisabled(_playerMenu.GetItemIndex(ShopMenuId), !_shop.HasSign(id));
         _playerMenu.Position = (Vector2I)GetViewport().GetMousePosition();
         _playerMenu.ResetSize();
         _playerMenu.Popup();
     }
 
-    /// <summary>Item do menu do jogador: manda o convite pelo id da entidade e avisa no chat.</summary>
+    /// <summary>
+    /// Item do menu do jogador: manda o convite de grupo ou o pedido de troca
+    /// pelo id da entidade e avisa no chat, pede a loja ou, em "Atacar", manda
+    /// o <see cref="ForceAttack"/> e marca o alvo local.
+    /// </summary>
     private void HandlePlayerMenu(long id)
     {
-        if (id != InviteMenuId || !SendPartyRequest(new PartyInvite(_playerMenuTargetId, null)))
+        switch (id)
         {
-            return;
-        }
+            case InviteMenuId:
+                if (SendPartyRequest(new PartyInvite(_playerMenuTargetId, null)))
+                {
+                    AddChatLine(ChatLine.Notice(ChatClientTexts.InviteSent(_playerMenuTargetName)));
+                }
 
-        AddChatLine(ChatLine.Notice(ChatClientTexts.InviteSent(_playerMenuTargetName)));
+                break;
+            case TradeMenuId:
+                if (SendPartyRequest(new TradeRequest(_playerMenuTargetId, null)))
+                {
+                    AddChatLine(ChatLine.Notice(TradeTexts.RequestSent(_playerMenuTargetName)));
+                }
+
+                break;
+            case ShopMenuId:
+                SendPartyRequest(new ShopView(_playerMenuTargetId));
+                break;
+            case AttackMenuId:
+                if (_connection is not null)
+                {
+                    SetLocalTarget(_playerMenuTargetId);
+                    _connection.Send(new ForceAttack(_playerMenuTargetId));
+                }
+
+                break;
+        }
     }
 
     /// <summary>
-    /// Linha enviada no chat: texto local, <c>/g</c>, <c>/convidar</c> e
-    /// <c>/sair</c> viram pedidos; comando desconhecido, sem argumento ou
+    /// Linha enviada no chat: texto local, <c>/g</c>, <c>/convidar</c>,
+    /// <c>/sair</c>, <c>/recolher</c> e <c>/trocar</c> viram pedidos; <c>/loja</c> abre a
+    /// montagem da loja (ou a janela da própria loja aberta); comando desconhecido, sem argumento ou
     /// texto longo demais só viram aviso no chat, sem enviar nada.
     /// </summary>
     private void HandleChatLine(string line)
@@ -773,7 +1033,337 @@ public partial class Main : Control
             case ChatCommandKind.TooLong:
                 AddChatLine(ChatLine.Notice(ChatClientTexts.MessageTooLong));
                 break;
+            case ChatCommandKind.ToggleAutoLoot:
+                // A linha de aviso vem com o AutoLootState do servidor.
+                SendPartyRequest(new SetAutoLoot(!_autoLoot));
+                break;
+            case ChatCommandKind.ToggleHunt:
+                ToggleHunt();
+                break;
+            case ChatCommandKind.Trade:
+                if (SendPartyRequest(new TradeRequest(0, command.Argument)))
+                {
+                    AddChatLine(ChatLine.Notice(TradeTexts.RequestSent(command.Argument)));
+                }
+
+                break;
+            case ChatCommandKind.Shop:
+                OpenShopCommand();
+                break;
         }
+    }
+
+    /// <summary>
+    /// <c>/loja</c>: com a própria loja aberta (placa na própria entidade), pede
+    /// o conteúdo dela e a janela do dono abre com a resposta; senão abre a montagem.
+    /// </summary>
+    private void OpenShopCommand()
+    {
+        if (!_inGame || _connection is null)
+        {
+            return;
+        }
+
+        if (_selfId is { } selfId && _shop.HasSign(selfId))
+        {
+            SendPartyRequest(new ShopView(selfId));
+            return;
+        }
+
+        _shopSetupWindow.Refresh(_shop, ClientGameData.Data);
+        _shopSetupWindow.Open();
+    }
+
+    /// <summary>Item do inventário solto na montagem: entra com a quantidade inteira do espaço.</summary>
+    private void AddDroppedShopItem(ItemSlotRef from)
+    {
+        if (from.Area != ItemArea.Inventory || from.Index < 0 || from.Index >= _items.SlotCount)
+        {
+            return;
+        }
+
+        var content = _items.SlotAt(from.Index);
+        if (!content.IsEmpty && _shop.AddItem(content.ItemId, content.Quantity, _items.CountOf(content.ItemId)))
+        {
+            _shopSetupWindow.Refresh(_shop, ClientGameData.Data);
+        }
+    }
+
+    /// <summary>Botão de tirar uma entrada da montagem.</summary>
+    private void RemoveShopEntry(int index)
+    {
+        if (_shop.RemoveAt(index))
+        {
+            _shopSetupWindow.Refresh(_shop, ClientGameData.Data);
+        }
+    }
+
+    /// <summary>Botão "Abrir loja": manda o pedido; a janela fecha quando o conteúdo da própria loja chega.</summary>
+    private void RequestOpenShop()
+    {
+        if (_shop.BuildOpen() is { } open)
+        {
+            SendPartyRequest(open);
+        }
+    }
+
+    /// <summary>Botão de negócio na janela da loja vista.</summary>
+    private void RequestShopDeal(int index, int quantity)
+    {
+        if (_shop.BuildDeal(index, quantity) is { } deal)
+        {
+            SendPartyRequest(deal);
+        }
+    }
+
+    /// <summary>Fecha a janela da loja vista (a loja continua aberta).</summary>
+    private void CloseShopWindow()
+    {
+        _shop.CloseViewed();
+        _shopWindow.Close();
+    }
+
+    /// <summary>
+    /// Conteúdo de uma loja: guarda e mostra a janela. Da própria loja, a
+    /// montagem fecha e a montagem é esquecida (a loja está aberta).
+    /// </summary>
+    private void HandleShopContents(ShopContents contents)
+    {
+        _shop.ApplyContents(contents);
+        var isOwner = _selfId is { } selfId && contents.OwnerEntityId == selfId;
+        if (isOwner && _shopSetupWindow.Visible)
+        {
+            _shopSetupWindow.Close();
+            _shop.ClearSetup();
+        }
+
+        _shopWindow.Refresh(contents, isOwner, ClientGameData.Data);
+        _shopWindow.Open();
+    }
+
+    /// <summary>
+    /// Placa de loja de uma entidade: o rótulo sobre a cabeça muda; placa
+    /// vazia da loja vista fecha a janela, com a linha no chat (a própria
+    /// loja já avisa pelo <see cref="ShopClosed"/>).
+    /// </summary>
+    private void HandleShopSign(ShopSign sign)
+    {
+        var viewedClosed = _shop.ApplySign(sign);
+        if (_avatars.TryGetValue(sign.EntityId, out var avatar))
+        {
+            SetShopSignLabel(avatar, sign.Kind, sign.Title ?? string.Empty);
+        }
+
+        // O próprio boneco fica parado, virado para o sul, com a loja aberta
+        // (substituto provisório da pose sentada).
+        if (sign.EntityId == _selfId && !string.IsNullOrEmpty(sign.Title) && avatar is not null)
+        {
+            avatar.Face(Valdren.Shared.Appearance.SpriteFacing.Down);
+        }
+
+        if (viewedClosed)
+        {
+            _shopWindow.Close();
+            if (sign.EntityId != _selfId)
+            {
+                AddChatLine(ChatLine.Notice(ShopTexts.ViewedShopClosed));
+            }
+        }
+    }
+
+    /// <summary>A própria loja fechou: a linha no chat e a janela do dono some.</summary>
+    private void HandleShopClosed(ShopClosed closed)
+    {
+        AddChatLine(ChatLine.Notice(ShopTexts.Closed(closed.Reason)));
+        if (_selfId is { } selfId && _shopWindow.OwnerEntityId == selfId)
+        {
+            CloseShopWindow();
+        }
+    }
+
+    /// <summary>Negócio feito: a linha no chat, com o tipo da loja guardado.</summary>
+    private void HandleShopDealCompleted(ShopDealCompleted deal)
+    {
+        var kind = _shop.Viewed is { } viewed && viewed.OwnerEntityId == deal.OwnerEntityId
+            ? viewed.Kind
+            : _shop.SignOf(deal.OwnerEntityId)?.Kind ?? PlayerShopKind.Sell;
+        ItemData? item = null;
+        ClientGameData.Data?.TryGetItem(deal.ItemId, out item);
+        AddChatLine(ChatLine.Notice(ShopTexts.DealCompleted(kind, deal, item?.Name ?? deal.ItemId)));
+    }
+
+    /// <summary>
+    /// Karma do próprio personagem (ver <c>docs/tecnico/pvp.md</c>): vira linha
+    /// no chat quando muda. O primeiro da sessão (na entrada) só aparece com
+    /// karma maior que 0.
+    /// </summary>
+    private void HandleKarmaChanged(int karma)
+    {
+        var previous = _selfKarma;
+        _selfKarma = karma;
+        if (previous is null ? karma > 0 : previous != karma)
+        {
+            AddChatLine(ChatLine.Notice(PvpTexts.KarmaNow(karma)));
+        }
+    }
+
+    /// <summary>Esquece as lojas e esconde as janelas, sem mandar nada.</summary>
+    private void CloseShopViews()
+    {
+        _shop.Clear();
+        _shopWindow.Close();
+        _shopSetupWindow.Close();
+    }
+
+    /// <summary>Nome do rótulo da placa de loja, filho do boneco.</summary>
+    private const string ShopSignLabelName = "ShopSignLabel";
+
+    /// <summary>Cor do título da loja de venda sobre a cabeça. PROVISÓRIO.</summary>
+    private static readonly Color ShopSellSignColor = Color.FromHtml("#f0c040");
+
+    /// <summary>Cor do título da loja de compra sobre a cabeça. PROVISÓRIO.</summary>
+    private static readonly Color ShopBuySignColor = Color.FromHtml("#60c0f0");
+
+    /// <summary>Altura do título da loja acima do alto do desenho, em pixels (acima do nome). PROVISÓRIO.</summary>
+    private const float ShopSignAboveTop = 52f;
+
+    /// <summary>
+    /// Placa sobre a cabeça: um rótulo com o título acima do nome, uma cor
+    /// por tipo; título vazio tira o rótulo.
+    /// </summary>
+    private static void SetShopSignLabel(EntityAvatar avatar, PlayerShopKind kind, string title)
+    {
+        var label = avatar.GetNodeOrNull<Label>(ShopSignLabelName);
+        if (title.Length == 0)
+        {
+            if (label is not null)
+            {
+                label.Visible = false;
+            }
+
+            return;
+        }
+
+        if (label is null)
+        {
+            label = new Label
+            {
+                Name = ShopSignLabelName,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Size = new Vector2(ZoneView.TileSize * 8, 0),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                ZIndex = EntityAvatar.NameZIndex,
+            };
+            label.Position = new Vector2(-label.Size.X / 2f, -avatar.TopHeight - ShopSignAboveTop);
+            avatar.AddChild(label);
+        }
+
+        label.Text = title;
+        label.Visible = true;
+        label.AddThemeColorOverride("font_color", kind == PlayerShopKind.Buy ? ShopBuySignColor : ShopSellSignColor);
+    }
+
+    /// <summary>Pedido de troca recebido: mostra o painel e a linha de sistema no chat.</summary>
+    private void ShowTradeRequest(TradeRequestReceived request)
+    {
+        var name = request.RequesterName ?? string.Empty;
+        _tradeRequestDialog.ShowRequest(name, request.ExpiresInSeconds);
+        AddChatLine(ChatLine.System(TradeTexts.RequestReceived(name)));
+    }
+
+    /// <summary>A troca abriu: o painel do pedido some, o espelho começa e a janela abre.</summary>
+    private void OpenTrade(TradeOpened opened)
+    {
+        _tradeRequestDialog.Close();
+        _trade.Open(opened);
+        _tradeWindow.Refresh(_trade, ClientGameData.Data);
+        _tradeWindow.Open();
+    }
+
+    /// <summary>Estado da troca vindo do servidor: a janela só muda aqui.</summary>
+    private void ApplyTradeState(TradeState state)
+    {
+        _trade.Apply(state);
+        if (_trade.IsOpen)
+        {
+            _tradeWindow.Refresh(_trade, ClientGameData.Data);
+        }
+    }
+
+    /// <summary>A troca (ou o pedido) terminou: a linha no chat, a janela e o painel somem.</summary>
+    private void HandleTradeClosed(TradeClosed closed)
+    {
+        AddChatLine(ChatLine.Notice(TradeTexts.Closed(closed.PartnerName ?? string.Empty, closed.Reason)));
+        CloseTradeViews();
+    }
+
+    /// <summary>Recusa de pedido de troca: só a linha no chat; o painel do pedido some na falta dele.</summary>
+    private void HandleTradeRejected(TradeRejected rejected)
+    {
+        AddChatLine(ChatLine.Notice(TradeTexts.Rejected(rejected.Reason)));
+        if (rejected.Reason == TradeRejectReason.NoRequest)
+        {
+            _tradeRequestDialog.Close();
+        }
+    }
+
+    /// <summary>
+    /// Item do inventário solto na própria oferta: oferece a quantidade inteira
+    /// do espaço (somada ao que já está oferecido, até o total do inventário).
+    /// </summary>
+    private void OfferDroppedItem(ItemSlotRef from)
+    {
+        if (from.Area != ItemArea.Inventory || from.Index < 0 || from.Index >= _items.SlotCount)
+        {
+            return;
+        }
+
+        var content = _items.SlotAt(from.Index);
+        if (content.IsEmpty
+            || _trade.WithItemAdded(content.ItemId, content.Quantity, _items.CountOf(content.ItemId)) is not { } offer)
+        {
+            return;
+        }
+
+        SendPartyRequest(offer);
+    }
+
+    /// <summary>Clique numa entrada da própria oferta: pede a oferta sem ela.</summary>
+    private void RemoveOfferedItem(string itemId)
+    {
+        if (_trade.WithItemRemoved(itemId) is { } offer)
+        {
+            SendPartyRequest(offer);
+        }
+    }
+
+    /// <summary>Botão "Confirmar": confirma a revisão atual.</summary>
+    private void ConfirmTrade()
+    {
+        if (_trade.Confirm() is { } confirm)
+        {
+            SendPartyRequest(confirm);
+        }
+    }
+
+    /// <summary>Botão "Cancelar" ou Esc: manda o cancelamento e fecha a janela já.</summary>
+    private void CancelTrade()
+    {
+        if (_trade.IsOpen)
+        {
+            SendPartyRequest(new TradeCancel());
+        }
+
+        _trade.Clear();
+        _tradeWindow.Close();
+    }
+
+    /// <summary>Esquece a troca e esconde a janela e o painel do pedido, sem mandar nada.</summary>
+    private void CloseTradeViews()
+    {
+        _trade.Clear();
+        _tradeWindow.Close();
+        _tradeRequestDialog.Close();
     }
 
     /// <summary>Envia um pedido de chat ou de grupo, só em jogo e conectado; devolve se enviou.</summary>
@@ -919,24 +1509,554 @@ public partial class Main : Control
         && avatar.Kind is EntityKind.Npc or EntityKind.Gatherable;
 
     /// <summary>
-    /// Tecla F: pede a interação com o alvo, se for NPC ou item de coleta;
-    /// sem um desses no alvo, só o aviso local. A distância fica com o servidor.
+    /// Tecla F (<see cref="InteractKey.Resolve"/>): com o diálogo visível,
+    /// escolhe a primeira opção, pelo mesmo caminho do clique; sem diálogo,
+    /// pede a interação com o alvo (NPC ou item de coleta ao alcance) ou, sem
+    /// ele, com o NPC mais próximo ao alcance. Sem nada disso, não faz nada.
     /// </summary>
-    private void InteractWithTarget()
+    private void PressInteractKey()
+    {
+        var now = Time.GetTicksMsec();
+        var hasSelf = _selfId is { } selfId && _avatars.TryGetValue(selfId, out _);
+        var context = new InteractKeyContext(
+            InGame: _inGame && _connection is not null && hasSelf,
+            Typing: _chatWindow.IsTyping || GetViewport().GuiGetFocusOwner() is LineEdit,
+            Loading: _loadingScreen.Visible,
+            Alive: !_selfDead,
+            DialogVisible: _dialogWindow.Visible,
+            VisibleChoices: _dialogWindow.ChoiceCount,
+            AwaitingReply: _replyGate.IsWaiting(now),
+            TargetInRange: TargetInTalkRange(),
+            NearestNpc: NearestNpcInRange());
+
+        var result = InteractKey.Resolve(context);
+        switch (result.Action)
+        {
+            case InteractKeyAction.ChooseFirst:
+                _dialogWindow.TryChooseFirst();
+                break;
+            case InteractKeyAction.Interact:
+                RequestInteract(result.EntityId);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Pede a interação com a entidade (<see cref="InteractWithEntity"/>):
+    /// o único caminho da tecla F, do segundo clique no NPC ou item de coleta
+    /// e da chegada da caminhada automática a um NPC.
+    /// </summary>
+    private void RequestInteract(int entityId)
+    {
+        _connection?.Send(new InteractWithEntity(entityId));
+    }
+
+    /// <summary>
+    /// Duplo clique numa missão (painel da missão atual ou diário): caminha até o
+    /// objetivo atual dela (<see cref="QuestDestinations"/>). Sem ponto no
+    /// mapa ou sem caminho, só o aviso.
+    /// </summary>
+    private void StartQuestWalk(string questId)
+    {
+        if (!CanTarget() || ClientGameData.Data is not { } data || !_quests.TryGetProgress(questId, out var progress))
+        {
+            return;
+        }
+
+        // O duplo clique de missão para o macro de caça antes de caminhar.
+        StopHunt();
+
+        if (QuestDestinations.For(questId, progress, data, ZoneCatalog.Zones) is not { } destination)
+        {
+            StopAutoWalk();
+            ShowNotice(AutoWalkTexts.NoDestination);
+            return;
+        }
+
+        BeginAutoWalk(destination, announce: true);
+    }
+
+    /// <summary>
+    /// Clique sem arrasto no minimapa (#234): como o clique no chão, para o
+    /// macro de caça e caminha até o tile.
+    /// </summary>
+    private void HandleMinimapClick(Vector2I tile)
     {
         if (!CanTarget())
         {
             return;
         }
 
-        if (_targetId is { } targetId && IsInteractable(targetId))
+        // O clique no minimapa também para o macro de caça antes de caminhar.
+        StopHunt();
+        WalkToTile(tile.X, tile.Y);
+    }
+
+    /// <summary>
+    /// Clique no chão vazio ou no minimapa: caminha até o tile, sem aviso de
+    /// início (troca a caminhada em curso). Tile bloqueado ou sem caminho: o aviso.
+    /// </summary>
+    private void WalkToTile(int tileX, int tileY)
+    {
+        if (_zoneView.Map is not { } map || _zoneView.ZoneId is not { } zoneId)
         {
-            _connection?.Send(new InteractWithEntity(targetId));
+            return;
+        }
+
+        if (map.Grid.IsBlocked(tileX, tileY))
+        {
+            StopAutoWalk();
+            ShowNotice(AutoWalkTexts.NoPath);
+            return;
+        }
+
+        BeginAutoWalk(WalkDestination.ToTile(zoneId, tileX, tileY), announce: false);
+    }
+
+    /// <summary>
+    /// Começa (ou troca) a caminhada automática a partir do tile do próprio
+    /// boneco, só em jogo, vivo, conectado e sem a tela de carregamento.
+    /// </summary>
+    private void BeginAutoWalk(WalkDestination destination, bool announce)
+    {
+        if (!CanTarget() || _zoneView.Map is not { } map || _zoneView.ZoneId is not { } zoneId
+            || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+        {
+            return;
+        }
+
+        // A caminhada anterior para; a intenção de devolver às teclas só sai
+        // se a nova não começar (começando, a primeira direção dela é mandada).
+        _walkAwaitingZone = false;
+        _autoWalker ??= new AutoWalker(ZoneCatalog.Exits);
+        var handBack = _autoWalker.Stop(_movement.LastSent);
+        var start = _autoWalker.Start(
+            destination, zoneId, map.Grid, map.Exits, self.TileX, self.TileY, (long)Time.GetTicksMsec());
+        switch (start.Result)
+        {
+            case AutoWalkStartResult.Started:
+                SendWalkDirection(start.Send);
+                if (announce)
+                {
+                    ShowNotice(AutoWalkTexts.Walking(destination.DisplayName));
+                }
+
+                break;
+            case AutoWalkStartResult.AlreadyThere:
+                SendWalkDirection(handBack);
+                HandleWalkArrival();
+                break;
+            default:
+                SendWalkDirection(handBack);
+                ShowNotice(AutoWalkTexts.NoPath);
+                break;
+        }
+
+        RefreshWalkMarkers();
+    }
+
+    /// <summary>
+    /// Para a caminhada automática, se ativa (dano, morte, diálogo, destino
+    /// inválido), e devolve o controle às teclas: manda a direção delas
+    /// (<see cref="Direction.None"/> sem tecla segurada) se difere da última
+    /// que a caminhada mandou (<see cref="AutoWalker.Stop"/>).
+    /// </summary>
+    private void StopAutoWalk()
+    {
+        _walkAwaitingZone = false;
+        if (_autoWalker is not null)
+        {
+            SendWalkDirection(_autoWalker.Stop(_movement.LastSent));
+        }
+
+        RefreshWalkMarkers();
+    }
+
+    /// <summary>Manda a direção da caminhada, se houver, só em jogo, conectado e sem a tela de carregamento.</summary>
+    private void SendWalkDirection(Direction? direction)
+    {
+        if (direction is { } send && _inGame && !_loadingScreen.Visible && _connection is not null)
+        {
+            _connection.Send(new MoveIntent(send));
+        }
+    }
+
+    /// <summary>Passo (ou reaparição) do próprio boneco: o próximo passo da caminhada.</summary>
+    private void OnSelfTile(int x, int y, int stepDurationMs)
+    {
+        if (_autoWalker is not { IsActive: true } walker || _walkAwaitingZone || _loadingScreen.Visible)
+        {
+            return;
+        }
+
+        ApplyWalkUpdate(walker.OnSelfTile(x, y, (long)Time.GetTicksMsec(), stepDurationMs, _movement.LastSent));
+    }
+
+    /// <summary>
+    /// A cada quadro: depois da troca de zona feita pela caminhada, recomeça
+    /// na zona nova quando o próprio boneco já está nela e o carregamento
+    /// sumiu; senão, o relógio do travamento.
+    /// </summary>
+    private void UpdateAutoWalk()
+    {
+        if (_autoWalker is not { IsActive: true } walker || !_inGame || _loadingScreen.Visible || _connection is null)
+        {
+            return;
+        }
+
+        var now = (long)Time.GetTicksMsec();
+        if (_walkAwaitingZone)
+        {
+            if (_zoneView.Map is not { } map || _zoneView.ZoneId is not { } zoneId
+                || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+            {
+                return;
+            }
+
+            _walkAwaitingZone = false;
+            ApplyWalkUpdate(walker.OnZoneEntered(zoneId, map.Grid, map.Exits, self.TileX, self.TileY, now, _movement.LastSent));
+            return;
+        }
+
+        ApplyWalkUpdate(walker.Tick(now, _movement.LastSent));
+    }
+
+    /// <summary>Manda a direção devolvida pela caminhada e trata a chegada, o travamento e a falta de caminho.</summary>
+    private void ApplyWalkUpdate(AutoWalkUpdate update)
+    {
+        SendWalkDirection(update.Send);
+        switch (update.Event)
+        {
+            case AutoWalkEvent.Arrived:
+                HandleWalkArrival();
+                break;
+            case AutoWalkEvent.Stuck:
+                ShowNotice(AutoWalkTexts.Interrupted);
+                break;
+            case AutoWalkEvent.NoPath:
+                ShowNotice(AutoWalkTexts.NoPath);
+                break;
+        }
+
+        if (update.Send is not null || update.Event != AutoWalkEvent.None)
+        {
+            RefreshWalkMarkers();
+        }
+    }
+
+    /// <summary>
+    /// Chegada da caminhada: num destino de NPC, escolhe o boneco do NPC
+    /// (<see cref="AutoWalkArrival.PickNpc"/>) como alvo e abre a conversa
+    /// pelo mesmo pedido da tecla F (<see cref="RequestInteract"/>), se o
+    /// diálogo não está aberto; sem o NPC à vista ou ao alcance, só o aviso.
+    /// Na área de monstros, de coleta ou no tile clicado, só para.
+    /// </summary>
+    private void HandleWalkArrival()
+    {
+        if (_autoWalker?.ArrivalNpcTile is not { } npcTile || _dialogWindow.Visible)
+        {
+            return;
+        }
+
+        if (_selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
+        {
+            var candidates = new List<TargetCandidate>();
+            foreach (var avatar in _avatars.Values)
+            {
+                if (avatar.Kind == EntityKind.Npc)
+                {
+                    candidates.Add(new TargetCandidate(avatar.EntityId, avatar.TileX, avatar.TileY));
+                }
+            }
+
+            if (AutoWalkArrival.PickNpc(npcTile.X, npcTile.Y, self.TileX, self.TileY, candidates) is { } npcId)
+            {
+                RequestSelectTarget(npcId);
+                RequestInteract(npcId);
+                return;
+            }
+        }
+
+        ShowNotice(AutoWalkTexts.Arrived);
+    }
+
+    /// <summary>
+    /// Destino da caminhada no mundo (as áreas finais, quando estão na zona
+    /// atual) e no minimapa (as áreas da etapa atual); escondidos sem
+    /// caminhada ativa ou com ela esperando a troca de zona.
+    /// </summary>
+    private void RefreshWalkMarkers()
+    {
+        if (_autoWalker is { IsActive: true } walker && !_walkAwaitingZone
+            && string.Equals(walker.ZoneId, _zoneView.ZoneId, StringComparison.Ordinal))
+        {
+            _walkMarker.SetAreas(walker.FinalAreasHere);
+            _minimap.SetWalkDestination(walker.StageAreas);
+            return;
+        }
+
+        _walkMarker.HideMarker();
+        _minimap.SetWalkDestination(null);
+    }
+
+    /// <summary>Tecla `: abre ou fecha o painel do macro de caça (nada com a tela de carregamento visível).</summary>
+    private void ToggleHuntWindow()
+    {
+        if (_loadingScreen.Visible)
+        {
+            return;
+        }
+
+        RefreshHuntWindow();
+        _huntWindow.Toggle();
+    }
+
+    /// <summary>Mostra no painel os ajustes da máquina e o estado do macro.</summary>
+    private void RefreshHuntWindow()
+    {
+        _huntWindow.Refresh(_huntSettings, _hunt.IsActive, _hunt.Settings.RadiusTiles);
+    }
+
+    /// <summary>Ajuste mudado no painel: grava e passa ao macro (o raio vale ao ligar de novo).</summary>
+    private void ChangeHuntSettings(HuntSettings settings)
+    {
+        _huntSettings = settings.Clamp();
+        HuntPreferences.Save(_huntSettings);
+        _hunt.ChangeSettings(_huntSettings);
+        RefreshHuntWindow();
+    }
+
+    /// <summary><c>/cacar</c> ou o botão do painel: liga o macro de caça, ou o desliga se já está ligado.</summary>
+    private void ToggleHunt()
+    {
+        if (_hunt.IsActive)
+        {
+            StopHunt();
         }
         else
         {
-            ShowNotice(QuestTexts.SelectNpc);
+            StartHunt();
         }
+    }
+
+    /// <summary>
+    /// Liga o macro no tile atual, só em jogo, conectado e sem a tela de
+    /// carregamento. Recusado (morto, zona segura), só o aviso; ligado, a
+    /// caminhada automática para e o contorno da área aparece.
+    /// </summary>
+    private void StartHunt()
+    {
+        if (!_inGame || _connection is null || _loadingScreen.Visible)
+        {
+            return;
+        }
+
+        if (BuildHuntInput() is not { } input)
+        {
+            ShowNotice(HuntTexts.NotReady);
+            return;
+        }
+
+        var refusal = HuntTexts.ForStart(_hunt.Start(_huntSettings, input));
+        if (refusal is not null)
+        {
+            ShowNotice(refusal);
+            RefreshHuntWindow();
+            return;
+        }
+
+        StopAutoWalk();
+        ShowNotice(HuntTexts.Started(_hunt.Settings.RadiusTiles));
+        _huntMarker.SetAreas([_hunt.Area]);
+        RefreshHuntWindow();
+    }
+
+    /// <summary>
+    /// Para o macro pela mão do jogador (clique no chão, duplo clique de
+    /// missão, <c>/cacar</c>, painel) e devolve o controle às teclas.
+    /// </summary>
+    private void StopHunt()
+    {
+        if (_hunt.IsActive)
+        {
+            ApplyHuntUpdate(_hunt.Stop(_movement.LastSent));
+        }
+    }
+
+    /// <summary>A cada quadro, com o macro ligado: o retrato do momento vai ao <see cref="HuntMacro.Tick"/>.</summary>
+    private void UpdateHunt()
+    {
+        if (!_hunt.IsActive || BuildHuntInput() is not { } input)
+        {
+            return;
+        }
+
+        ApplyHuntUpdate(_hunt.Tick(input, _movement.LastSent));
+    }
+
+    /// <summary>
+    /// Retrato do momento para o macro: o próprio boneco, a zona, o último
+    /// <see cref="PlayerStatus"/>, o alvo, os monstros vivos, a barra, os
+    /// buffs e o inventário. <c>null</c> fora do jogo, sem o próprio boneco
+    /// ou antes do primeiro <see cref="PlayerStatus"/>.
+    /// </summary>
+    private HuntInput? BuildHuntInput()
+    {
+        if (!_inGame || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self)
+            || _lastStatus is not { } status)
+        {
+            return null;
+        }
+
+        var monsters = new List<HuntMonster>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (avatar.Kind == EntityKind.Monster && avatar.HpPermille > 0 && !avatar.IsDead)
+            {
+                monsters.Add(new HuntMonster(avatar.EntityId, avatar.TileX, avatar.TileY));
+            }
+        }
+
+        var map = _zoneView.Map;
+        return new HuntInput(
+            selfId,
+            self.TileX,
+            self.TileY,
+            !_selfDead,
+            _zoneView.ZoneId,
+            map?.IsSafe ?? false,
+            map?.Grid,
+            map?.Exits ?? [],
+            status.CurrentHp,
+            status.MaxHp,
+            status.CurrentMp,
+            status.MaxMp,
+            status.AttackRangeTiles,
+            _targetId,
+            monsters,
+            _skills,
+            _effects,
+            _items.CountOf,
+            _dialogWindow.Visible || _loadingScreen.Visible,
+            (long)Time.GetTicksMsec());
+    }
+
+    /// <summary>Manda os pedidos do macro e, se ele parou, mostra o motivo e esconde o contorno.</summary>
+    private void ApplyHuntUpdate(HuntUpdate update)
+    {
+        foreach (var command in update.Commands)
+        {
+            SendHuntCommand(command);
+        }
+
+        if (update.Stopped is { } reason)
+        {
+            ShowNotice(HuntTexts.ForStop(reason));
+            _huntMarker.HideMarker();
+            RefreshHuntWindow();
+        }
+    }
+
+    /// <summary>
+    /// Um pedido do macro, pelos mesmos caminhos das teclas e cliques; só em
+    /// jogo, conectado e sem a tela de carregamento. Com o diálogo aberto o
+    /// envio segue valendo: é por aqui que sai o <c>MoveIntent(None)</c> que
+    /// o macro manda ao entrar na pausa (a troca de zona, que mostra o
+    /// carregamento, já para o macro antes).
+    /// </summary>
+    private void SendHuntCommand(HuntCommand command)
+    {
+        if (!_inGame || _loadingScreen.Visible || _connection is null)
+        {
+            return;
+        }
+
+        switch (command.Kind)
+        {
+            case HuntCommandKind.Move:
+                _connection.Send(new MoveIntent(command.Direction));
+                break;
+            case HuntCommandKind.SelectTarget:
+                RequestSelectTarget(command.EntityId);
+                break;
+            case HuntCommandKind.ClearTarget:
+                RequestClearTarget();
+                break;
+            case HuntCommandKind.UseSkill when command.SkillId is { } skillId:
+                _connection.Send(new UseSkill(skillId, command.EntityId));
+                break;
+            case HuntCommandKind.UseSkillAtPoint when command.SkillId is { } areaSkillId:
+                _connection.Send(new UseSkillAtPoint(areaSkillId, command.X, command.Y));
+                break;
+            case HuntCommandKind.UseItem when command.ItemId is { } itemId:
+                _connection.Send(new UseItem(itemId));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// O alvo atual, se é NPC ou item de coleta a até
+    /// <see cref="NpcInteraction.RangeTiles"/> do próprio boneco; senão <c>null</c>.
+    /// </summary>
+    private int? TargetInTalkRange()
+    {
+        if (_targetId is not { } targetId || !IsInteractable(targetId)
+            || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self)
+            || !_avatars.TryGetValue(targetId, out var target))
+        {
+            return null;
+        }
+
+        return NpcInteraction.InRange(self.TileX, self.TileY, target.TileX, target.TileY, NpcInteraction.RangeTiles)
+            ? targetId
+            : null;
+    }
+
+    /// <summary>
+    /// O NPC mais próximo do próprio boneco a até
+    /// <see cref="NpcInteraction.RangeTiles"/> (<see cref="NpcInteraction.Nearest"/>); <c>null</c> sem NPC.
+    /// </summary>
+    private int? NearestNpcInRange()
+    {
+        if (_selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+        {
+            return null;
+        }
+
+        var candidates = new List<TargetCandidate>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (avatar.Kind == EntityKind.Npc)
+            {
+                candidates.Add(new TargetCandidate(avatar.EntityId, avatar.TileX, avatar.TileY));
+            }
+        }
+
+        return NpcInteraction.Nearest(self.TileX, self.TileY, candidates, NpcInteraction.RangeTiles);
+    }
+
+    /// <summary>
+    /// Mostra a dica "F — Falar" só em jogo, vivo, sem carregamento, sem
+    /// digitar no chat, com o diálogo escondido e um NPC ao alcance.
+    /// </summary>
+    private void UpdateTalkHint()
+    {
+        var show = _inGame && !_selfDead && !_loadingScreen.Visible && !_chatWindow.IsTyping
+            && !_dialogWindow.Visible && NearestNpcInRange() is not null;
+        if (_talkHintLabel.Visible != show)
+        {
+            _talkHintLabel.Visible = show;
+        }
+    }
+
+    /// <summary>
+    /// Esconde o diálogo no cliente e libera o portão de resposta (Esc, fim do
+    /// diálogo, morte, troca de zona e volta ao login).
+    /// </summary>
+    private void CloseDialog()
+    {
+        _dialogWindow.Close();
+        _replyGate.Release();
     }
 
     /// <summary>Tecla L: abre o diário com o estado atual ou o fecha. Nada com a tela de carregamento visível.</summary>
@@ -966,7 +2086,7 @@ public partial class Main : Control
         }
     }
 
-    /// <summary>Refaz o rastreador, o diário e a camada de missões do minimapa com o estado atual.</summary>
+    /// <summary>Refaz o painel da missão atual, o diário e a camada de missões do minimapa com o estado atual.</summary>
     private void RefreshQuestViews()
     {
         var data = ClientGameData.Data;
@@ -977,24 +2097,23 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Rastreador visível só em jogo e com missão ativa; logo abaixo do
-    /// minimapa, ou no topo quando ele está escondido.
+    /// Painel da missão atual visível só em jogo e com missão ativa, mesmo com
+    /// o minimapa desligado; a posição é fixa, embaixo do círculo (#234).
     /// </summary>
     private void UpdateQuestTrackerPlacement()
     {
         _questTracker.Visible = _inGame && _questTracker.HasQuests;
-        var top = _minimap.Visible
-            ? Minimap.Margin + _minimap.DrawnHeight + QuestTracker.Margin
-            : QuestTracker.Margin;
-        _questTracker.PlaceAt(top);
     }
 
     /// <summary>
-    /// Passa ao minimapa os marcadores recebidos (na posição do boneco do NPC)
-    /// e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos da zona atual.
+    /// Passa ao minimapa os marcadores recebidos (na posição do boneco do NPC),
+    /// os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos da zona atual
+    /// e as áreas do objetivo da missão atual na zona atual.
     /// </summary>
     private void RefreshMinimapQuests()
     {
+        _minimap.SetQuestObjective(CurrentQuestAreasHere());
+
         var markers = new List<(Vector2I Tile, QuestMarker Marker)>();
         foreach (var (entityId, marker) in _quests.Markers)
         {
@@ -1008,6 +2127,21 @@ public partial class Main : Control
             ? QuestMapPoints.LocalsToShow(map.Points, _quests.ActiveGoToLocalIds(ClientGameData.Data))
             : [];
         _minimap.SetQuestOverlay(markers, locals);
+    }
+
+    /// <summary>
+    /// Áreas do objetivo atual da missão atual (<see cref="ClientQuestState.Current"/>)
+    /// na zona desenhada, por <see cref="QuestDestinations"/>; vazia sem missão,
+    /// sem dados, sem zona ou sem ponto nesta zona.
+    /// </summary>
+    private IReadOnlyList<TileBounds> CurrentQuestAreasHere()
+    {
+        if (_quests.Current is not { } current || ClientGameData.Data is not { } data || _zoneView.ZoneId is not { } zoneId)
+        {
+            return [];
+        }
+
+        return QuestDestinations.For(current.QuestId, current.Progress, data, ZoneCatalog.Zones)?.AreasIn(zoneId) ?? [];
     }
 
     /// <summary>Marcador de missão de um NPC: guarda, troca no boneco (se existe) e no minimapa.</summary>
@@ -1041,12 +2175,13 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Tecla de um espaço da barra (<see cref="SharedSkillBar.Press"/>): pede
-    /// a skill com alvo, entra na mira de área ou mostra a recusa local. Com a
-    /// mira ligada, apertar a tecla da mesma skill cancela a mira e a de
-    /// outra troca. Espaço vazio não faz nada.
+    /// Tecla (ou clique esquerdo) de um espaço da barra
+    /// (<see cref="ClientActionBar.Press"/>): pede a skill com alvo, entra na
+    /// mira de área, pede o consumível ou mostra a recusa local. Com a mira
+    /// ligada, apertar a tecla da mesma skill cancela a mira e a de outra
+    /// troca. Espaço vazio não faz nada.
     /// </summary>
-    private void PressSkill(int slot)
+    private void PressSlot(int slot)
     {
         if (!CanTarget() || _skills is null || _selfId is not { } selfId)
         {
@@ -1067,19 +2202,85 @@ public partial class Main : Control
         EntityKind? targetKind = _targetId is { } targetId && _avatars.TryGetValue(targetId, out var target)
             ? target.Kind
             : null;
-        var action = _skills.Press(slot, selfId, _targetId, targetKind);
+        var itemCount = _skills.ItemAt(slot) is { } item ? _items.CountOf(item.Id) : 0;
+        var action = _skills.Press(slot, selfId, _targetId, targetKind, itemCount);
         switch (action.Kind)
         {
-            case SkillBarActionKind.UseOnEntity:
+            case ActionBarActionKind.UseOnEntity:
                 _connection?.Send(new UseSkill(action.Skill!.Id, action.TargetEntityId));
                 break;
-            case SkillBarActionKind.StartAreaAim:
+            case ActionBarActionKind.StartAreaAim:
                 BeginAim(action.Skill!);
                 break;
-            case SkillBarActionKind.RejectNoTarget:
+            case ActionBarActionKind.RejectNoTarget:
                 ShowNotice(SkillTexts.NoTarget);
                 break;
+            case ActionBarActionKind.UseItem:
+                _connection?.Send(new UseItem(action.ItemId!));
+                break;
+            case ActionBarActionKind.RejectNoItem:
+                ShowNotice(ActionBarTexts.NoItem);
+                break;
         }
+    }
+
+    /// <summary>
+    /// Clique direito num espaço ocupado: pede o mesmo conteúdo com o uso
+    /// automático invertido. A marca só muda com a resposta do servidor.
+    /// </summary>
+    private void ToggleAutoUse(int slot)
+    {
+        if (_skills?.SlotAt(slot) is not { IsEmpty: false } entry)
+        {
+            return;
+        }
+
+        SendActionBar(new SetActionBarSlot(slot, entry.Kind, entry.RefId, !entry.AutoUse));
+    }
+
+    /// <summary>
+    /// Algo solto num espaço da barra: de outro espaço vira
+    /// <see cref="MoveActionBarSlot"/>; skill do livro ou consumível do
+    /// inventário vira <see cref="SetActionBarSlot"/> (sem uso automático).
+    /// </summary>
+    private void HandleActionBarDrop(int toSlot, ActionBarDropSource source, int fromSlot, string refId)
+    {
+        IClientMessage message = source switch
+        {
+            ActionBarDropSource.Slot => new MoveActionBarSlot(fromSlot, toSlot),
+            ActionBarDropSource.Skill => new SetActionBarSlot(toSlot, ActionBarSlotKind.Skill, refId, false),
+            _ => new SetActionBarSlot(toSlot, ActionBarSlotKind.Item, refId, false),
+        };
+        SendActionBar(message);
+    }
+
+    /// <summary>Envia um pedido da barra, só em jogo, conectado e sem a tela de carregamento.</summary>
+    private void SendActionBar(IClientMessage message)
+    {
+        if (!_inGame || _loadingScreen.Visible || _connection is null)
+        {
+            return;
+        }
+
+        _connection.Send(message);
+    }
+
+    /// <summary>Refaz o livro de skills com as aprendidas atuais (aberto ou não).</summary>
+    private void RefreshSkillBook()
+    {
+        _skillBook.Refresh(ClientGameData.Data, _selfClassId, _skills, _keymap);
+    }
+
+    /// <summary>K: abre ou fecha o livro de skills (nada com a tela de carregamento visível).</summary>
+    private void ToggleSkillBook()
+    {
+        if (_loadingScreen.Visible)
+        {
+            return;
+        }
+
+        _skillBook.Refresh(ClientGameData.Data, _selfClassId, _skills, _keymap);
+        _skillBook.Toggle();
     }
 
     /// <summary>Liga a mira de área da skill e mostra a dica.</summary>
@@ -1120,12 +2321,16 @@ public partial class Main : Control
         _areaAim.End();
     }
 
-    /// <summary>Clique numa escolha do diálogo: manda o índice ao servidor.</summary>
+    /// <summary>
+    /// Escolha do diálogo (clique, número ou F): manda o índice ao servidor,
+    /// uma por vez até a resposta (<see cref="DialogReplyGate"/>).
+    /// </summary>
     private void RequestDialogChoice(int index)
     {
-        if (_inGame && !_loadingScreen.Visible)
+        if (_inGame && !_loadingScreen.Visible && _connection is not null
+            && _replyGate.TryBegin(Time.GetTicksMsec()))
         {
-            _connection?.Send(new ChooseDialogOption(index));
+            _connection.Send(new ChooseDialogOption(index));
         }
     }
 
@@ -1143,22 +2348,42 @@ public partial class Main : Control
         _noticeHideAtMs = Time.GetTicksMsec() + (ulong)(NoticeSeconds * 1000);
     }
 
-    /// <summary>Linha dos avisos curtos, no centro inferior, logo acima da barra de skills. PROVISÓRIO.</summary>
+    /// <summary>
+    /// Linha dos avisos curtos, acima da fileira de buffs e fora do chat
+    /// (x 400..712, y 384..406 em 960×540; ver <see cref="ActionBarLayout.Notice1"/>). PROVISÓRIO.
+    /// </summary>
     private static Label CreateNoticeLabel()
     {
         var label = new Label
         {
             Name = "NoticeLabel",
             HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        label.SetAnchorsPreset(LayoutPreset.CenterBottom);
-        label.GrowHorizontal = GrowDirection.Both;
-        label.GrowVertical = GrowDirection.Begin;
-        label.OffsetLeft = -300;
-        label.OffsetRight = 300;
-        label.OffsetBottom = -(CombatHud.Margin + SkillBar.SlotPixels + 8);
-        label.OffsetTop = label.OffsetBottom - 24;
+        ActionBarHud.AnchorToCenterBottom(
+            label, ActionBarLayout.For(ActionBarHud.BaseWidth, ActionBarHud.BaseHeight).Notice1);
+        return label;
+    }
+
+    /// <summary>
+    /// Dica "F — Falar", na segunda linha dos avisos, logo acima da linha dos
+    /// avisos curtos (y 360..382 em 960×540; ver <see cref="ActionBarLayout.Notice2"/>).
+    /// Começa escondida. PROVISÓRIO.
+    /// </summary>
+    private static Label CreateTalkHintLabel()
+    {
+        var label = new Label
+        {
+            Name = "TalkHintLabel",
+            Text = DialogKeyTexts.TalkHint,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visible = false,
+        };
+        ActionBarHud.AnchorToCenterBottom(
+            label, ActionBarLayout.For(ActionBarHud.BaseWidth, ActionBarHud.BaseHeight).Notice2);
         return label;
     }
 
@@ -1596,6 +2821,7 @@ public partial class Main : Control
 
                 ApplyZoneLighting();
                 _selfId = welcome.EntityId;
+                _faceNpcUntilMoved = true;
                 EnterGame();
                 RebuildMinimap();
                 RefreshQuestViews();
@@ -1605,34 +2831,88 @@ public partial class Main : Control
                 break;
             case EntitySpawned spawned:
                 SpawnOrPlace(spawned);
+                FaceNpcOnEntry();
+                if (spawned.EntityId == _selfId)
+                {
+                    OnSelfTile(spawned.X, spawned.Y, 0);
+                }
+
                 break;
             case EntityMoved moved:
+                if (moved.EntityId == _selfId)
+                {
+                    _faceNpcUntilMoved = false;
+                }
+
                 if (_avatars.TryGetValue(moved.EntityId, out var mover))
                 {
                     mover.MoveTo(moved.X, moved.Y, moved.StepDurationMs);
                 }
 
+                // O EntityMoved sai no início do passo: já dá a direção do seguinte.
+                if (moved.EntityId == _selfId)
+                {
+                    OnSelfTile(moved.X, moved.Y, moved.StepDurationMs);
+                }
+
                 break;
             case EntityDespawned despawned:
                 Despawn(despawned.EntityId);
+
+                // A placa volta com o ShopSign se a entidade reaparecer com loja.
+                _shop.ForgetEntity(despawned.EntityId);
                 break;
             case PlayerStatus status:
-                _hud.SetPlayerStatus(
-                    status.Level, status.Experience, status.CurrentHp, status.MaxHp,
-                    status.CurrentMp, status.MaxMp, ClientGameData.Data);
+                _hud.SetPlayerStatus(status.Level, status.Experience, ClientGameData.Data);
+                _actionBarHud.SetStatus(status);
                 _lastStatus = status;
                 _selfLevel = status.Level;
-                _skillBar.CurrentMp = status.CurrentMp;
                 RefreshItemWindows();
                 break;
             case LearnedSkills learned:
                 _skills?.SetLearned(learned.SkillIds ?? []);
+                RefreshSkillBook();
                 break;
             case SkillLearned skillLearned:
+                _replyGate.Release();
                 _skills?.AddLearned(skillLearned.SkillId ?? string.Empty);
                 ShowNotice(SkillTexts.Learned(SkillName(skillLearned.SkillId)));
+                RefreshSkillBook();
+                break;
+            case ActionBarState barState:
+                _skills?.Apply(barState);
+                _actionBarHud.RefreshSlots();
+                break;
+            case ActionBarSlotChanged barSlot:
+                _skills?.Apply(barSlot);
+                _actionBarHud.RefreshSlots();
+                break;
+            case ItemUsed itemUsed:
+                _skills?.OnItemUsed(itemUsed, (long)Time.GetTicksMsec());
+                break;
+            case ItemUseRejected itemRejected:
+                ShowNotice(ActionBarTexts.ItemUseRejected(
+                    itemRejected.Reason,
+                    ClientGameData.Data is { } itemData && itemData.TryGetItem(itemRejected.ItemId, out var rejectedItem)
+                        ? rejectedItem
+                        : null));
+                break;
+            case EffectApplied effectApplied:
+                if (_selfId is { } effectOwner)
+                {
+                    _effects.Apply(effectApplied, effectOwner, (long)Time.GetTicksMsec());
+                }
+
+                break;
+            case EffectRemoved effectRemoved:
+                if (_selfId is { } removedOwner)
+                {
+                    _effects.Apply(effectRemoved, removedOwner);
+                }
+
                 break;
             case SkillLearnRejected learnRejected:
+                _replyGate.Release();
                 ShowNotice(SkillTexts.LearnRejected(
                     learnRejected.Reason, FindSkill(learnRejected.SkillId), learnRejected.SkillId));
                 break;
@@ -1640,12 +2920,29 @@ public partial class Main : Control
                 ShowNotice(SkillTexts.Rejected(skillRejected.Reason));
                 break;
             case DialogShown shown:
+                _replyGate.Release();
+
+                // A mira de área sai, para Esc e F não disputarem com o diálogo.
+                if (_aimingSkill is not null)
+                {
+                    CancelAim();
+                }
+
+                // Diálogo aberto com a caminhada ainda andando (tecla F no
+                // meio do caminho, por exemplo) a cancela; o da chegada não
+                // cancela nada, porque ela já parou.
+                if (_autoWalker is { IsActive: true })
+                {
+                    StopAutoWalk();
+                }
+
                 _dialogWindow.ShowDialog(shown);
                 break;
             case DialogClosed:
-                _dialogWindow.Close();
+                CloseDialog();
                 break;
             case DialogRejected dialogRejected:
+                _replyGate.Release();
                 ShowNotice(SkillTexts.DialogRejected(dialogRejected.Reason));
                 break;
             case ActiveQuests activeQuests:
@@ -1653,6 +2950,7 @@ public partial class Main : Control
                 RefreshQuestViews();
                 break;
             case QuestAccepted accepted:
+                _replyGate.Release();
                 _quests.Apply(accepted);
                 ShowNotice(QuestTexts.Accepted(QuestTexts.QuestName(accepted.QuestId, ClientGameData.Data)));
                 RefreshQuestViews();
@@ -1661,6 +2959,7 @@ public partial class Main : Control
                 ApplyQuestProgress(progress);
                 break;
             case QuestCompleted completed:
+                _replyGate.Release();
                 _quests.Apply(completed);
                 ShowNotice(QuestTexts.Completed(QuestTexts.QuestName(completed.QuestId, ClientGameData.Data)));
                 RefreshQuestViews();
@@ -1676,6 +2975,7 @@ public partial class Main : Control
                 RefreshQuestViews();
                 break;
             case QuestRejected questRejected:
+                _replyGate.Release();
                 ShowNotice(QuestTexts.Rejected(questRejected.Reason));
                 break;
             case NpcQuestMarker questMarker:
@@ -1693,6 +2993,18 @@ public partial class Main : Control
                 RefreshItemWindows();
                 break;
             case EntityDamaged damaged:
+                // Dano dado ou recebido pelo próprio jogador cancela a caminhada automática.
+                if (_selfId is { } walkerId && (damaged.AttackerId == walkerId || damaged.TargetId == walkerId))
+                {
+                    StopAutoWalk();
+                }
+
+                // Quem bate no próprio jogador ganha prioridade como alvo do macro de caça.
+                if (_selfId is { } huntSelf && damaged.TargetId == huntSelf && damaged.AttackerId != huntSelf)
+                {
+                    _hunt.NoteAttacker(damaged.AttackerId, (long)Time.GetTicksMsec());
+                }
+
                 ShowDamage(damaged);
                 break;
             case EntityAppearance appearance:
@@ -1700,6 +3012,7 @@ public partial class Main : Control
                 break;
             case SkillUsed skillUsed:
                 ShowSkill(skillUsed);
+                NoteSkillProjectile(skillUsed);
                 if (_selfId is { } ownId)
                 {
                     _skills?.OnSkillUsed(skillUsed, ownId, (long)Time.GetTicksMsec());
@@ -1728,6 +3041,13 @@ public partial class Main : Control
             case ChatRejected chatRejected:
                 AddChatLine(ChatLine.Notice(ChatClientTexts.ChatRejected(chatRejected.Reason)));
                 break;
+            case AutoLootState autoLootState:
+                _autoLoot = autoLootState.Enabled;
+                AddChatLine(ChatLine.Notice(LootTexts.AutoLootState(autoLootState.Enabled)));
+                break;
+            case ItemLooted looted:
+                AddChatLine(ChatLine.Notice(LootTexts.Looted(looted, ClientGameData.Data)));
+                break;
             case PartyInviteReceived invite:
                 ShowPartyInvite(invite);
                 break;
@@ -1743,6 +3063,56 @@ public partial class Main : Control
             case PartyLeft partyLeft:
                 ApplyPartyLeft(partyLeft);
                 break;
+            case TradeRequestReceived tradeRequest:
+                ShowTradeRequest(tradeRequest);
+                break;
+            case TradeOpened tradeOpened:
+                OpenTrade(tradeOpened);
+                break;
+            case TradeState tradeState:
+                ApplyTradeState(tradeState);
+                break;
+            case TradeClosed tradeClosed:
+                HandleTradeClosed(tradeClosed);
+                break;
+            case TradeRejected tradeRejected:
+                HandleTradeRejected(tradeRejected);
+                break;
+            case ShopSign shopSign:
+                HandleShopSign(shopSign);
+                break;
+            case ShopContents shopContents:
+                HandleShopContents(shopContents);
+                break;
+            case ShopClosed shopClosed:
+                HandleShopClosed(shopClosed);
+                break;
+            case ShopRejected shopRejected:
+                AddChatLine(ChatLine.Notice(ShopTexts.Rejected(shopRejected.Reason)));
+                break;
+            case ShopDealCompleted shopDeal:
+                HandleShopDealCompleted(shopDeal);
+                break;
+            case EntityPvpStatus pvpStatus:
+                // Cor do nome: branco, roxo (marcado) ou vermelho (karma); ver docs/tecnico/pvp.md.
+                if (_avatars.TryGetValue(pvpStatus.EntityId, out var pvpAvatar))
+                {
+                    pvpAvatar.SetPvpStatus(pvpStatus.Status);
+                }
+
+                break;
+            case KarmaChanged karmaChanged:
+                HandleKarmaChanged(karmaChanged.Karma);
+                break;
+            case ItemDroppedOnDeath dropped:
+            {
+                var droppedName = ClientGameData.Data is { } droppedData && droppedData.TryGetItem(dropped.ItemId, out var droppedItem)
+                    ? droppedItem.Name
+                    : dropped.ItemId ?? string.Empty;
+                AddChatLine(ChatLine.Notice(PvpTexts.ItemDropped(droppedName, dropped.Quantity)));
+                break;
+            }
+
             case AccountResult result:
                 HandleAccountResult(result);
                 break;
@@ -1758,6 +3128,31 @@ public partial class Main : Control
                 EndSession(RejectReasonTexts.For(reject.Reason), clearPassword: true);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Enquanto o próprio personagem não se mexeu desde a entrada no mundo,
+    /// vira o boneco dele para um NPC num dos 4 tiles ortogonais vizinhos
+    /// (<see cref="Valdren.Shared.Appearance.SpriteFacingRules.TowardAdjacent"/>); sem NPC vizinho, nada muda.
+    /// </summary>
+    private void FaceNpcOnEntry()
+    {
+        if (!_faceNpcUntilMoved || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+        {
+            return;
+        }
+
+        var npcTiles = new List<(int X, int Y)>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (avatar.Kind == EntityKind.Npc)
+            {
+                npcTiles.Add((avatar.TileX, avatar.TileY));
+            }
+        }
+
+        self.Face(Valdren.Shared.Appearance.SpriteFacingRules.TowardAdjacent(
+            self.TileX, self.TileY, npcTiles, self.Facing));
     }
 
     private void SpawnOrPlace(EntitySpawned spawned)
@@ -1778,10 +3173,19 @@ public partial class Main : Control
             monsterId = monster.Id;
         }
 
+        // O NPC (para a aparência: boneco, placa ou círculo) também vem pelo nome.
+        NpcData? npc = null;
+        if (spawned.Kind == EntityKind.Npc
+            && ClientGameData.Data is { } npcData
+            && npcData.TryGetNpcByName(spawned.Name, out var foundNpc))
+        {
+            npc = foundNpc;
+        }
+
         var avatar = new EntityAvatar();
         avatar.Setup(
             spawned.EntityId, spawned.Name, spawned.EntityId == _selfId, spawned.X, spawned.Y,
-            spawned.Kind, spawned.Level, monsterId);
+            spawned.Kind, spawned.Level, monsterId, npc);
         avatar.SetTextModulate(_zoneLighting.TextCompensation);
         if (_appearances.TryGetValue(spawned.EntityId, out var known))
         {
@@ -1818,6 +3222,7 @@ public partial class Main : Control
         // Quem volta à vista recebe outro EntityAppearance logo depois do EntitySpawned
         // (e o NPC, outro NpcQuestMarker).
         _appearances.Remove(entityId);
+        _projectiles.Forget(entityId);
         if (_quests.MarkerFor(entityId) != QuestMarker.None)
         {
             _quests.ForgetEntity(entityId);
@@ -1907,6 +3312,7 @@ public partial class Main : Control
         if (damaged.AttackerId != damaged.TargetId && _avatars.TryGetValue(damaged.AttackerId, out var attacker))
         {
             attacker.PlayBasicAttack(target.Position - attacker.Position);
+            ShowProjectile(damaged, attacker, target);
         }
 
         if (damaged.TargetId == _targetId)
@@ -1924,6 +3330,48 @@ public partial class Main : Control
     }
 
     /// <summary>
+    /// Anota o projétil da skill usada (#229), para o dano que vem logo depois
+    /// do mesmo lançador: tipo pela skill dos dados do cliente e pela arma do
+    /// lançador. Skill desconhecida não anota nada (o dano usa o básico).
+    /// </summary>
+    private void NoteSkillProjectile(SkillUsed used)
+    {
+        if (FindSkill(used.SkillId) is not { } skill)
+        {
+            return;
+        }
+
+        var weapon = _avatars.TryGetValue(used.CasterId, out var caster) ? caster.Weapon : null;
+        _projectiles.NoteSkill(used.CasterId, ProjectileRules.ForSkill(skill, weapon), (long)Time.GetTicksMsec());
+    }
+
+    /// <summary>
+    /// Golpe que viaja do atacante ao alvo (#229), desenhado em código. O tipo
+    /// vem do <see cref="ProjectileSelector"/>: a skill anotada há pouco ou o
+    /// básico pela arma. Monstro perto não ganha projétil. O número de dano e
+    /// a reação não esperam o projétil.
+    /// </summary>
+    private void ShowProjectile(EntityDamaged damaged, EntityAvatar attacker, EntityAvatar target)
+    {
+        var distance = Math.Max(Math.Abs(target.TileX - attacker.TileX), Math.Abs(target.TileY - attacker.TileY));
+        var kind = _projectiles.ForDamage(
+            damaged.AttackerId,
+            damaged.TargetId,
+            attacker.Kind == EntityKind.Player,
+            ProjectileRules.ForBasicAttack(attacker.Weapon),
+            distance,
+            (long)Time.GetTicksMsec());
+        if (kind is not { } projectileKind)
+        {
+            return;
+        }
+
+        var projectile = new ProjectileEffect();
+        projectile.Setup(projectileKind, attacker.Position, target.Position, _zoneLighting.TextCompensation);
+        _avatarLayer.AddChild(projectile);
+    }
+
+    /// <summary>
     /// Morte de jogador: esmaece o boneco; se era o alvo, o alvo sai. Do
     /// próprio jogador, abre a tela de morte e limpa o alvo local.
     /// </summary>
@@ -1936,10 +3384,12 @@ public partial class Main : Control
 
         if (entityId == _selfId)
         {
+            StopAutoWalk();
+            ApplyHuntUpdate(_hunt.OnSelfDied(_movement.LastSent));
             _selfDead = true;
             ClearLocalTarget();
             CancelAim();
-            _dialogWindow.Close();
+            CloseDialog();
             _questJournal.Close();
             _deathScreen.Open();
         }
@@ -2002,7 +3452,7 @@ public partial class Main : Control
     {
         if (_zoneView.Map is { } map)
         {
-            _minimap.SetZone(map, _zoneView.MinimapColors);
+            _minimap.SetZone(map, _zoneView.MinimapImage, _zoneView.ZoneId ?? string.Empty);
         }
         else
         {
@@ -2014,7 +3464,7 @@ public partial class Main : Control
 
     /// <summary>
     /// O minimapa só aparece em jogo, com zona montada e ligado pela tecla M;
-    /// o rastreador acompanha (abaixo dele, ou no topo).
+    /// o painel da missão atual não depende dele (#234).
     /// </summary>
     private void UpdateMinimapVisibility()
     {
@@ -2030,7 +3480,7 @@ public partial class Main : Control
     {
         if (_selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
         {
-            _minimap.SetPlayerTile(self.Position / ZoneView.TileSize);
+            _minimap.SetPlayerTile(self.Position / ZoneView.TileSize, self.Facing);
         }
         else
         {
@@ -2070,6 +3520,10 @@ public partial class Main : Control
         _zoneLighting.SetZone(_zoneView.AmbientLight, _zoneView.Lights);
         _areaAim.SelfModulate = _zoneLighting.TextCompensation;
         _areaAim.LightMask = 0;
+        _walkMarker.SelfModulate = _zoneLighting.TextCompensation;
+        _walkMarker.LightMask = 0;
+        _huntMarker.SelfModulate = _zoneLighting.TextCompensation;
+        _huntMarker.LightMask = 0;
     }
 
     /// <summary>
@@ -2106,6 +3560,7 @@ public partial class Main : Control
     private void EnterGame()
     {
         _inGame = true;
+        _autoLoot = true;
         _loginScreen.SetNotice(string.Empty);
         _listScreen.SetNotice(string.Empty);
 
@@ -2116,10 +3571,13 @@ public partial class Main : Control
         _world.Visible = true;
         _hud.Visible = true;
 
-        // Barra vazia até o LearnedSkills, que chega logo depois do primeiro PlayerStatus.
-        _skills = ClientGameData.Data is { } data ? new SharedSkillBar(data) : null;
-        _skillBar.Model = _skills;
-        _skillBar.Visible = true;
+        // Barra vazia até o ActionBarState, que chega logo depois do InventoryState.
+        _skills = ClientGameData.Data is { } data ? new ClientActionBar(data) : null;
+        _effects.Clear();
+        _actionBarHud.Data = ClientGameData.Data;
+        _actionBarHud.Model = _skills;
+        _actionBarHud.Clear();
+        _actionBarHud.Visible = true;
 
         // O chat aparece em jogo; o quadro do grupo, com o primeiro PartyState.
         _chatWindow.Refresh(_chatLog);
@@ -2157,6 +3615,21 @@ public partial class Main : Control
         _loadingScreen.Visible = true;
         _loadingHideAtMs = Time.GetTicksMsec() + (ulong)(MinLoadingSeconds * 1000);
 
+        // Caminhada automática: o renascimento (jogador morto) a cancela; a
+        // saída atravessada por ela a mantém, e ela recomeça na zona nova
+        // quando o próprio boneco aparece e o carregamento some.
+        if (_selfDead)
+        {
+            StopAutoWalk();
+        }
+        else if (_autoWalker is { IsActive: true })
+        {
+            _walkAwaitingZone = true;
+        }
+
+        // O macro de caça não troca de zona: para (nada sai com o carregamento visível).
+        ApplyHuntUpdate(_hunt.OnZoneChanged(_movement.LastSent));
+
         // Renascimento (ou saída): a tela de morte fecha e o alvo local sai;
         // o servidor já limpa o dele.
         _selfDead = false;
@@ -2165,11 +3638,23 @@ public partial class Main : Control
         ClearAvatars();
 
         // O servidor descarta o diálogo na troca de zona, sem mensagem; a mira também sai.
-        _dialogWindow.Close();
+        CloseDialog();
         CancelAim();
+
+        // A troca de zona cancela a troca no servidor (o TradeClosed vem a seguir); a janela e o pedido somem já.
+        CloseTradeViews();
+
+        // A loja fecha no servidor ao sair da zona (o ShopClosed vem a seguir); as placas voltam na zona nova.
+        CloseShopViews();
+
+        // Os buffs voltam com os EffectApplied da chegada.
+        _effects.Clear();
 
         // A direção segurada volta a ser enviada depois da troca.
         _movement.Reset();
+
+        // Segurança da zona que fica para trás, para o aviso de zona segura.
+        var previousSafe = _zoneView.Map?.IsSafe;
 
         // O TryLoad confere o id antes de virar nome de recurso.
         if (!_zoneView.TryLoad(change.ZoneId, out var zoneError))
@@ -2181,11 +3666,18 @@ public partial class Main : Control
 
         ApplyZoneLighting();
 
+        // Entrou numa zona segura ou saiu dela (docs/tecnico/pvp.md); sem mudança, nada.
+        if (PvpTexts.SafeZoneNotice(previousSafe, _zoneView.Map?.IsSafe ?? false) is { } notice)
+        {
+            AddChatLine(ChatLine.Notice(notice));
+        }
+
         // Os marcadores eram dos NPCs da zona antiga; as missões ficam (o
         // servidor não reenvia o ActiveQuests na troca).
         _quests.ClearMarkers();
         RebuildMinimap();
         RefreshMinimapQuests();
+        RefreshWalkMarkers();
 
         // O histórico e o grupo ficam; o quadro (zona de cada membro) e o minimapa são refeitos.
         RefreshPartyViews();
@@ -2201,6 +3693,7 @@ public partial class Main : Control
 
         _avatars.Clear();
         _appearances.Clear();
+        _projectiles.Clear();
         RemoveCamera();
     }
 
@@ -2233,6 +3726,18 @@ public partial class Main : Control
 
     private void ShowLoginScreen(string notice)
     {
+        // Volta ao login (ou queda): a caminhada automática para, sem mandar nada.
+        _autoWalker?.Cancel();
+        _walkAwaitingZone = false;
+        _walkMarker.HideMarker();
+        _walkMarker.SelfModulate = Colors.White;
+
+        // O macro de caça também desliga sem mandar nada, e o painel fecha.
+        _hunt.Cancel();
+        _huntMarker.HideMarker();
+        _huntMarker.SelfModulate = Colors.White;
+        _huntWindow.Close();
+        RefreshHuntWindow();
         ClearLocalTarget();
         _selfDead = false;
         _deathScreen.Close();
@@ -2244,6 +3749,7 @@ public partial class Main : Control
         _zoneLighting.ClearZone();
         _areaAim.SelfModulate = Colors.White;
         _selfId = null;
+        _faceNpcUntilMoved = false;
         _inGame = false;
         _movement.Reset();
 
@@ -2259,16 +3765,18 @@ public partial class Main : Control
 
         // Barra, mira, diálogo, missões e avisos também recomeçam do zero.
         CancelAim();
-        _dialogWindow.Close();
+        CloseDialog();
         _quests.Clear();
         _questJournal.Close();
         _questJournal.Refresh(_quests, ClientGameData.Data);
         _questTracker.Refresh(_quests, ClientGameData.Data);
         _questTracker.Visible = false;
         _skills = null;
-        _skillBar.Model = null;
-        _skillBar.CurrentMp = 0;
-        _skillBar.Visible = false;
+        _effects.Clear();
+        _actionBarHud.Model = null;
+        _actionBarHud.Clear();
+        _actionBarHud.Visible = false;
+        _skillBook.Close();
         _noticeLabel.Text = string.Empty;
 
         // Chat, grupo e convite também recomeçam do zero.
@@ -2280,6 +3788,15 @@ public partial class Main : Control
         _partyFrame.Clear();
         _inviteDialog.Close();
         _playerMenu.Hide();
+
+        // A troca e o pedido de troca também.
+        CloseTradeViews();
+
+        // E as lojas.
+        CloseShopViews();
+
+        // E o estado de PvP (as cores dos nomes saem com os bonecos).
+        _selfKarma = null;
 
         // A escolha da tecla M vale só para a sessão; a próxima começa com o minimapa ligado.
         _minimapEnabled = true;

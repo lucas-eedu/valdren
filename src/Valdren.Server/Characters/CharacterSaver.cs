@@ -12,11 +12,35 @@ namespace Valdren.Server.Characters;
 /// registrada (só o tipo do erro) e não interrompe a fila do personagem.
 /// <see cref="Submit"/> nunca espera o banco; é seguro chamar de qualquer
 /// thread.
+/// <para>
+/// Gravação conjunta (<see cref="SubmitTogether"/>, da troca entre
+/// jogadores; ver <c>docs/tecnico/personagens.md</c>): o grupo entra na fila
+/// de cada membro e descarta a cópia individual que esperava (a mais nova
+/// vence). Uma cópia individual que chega antes de o grupo começar troca a
+/// parte daquele personagem no grupo, que continua gravado junto; a que
+/// chega depois de o grupo começar é gravada depois dele. O grupo só começa
+/// quando nenhum membro tem gravação em andamento e grava numa chamada só ao
+/// repositório (<see cref="ICharacterRepository.SaveSnapshotsAsync"/>). A
+/// falha é tentada de novo até <see cref="GroupAttempts"/> vezes no total,
+/// com o grupo na frente da fila dos membros; esgotadas as tentativas, a
+/// linha de log sai e a fila segue normal. <see cref="WaitForAsync"/> de
+/// qualquer membro e <see cref="FlushAsync"/> esperam o grupo.
+/// </para>
 /// </remarks>
 public sealed class CharacterSaver : ICharacterSnapshotSink
 {
+    /// <summary>
+    /// Tentativas, no total, de uma gravação conjunta que falha. PROVISÓRIO:
+    /// ver <c>docs/design/2026-12-04-valores-provisorios-troca.md</c>.
+    /// </summary>
+    public const int GroupAttempts = 3;
+
+    /// <summary>Espera entre as tentativas da gravação conjunta. PROVISÓRIO.</summary>
+    public static readonly TimeSpan DefaultGroupRetryDelay = TimeSpan.FromSeconds(1);
+
     private readonly ICharacterRepository _repository;
     private readonly TextWriter _log;
+    private readonly TimeSpan _groupRetryDelay;
     private readonly object _lock = new();
     private readonly Dictionary<long, Slot> _slots = new();
     private long _saved;
@@ -24,13 +48,23 @@ public sealed class CharacterSaver : ICharacterSnapshotSink
     private long _failed;
 
     /// <summary>Cria o gravador.</summary>
-    public CharacterSaver(ICharacterRepository repository, TextWriter log)
+    /// <param name="repository">Repositório de personagens.</param>
+    /// <param name="log">Log das falhas.</param>
+    /// <param name="groupRetryDelay">
+    /// Espera entre as tentativas da gravação conjunta; padrão
+    /// <see cref="DefaultGroupRetryDelay"/> (os testes usam zero).
+    /// </param>
+    public CharacterSaver(ICharacterRepository repository, TextWriter log, TimeSpan? groupRetryDelay = null)
     {
         ArgumentNullException.ThrowIfNull(repository);
         ArgumentNullException.ThrowIfNull(log);
 
+        var delay = groupRetryDelay ?? DefaultGroupRetryDelay;
+        ArgumentOutOfRangeException.ThrowIfLessThan(delay, TimeSpan.Zero, nameof(groupRetryDelay));
+
         _repository = repository;
         _log = log;
+        _groupRetryDelay = delay;
     }
 
     /// <summary>Gravações concluídas com sucesso.</summary>
@@ -63,20 +97,75 @@ public sealed class CharacterSaver : ICharacterSnapshotSink
         {
             if (_slots.TryGetValue(snapshot.CharacterId, out var slot))
             {
-                // Já há gravação em andamento: esta passa a ser a próxima, e a
-                // que esperava (se havia) é descartada.
+                if (slot.Groups.Count > 0)
+                {
+                    // Há grupo esperando: a cópia nova troca a parte deste
+                    // personagem no último grupo, que continua gravado junto.
+                    slot.Groups[^1].Parts[snapshot.CharacterId] = snapshot;
+                    Interlocked.Increment(ref _discarded);
+                    return;
+                }
+
+                if (slot.Busy)
+                {
+                    // Já há gravação em andamento: esta passa a ser a próxima, e a
+                    // que esperava (se havia) é descartada.
+                    if (slot.Next is not null)
+                    {
+                        Interlocked.Increment(ref _discarded);
+                    }
+
+                    slot.Next = snapshot;
+                    return;
+                }
+            }
+            else
+            {
+                slot = new Slot();
+                _slots.Add(snapshot.CharacterId, slot);
+            }
+
+            StartSingle(snapshot.CharacterId, slot, snapshot);
+        }
+    }
+
+    /// <inheritdoc />
+    /// <exception cref="ArgumentException">Menos de duas cópias, cópia nula ou personagem repetido.</exception>
+    public void SubmitTogether(IReadOnlyList<CharacterSnapshot> snapshots)
+    {
+        ArgumentNullException.ThrowIfNull(snapshots);
+        if (snapshots.Count < 2 || snapshots.Any(s => s is null))
+        {
+            throw new ArgumentException("A gravação conjunta precisa de pelo menos duas cópias.", nameof(snapshots));
+        }
+
+        if (snapshots.Select(s => s.CharacterId).Distinct().Count() != snapshots.Count)
+        {
+            throw new ArgumentException("A gravação conjunta precisa de personagens diferentes.", nameof(snapshots));
+        }
+
+        lock (_lock)
+        {
+            var group = new Group(snapshots);
+            foreach (var id in group.Members)
+            {
+                if (!_slots.TryGetValue(id, out var slot))
+                {
+                    slot = new Slot();
+                    _slots.Add(id, slot);
+                }
+
+                // A cópia individual que esperava perde para a do grupo (mais nova).
                 if (slot.Next is not null)
                 {
+                    slot.Next = null;
                     Interlocked.Increment(ref _discarded);
                 }
 
-                slot.Next = snapshot;
-                return;
+                slot.Groups.Add(group);
             }
 
-            slot = new Slot();
-            _slots.Add(snapshot.CharacterId, slot);
-            _ = Task.Run(() => RunAsync(snapshot.CharacterId, slot, snapshot));
+            TryStartGroup(group);
         }
     }
 
@@ -126,29 +215,141 @@ public sealed class CharacterSaver : ICharacterSnapshotSink
         return PendingCount;
     }
 
-    private async Task RunAsync(long characterId, Slot slot, CharacterSnapshot snapshot)
+    /// <summary>Começa a gravação individual. Chamar com a trava.</summary>
+    private void StartSingle(long characterId, Slot slot, CharacterSnapshot snapshot)
     {
-        var current = snapshot;
-        while (true)
+        slot.Busy = true;
+        _ = Task.Run(async () =>
         {
-            await WriteAsync(current);
+            await WriteAsync(snapshot);
+            Finished([characterId]);
+        });
+    }
 
-            lock (_lock)
+    /// <summary>
+    /// Começa o grupo se ele está na frente da fila de todos os membros e
+    /// nenhum tem gravação em andamento. Chamar com a trava.
+    /// </summary>
+    private void TryStartGroup(Group group)
+    {
+        foreach (var id in group.Members)
+        {
+            var slot = _slots[id];
+            if (slot.Busy || slot.Groups.Count == 0 || !ReferenceEquals(slot.Groups[0], group))
             {
-                if (slot.Next is { } next)
-                {
-                    slot.Next = null;
-                    current = next;
-                    continue;
-                }
+                return;
+            }
+        }
 
-                _slots.Remove(characterId);
+        foreach (var id in group.Members)
+        {
+            var slot = _slots[id];
+            slot.Busy = true;
+            slot.Groups.RemoveAt(0);
+        }
+
+        // As partes ficam fixas a partir daqui: o que chegar depois grava depois.
+        var parts = group.Members.Select(id => group.Parts[id]).ToArray();
+        _ = Task.Run(async () =>
+        {
+            await WriteGroupAsync(parts);
+            Finished(group.Members);
+        });
+    }
+
+    /// <summary>
+    /// Uma gravação (individual ou do grupo) terminou: libera os personagens e
+    /// segue a fila de cada um; quem fica sem nada sai da tabela e o
+    /// <see cref="Slot.Done"/> completa.
+    /// </summary>
+    private void Finished(IReadOnlyList<long> characterIds)
+    {
+        lock (_lock)
+        {
+            foreach (var id in characterIds)
+            {
+                _slots[id].Busy = false;
             }
 
-            slot.Done.TrySetResult();
-            return;
+            foreach (var id in characterIds)
+            {
+                Pump(id);
+            }
         }
     }
+
+    /// <summary>Segue a fila do personagem livre. Chamar com a trava.</summary>
+    private void Pump(long characterId)
+    {
+        if (!_slots.TryGetValue(characterId, out var slot) || slot.Busy)
+        {
+            return;
+        }
+
+        if (slot.Next is { } next)
+        {
+            slot.Next = null;
+            StartSingle(characterId, slot, next);
+            return;
+        }
+
+        if (slot.Groups.Count > 0)
+        {
+            // Espera os outros membros, se for o caso: o último a ficar livre começa o grupo.
+            TryStartGroup(slot.Groups[0]);
+            return;
+        }
+
+        _slots.Remove(characterId);
+        slot.Done.TrySetResult();
+    }
+
+    /// <summary>
+    /// Grava o grupo numa chamada só ao repositório, com até
+    /// <see cref="GroupAttempts"/> tentativas no total.
+    /// </summary>
+    private async Task WriteGroupAsync(IReadOnlyList<CharacterSnapshot> parts)
+    {
+        var ids = parts.Select(p => p.CharacterId).Order().ToArray();
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                if (await _repository.SaveSnapshotsAsync(parts, CancellationToken.None))
+                {
+                    Interlocked.Add(ref _saved, parts.Count);
+                }
+                else
+                {
+                    // Personagem inexistente não melhora com nova tentativa.
+                    Interlocked.Increment(ref _failed);
+                    await _log.WriteLineAsync($"Troca não gravada: personagens {JoinIds(ids)}: personagem não encontrado.");
+                }
+
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (attempt >= GroupAttempts)
+                {
+                    Interlocked.Increment(ref _failed);
+                    await _log.WriteLineAsync($"Troca não gravada: personagens {JoinIds(ids)}: {ex.GetType().Name}.");
+                    return;
+                }
+            }
+
+            if (_groupRetryDelay > TimeSpan.Zero)
+            {
+                await Task.Delay(_groupRetryDelay);
+            }
+        }
+    }
+
+    /// <summary>Ids como "1 e 2" ou "1, 2 e 3".</summary>
+    private static string JoinIds(IReadOnlyList<long> ids) =>
+        ids.Count == 1
+            ? ids[0].ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : string.Join(", ", ids.Take(ids.Count - 1)) + " e " + ids[^1];
 
     private async Task WriteAsync(CharacterSnapshot snapshot)
     {
@@ -172,11 +373,38 @@ public sealed class CharacterSaver : ICharacterSnapshotSink
         }
     }
 
+    /// <summary>
+    /// Fila de um personagem: se há gravação em andamento, a cópia individual
+    /// "próxima" ou os grupos esperando (nunca os dois: a individual que chega
+    /// com grupo esperando entra no grupo), e a tarefa que completa quando a
+    /// fila esvazia.
+    /// </summary>
     private sealed class Slot
     {
+        public bool Busy { get; set; }
+
         public CharacterSnapshot? Next { get; set; }
 
+        public List<Group> Groups { get; } = [];
+
         public TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    /// <summary>Gravação conjunta: a parte de cada membro (trocável até o grupo começar).</summary>
+    private sealed class Group
+    {
+        public Group(IReadOnlyList<CharacterSnapshot> snapshots)
+        {
+            Members = snapshots.Select(s => s.CharacterId).Order().ToArray();
+            foreach (var snapshot in snapshots)
+            {
+                Parts[snapshot.CharacterId] = snapshot;
+            }
+        }
+
+        public long[] Members { get; }
+
+        public Dictionary<long, CharacterSnapshot> Parts { get; } = new();
     }
 }
 

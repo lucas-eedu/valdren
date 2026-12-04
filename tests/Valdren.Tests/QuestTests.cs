@@ -466,7 +466,7 @@ public class QuestTests
     }
 
     [Fact]
-    public void Drop_FullInventory_LosesTheUnitWithoutMessage()
+    public void Drop_FullInventory_FallsToTheGroundWithNotice()
     {
         var zone = CreateZone();
         var (combat, _, inventory) = Player();
@@ -481,9 +481,14 @@ public class QuestTests
 
         Kill(zone, 1, "rato-de-teste");
 
+        // A unidade não se perde: cai no chão, no tile do rato, como item da Ana.
         Assert.Equal(0, inventory.CountOf(Stone));
         Assert.Empty(Sent<InventorySlotChanged>(1));
         Assert.Empty(Sent<QuestProgress>(1));
+        Assert.Equal([new ItemLooted(Stone, 1, LootDestination.GroundInventoryFull)], Sent<ItemLooted>(1));
+        var dropped = Assert.Single(zone.LootIds);
+        Assert.True(zone.TryGetEntityById(dropped, out var info));
+        Assert.Equal((20, 10, EntityKind.Gatherable), (info.X, info.Y, info.Kind));
     }
 
     // Coleta
@@ -1243,18 +1248,20 @@ public class QuestTests
     }
 
     [Fact]
-    public void EnterWorld_SendsActiveQuestsRightAfterTheInventory()
+    public void EnterWorld_SendsActiveQuestsRightAfterTheInventoryAndTheActionBar()
     {
         var harness = Harness(CreateZone());
 
         Enter(harness, 1, "Ana", active: [new QuestProgressEntry("teste-falar", [0]), new QuestProgressEntry("teste-derrotar", [1])]);
 
+        // Desde a #233, o ActionBarState fica entre o inventário e as missões.
         var sent = _sessions.SentTo(1);
         var inventory = Array.FindIndex(sent, m => m is InventoryState);
         Assert.True(inventory >= 0);
+        Assert.IsType<ActionBarState>(sent[inventory + 1]);
         Assert.Equal(
             new ActiveQuests([new QuestProgressState("teste-derrotar", [1]), new QuestProgressState("teste-falar", [0])]),
-            sent[inventory + 1]);
+            sent[inventory + 2]);
         Assert.Single(sent.OfType<ActiveQuests>());
     }
 

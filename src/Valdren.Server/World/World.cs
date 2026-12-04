@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.Parties;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Shops;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
@@ -32,6 +33,7 @@ public sealed class GameWorld
     private readonly List<long> _questSaves = [];
     private readonly List<MonsterKill> _kills = [];
     private readonly List<long> _deaths = [];
+    private readonly List<long> _karmaChanged = [];
     private readonly Zone _startZone;
 
     /// <summary>Cria o mundo e valida as saídas.</summary>
@@ -122,11 +124,19 @@ public sealed class GameWorld
     public IReadOnlyList<MonsterKill> Kills => _kills;
 
     /// <summary>
-    /// Sessões cujo jogador morreu por dano de monstro no último
+    /// Sessões cujo jogador morreu por dano de monstro ou de jogador no último
     /// <see cref="Step"/>, juntadas das zonas (<see cref="Zone.Deaths"/>) na
     /// ordem delas; a lista é refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> Deaths => _deaths;
+
+    /// <summary>
+    /// Sessões cujo karma subiu no último <see cref="Step"/> (matador de
+    /// jogador sem marcação e sem karma), juntadas das zonas
+    /// (<see cref="Zone.KarmaChangedSessions"/>) na ordem delas; a lista é
+    /// refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> KarmaChangedSessions => _karmaChanged;
 
     /// <summary>
     /// Ponto de renascimento do mundo: na zona inicial (a cidade da única
@@ -277,6 +287,31 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>Entrega o ataque forçado à zona em que a sessão está (ver <see cref="Zone.ForceAttack"/>).</summary>
+    public void ForceAttack(long sessionId, int entityId)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.ForceAttack(sessionId, entityId);
+        }
+    }
+
+    /// <summary>
+    /// Recalcula o status de PvP da sessão na zona em que ela está e o envia a
+    /// quem a vê, se mudou (ver <see cref="Zone.RefreshPvpStatus"/>).
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
+    public bool RefreshPvpStatus(long sessionId) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) && zone.RefreshPvpStatus(sessionId);
+
+    /// <summary>
+    /// Põe o item no chão, sem dono, no tile da sessão, na zona em que ela
+    /// está (ver <see cref="Zone.DropFreeLoot"/>).
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona ou a quantidade não é positiva.</returns>
+    public bool DropFreeLoot(long sessionId, string itemId, int quantity) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) && zone.DropFreeLoot(sessionId, itemId, quantity);
+
     /// <summary>Tira o alvo da sessão na zona em que ela está.</summary>
     public void ClearTarget(long sessionId)
     {
@@ -331,6 +366,32 @@ public sealed class GameWorld
         if (_sessionZone.TryGetValue(sessionId, out var zone))
         {
             zone.AbandonQuest(sessionId, questId);
+        }
+    }
+
+    /// <summary>
+    /// Restaura vida e mana do jogador na zona em que a sessão está (ver
+    /// <see cref="Zone.RestorePlayer"/>); sessão fora do mundo: nada muda.
+    /// </summary>
+    /// <returns>A vida e a mana restauradas de fato.</returns>
+    public (int Hp, int Mp) RestorePlayer(long sessionId, int hp, int mp) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) ? zone.RestorePlayer(sessionId, hp, mp) : (0, 0);
+
+    /// <summary>
+    /// Diz se a skill está aprendida pelo jogador na zona em que a sessão
+    /// está (inclusive as que ainda não passaram ao personagem em jogo).
+    /// </summary>
+    public bool IsSkillLearnedInZone(long sessionId, string skillId) =>
+        _sessionZone.TryGetValue(sessionId, out var zone)
+        && zone.TryGetLearnedSkills(sessionId, out var learned)
+        && learned.Contains(skillId);
+
+    /// <summary>Liga ou desliga o auto-loot na zona em que a sessão está (ver <see cref="Zone.SetAutoLoot"/>).</summary>
+    public void SetAutoLoot(long sessionId, bool enabled)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.SetAutoLoot(sessionId, enabled);
         }
     }
 
@@ -394,6 +455,14 @@ public sealed class GameWorld
         effective = baseStats;
         return false;
     }
+
+    /// <summary>
+    /// Liga ou desliga a placa de loja de jogador da sessão, na zona em que
+    /// ela está (ver <see cref="Zone.SetShopSign"/>); título vazio desliga.
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
+    public bool SetShopSign(long sessionId, PlayerShopKind kind, string? title) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) && zone.SetShopSign(sessionId, kind, title);
 
     /// <summary>Entrega o pedido de skill com alvo à zona da sessão (ver <see cref="Zone.UseSkill"/>).</summary>
     public void UseSkill(long sessionId, SkillData? skill, string skillId, int targetEntityId)
@@ -473,9 +542,11 @@ public sealed class GameWorld
         _statusChanged.Clear();
         _learned.Clear();
         _questSaves.Clear();
+        _karmaChanged.Clear();
         foreach (var zone in _order)
         {
             zone.Step();
+            _karmaChanged.AddRange(zone.KarmaChangedSessions);
             _damaged.AddRange(zone.DamagedSessions);
             _statusChanged.AddRange(zone.StatusChangedSessions);
             _learned.AddRange(zone.LearnedSkills);

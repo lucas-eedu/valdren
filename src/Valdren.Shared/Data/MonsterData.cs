@@ -13,7 +13,7 @@ namespace Valdren.Shared.Data;
 /// <remarks>
 /// Os campos depois de <paramref name="Behavior"/> têm padrão só para quem monta
 /// o monstro à mão (testes); o <see cref="GameDataLoader"/> exige todos, menos
-/// os opcionais <c>boss</c>, <c>skills</c>, <c>minGroupSize</c>, <c>maxGroupSize</c> e <c>phases</c>.
+/// os opcionais <c>boss</c>, <c>skills</c>, <c>minGroupSize</c>, <c>maxGroupSize</c>, <c>phases</c> e <c>drops</c>.
 /// </remarks>
 /// <param name="Id">Id fixo (por exemplo <c>coelho-de-chifre</c>).</param>
 /// <param name="Name">Nome de exibição.</param>
@@ -59,6 +59,12 @@ namespace Valdren.Shared.Data;
 /// <c>boss: true</c>), em ordem decrescente de <c>hpPercent</c>; nulo é
 /// nenhuma. Ver <c>docs/tecnico/chefes.md</c>.
 /// </param>
+/// <param name="Drops">
+/// Tabela de loot (campo opcional <c>drops</c>): itens que cada elegível do
+/// abate sorteia, com chance e quantidade; nulo é nenhum. Ver
+/// <c>docs/tecnico/monstros.md</c>. Como as outras listas do registro, entra
+/// na igualdade por referência.
+/// </param>
 public sealed record MonsterData(
     string Id,
     string Name,
@@ -78,10 +84,14 @@ public sealed record MonsterData(
     IReadOnlyList<string>? Skills = null,
     int? MinGroupSize = null,
     int? MaxGroupSize = null,
-    IReadOnlyList<BossPhaseData>? Phases = null)
+    IReadOnlyList<BossPhaseData>? Phases = null,
+    IReadOnlyList<MonsterDropData>? Drops = null)
 {
     /// <summary>Ids das skills do monstro, na ordem de preferência; vazia sem skills.</summary>
     public IReadOnlyList<string> SkillIds => Skills ?? [];
+
+    /// <summary>Tabela de loot do monstro, na ordem dos dados; vazia sem <c>drops</c> (ver <see cref="Drops"/>).</summary>
+    public IReadOnlyList<MonsterDropData> DropList => Drops ?? [];
 
     /// <summary>Fases do chefe, em ordem decrescente de vida; vazia sem fases (ver <see cref="Phases"/>).</summary>
     public IReadOnlyList<BossPhaseData> PhaseList => Phases ?? [];

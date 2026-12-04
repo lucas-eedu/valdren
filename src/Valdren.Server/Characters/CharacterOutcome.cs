@@ -1,3 +1,4 @@
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Quests;
@@ -48,6 +49,13 @@ public enum CharacterRequestKind
 /// Aparência, já com os ids inexistentes em <c>data/appearance.json</c>
 /// trocados pelo padrão; nulo = a aparência padrão.
 /// </param>
+/// <param name="ActionBar">
+/// Espaços ocupados da barra de ação, em ordem de espaço, já saneados (ou a
+/// barra padrão, sem nenhuma linha salva); nulo sem
+/// <paramref name="HasSavedActionBar"/> = a barra padrão montada na entrada.
+/// </param>
+/// <param name="HasSavedActionBar">Se havia alguma linha da barra salva no banco.</param>
+/// <param name="Karma">Karma salvo (ver <c>docs/tecnico/pvp.md</c>); 0 é sem karma.</param>
 public sealed record LoadedCharacter(
     long Id,
     string Name,
@@ -64,7 +72,10 @@ public sealed record LoadedCharacter(
     IReadOnlyList<string>? LearnedSkills = null,
     IReadOnlyList<QuestProgressEntry>? ActiveQuests = null,
     IReadOnlyList<string>? CompletedQuests = null,
-    CharacterLook? Look = null);
+    CharacterLook? Look = null,
+    IReadOnlyList<ActionBarEntry>? ActionBar = null,
+    bool HasSavedActionBar = false,
+    int Karma = 0);
 
 /// <summary>
 /// Resultado de um pedido de personagem, levado do serviço ao ciclo pela fila

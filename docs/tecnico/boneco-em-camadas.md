@@ -1,6 +1,6 @@
 # Boneco em camadas
 
-Tarefa 5.3 (#62). Os jogadores deixam de ser um círculo e passam a ser um boneco em camadas: corpo, cabeça e cabelo da aparência escolhida na criação (desde a #158) mais as peças equipadas, montado a partir do `EntityAppearance` (tarefa 5.2: 8 ids na ordem de `EquipmentSlot`; desde a #155, também o `Look`). A arte é a **provisória** do LPC (`client/assets/provisorio/lpc/`, licenças em `docs/arte/licencas.md`). Este documento também fixa o **formato que a arte final precisa seguir**, fechando o risco do boneco em camadas apontado no plano técnico (`docs/tecnico/2026-11-30-como-construir.md`). Monstros e NPCs continuam com o círculo (sprites deles ficam fora desta tarefa).
+Tarefa 5.3 (#62). Os jogadores deixam de ser um círculo e passam a ser um boneco em camadas: corpo, cabeça e cabelo da aparência escolhida na criação (desde a #158) mais as peças equipadas, montado a partir do `EntityAppearance` (tarefa 5.2: 8 ids na ordem de `EquipmentSlot`; desde a #155, também o `Look`). A arte é a **provisória** do LPC (`client/assets/provisorio/lpc/`, licenças em `docs/arte/licencas.md`). Este documento também fixa o **formato que a arte final precisa seguir**, fechando o risco do boneco em camadas apontado no plano técnico (`docs/tecnico/2026-11-30-como-construir.md`). Desde a #221, os NPCs `pessoa` com `appearance` em `data/npcs.json` também usam o boneco (seção "NPCs" abaixo); monstros continuam com o círculo.
 
 Os números (tempos, ponto de apoio, peças e cores) são **provisórios**: `docs/design/2026-12-02-valores-provisorios-boneco.md`. A tarefa 5.3 não mudou o protocolo (na época, versão 11; a atual fica em `Protocol.Version`) e o servidor só ganhou o campo `visual` no carregador compartilhado de `data/items.json`.
 
@@ -14,7 +14,7 @@ Lógica sem motor de jogo, em `src/Valdren.Shared/Appearance/` (testes em `tests
 - `LpcPiece.cs`: uma peça (id, tipo, camadas, tipo de arma, se esconde o cabelo).
 - `LpcPieces.cs`: o catálogo das peças LPC usadas (aparência, roupas com as variantes do corpo feminino, armas), as peças padrão, a variante por corpo (`VariantFor`) e o tipo aceito em cada espaço.
 - `LayerOrder.cs`: a ordem das camadas por direção.
-- `CharacterLayers.cs`: a montagem a partir dos 8 ids, do `CharacterLook` e do `GameData`.
+- `CharacterLayers.cs`: a montagem a partir dos 8 ids, do `CharacterLook` e do `GameData`, e a do NPC (`ComposeNpc`, a partir do `NpcAppearance`).
 - `CharacterAnimator.cs`: o quadro por animação, direção e tempo; o fim das animações de uma vez; o ponto de apoio.
 - `AttackAnimations.cs`: a animação de ataque básico e de skill pela arma.
 
@@ -22,8 +22,8 @@ Cliente (Godot, conferido à mão):
 
 - `client/LpcTextures.cs`: cache das texturas, lidas do PNG cru em `res://assets/provisorio/lpc/` (`FileAccess.GetFileAsBytes` + `Image.LoadPngFromBuffer`, sem depender do import do editor). Sem o PNG cru (no cliente exportado só vai a versão importada), usa a textura importada (`ResourceLoader.Exists` + `GD.Load<Texture2D>`). Arquivo ausente nos dois caminhos, ou PNG cru ilegível: um erro no log por caminho e a camada fica oculta.
 - `client/LayeredCharacter.cs`: um `Sprite2D` por camada (região, sem centralizar, escala 1, filtro nearest herdado do projeto), todos com o mesmo relógio de animação.
-- `client/EntityAvatar.cs`: o boneco de qualquer entidade; o jogador tem um `LayeredCharacter` filho, monstro e NPC desenham o círculo.
-- `client/Main.cs`: `EntityAppearance`, `SkillUsed`, `EntityDamaged` e `EntityDied`.
+- `client/EntityAvatar.cs`: o boneco de qualquer entidade; o jogador e o NPC `pessoa` com aparência têm um `LayeredCharacter` filho, o quadro de avisos desenha uma placa e os demais (monstro, item de coleta, NPC sem aparência) desenham o círculo.
+- `client/Main.cs`: `EntityAppearance`, `SkillUsed`, `EntityDamaged` e `EntityDied`; no `EntitySpawned` de NPC, acha o NPC pelo nome (`GameData.TryGetNpcByName`).
 - `client/Main.tscn`: Y-sort nos nós `World`, `World/ZoneView` e `World/Avatars` (quem está mais abaixo desenha por cima). Desde a #142, os bonecos e as células da camada `objetos` da zona entram na mesma ordenação por Y (ver `docs/tecnico/formato-de-zona.md`); o nome e o marcador de missão ficam com `ZIndex` 7, por cima da camada `acima`.
 
 ## Formato que a arte final precisa seguir
@@ -77,7 +77,17 @@ As peças antigas de corpo, cabeça e cabelo (`body/bodies/*`, `head/heads/*`, `
 
 A ordem de desenho de cada direção sai de `LayerOrder`; dentro da mesma posição, vale a ordem da peça (a flecha fica na frente do arco). O boneco é refeito na hora a cada `EntityAppearance` (espaços e `Look`), para o próprio jogador e para os outros; a aparência que chega antes do boneco é guardada inteira e aplicada quando ele é criado. Na troca de zona e na volta ao login, bonecos e aparências guardadas são limpos.
 
-**Um só código de montagem no cliente:** `CharacterLayers.Compose` e `LpcTextures.Get` só são chamados em `client/LayeredCharacter.cs`. As telas de seleção e de criação (#156, #157) já desenham o boneco com um `LayeredCharacter` (um `Node2D` filho de um `Control`, com a origem nos pés): a seleção com `SetAppearance(VisibleEquipment, Look)` do `CharacterSummary`, e a criação com `SetAppearance(StartingAppearance.Slots(classe), look)`, isto é, o set inicial da classe marcada e o `Look` escolhido, sem montar camadas por conta própria.
+**Um só código de montagem no cliente:** `CharacterLayers.Compose`, `CharacterLayers.ComposeNpc` e `LpcTextures.Get` só são chamados em `client/LayeredCharacter.cs`. As telas de seleção e de criação (#156, #157) já desenham o boneco com um `LayeredCharacter` (um `Node2D` filho de um `Control`, com a origem nos pés): a seleção com `SetAppearance(VisibleEquipment, Look)` do `CharacterSummary`, e a criação com `SetAppearance(StartingAppearance.Slots(classe), look)`, isto é, o set inicial da classe marcada e o `Look` escolhido, sem montar camadas por conta própria.
+
+## NPCs
+
+Desde a #221. Valores provisórios em `docs/design/2026-12-03-valores-provisorios-aparencia-dos-npcs.md`; formato do campo em `docs/tecnico/formato-de-dados.md`.
+
+- **Como o cliente acha o NPC:** pelo nome que chega no `EntitySpawned` (`GameData.TryGetNpcByName`, comparação exata), como já faz com os monstros. O protocolo não muda.
+- **NPC `pessoa` com `appearance`:** `EntityAvatar` cria um `LayeredCharacter` e chama `SetNpcAppearance`, que monta com `CharacterLayers.ComposeNpc(appearance, data)`. A montagem é a mesma do jogador: look saneado por `CharacterLooks.Sanitize`; corpo, cabeça e cabelo do look; as peças na ordem dos espaços de `EquipmentSlot` (pelo tipo de cada uma, não pela ordem do arquivo); variante do corpo feminino; elmo tirando o cabelo; a peça de arma vira `CharacterComposition.Weapon`. Peça desconhecida, de tipo base ou de tipo repetido é ignorada sem lançar (o carregador já recusa). O boneco fica parado e virado para baixo, com o nome e o marcador de missão acima da cabeça.
+- **Sem `EntityAppearance`:** o servidor não manda aparência de NPC, e `EntityAvatar.SetAppearance` só vale para jogador: nada troca o boneco de um NPC.
+- **Quadro de avisos (`kind: "quadro"`):** sem boneco nem círculo; o `EntityAvatar` desenha uma placa de madeira em código (tábua, dois postes e dois papéis, cores sólidas provisórias). O `TopHeight` é o topo da placa, para o nome, o marcador e os números flutuantes ficarem logo acima.
+- **Fallback:** NPC `pessoa` sem `appearance`, ou cujo nome não está nos dados, continua com o círculo verde (`EntityAvatar.NpcColor`, que também é a cor do NPC no minimapa).
 
 ## Direção
 
@@ -106,7 +116,8 @@ Todas as animações de ataque terminam antes do ataque básico mais rápido das
 
 ## Limitações conhecidas
 
-- **Arco sem andar:** o material de licença aceita não traz a animação de andar do arco; ele some enquanto o boneco anda e aparece no tiro e no dano.
+- **Arco sem andar:** o material de licença aceita não traz a animação de andar do arco; ele some enquanto o boneco anda e aparece no tiro e no dano. Como o boneco parado usa o quadro 0 da folha `walk`, o arco também não aparece com o boneco parado: o da Kaela (NPC) fica invisível até a arte ter a folha de andar.
+- **Roupas de NPC aproximadas:** o catálogo não tem túnica, avental, martelo nem roupa de tecido; os NPCs usam o torso de couro, a calça e a capa tingidos (o `modulate` só escurece ou tinge). Peças próprias são trabalho de `área:arte`.
 - **Espada sem estocada, tiro e magia; cajado sem golpe e tiro:** a arma sumiria nessas animações, mas o mapeamento de ataque por arma nunca as pede para essas armas (`CharacterLayersTests` confere que a animação de ataque e de skill de cada arma do catálogo tem folha).
 - **Dano usa o começo da queda:** a `hurt` do LPC é a queda inteira; a reação ao dano usa só os dois primeiros quadros, que leem como recuo.
 - **Ponto de apoio a conferir:** os pés na linha 60 do quadro é uma estimativa; conferir no teste manual e ajustar a constante.

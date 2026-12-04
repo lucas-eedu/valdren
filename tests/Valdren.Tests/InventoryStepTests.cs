@@ -72,10 +72,11 @@ public class InventoryStepTests
         var sent = _sessions.SentTo(1);
         var status = Array.FindIndex(sent, m => m is PlayerStatus);
         Assert.True(status >= 0);
-        Assert.IsType<LearnedSkills>(sent[status + 1]);
+        Assert.Equal(new KarmaChanged(0), sent[status + 1]);
+        Assert.IsType<LearnedSkills>(sent[status + 2]);
         Assert.Equal(
             new InventoryState(30, [new InventorySlotState(2, Sword, 1), new InventorySlotState(7, Stone, 12)]),
-            sent[status + 2]);
+            sent[status + 3]);
         Assert.Single(sent.OfType<InventoryState>());
     }
 

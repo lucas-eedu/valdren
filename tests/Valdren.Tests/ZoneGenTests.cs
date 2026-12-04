@@ -2162,6 +2162,137 @@ public sealed class ZoneGenTests
         Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
     }
 
+    // ------------------------------------------------------------ Pontos de caça (issue #239)
+
+    [Theory]
+    [InlineData("pedreira-velha")]
+    [InlineData("guarnicao-caida")]
+    public void Ponto_de_caca_regerado_da_exatamente_os_bytes_versionados(string id)
+    {
+        var repo = RepositoryRoot();
+        var dir = NewTempDir();
+        try
+        {
+            var target = Path.Combine(dir, id + ".tmj");
+
+            var run = RunCli(
+                repo,
+                id,
+                "--config",
+                Path.Combine(repo, "data", "geracao", "zonas", id + ".json"),
+                "--carimbos",
+                Path.Combine(repo, "tools", "carimbos"),
+                "--saida",
+                target);
+
+            Assert.True(run.Code == ZoneGenCli.ExitOk, run.Err);
+            Assert.Equal(File.ReadAllBytes(Path.Combine(repo, "data", "zones", id + ".tmj")), File.ReadAllBytes(target));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("pedreira-velha")]
+    [InlineData("guarnicao-caida")]
+    public void Ponto_de_caca_nao_tem_janela_so_de_grama_lisa(string id)
+    {
+        var repo = RepositoryRoot();
+        var inputs = ZoneGenCli.Load(
+            repo,
+            Path.Combine(repo, "data", "geracao", "zonas", id + ".json"),
+            Path.Combine(repo, "tools", "carimbos"));
+        var zone = TerrainGenerator.Generate(inputs);
+
+        var failing = Density.FailingWindows(zone, inputs.Blocks);
+
+        Assert.True(failing.Count == 0, $"{failing.Count} janela(s) só de grama lisa, a primeira em {failing.FirstOrDefault()}");
+    }
+
+    /// <summary>
+    /// Zona de 48×48 sem água nem carimbo, com ou sem <c>bonusGrupo</c>
+    /// (<paramref name="bonus"/> é o texto JSON do valor).
+    /// </summary>
+    private static string BonusConfig(string? bonus) => $$"""
+        {
+          "semente": 11,
+          "largura": 48,
+          "altura": 48,
+          {{(bonus is null ? string.Empty : $"\"bonusGrupo\": {bonus},")}}
+          "saidas": [ { "nome": "saida_norte", "x": 20, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 80, "destino_y": 155 } ],
+          "pontos": [ { "nome": "entrada", "tipo": "entrada", "x": 24, "y": 40 } ]
+        }
+        """;
+
+    private static (int Code, string Err, string? Json) GenerateBonus(string? bonus)
+    {
+        var dir = NewTempDir();
+        try
+        {
+            var config = Path.Combine(dir, "bonus.json");
+            File.WriteAllText(config, BonusConfig(bonus));
+            var target = Path.Combine(dir, "bonus.tmj");
+
+            var run = RunCli(Root, "teste", "--config", config, "--saida", target);
+
+            return (run.Code, run.Err.Replace(config, "<config>", StringComparison.Ordinal), File.Exists(target) ? File.ReadAllText(target) : null);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void BonusGrupo_grava_as_duas_propriedades_int_antes_de_gerador()
+    {
+        var (code, err, json) = GenerateBonus("""{ "experiencia": 30, "loot": 50 }""");
+
+        Assert.True(code == ZoneGenCli.ExitOk, err);
+        Assert.Equal(
+            new[] { ("bonus_grupo_loot", "int"), ("bonus_grupo_xp", "int"), ("gerador", "string"), ("provisorio", "bool"), ("semente", "int") },
+            MapProperties(json!));
+        Assert.Equal(new ZonePartyBonus(30, 50), Reread(json!, "teste").PartyBonus);
+    }
+
+    [Fact]
+    public void Sem_bonusGrupo_as_propriedades_nao_aparecem_e_o_resto_do_mapa_e_igual()
+    {
+        var (code, err, without) = GenerateBonus(null);
+        var (codeWith, errWith, with) = GenerateBonus("""{ "experiencia": 0, "loot": 0 }""");
+
+        Assert.True(code == ZoneGenCli.ExitOk, err);
+        Assert.True(codeWith == ZoneGenCli.ExitOk, errWith);
+        Assert.DoesNotContain("bonus_grupo", without!, StringComparison.Ordinal);
+        Assert.Equal(new[] { ("gerador", "string"), ("provisorio", "bool"), ("semente", "int") }, MapProperties(without!));
+        Assert.Equal(default, Reread(without!, "teste").PartyBonus);
+
+        using var a = JsonDocument.Parse(without!);
+        using var b = JsonDocument.Parse(with!);
+        Assert.Equal(a.RootElement.GetProperty("layers").GetRawText(), b.RootElement.GetProperty("layers").GetRawText());
+        Assert.Equal(a.RootElement.GetProperty("tilesets").GetRawText(), b.RootElement.GetProperty("tilesets").GetRawText());
+    }
+
+    [Theory]
+    [InlineData("""{ "experiencia": "30", "loot": 50 }""", "'bonusGrupo.experiencia'")]
+    [InlineData("""{ "experiencia": 1.5, "loot": 50 }""", "'bonusGrupo.experiencia'")]
+    [InlineData("""{ "experiencia": -1, "loot": 50 }""", "'bonusGrupo.experiencia'")]
+    [InlineData("""{ "experiencia": 30, "loot": 501 }""", "'bonusGrupo.loot'")]
+    [InlineData("""{ "experiencia": 30, "loot": true }""", "'bonusGrupo.loot'")]
+    [InlineData("""{ "experiencia": 30 }""", "'bonusGrupo.loot'")]
+    [InlineData("30", "'bonusGrupo'")]
+    public void BonusGrupo_fora_da_faixa_ou_com_tipo_errado_e_recusado_com_codigo_2(string bonus, string field)
+    {
+        var (code, err, json) = GenerateBonus(bonus);
+
+        Assert.Equal(ZoneGenCli.ExitConfig, code);
+        Assert.Contains("<config>", err, StringComparison.Ordinal);
+        Assert.Contains(field, err, StringComparison.Ordinal);
+        Assert.Null(json);
+    }
+
     /// <summary>Raiz do repositório: a primeira pasta acima da saída dos testes com <c>tools/carimbos</c>.</summary>
     private static string RepositoryRoot()
     {

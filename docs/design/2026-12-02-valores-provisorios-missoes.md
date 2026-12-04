@@ -16,7 +16,7 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-12-01-regiao-campo
 | Alcance para pegar item de coleta | O mesmo do NPC, `ZoneOptions.NpcInteractRangeTiles` (3) | A issue pede "interagir de perto, como com um NPC". |
 | Unidade do `reaparecimento` da coleta | Segundos | Mais fácil de editar no Tiled que milissegundos. |
 | Quantidade por queda e por coleta | 1 unidade | O mais simples; a chance controla o ritmo. |
-| Queda com inventário cheio | A unidade se perde, sem mensagem | Evita item no chão (fora do escopo da base); a 6.4 pode avisar. |
+| Queda com inventário cheio | ~~A unidade se perde, sem mensagem~~ Substituído na #231: cai no chão como item do dono, com aviso no chat | Ver `docs/design/2026-12-04-valores-provisorios-auto-loot.md`. |
 | Coleta com inventário cheio | Recusa com `GatherRejected(InventoryFull)`, o ponto não some | Não desperdiça o ponto de todos. |
 | Entregar tira os itens de coleta | Tira `count` de cada item de `coletar` | Padrão do gênero; o item de missão não serve para mais nada. |
 | Abandonar tira os itens de coleta | Tira **todas** as unidades dos itens de `coletar` da missão | O item de missão só existe por causa dela. |

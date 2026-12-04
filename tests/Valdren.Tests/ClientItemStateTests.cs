@@ -7,6 +7,27 @@ namespace Valdren.Tests;
 public class ClientItemStateTests
 {
     [Fact]
+    public void CountOf_SumsEveryStackOfTheItem()
+    {
+        var state = new ClientItemState();
+        state.Apply(new InventoryState(30,
+        [
+            new InventorySlotState(0, "tonico-de-cicatriz", 50),
+            new InventorySlotState(4, "infusao-de-vigilia", 2),
+            new InventorySlotState(9, "tonico-de-cicatriz", 7),
+        ]));
+
+        Assert.Equal(57, state.CountOf("tonico-de-cicatriz"));
+        Assert.Equal(2, state.CountOf("infusao-de-vigilia"));
+        Assert.Equal(0, state.CountOf("pedra-com-marca"));
+        Assert.Equal(0, state.CountOf(null));
+        Assert.Equal(0, state.CountOf(string.Empty));
+
+        state.Apply(new InventorySlotChanged(9, string.Empty, 0));
+        Assert.Equal(50, state.CountOf("tonico-de-cicatriz"));
+    }
+
+    [Fact]
     public void Initial_IsThirtyEmptySlotsAndNothingEquipped()
     {
         var state = new ClientItemState();

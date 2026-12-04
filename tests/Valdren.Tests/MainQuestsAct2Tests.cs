@@ -1,3 +1,4 @@
+using Valdren.Server.World;
 using Valdren.Shared.Data;
 using Valdren.Shared.Quests;
 using Valdren.Shared.World;
@@ -5,12 +6,13 @@ using Valdren.Shared.World;
 namespace Valdren.Tests;
 
 /// <summary>
-/// As missões principais do ato 2, "O Vau" (tarefa 8.4b), com os dados de
-/// <c>data/</c>: as 4 missões encadeadas à <c>ferro-e-pedra</c>, o Brask como
-/// objetivo <c>chefe</c>, a carta que cai dele, os alvos nas zonas certas e o
-/// percurso do ato inteiro sem rede, nas zonas reais da Vila de Tharn e do Vau
-/// do Tharn. Valores provisórios em
-/// <c>docs/design/2026-12-02-valores-provisorios-missoes-ato-2.md</c>.
+/// As missões do ato 2, "O Vau" (tarefa 8.4b), com os dados de
+/// <c>data/</c>: as 6 missões encadeadas à <c>ferro-e-pedra</c> (as 4 da Capitã,
+/// os juncos do Irmão Doran e o ferro da Olna, incorporados à cadeia na #222),
+/// o Brask como objetivo <c>chefe</c>, a carta que cai dele, os alvos nas zonas
+/// certas e o percurso do ato inteiro sem rede, nas zonas reais da Vila de
+/// Tharn e do Vau do Tharn. Valores provisórios em
+/// <c>docs/design/2026-12-03-valores-provisorios-cadeia-principal.md</c>.
 /// </summary>
 public class MainQuestsAct2Tests
 {
@@ -18,22 +20,29 @@ public class MainQuestsAct2Tests
     private const string Vau = QuestWalkthrough.Vau;
     private const string Mareth = "mareth-ivenn";
     private const string Tobias = "velho-tobias";
+    private const string Doran = "irmao-doran";
+    private const string Olna = "olna-ferreira";
     private const string Brask = "brask-o-meio-nome";
     private const string Raider = "saqueador";
     private const string Archer = "saqueador-arqueiro";
     private const string Letter = "carta-de-brask";
     private const string Camp = "acampamento-do-vau";
+    private const string Reed = "junco-do-vau";
+    private const string Iron = "ferro-saqueado";
 
-    /// <summary>As 4 principais do ato 1, já concluídas no começo do percurso.</summary>
-    private static readonly string[] Act1 = ["chegada-a-tharn", "coelhos-dos-pastos", "a-carroca-roubada", "ferro-e-pedra"];
+    /// <summary>As 5 missões do ato 1, já concluídas no começo do percurso.</summary>
+    private static readonly string[] Act1 =
+        ["chegada-a-tharn", "coelhos-dos-pastos", "erva-para-o-templo", "a-carroca-roubada", "ferro-e-pedra"];
 
-    /// <summary>As 4 principais, na ordem do ato: quem dá, quem recebe, nível mínimo e experiência.</summary>
+    /// <summary>As 6 missões, na ordem do ato: quem dá, quem recebe, nível mínimo e experiência.</summary>
     private static readonly (string Id, string Giver, string Receiver, int MinLevel, long Experience)[] Act =
     [
         ("olhos-sobre-o-vau", Mareth, Mareth, 4, 500),
-        ("o-acampamento-do-vau", Mareth, Mareth, 4, 960),
+        ("juncos-do-vau", Doran, Doran, 4, 600),
+        ("ferro-roubado", Olna, Olna, 5, 800),
+        ("o-acampamento-do-vau", Mareth, Mareth, 5, 1000),
         ("o-meio-nome", Mareth, Mareth, 5, 1400),
-        ("as-marcas-da-carta", Mareth, Tobias, 5, 900),
+        ("as-marcas-da-carta", Mareth, Tobias, 5, 950),
     ];
 
     private static QuestData Quest(string id)
@@ -45,7 +54,7 @@ public class MainQuestsAct2Tests
     // Dados
 
     [Fact]
-    public void Act2_HasTheFourMainQuestsChainedAfterTheLastOfAct1()
+    public void Act2_HasTheSixQuestsChainedAfterTheLastOfAct1()
     {
         var main = TestGameData.Real.Quests.Where(q => q.Category == QuestCategory.Main).ToArray();
 
@@ -83,7 +92,7 @@ public class MainQuestsAct2Tests
             }
         }
 
-        Assert.Equal(3760, Act.Sum(a => a.Experience));
+        Assert.Equal(5250, Act.Sum(a => a.Experience));
     }
 
     [Fact]
@@ -92,6 +101,16 @@ public class MainQuestsAct2Tests
         Assert.Equal(
             [new QuestObjectiveData(QuestObjectiveType.GoTo, LocalId: Camp)],
             Quest("olhos-sobre-o-vau").Objectives);
+        Assert.Equal(
+            [new QuestObjectiveData(QuestObjectiveType.Collect, ItemId: Reed, Count: 5)],
+            Quest("juncos-do-vau").Objectives);
+
+        var iron = Assert.Single(Quest("ferro-roubado").Objectives);
+        Assert.Equal((QuestObjectiveType.Collect, Iron, 5), (iron.Type, iron.ItemId, iron.Count));
+        Assert.Equal(
+            [(Raider, 50), (Archer, 50)],
+            iron.DropsOrEmpty.Select(d => (d.MonsterId, d.ChancePercent)));
+
         Assert.Equal(
             [
                 new QuestObjectiveData(QuestObjectiveType.Defeat, MonsterId: Raider, Count: 8),
@@ -155,7 +174,8 @@ public class MainQuestsAct2Tests
 
     /// <summary>
     /// O alvo de cada objetivo está na zona certa: o local, os saqueadores, os
-    /// arqueiros e o Brask no Vau; a Capitã e o Tobias na Vila.
+    /// arqueiros, o Brask e os juncos no Vau; a Capitã, o Doran, a Olna e o
+    /// Tobias na Vila.
     /// </summary>
     [Fact]
     public void Act2_ObjectiveTargetsAreInTheRightZone()
@@ -165,6 +185,9 @@ public class MainQuestsAct2Tests
 
         Assert.Contains(vila, p => p.Type == ZonePointType.Npc && p.Id == Mareth);
         Assert.Contains(vila, p => p.Type == ZonePointType.Npc && p.Id == Tobias);
+        Assert.Contains(vila, p => p.Type == ZonePointType.Npc && p.Id == Doran);
+        Assert.Contains(vila, p => p.Type == ZonePointType.Npc && p.Id == Olna);
+        Assert.Equal(4, vau.Count(p => p.Type == ZonePointType.Gather && p.Id == Reed));
         Assert.Single(vau, p => p.Type == ZonePointType.Local && p.Id == Camp);
         Assert.Contains(vau, p => p.Type == ZonePointType.Monster && p.Id == Raider);
         Assert.Contains(vau, p => p.Type == ZonePointType.Monster && p.Id == Archer);
@@ -193,6 +216,8 @@ public class MainQuestsAct2Tests
         }
 
         Assert.Equal(DialogActionIds.Close, StartOf(Mareth).Choices[^1].ActionId);
+        Assert.Equal(DialogActionIds.Close, StartOf(Doran).Choices[^1].ActionId);
+        Assert.Equal(DialogActionIds.Close, StartOf(Olna).Choices[^1].ActionId);
         Assert.Equal(DialogActionIds.Close, StartOf(Tobias).Choices[^1].ActionId);
     }
 
@@ -228,8 +253,8 @@ public class MainQuestsAct2Tests
 
     /// <summary>
     /// Um personagem de cada classe que já concluiu o ato 1 aceita, cumpre e
-    /// entrega as 4 missões em ordem, com os dados reais e as zonas reais da
-    /// Vila e do Vau. No fim tem as 8 principais concluídas, nenhuma ativa e
+    /// entrega as 6 missões em ordem, com os dados reais e as zonas reais da
+    /// Vila e do Vau. No fim tem as 11 missões concluídas, nenhuma ativa e
     /// nenhuma carta no inventário.
     /// </summary>
     [Theory]
@@ -239,11 +264,14 @@ public class MainQuestsAct2Tests
     [InlineData("healer")]
     public void Act2_Walkthrough_EndsWithTheTobiasReadingTheMarks(string classId)
     {
-        // Nível 15: sem regeneração, o mago de nível 10 não aguenta os 12 abates
-        // seguidos do acampamento (os saqueadores e arqueiros vêm em grupo).
-        var run = new QuestWalkthrough(classId, [Vila, Vau], new QuestLog(completed: Act1), level: 15);
+        // Nível 20: sem regeneração, o mago de nível 10 não aguenta os 12 abates
+        // seguidos do acampamento (os saqueadores e arqueiros vêm em grupo). Com
+        // os juncos e o ferro da Olna antes do acampamento (#222), são 6 abates
+        // de saqueador a mais no Vau e muda a ordem em que eles são enfrentados:
+        // no nível 15 o mago morre no acampamento.
+        var run = new QuestWalkthrough(classId, [Vila, Vau], new QuestLog(completed: Act1), level: 20);
 
-        // 5. Olhos sobre o Vau: chegar ao canto da paliçada.
+        // 6. Olhos sobre o Vau: chegar ao canto da paliçada.
         run.Choose(Mareth, "Para onde os saqueadores levam as pedras?");
         Assert.True(run.Log.IsActive("olhos-sobre-o-vau"));
         run.GoToVau();
@@ -251,7 +279,40 @@ public class MainQuestsAct2Tests
         run.GoToVila();
         run.Choose(Mareth, "Vi o acampamento do Vau.");
 
-        // 6. O Acampamento do Vau: 8 saqueadores e 4 arqueiros.
+        // 7. Juncos do Vau: 5 feixes do vau raso, para o Doran. São 4 pontos
+        // de coleta: o quinto feixe espera um deles reaparecer.
+        run.Choose(Doran, "Como preparo o templo para o ataque?");
+        run.GoToVau();
+        for (var i = 0; i < 4; i++)
+        {
+            run.Gather(Reed);
+        }
+
+        WaitForGatherRespawn(run, run.GoToVau, Raider);
+        run.Gather(Reed);
+        Assert.Equal(5, run.Inventory.CountOf(Reed));
+        run.GoToVila();
+        run.Choose(Doran, "Trouxe os juncos do vau.");
+        Assert.Equal(0, run.Inventory.CountOf(Reed));
+
+        // 8. Ferro Roubado: 5 pedaços de ferro, que caem dos saqueadores, para a Olna.
+        run.Heal();
+        run.Choose(Olna, "Posso arranjar ferro?");
+        run.GoToVau();
+        for (var i = 0; i < 20 && run.Inventory.CountOf(Iron) < 5; i++)
+        {
+            run.Kill(Raider);
+        }
+
+        Assert.Equal(5, run.Inventory.CountOf(Iron));
+        run.GoToVila();
+        run.Choose(Olna, "Trouxe o ferro dos saqueadores.");
+        Assert.Equal(0, run.Inventory.CountOf(Iron));
+
+        // 9. O Acampamento do Vau: 8 saqueadores e 4 arqueiros. Antes, a
+        // espera na Vila deixa reaparecer (45 s nos dados) os saqueadores
+        // abatidos pelo ferro.
+        WaitInTheVillage(run, 45);
         run.Choose(Mareth, "Como tomamos o acampamento?");
         run.GoToVau();
         for (var i = 0; i < 8; i++)
@@ -269,7 +330,7 @@ public class MainQuestsAct2Tests
         run.GoToVila();
         run.Choose(Mareth, "O acampamento está mais fraco.");
 
-        // 7. Brask, o Meio-Nome: o chefe e a carta que cai dele. Desde a #148 o
+        // 10. Brask, o Meio-Nome: o chefe e a carta que cai dele. Desde a #148 o
         // Brask fica no pátio do acampamento, perto dos pontos de dentro, e os
         // saqueadores que reaparecem ali entram na luta: o personagem se cura
         // com o Irmão Doran antes de ir.
@@ -287,7 +348,7 @@ public class MainQuestsAct2Tests
         // A Capitã lê a carta e a devolve.
         Assert.Equal(1, run.Inventory.CountOf(Letter));
 
-        // 8. As Marcas da Carta: a Capitã manda mostrar a carta ao Tobias. O
+        // 11. As Marcas da Carta: a Capitã manda mostrar a carta ao Tobias. O
         // coletar já vem completo pelo inventário; a carta fica com o Tobias.
         run.Choose(Mareth, "O que fazemos com a carta?");
         Assert.True(run.Log.TryGetProgress("as-marcas-da-carta", out var marks));
@@ -309,6 +370,34 @@ public class MainQuestsAct2Tests
     }
 
     /// <summary>
+    /// Espera pelo menos os segundos dados na Vila, pedindo a cura do Irmão
+    /// Doran até passar o tempo (cada cura espera o fim do estado em combate);
+    /// termina com vida e mana cheias. As outras zonas só andam quando o
+    /// personagem volta a elas.
+    /// </summary>
+    internal static void WaitInTheVillage(QuestWalkthrough run, int seconds)
+    {
+        run.GoToVila();
+        var each = (ZoneOptions.DefaultCombatTimeoutMs + 1000) / 1000;
+        for (var waited = 0; waited < seconds; waited += each)
+        {
+            run.Heal();
+        }
+    }
+
+    /// <summary>
+    /// Espera os pontos de coleta reaparecerem (30 s nos dados): espera na
+    /// Vila, volta à zona e abate um monstro dela, o que faz a zona andar e
+    /// repor os pontos.
+    /// </summary>
+    internal static void WaitForGatherRespawn(QuestWalkthrough run, Action backToZone, string monsterId)
+    {
+        WaitInTheVillage(run, 30);
+        backToZone();
+        run.Kill(monsterId);
+    }
+
+    /// <summary>
     /// Quem abandona a <c>as-marcas-da-carta</c> perde a carta (o abandono
     /// tira os itens de <c>coletar</c>) e, como a <c>o-meio-nome</c> não se
     /// repete, recupera a carta derrubando o Brask de novo com a missão aceita.
@@ -316,7 +405,7 @@ public class MainQuestsAct2Tests
     [Fact]
     public void Act2_AbandoningTheMarks_TheBraskDropsTheLetterAgain()
     {
-        string[] done = [.. Act1, "olhos-sobre-o-vau", "o-acampamento-do-vau", "o-meio-nome"];
+        string[] done = [.. Act1, "olhos-sobre-o-vau", "juncos-do-vau", "ferro-roubado", "o-acampamento-do-vau", "o-meio-nome"];
         var run = new QuestWalkthrough("dk", [Vila, Vau], new QuestLog(completed: done), level: 15);
         Assert.True(run.Inventory.TryAdd(Letter, 1).Success);
 

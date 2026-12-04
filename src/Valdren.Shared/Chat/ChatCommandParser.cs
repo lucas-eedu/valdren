@@ -18,7 +18,7 @@ public enum ChatCommandKind
     /// <summary><c>/sair</c>: sair do grupo.</summary>
     Leave,
 
-    /// <summary><c>/g</c> ou <c>/convidar</c> sem argumento.</summary>
+    /// <summary><c>/g</c>, <c>/convidar</c> ou <c>/trocar</c> sem argumento.</summary>
     MissingArgument,
 
     /// <summary>Outra palavra começando com <c>/</c>.</summary>
@@ -26,6 +26,18 @@ public enum ChatCommandKind
 
     /// <summary>Texto local ou de grupo, depois da limpeza, maior que <see cref="ChatRules.MaxLength"/>.</summary>
     TooLong,
+
+    /// <summary><c>/recolher</c>: alterna o recolhimento automático do loot (o resto da linha é ignorado).</summary>
+    ToggleAutoLoot,
+
+    /// <summary><c>/cacar</c> ou <c>/caçar</c>: liga ou desliga o macro de caça (o resto da linha é ignorado).</summary>
+    ToggleHunt,
+
+    /// <summary><c>/trocar &lt;nome&gt;</c>: pedido de troca pelo nome.</summary>
+    Trade,
+
+    /// <summary><c>/loja</c>: abre a montagem da loja de jogador, ou a janela da própria loja aberta (o resto da linha é ignorado).</summary>
+    Shop,
 }
 
 /// <summary>
@@ -34,9 +46,10 @@ public enum ChatCommandKind
 /// <param name="Kind">Tipo.</param>
 /// <param name="Argument">
 /// <see cref="ChatCommandKind.Say"/> e <see cref="ChatCommandKind.Party"/>: o
-/// texto já limpo; <see cref="ChatCommandKind.Invite"/>: o nome;
+/// texto já limpo; <see cref="ChatCommandKind.Invite"/> e
+/// <see cref="ChatCommandKind.Trade"/>: o nome;
 /// <see cref="ChatCommandKind.MissingArgument"/>: o comando reconhecido, em
-/// minúsculas (<c>/g</c> ou <c>/convidar</c>); <see cref="ChatCommandKind.Unknown"/>:
+/// minúsculas (<c>/g</c>, <c>/convidar</c> ou <c>/trocar</c>); <see cref="ChatCommandKind.Unknown"/>:
 /// o comando como foi digitado; <see cref="ChatCommandKind.TooLong"/>: o texto
 /// limpo; nos demais, vazio.
 /// </param>
@@ -62,6 +75,33 @@ public static class ChatCommandParser
 
     /// <summary>Comando de sair do grupo.</summary>
     public const string LeaveCommand = "/sair";
+
+    /// <summary>
+    /// Comando de alternar o recolhimento automático do loot. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-auto-loot.md</c>.
+    /// </summary>
+    public const string AutoLootCommand = "/recolher";
+
+    /// <summary>
+    /// Comando de ligar ou desligar o macro de caça. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-macro-de-caca.md</c>.
+    /// </summary>
+    public const string HuntCommand = "/cacar";
+
+    /// <summary>O mesmo comando de <see cref="HuntCommand"/>, com cedilha. PROVISÓRIO.</summary>
+    public const string HuntCommandAccented = "/caçar";
+
+    /// <summary>
+    /// Comando de pedir troca pelo nome. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-troca.md</c>.
+    /// </summary>
+    public const string TradeCommand = "/trocar";
+
+    /// <summary>
+    /// Comando de abrir a loja de jogador. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-lojas.md</c>.
+    /// </summary>
+    public const string ShopCommand = "/loja";
 
     /// <summary>Interpreta a linha.</summary>
     public static ChatCommand Parse(string? line)
@@ -104,6 +144,30 @@ public static class ChatCommandParser
         if (string.Equals(command, LeaveCommand, StringComparison.OrdinalIgnoreCase))
         {
             return new ChatCommand(ChatCommandKind.Leave, string.Empty);
+        }
+
+        if (string.Equals(command, AutoLootCommand, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ChatCommand(ChatCommandKind.ToggleAutoLoot, string.Empty);
+        }
+
+        if (string.Equals(command, HuntCommand, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(command, HuntCommandAccented, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ChatCommand(ChatCommandKind.ToggleHunt, string.Empty);
+        }
+
+        if (string.Equals(command, TradeCommand, StringComparison.OrdinalIgnoreCase))
+        {
+            var name = FirstWord(rest);
+            return name.Length == 0
+                ? new ChatCommand(ChatCommandKind.MissingArgument, TradeCommand)
+                : new ChatCommand(ChatCommandKind.Trade, name);
+        }
+
+        if (string.Equals(command, ShopCommand, StringComparison.OrdinalIgnoreCase))
+        {
+            return new ChatCommand(ChatCommandKind.Shop, string.Empty);
         }
 
         return new ChatCommand(ChatCommandKind.Unknown, command);

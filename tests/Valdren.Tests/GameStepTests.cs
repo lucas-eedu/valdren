@@ -125,8 +125,10 @@ public class GameStepTests
                 new EntitySpawned(1, "Ana", 5, 4),
                 TestAppearance.Empty(1),
                 FullDkLevel1,
+                new KarmaChanged(0),
                 new LearnedSkills([]),
                 new InventoryState(30, []),
+                new ActionBarState([]),
                 new ActiveQuests([]),
             },
             _sessions.SentTo(1));
@@ -135,7 +137,7 @@ public class GameStepTests
     }
 
     /// <summary>Estado do DK nível 1 com vida e mana cheias, pelos dados provisórios.</summary>
-    private static PlayerStatus FullDkLevel1 { get; } = new(1, 0, 120, 120, 30, 30, 12, 2, 10, 6, 1500, 1, 20, 5);
+    private static PlayerStatus FullDkLevel1 { get; } = new(1, 0, 120, 120, 30, 30, 12, 2, 10, 6, 1500, 3, 20, 5);
 
     private PlayerStatus[] StatusSentTo(long id) => _sessions.SentTo(id).OfType<PlayerStatus>().ToArray();
 
@@ -684,9 +686,19 @@ public class GameStepTests
 /// <summary>Recebe as cópias do ciclo e só as guarda, em ordem.</summary>
 public sealed class RecordingSnapshotSink : ICharacterSnapshotSink
 {
-    /// <summary>Cópias recebidas, em ordem.</summary>
+    /// <summary>Cópias recebidas, em ordem (as dos grupos também, na ordem do grupo).</summary>
     public List<CharacterSnapshot> Submitted { get; } = [];
+
+    /// <summary>Grupos da gravação conjunta, em ordem.</summary>
+    public List<IReadOnlyList<CharacterSnapshot>> SubmittedTogether { get; } = [];
 
     /// <inheritdoc />
     public void Submit(CharacterSnapshot snapshot) => Submitted.Add(snapshot);
+
+    /// <inheritdoc />
+    public void SubmitTogether(IReadOnlyList<CharacterSnapshot> snapshots)
+    {
+        SubmittedTogether.Add(snapshots.ToArray());
+        Submitted.AddRange(snapshots);
+    }
 }

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Valdren.Server.Persistence;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Quests;
@@ -42,15 +43,22 @@ public sealed class EfCharacterRepository : ICharacterRepository
 
     /// <inheritdoc />
     public async Task<bool> TryAddAsync(
-        Character character, IReadOnlyList<EquipmentEntry> equipment, CancellationToken cancellationToken)
+        Character character,
+        IReadOnlyList<EquipmentEntry> equipment,
+        IReadOnlyList<QuestProgressEntry> activeQuests,
+        IReadOnlyList<string> learnedSkills,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(character);
         ArgumentNullException.ThrowIfNull(equipment);
+        ArgumentNullException.ThrowIfNull(activeQuests);
+        ArgumentNullException.ThrowIfNull(learnedSkills);
 
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
 
-        // Uma transação para o personagem e o equipamento inicial: sem o
-        // CommitAsync, o descarte da transação desfaz tudo.
+        // Uma transação para o personagem, o equipamento inicial, as missões
+        // ativas iniciais e as skills iniciais: sem o CommitAsync, o descarte
+        // da transação desfaz tudo.
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         context.Characters.Add(character);
         try
@@ -69,6 +77,21 @@ public sealed class EfCharacterRepository : ICharacterRepository
             Slot = (int)e.Slot,
             ItemId = e.ItemId,
         }));
+        context.CharacterQuests.AddRange(activeQuests
+            .DistinctBy(q => q.QuestId, StringComparer.Ordinal)
+            .Select(q => new CharacterQuest
+            {
+                CharacterId = character.Id,
+                QuestId = q.QuestId,
+                Progress = q.Progress.ToArray(),
+            }));
+        context.CharacterSkills.AddRange(learnedSkills
+            .Distinct(StringComparer.Ordinal)
+            .Select(id => new CharacterSkill
+            {
+                CharacterId = character.Id,
+                SkillId = id,
+            }));
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
@@ -99,6 +122,53 @@ public sealed class EfCharacterRepository : ICharacterRepository
         // skills e as missões: sem o CommitAsync, o descarte da transação desfaz tudo
         // (inclusive quando uma exceção sobe).
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (!await WriteSnapshotAsync(context, snapshot, cancellationToken))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SaveSnapshotsAsync(
+        IReadOnlyList<CharacterSnapshot> snapshots, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(snapshots);
+        if (snapshots.Any(s => s is null))
+        {
+            throw new ArgumentException("Cópia nula na gravação conjunta.", nameof(snapshots));
+        }
+
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+
+        // Uma transação para todos; a ordem crescente de id evita impasse entre
+        // duas gravações conjuntas com os mesmos personagens.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        foreach (var snapshot in snapshots.OrderBy(s => s.CharacterId))
+        {
+            if (!await WriteSnapshotAsync(context, snapshot, cancellationToken))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return false;
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Grava uma cópia no contexto já em transação: o personagem (com o karma) e as tabelas
+    /// filhas (inventário, equipamento, skills, missões ativas e concluídas e
+    /// barra de ação), trocadas inteiras. Não confirma a transação.
+    /// </summary>
+    /// <returns><c>false</c> se o personagem não existe (nada desta cópia é gravado).</returns>
+    private static async Task<bool> WriteSnapshotAsync(
+        ValdrenDbContext context, CharacterSnapshot snapshot, CancellationToken cancellationToken)
+    {
         var updated = await context.Characters
             .Where(c => c.Id == snapshot.CharacterId)
             .ExecuteUpdateAsync(
@@ -110,11 +180,11 @@ public sealed class EfCharacterRepository : ICharacterRepository
                     .SetProperty(c => c.Experience, snapshot.Experience)
                     .SetProperty(c => c.CurrentHp, snapshot.CurrentHp)
                     .SetProperty(c => c.CurrentMp, snapshot.CurrentMp)
+                    .SetProperty(c => c.Karma, snapshot.Karma)
                     .SetProperty(c => c.LastSeenAt, snapshot.TakenAt),
                 cancellationToken);
         if (updated == 0)
         {
-            await transaction.RollbackAsync(cancellationToken);
             return false;
         }
 
@@ -175,9 +245,39 @@ public sealed class EfCharacterRepository : ICharacterRepository
                 CharacterId = snapshot.CharacterId,
                 QuestId = id,
             }));
+
+        // A barra de ação também é trocada inteira, na mesma transação.
+        await context.CharacterActionBar
+            .Where(b => b.CharacterId == snapshot.CharacterId)
+            .ExecuteDeleteAsync(cancellationToken);
+        context.CharacterActionBar.AddRange(snapshot.ActionBarOrEmpty
+            .Where(e => !e.IsEmpty)
+            .DistinctBy(e => e.Slot)
+            .Select(e => new CharacterActionBarSlot
+            {
+                CharacterId = snapshot.CharacterId,
+                Slot = e.Slot,
+                Kind = (short)e.Kind,
+                RefId = e.RefId,
+                AutoUse = e.AutoUse,
+            }));
         await context.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ActionBarEntry>> LoadActionBarAsync(long characterId, CancellationToken cancellationToken)
+    {
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+        var rows = await context.CharacterActionBar
+            .AsNoTracking()
+            .Where(b => b.CharacterId == characterId)
+            .OrderBy(b => b.Slot)
+            .Select(b => new { b.Slot, b.Kind, b.RefId, b.AutoUse })
+            .ToListAsync(cancellationToken);
+
+        // O tipo vai como está: o saneamento da entrada descarta o que não for do enum.
+        return rows.Select(r => new ActionBarEntry(r.Slot, (ActionBarSlotKind)r.Kind, r.RefId, r.AutoUse)).ToArray();
     }
 
     /// <inheritdoc />
@@ -285,7 +385,7 @@ public sealed class EfCharacterRepository : ICharacterRepository
     {
         await using var context = await _factory.CreateDbContextAsync(cancellationToken);
 
-        // As linhas filhas (inventário, equipamento, skills e missões) saem
+        // As linhas filhas (inventário, equipamento, skills, missões e barra) saem
         // pela cascata das chaves estrangeiras no banco (OnDelete Cascade).
         var deleted = await context.Characters
             .Where(c => c.Id == characterId)

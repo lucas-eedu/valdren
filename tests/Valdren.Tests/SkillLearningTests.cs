@@ -112,7 +112,7 @@ public class SkillLearningTests
     }
 
     [Fact]
-    public void Bram_ShowsTheThreeDkSkillsToTheDk_AndOnlyGoodbyeToOtherClasses()
+    public void Bram_ShowsTheDkSkillsExceptTheStartingOneToTheDk_AndOnlyGoodbyeToOtherClasses()
     {
         var zone = CreateZone();
         zone.JoinAt(1, "Ana", 12, 10, Combatant("dk"));
@@ -121,9 +121,9 @@ public class SkillLearningTests
         zone.Interact(1, Bram(zone));
         zone.Interact(2, Bram(zone));
 
+        // Desde a #230, o Talho Firme (skill inicial do DK) não é oferecido.
         Assert.Equal(
             [
-                "Aprender Talho Firme (nível 1).",
                 "Aprender Postura de Muralha (nível 5).",
                 "Aprender Pancada de Escudo (nível 10).",
                 "Até logo.",
@@ -137,24 +137,24 @@ public class SkillLearningTests
     {
         var zone = CreateZone();
         var bram = Bram(zone);
-        zone.JoinAt(1, "Ana", 12, 10, Combatant("dk"));
-        zone.JoinAt(2, "Bia", 11, 10, Combatant("dk"));
+        zone.JoinAt(1, "Ana", 12, 10, Combatant("dk", level: 5));
+        zone.JoinAt(2, "Bia", 11, 10, Combatant("dk", level: 5));
         zone.Interact(1, bram);
         _sessions.Sends.Clear();
 
         zone.ChooseDialogOption(1, 0);
 
         Assert.Equal(
-            new IServerMessage[] { new SkillLearned("talho-firme"), new DialogClosed(bram) },
+            new IServerMessage[] { new SkillLearned("postura-de-muralha"), new DialogClosed(bram) },
             _sessions.SentTo(1));
         Assert.Empty(_sessions.SentTo(2));
-        Assert.Equal(["talho-firme"], Learned(zone, 1));
+        Assert.Equal(["postura-de-muralha"], Learned(zone, 1));
         Assert.Empty(Learned(zone, 2));
         Assert.False(zone.TryGetOpenDialog(1, out _));
 
         // O passo seguinte expõe o aprendizado (os pedidos chegam antes do passo); o outro, não.
         zone.Step();
-        Assert.Equal([new LearnedSkillEvent(1, "talho-firme")], zone.LearnedSkills);
+        Assert.Equal([new LearnedSkillEvent(1, "postura-de-muralha")], zone.LearnedSkills);
         zone.Step();
         Assert.Empty(zone.LearnedSkills);
     }
@@ -163,21 +163,21 @@ public class SkillLearningTests
     public void Learn_ThenUseSkill_InTheSameSession_IsAccepted()
     {
         var zone = CreateZone();
-        zone.JoinAt(1, "Ana", 12, 10, Combatant("dk"));
+        zone.JoinAt(1, "Ana", 12, 10, Combatant("dk", level: 10));
         var javali = zone.AddCreature(EntityKind.Monster, "Javali", 2, 13, 10, new CharacterStats(100, 1, 5, 0, 2, 1, 2000, 1, 0, 0));
 
-        zone.UseSkill(1, Real("talho-firme"), "talho-firme", javali);
+        zone.UseSkill(1, Real("pancada-de-escudo"), "pancada-de-escudo", javali);
         zone.Step();
         Assert.Equal(SkillRejectReason.UnknownSkill, Assert.Single(Sent<SkillRejected>(1)).Reason);
 
         zone.Interact(1, Bram(zone));
-        zone.ChooseDialogOption(1, 0);
-        zone.UseSkill(1, Real("talho-firme"), "talho-firme", javali);
+        zone.ChooseDialogOption(1, 1);
+        zone.UseSkill(1, Real("pancada-de-escudo"), "pancada-de-escudo", javali);
         _clock.Advance(TimeSpan.FromMilliseconds(Tick));
         zone.Step();
 
         Assert.Single(Sent<SkillRejected>(1));
-        Assert.Equal("talho-firme", Assert.Single(Sent<SkillUsed>(1)).SkillId);
+        Assert.Equal("pancada-de-escudo", Assert.Single(Sent<SkillUsed>(1)).SkillId);
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public class SkillLearningTests
         zone.Interact(1, Bram(zone));
         _sessions.Sends.Clear();
 
-        zone.ChooseDialogOption(1, 1);
+        zone.ChooseDialogOption(1, 0);
 
         Assert.Equal(
             new IServerMessage[] { new SkillLearnRejected("postura-de-muralha", SkillLearnRejectReason.LevelTooLow) },
@@ -204,15 +204,15 @@ public class SkillLearningTests
     public void Learn_AlreadyKnown_IsRejected()
     {
         var zone = CreateZone();
-        zone.JoinAt(1, "Ana", 12, 10, Combatant("dk", learned: "talho-firme"));
+        zone.JoinAt(1, "Ana", 12, 10, Combatant("dk", level: 5, learned: "postura-de-muralha"));
         zone.Interact(1, Bram(zone));
 
         zone.ChooseDialogOption(1, 0);
 
         Assert.Equal(
-            new SkillLearnRejected("talho-firme", SkillLearnRejectReason.AlreadyKnown),
+            new SkillLearnRejected("postura-de-muralha", SkillLearnRejectReason.AlreadyKnown),
             Assert.Single(Sent<SkillLearnRejected>(1)));
-        Assert.Equal(["talho-firme"], Learned(zone, 1));
+        Assert.Equal(["postura-de-muralha"], Learned(zone, 1));
         Assert.Empty(Sent<DialogClosed>(1));
     }
 
@@ -307,16 +307,16 @@ public class SkillLearningTests
     {
         var zone = CreateZone();
         var other = new Zone("outra-zona", MonsterTestWorld.Open(20, 20), 1, 1, _clock, _sessions, ids: _ids);
-        var ana = zone.JoinAt(1, "Ana", 12, 10, Combatant("dk"));
+        var ana = zone.JoinAt(1, "Ana", 12, 10, Combatant("dk", level: 5));
         zone.Interact(1, Bram(zone));
         zone.ChooseDialogOption(1, 0);
 
         Assert.True(zone.TryGetTransferState(1, out var combat, out var lastCombatAt, out var skills));
-        Assert.Equal(["talho-firme"], combat!.LearnedSkills);
+        Assert.Equal(["postura-de-muralha"], combat!.LearnedSkills);
         zone.Leave(1);
         other.Arrive(1, ana, "Ana", 3, 3, inCombat: false, combat, lastCombatAt, skills);
 
-        Assert.Equal(["talho-firme"], Learned(other, 1));
+        Assert.Equal(["postura-de-muralha"], Learned(other, 1));
     }
 
     // Pelo passo do ciclo
@@ -340,7 +340,8 @@ public class SkillLearningTests
             step.Run();
         }
 
-        characters.Seed(accounts.IdOf("Ana"), "Ana", ZoneId, 12, 10);
+        // O Seed não passa pelo CharacterService: entra sem nenhuma skill.
+        characters.Seed(accounts.IdOf("Ana"), "Ana", ZoneId, 12, 10, level: 5);
         Assert.True(commands.TryWrite(IncomingCommand.Connected(1)));
         Send(new ClientHello(Protocol.Version));
         Send(new LoginRequest("Ana", FakeAccountAuthenticator.GoodPassword));
@@ -350,21 +351,22 @@ public class SkillLearningTests
 
         var sent = _sessions.SentTo(1);
         var status = Array.FindIndex(sent, m => m is PlayerStatus);
-        Assert.Equal(new LearnedSkills([]), sent[status + 1]);
+        Assert.Equal(new KarmaChanged(0), sent[status + 1]);
+        Assert.Equal(new LearnedSkills([]), sent[status + 2]);
 
         Send(new InteractWithEntity(Bram(zone)));
         Send(new ChooseDialogOption(0));
         Run();
 
-        Assert.Contains(new SkillLearned("talho-firme"), _sessions.SentTo(1));
+        Assert.Contains(new SkillLearned("postura-de-muralha"), _sessions.SentTo(1));
         Assert.True(step.Online.TryGet(1, out var online));
-        Assert.Equal(["talho-firme"], online.LearnedSkills);
+        Assert.Equal(["postura-de-muralha"], online.LearnedSkills);
 
         // Sem salvar na hora: a cópia sai no gatilho de sempre (aqui, ao desconectar).
         Assert.Empty(saver.Submitted);
         Assert.True(commands.TryWrite(IncomingCommand.Disconnected(1, "saiu")));
         Run();
-        Assert.Equal(["talho-firme"], Assert.Single(saver.Submitted).LearnedSkills);
+        Assert.Equal(["postura-de-muralha"], Assert.Single(saver.Submitted).LearnedSkills);
     }
 
     [Fact]
@@ -381,7 +383,7 @@ public class SkillLearningTests
 
         void Send(IMessage message) => Assert.True(commands.TryWrite(IncomingCommand.Received(1, message)));
 
-        characters.Seed(accounts.IdOf("Ana"), "Ana", ZoneId, 12, 10, learnedSkills: ["postura-de-muralha"]);
+        characters.Seed(accounts.IdOf("Ana"), "Ana", ZoneId, 12, 10, level: 10, learnedSkills: ["postura-de-muralha"]);
         Assert.True(commands.TryWrite(IncomingCommand.Connected(1)));
         Send(new ClientHello(Protocol.Version));
         Send(new LoginRequest("Ana", FakeAccountAuthenticator.GoodPassword));
@@ -391,10 +393,10 @@ public class SkillLearningTests
         Assert.Contains(new LearnedSkills(["postura-de-muralha"]), _sessions.SentTo(1));
 
         Send(new InteractWithEntity(Bram(zone)));
-        Send(new ChooseDialogOption(0));
+        Send(new ChooseDialogOption(1));
         Assert.True(commands.TryWrite(IncomingCommand.Disconnected(1, "saiu")));
         step.Run();
 
-        Assert.Equal(["postura-de-muralha", "talho-firme"], Assert.Single(saver.Submitted).LearnedSkills);
+        Assert.Equal(["pancada-de-escudo", "postura-de-muralha"], Assert.Single(saver.Submitted).LearnedSkills);
     }
 }

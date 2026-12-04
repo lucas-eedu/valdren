@@ -10,9 +10,11 @@ namespace Valdren.Client.Screens;
 /// a categoria, a descrição (o <c>offerText</c> de <c>data/quests.json</c>),
 /// os objetivos com o progresso e o botão Abandonar, que pede confirmação.
 /// Sem missão, mostra o aviso de diário vazio. Não conhece a rede: o abandono
-/// confirmado avisa a cena principal pelo <see cref="AbandonRequested"/>, e a
-/// lista só muda com <see cref="Refresh"/> (o <c>QuestAbandoned</c> do
-/// servidor). Ver <c>docs/tecnico/interface-de-missoes.md</c>.
+/// confirmado avisa a cena principal pelo <see cref="AbandonRequested"/>, o
+/// duplo clique numa missão da lista avisa pelo <see cref="QuestActivated"/>
+/// (caminhada automática até o objetivo), e a lista só muda com
+/// <see cref="Refresh"/> (o <c>QuestAbandoned</c> do servidor). Ver
+/// <c>docs/tecnico/interface-de-missoes.md</c>.
 /// </summary>
 public partial class QuestJournal : PanelContainer
 {
@@ -37,6 +39,9 @@ public partial class QuestJournal : PanelContainer
     /// <summary>Botão de fechar.</summary>
     public event Action? CloseRequested;
 
+    /// <summary>Duplo clique numa missão da lista (<c>ItemActivated</c>): o id da missão.</summary>
+    public event Action<string>? QuestActivated;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
@@ -48,6 +53,9 @@ public partial class QuestJournal : PanelContainer
         _list = GetNode<ItemList>("Content/Body/List");
         _list.AllowSearch = false;
         _list.ItemSelected += index => Select(_list.GetItemMetadata((int)index).AsString());
+
+        // Duplo clique (ou Enter) num item: caminhada automática até o objetivo.
+        _list.ItemActivated += index => QuestActivated?.Invoke(_list.GetItemMetadata((int)index).AsString());
         _nameLabel = GetNode<Label>("Content/Body/Details/NameLabel");
         _categoryLabel = GetNode<Label>("Content/Body/Details/CategoryLabel");
         _descriptionLabel = GetNode<Label>("Content/Body/Details/DescriptionLabel");

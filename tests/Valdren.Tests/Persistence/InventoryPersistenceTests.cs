@@ -57,7 +57,7 @@ public sealed class InventoryPersistenceTests
             CreatedAt = Now,
             LastSeenAt = Now,
         };
-        Assert.True(await new EfCharacterRepository(factory).TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await new EfCharacterRepository(factory).TryAddAsync(character, [], [], [], CancellationToken.None));
         return character.Id;
     }
 

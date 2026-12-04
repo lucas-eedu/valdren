@@ -12,8 +12,9 @@ Referências de sensação e de sistemas: **MU Online, Lineage 2, Perfect World,
 
 | Faixa | Como evolui | Status |
 | --- | --- | --- |
-| Nível 1–30 | Missões (com um pouco de experiência de monstros) | **Base — primeiro alvo** |
-| Nível 30–50 | Fim das missões, evolução por grinding; PvP liberado no 30 | Depois da base |
+| Nível 1–20 | Uma cadeia única de missões principais, cada uma levando à seguinte (só a linha principal: decidido pelo Lucas em 2026-12-03, #222), com um pouco de experiência de monstros. Hoje a cadeia chega ao 10, nos Campos de Tharn; do 10 ao 20 ela continua quando o Bosque de Ysmer existir, e até lá a subida é por caça (decidido por delegação, 2026-12-03, #222, a revisar) | **Base — primeiro alvo** |
+| Nível 20–30 | Grind em pontos de caça (#232) (decidido por delegação, 2026-12-03, #222, a revisar) | **Base — primeiro alvo** |
+| Nível 30–50 | Fim das missões, evolução por grinding; PvP liberado no 30 (nota: o PvP com marcação e karma entrou na #238 a partir do nível 20, decidido por delegação, a revisar; ver `docs/tecnico/pvp.md`) | Depois da base |
 
 A base **não tem crafting** nem sistemas diferenciados ainda. Ela existe para provar que o jogo é divertido do nível 1 ao 30.
 
@@ -33,12 +34,12 @@ Planejadas para o jogo:
 
 | Classe | Papel | Referência | Arma |
 | --- | --- | --- | --- |
-| **DK (Dark Knight)** | Tanque e dano corpo a corpo | Dark Knight do MU | Espada e escudo |
+| **DK (Dark Knight)** | Tanque e dano físico (golpes que viajam até o alvo; revisto em 2026-12-03, #229) | Dark Knight do MU | Espada e escudo |
 | **Arqueiro** | Dano físico à distância | Clássico | Arco (duas mãos) |
 | **Mago** | Dano mágico em área | Clássico | Cajado (duas mãos) |
 | **Healer** | Cura e buffs | Clássico | Cetro e escudo |
-| **SK** | Híbrido: dano corpo a corpo e mágico com a espada, controle (atordoar, lentidão), segundo tanque | Seeker do Perfect World | Espada longa de duas mãos |
-| **Assassino** | Dano físico corpo a corpo, rápido | Clássico | Duas adagas (a segunda na mão secundária) |
+| **SK** | Híbrido: dano corpo a corpo e mágico com a espada, controle (atordoar, lentidão), segundo tanque (quando entrar, também ataca à distância, #229) | Seeker do Perfect World | Espada longa de duas mãos |
+| **Assassino** | Dano físico corpo a corpo, rápido (quando entrar, também ataca à distância, #229) | Clássico | Duas adagas (a segunda na mão secundária) |
 | **Mago das sombras** | Dano mágico com maldições e efeitos negativos | Dark elf do Lineage 2 | Cajado ou livro sombrio |
 
 **Na base (proposta aceita):** DK, Arqueiro, Mago e Healer — fecham um grupo completo. SK, Assassino e Mago das sombras entram depois.
@@ -51,13 +52,19 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 
 ## Skills
 
-- 5 skills por classe.
+- ~~5 skills por classe.~~ Substituído: **muitas skills por classe**, numa barra de ação grande (decidido pelo Lucas em 2026-12-03, #233).
 - Liberadas nos níveis **1, 5, 10, 15 e 20**; cada uma tem níveis de melhoria até o 30. *(proposta)*
-- Teclas 1–5; ataque básico automático no alvo.
+- ~~Teclas 1–5~~ Substituído pela barra de ação de 24 espaços, com skills, buffs e consumíveis, teclas configuráveis e uso automático marcado com o clique direito (decidido pelo Lucas em 2026-12-03, #233; tamanho, teclas padrão e layout decididos por delegação, a revisar: `docs/design/2026-12-04-valores-provisorios-barra-de-acao.md`). Ataque básico automático no alvo.
+
+**Skill inicial** (decidido pelo Lucas em 2026-12-03, #230): todo personagem novo nasce com a skill inicial da classe já aprendida, no espaço 1 da barra e pronta para usar contra os mobs iniciais; o personagem antigo que não a tem a recebe ao entrar. Decidido por delegação, a revisar: a skill inicial do Healer é o Lampejo do Cetro, que desce para o nível 1 (a do nível 1 dele era a cura); os mestres de classe não oferecem mais a skill inicial, só as seguintes; custo e recarga das quatro skills iniciais baixaram. Ver `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`.
 
 ## Combate
 
 **Alvo selecionado** (decidido): o jogador anda com WASD, seleciona o alvo com clique ou Tab, o ataque básico é automático e as skills ficam nas teclas 1–5. Skills de área são lançadas num ponto do chão. O servidor valida alcance, recarga, custo de mana e linha de visão. Skills com mira direcional podem entrar depois, sem refazer a base.
+
+**Todas as classes atacam à distância** (decidido pelo Lucas em 2026-12-03, #229): nenhuma classe precisa encostar no alvo. As classes físicas lançam o golpe, que viaja até o alvo (o corte da espada do DK corre pelo ar); o tipo de dano continua físico ou mágico. O servidor usa a mesma regra de alcance e de linha de visão para todas. Os alcances (DK 3, Healer 4, Mago 5, Arqueiro 6 tiles) e o efeito do golpe desenhado em código por tipo (corte, perfuração, impacto, magia) foram decididos por delegação, a revisar: ver `docs/design/2026-12-04-valores-provisorios-combate-a-distancia.md`. A regra vale também para SK e Assassino quando entrarem.
+
+**Macro de caça** (decidido pelo Lucas em 2026-12-03, #232): recurso oficial de auto-farm, no estilo do Lineage 2. O jogador marca na barra de ação as skills, os buffs e os consumíveis de uso automático e liga o macro, que caça sozinho em volta do ponto de partida, com o jogo aberto, pelas mesmas ações validadas pelo servidor. Decidido por delegação, a revisar: liberado desde o nível 1, de graça, raio máximo de 15 tiles, sem trocar de zona nem ligar em zona segura, para ao morrer, sem limite de tempo e sem mudar a economia. Ver `docs/design/2026-12-04-valores-provisorios-macro-de-caca.md` e `docs/tecnico/macro-de-caca.md`.
 
 ## Equipamento
 
@@ -81,6 +88,12 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 ## Fora da base
 
 Crafting, refino e encantamento, drops, comércio entre jogadores, PvP, guildas e guerra de guildas, níveis 30–50 e grinding, as classes SK, Assassino e Mago das sombras, casas e mobile.
+
+Nota (2026-12-04, #236): a **troca direta** entre dois jogadores próximos (só itens, com dupla confirmação) entrou na base pela #236, **decidido por delegação, a revisar** pelo dono; ver `docs/tecnico/2026-12-04-troca-entre-jogadores.md` e `docs/design/2026-12-04-valores-provisorios-troca.md`. Loja de NPC, leilão e moeda continuam fora.
+
+Nota (2026-12-04, #238): o **PvP** com marcação (nome roxo) e karma (nome vermelho), no estilo do Lineage 2, entrou pela #238 **a partir do nível 20**, fora das zonas seguras, **decidido por delegação, a revisar** pelo dono; com karma, a morte perde o dobro da experiência e pode derrubar um item, a única exceção a "a morte não perde itens". Ver `docs/tecnico/pvp.md` e `docs/design/2026-12-04-valores-provisorios-pvp.md`. Guildas e guerra de guildas continuam fora.
+
+Nota (2026-12-04, #237): a **loja de jogador** (venda ou compra, parado em zona segura, com título sobre a cabeça, negócio atômico e taxa) e o **ouro** (o item `ouro`, tipo `moeda`, que os monstros dão a quem recebe o abate) entraram na base pela #237, **decididos por delegação, a revisar** pelo dono; ver `docs/tecnico/2026-12-04-lojas-de-jogador.md` e `docs/design/2026-12-04-valores-provisorios-lojas.md`. Loja de NPC e leilão continuam fora.
 
 ## Anti-objetivos
 

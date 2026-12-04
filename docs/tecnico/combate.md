@@ -2,7 +2,7 @@
 
 Data: 2026-12-02
 
-Status: regras técnicas da tarefa 3.3 (issue #53). Aplica o que está **decidido**: combate por alvo selecionado, com o servidor validando alcance e linha de visão (`docs/design/2026-11-30-base-do-jogo.md`); Vila de Tharn como zona segura (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); sem PvP na base; servidor decide tudo e as regras ficam testáveis sem rede (plano técnico). Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-combate.md`.
+Status: regras técnicas da tarefa 3.3 (issue #53). Aplica o que está **decidido**: combate por alvo selecionado, com o servidor validando alcance e linha de visão (`docs/design/2026-11-30-base-do-jogo.md`); Vila de Tharn como zona segura (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); sem PvP na base (desde a #238, PvP a partir do nível 20 fora da zona segura, decidido por delegação, a revisar: `docs/tecnico/pvp.md`); servidor decide tudo e as regras ficam testáveis sem rede (plano técnico). Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-combate.md`.
 
 Os monstros de ponto (surgimento, IA, ataque contra jogadores, morte e reaparecimento) entraram com a tarefa 3.4: as regras deles estão em `docs/tecnico/monstros.md`, e aqui ficam só os pontos em que mudam o combate. A experiência do abate e a morte do jogador entraram com a 3.5 (`docs/tecnico/progressao.md`). A forma de pôr na zona uma criatura parada, sem IA (`Zone.AddCreature`), continua igual, para os testes e, depois, para os NPCs.
 
@@ -35,7 +35,7 @@ Toda entidade da zona tem tipo (`EntityKind`: `Player`, `Monster`, `Npc`) e nív
 
 - O cliente envia `SelectTarget(entityId)` (tag 7) e `ClearTarget` (tag 8); o `GameStep` repassa ao mundo e o mundo à zona da sessão.
 - Escolher só vale para entidade **da mesma zona**, **visível** à sessão (setor do jogador e os 8 vizinhos, a mesma área de interesse das mensagens) e **diferente da própria**. O resto (id inexistente, de outra zona, fora da área de interesse, o próprio jogador) é ignorado sem exceção e sem mudar o alvo atual.
-- Jogador e NPC podem ser escolhidos, mas **nunca recebem dano**. Só monstro é atacado.
+- NPC pode ser escolhido, mas **nunca recebe dano**. Jogador pode ser escolhido e só apanha pelas regras de PvP de `docs/tecnico/pvp.md` (#238): fora da zona segura, a partir do nível 20, fora do mesmo grupo, e só se estiver marcado ou com karma, ou se foi escolhido de propósito pelo `ForceAttack` (o item "Atacar" do menu). O `SelectTarget` tira o forçado.
 - Quando a entidade escolhida sai da zona (desconexão ou troca de zona), o alvo de quem a tinha é limpo. O alvo do próprio jogador também se perde ao trocar de zona.
 
 ## Ataque básico
@@ -44,12 +44,14 @@ A cada passo do ciclo, **depois do movimento**, na ordem estável das entidades 
 
 1. a zona não é segura;
 2. o atacante está vivo;
-3. o alvo é um monstro vivo e, se for monstro de ponto, não está voltando ao ponto (voltando, ele ignora ataques: nenhum dano e nenhuma mensagem);
+3. o alvo é um monstro vivo e, se for monstro de ponto, não está voltando ao ponto (voltando, ele ignora ataques: nenhum dano e nenhuma mensagem), **ou** um jogador que pode ser batido pelas regras de PvP (`docs/tecnico/pvp.md`; o golpe aplica a marcação e, com a vida em 0, o atacante é o matador);
 4. o intervalo passou (`agora ≥ próximo ataque`);
 5. o alvo está no alcance: distância de Chebyshev (`max(|dx|, |dy|)`) ≤ `AttackRangeTiles` da classe;
 6. há linha de visão entre os tiles do atacante e do alvo.
 
 Fora do alcance ou sem visão nada acontece, e o jogador **não anda sozinho** até o alvo. Atacar andando é permitido.
+
+**Todas as classes atacam à distância** (decidido pelo Lucas em 2026-12-03, #229): toda classe tem `AttackRangeTiles` ≥ 2 (DK 3, Healer 4, Mago 5, Arqueiro 6, provisórios) e toda skill de classe com dano tem alcance ≥ 2. A validação é a mesma para todas as classes (Chebyshev e `LineOfSight`), sem regra por classe; um teste de conteúdo garante o mínimo de 2 tiles.
 
 Ao atacar: calcula o dano, tira da vida do alvo, marca o próximo ataque em `agora + AttackIntervalMs`, marca o último combate do atacante e do alvo e envia `EntityDamaged`.
 
@@ -110,9 +112,32 @@ A propriedade de mapa `segura` (`bool` no Tiled; ver `docs/tecnico/formato-de-zo
 - `TargetHpPermille` é a vida do alvo depois do dano em milésimos da vida máxima (0 a 1000), arredondada **para cima** enquanto houver vida: só a vida 0 dá 0, para o cliente nunca mostrar alvo vivo com barra vazia.
 - As tags 0 a 6 e 100 a 109 não mudaram.
 
+## Efeito do golpe no cliente
+
+Desde a #229, cada dano de jogador mostra no cliente um golpe que viaja do atacante até o alvo. É só visual: o protocolo não mudou, o servidor não sabe do projétil e o número de dano e a reação aparecem na hora, sem esperar a chegada. As regras são puras, na biblioteca compartilhada, e cobertas por testes (`ProjectileRulesTests`, `ProjectileSelectorTests`). Valores **provisórios**, decididos por delegação, a revisar: `docs/design/2026-12-04-valores-provisorios-combate-a-distancia.md`.
+
+| Parte | Arquivo |
+| --- | --- |
+| Tipos (`ProjectileKind`: `Slash`, `Pierce`, `Impact`, `Magic`) | `src/Valdren.Shared/Combat/ProjectileKind.cs` |
+| Tipo por arma e por skill, viagem e cores (`ProjectileRules`) | `src/Valdren.Shared/Combat/ProjectileRules.cs` |
+| Escolha do projétil de cada dano (`ProjectileSelector`) | `src/Valdren.Shared/Combat/ProjectileSelector.cs` |
+| Desenho e movimento (`ProjectileEffect`) | `client/ProjectileEffect.cs` |
+
+`ProjectileRules`:
+
+- **Ataque básico, pela arma** (como em `AttackAnimations`, o cliente não sabe a classe dos outros): espada dá corte; lança e arco, perfuração; maça, impacto; cajado ou cetro, magia; sem arma, impacto. Na base: DK corte, Arqueiro perfuração, Mago e Healer magia.
+- **Skill**: se o primeiro efeito de dano é mágico, ou se não há efeito de dano (só debuff), magia; se é físico, o tipo da arma do lançador, com cajado virando impacto; lançador sem arma (monstro), impacto.
+- **Viagem**: `TravelMs(distância em pixels)` a 600 px/s, entre 60 e 350 ms.
+
+`ProjectileSelector`:
+
+- `NoteSkill(lançador, tipo, agora)` no `SkillUsed`; um `EntityDamaged` do mesmo atacante até 250 ms depois usa o tipo da skill (todos os alvos da mesma skill de área), senão o do ataque básico.
+- Todo dano de jogador em outro alvo tem projétil, mesmo encostado; dano de monstro, só a 2 tiles ou mais (perto, fica o avanço do círculo); atacante igual ao alvo, nenhum.
+- A anotação é esquecida quando a entidade sai da vista e na troca de zona.
+
 ## O que fica fora
 
-- Dano de jogador em jogador (sem PvP na base). Nada do combate é gravado no banco: a vida do jogador já é salva desde a 3.2.
+- Nada do combate é gravado no banco: a vida do jogador já é salva desde a 3.2 (o karma do PvP é gravado, ver `docs/tecnico/pvp.md`).
 - Saque do monstro (itens). A experiência e a morte do jogador estão em `docs/tecnico/progressao.md`.
 - A parte do cliente (alvo, barras de vida e números de dano) está em `docs/tecnico/interface-de-combate.md`.
 - Crítico.

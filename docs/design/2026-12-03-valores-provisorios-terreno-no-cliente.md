@@ -22,6 +22,8 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores de interface da 
 
 As cores livre, bloqueado e saída continuam as de `docs/design/2026-12-02-valores-provisorios-camera-e-minimapa.md`; livre e bloqueado agora só valem para o tile sem cor de nenhuma camada.
 
+> **Desde a #234 (2026-12-04):** o minimapa usa a imagem detalhada (4 px por tile), com as miniaturas das camadas compostas por alfa de baixo para cima sobre o fundo livre ou bloqueado; a cor média do tile de cima e o limiar de 50 % só valem para tileset cujo tile não divide em 4 × 4 blocos. O escurecimento dos bloqueados (0,7) continua. Ver [valores provisórios do minimapa redondo](2026-12-04-valores-provisorios-minimapa-redondo.md).
+
 ## O que fica de fora
 
 - Desenho de tiles espelhados ou girados (os bits continuam ignorados).

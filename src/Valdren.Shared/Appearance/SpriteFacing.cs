@@ -69,4 +69,50 @@ public static class SpriteFacingRules
         Direction.NorthWest => FromDelta(-1, -1, current),
         _ => current,
     };
+
+    /// <summary>
+    /// Direção para um NPC num dos 4 tiles ortogonais vizinhos, usada na
+    /// entrada no mundo enquanto o personagem não se mexeu (ver
+    /// <c>docs/tecnico/personagens.md</c>; decidido por delegação, 2026-12-03,
+    /// a revisar). Com mais de um vizinho, a prioridade segue a ordem em que o
+    /// servidor escolhe o tile de nascimento: NPC ao norte (o jogador nasce ao
+    /// sul dele), depois a oeste, a leste e ao sul. Diagonal ou mais longe não
+    /// conta; sem vizinho, mantém <paramref name="current"/>.
+    /// </summary>
+    /// <param name="selfX">Coluna do personagem.</param>
+    /// <param name="selfY">Fileira do personagem (cresce para baixo).</param>
+    /// <param name="npcTiles">Tiles dos NPCs.</param>
+    /// <param name="current">Direção atual, mantida sem NPC vizinho.</param>
+    public static SpriteFacing TowardAdjacent(
+        int selfX, int selfY, IEnumerable<(int X, int Y)> npcTiles, SpriteFacing current)
+    {
+        ArgumentNullException.ThrowIfNull(npcTiles);
+
+        bool north = false, west = false, east = false, south = false;
+        foreach (var (x, y) in npcTiles)
+        {
+            if (x == selfX && y == selfY - 1)
+            {
+                north = true;
+            }
+            else if (x == selfX - 1 && y == selfY)
+            {
+                west = true;
+            }
+            else if (x == selfX + 1 && y == selfY)
+            {
+                east = true;
+            }
+            else if (x == selfX && y == selfY + 1)
+            {
+                south = true;
+            }
+        }
+
+        return north ? SpriteFacing.Up
+            : west ? SpriteFacing.Left
+            : east ? SpriteFacing.Right
+            : south ? SpriteFacing.Down
+            : current;
+    }
 }

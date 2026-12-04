@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
 
 namespace Valdren.Client;
@@ -11,9 +12,12 @@ namespace Valdren.Client;
 /// passo interpolado, o marcador de alvo e o esmaecer ao morrer. Jogadores
 /// usam o boneco em camadas (<see cref="LayeredCharacter"/>, sprites LPC
 /// provisórios montados pela aparência), com andar, ataque pela arma, skill,
-/// reação ao dano e morte. Monstros e NPCs continuam com o círculo de cor
-/// sólida desenhado em código, que pisca ao levar dano e avança ao atacar; o
-/// item de coleta tem cor própria. Acima do nome do NPC fica o marcador de
+/// reação ao dano e morte. NPCs <c>pessoa</c> com <c>appearance</c> em
+/// <c>data/npcs.json</c> também usam o boneco em camadas, parados e virados
+/// para baixo; o quadro de avisos é uma placa de madeira desenhada em código.
+/// Monstros, NPCs sem aparência (ou cujo nome não está nos dados) e o item de
+/// coleta continuam com o círculo de cor sólida desenhado em código, que
+/// pisca ao levar dano e avança ao atacar. Acima do nome do NPC fica o marcador de
 /// missão recebido do servidor ("!" ou "?", ver
 /// <c>docs/tecnico/interface-de-missoes.md</c>). O nome e o marcador de missão
 /// ficam com <see cref="NameZIndex"/>, por cima da camada <c>acima</c> da zona;
@@ -34,7 +38,7 @@ public partial class EntityAvatar : Node2D
     /// <summary>Cor do contorno do próprio jogador (marcador do minimapa e nome).</summary>
     public static readonly Color SelfOutlineColor = new(1f, 0.95f, 0.40f);
 
-    /// <summary>Cor dos NPCs. PROVISÓRIO: verde.</summary>
+    /// <summary>Cor dos NPCs no minimapa e no círculo dos NPCs sem aparência. PROVISÓRIO: verde.</summary>
     public static readonly Color NpcColor = Color.FromHtml("#40a060");
 
     /// <summary>Cor do item de coleta de missão. PROVISÓRIO: azul claro.</summary>
@@ -97,6 +101,39 @@ public partial class EntityAvatar : Node2D
     /// </summary>
     public const int NameZIndex = 7;
 
+    /// <summary>Cor da tábua do quadro de avisos. PROVISÓRIO: madeira clara.</summary>
+    public static readonly Color BoardColor = Color.FromHtml("#8a6a40");
+
+    /// <summary>Cor da borda da tábua e dos postes do quadro de avisos. PROVISÓRIO: madeira escura.</summary>
+    public static readonly Color BoardEdgeColor = Color.FromHtml("#5a4028");
+
+    /// <summary>Cor dos papéis pregados no quadro de avisos. PROVISÓRIO: creme.</summary>
+    public static readonly Color BoardPaperColor = Color.FromHtml("#e8e0c0");
+
+    /// <summary>Largura da tábua do quadro de avisos, em pixels. PROVISÓRIO.</summary>
+    public const float BoardWidth = 24f;
+
+    /// <summary>Altura da tábua do quadro de avisos, em pixels. PROVISÓRIO.</summary>
+    public const float BoardHeight = 16f;
+
+    /// <summary>Altura da base da tábua acima do centro do tile, em pixels. PROVISÓRIO.</summary>
+    public const float BoardBaseAbove = 6f;
+
+    /// <summary>Largura de cada poste do quadro de avisos, em pixels. PROVISÓRIO.</summary>
+    public const float BoardPostWidth = 3f;
+
+    /// <summary>Altura de cada poste do quadro de avisos, em pixels (da tábua até o centro do tile). PROVISÓRIO.</summary>
+    public const float BoardPostHeight = 8f;
+
+    /// <summary>Largura de cada papel do quadro de avisos, em pixels. PROVISÓRIO.</summary>
+    public const float BoardPaperWidth = 6f;
+
+    /// <summary>Altura de cada papel do quadro de avisos, em pixels. PROVISÓRIO.</summary>
+    public const float BoardPaperHeight = 5f;
+
+    /// <summary>Topo da placa acima do centro do tile (base do nome do quadro), em pixels. PROVISÓRIO.</summary>
+    public const float BoardTopHeight = BoardBaseAbove + BoardHeight;
+
     /// <summary>Espaço entre o alto do desenho e a base do nome, em pixels. PROVISÓRIO.</summary>
     private const float NameGap = 28f;
 
@@ -115,6 +152,8 @@ public partial class EntityAvatar : Node2D
     private Label? _questMarkerLabel;
     private Color _textModulate = Colors.White;
     private LayeredCharacter? _character;
+    private bool _isPlayerCharacter;
+    private bool _isBoard;
     private Color _bodyColor = OtherColor;
     private Vector2 _from;
     private Vector2 _to;
@@ -159,11 +198,21 @@ public partial class EntityAvatar : Node2D
     public int TileY { get; private set; }
 
     /// <summary>
-    /// Altura do alto do desenho acima do centro do tile, em pixels: a cabeça
-    /// do boneco em camadas ou o raio do círculo. O nome e os números de dano
-    /// ficam acima dela.
+    /// Tipo da arma na mão principal do boneco em camadas (só leitura, para o
+    /// projétil do golpe); <c>null</c> no círculo de monstro e sem arma.
     /// </summary>
-    public float TopHeight => _character is not null ? CharacterAnimator.HeadTopAboveFeet : Radius;
+    public WeaponKind? Weapon =>
+        _character?.Weapon is { Kind: LpcPieceKind.Weapon } weapon ? weapon.Weapon : null;
+
+    /// <summary>
+    /// Altura do alto do desenho acima do centro do tile, em pixels: a cabeça
+    /// do boneco em camadas, o topo da placa do quadro de avisos ou o raio do
+    /// círculo. O nome, o marcador de missão e os números de dano ficam acima dela.
+    /// </summary>
+    public float TopHeight =>
+        _character is not null ? CharacterAnimator.HeadTopAboveFeet
+        : _isBoard ? BoardTopHeight
+        : Radius;
 
     /// <summary>Prepara o boneco antes de entrar na árvore.</summary>
     /// <param name="entityId">Id da entidade.</param>
@@ -174,7 +223,20 @@ public partial class EntityAvatar : Node2D
     /// <param name="kind">Tipo da entidade.</param>
     /// <param name="level">Nível.</param>
     /// <param name="monsterId">Id do monstro em <c>data/monsters.json</c> (para a cor), ou <c>null</c>.</param>
-    public void Setup(int entityId, string name, bool isSelf, int tileX, int tileY, EntityKind kind, int level, string? monsterId)
+    /// <param name="npc">
+    /// NPC de <c>data/npcs.json</c> achado pelo nome (para a aparência), ou
+    /// <c>null</c>; só vale com <see cref="EntityKind.Npc"/>.
+    /// </param>
+    public void Setup(
+        int entityId,
+        string name,
+        bool isSelf,
+        int tileX,
+        int tileY,
+        EntityKind kind,
+        int level,
+        string? monsterId,
+        Valdren.Shared.Data.NpcData? npc = null)
     {
         EntityId = entityId;
         IsSelf = isSelf;
@@ -185,11 +247,30 @@ public partial class EntityAvatar : Node2D
         _bodyColor = ColorFor(isSelf, kind, monsterId);
 
         // Jogador: boneco em camadas, com só a base até chegar o EntityAppearance.
+        // Vem antes do nome: a posição do nome depende do TopHeight.
         if (kind == EntityKind.Player)
         {
             _character = new LayeredCharacter { Name = "Character" };
+            _isPlayerCharacter = true;
             AddChild(_character);
             _character.SetAppearance(null, null);
+        }
+        else if (kind == EntityKind.Npc && npc is not null)
+        {
+            if (npc.Kind == Valdren.Shared.Data.NpcKind.NoticeBoard)
+            {
+                // Quadro de avisos: placa desenhada no _Draw, sem boneco nem círculo.
+                _isBoard = true;
+            }
+            else if (npc.Appearance is { } appearance)
+            {
+                // NPC pessoa com aparência: boneco parado, virado para baixo.
+                _character = new LayeredCharacter { Name = "Character" };
+                AddChild(_character);
+                _character.SetNpcAppearance(appearance);
+                _character.SetFacing(SpriteFacing.Down);
+                _character.SetMoving(false);
+            }
         }
 
         _nameLabel = new Label
@@ -231,12 +312,19 @@ public partial class EntityAvatar : Node2D
         }
     }
 
-    /// <summary>Troca as peças do boneco em camadas (só jogador; nas outras entidades não faz nada).</summary>
+    /// <summary>
+    /// Troca as peças do boneco em camadas (só jogador; nas outras entidades,
+    /// inclusive o NPC desenhado com boneco, não faz nada: a aparência do NPC
+    /// vem dos dados, não do <c>EntityAppearance</c>).
+    /// </summary>
     /// <param name="slots">8 ids na ordem de <c>EquipmentSlot</c>; <c>""</c> no espaço vazio.</param>
     /// <param name="look">Aparência do personagem (gênero, pele e cabelo), ou <c>null</c> (a padrão).</param>
     public void SetAppearance(IReadOnlyList<string>? slots, CharacterLook? look)
     {
-        _character?.SetAppearance(slots, look);
+        if (_isPlayerCharacter)
+        {
+            _character?.SetAppearance(slots, look);
+        }
     }
 
     /// <summary>Posiciona direto no tile, sem animação.</summary>
@@ -271,6 +359,35 @@ public partial class EntityAvatar : Node2D
         _to = TileCenter(tileX, tileY);
         _stepDuration = durationMs / 1000.0;
         _stepElapsed = 0;
+    }
+
+    /// <summary>
+    /// Cor do nome pelo status de PvP (<c>EntityPvpStatus</c>, ver
+    /// <c>docs/tecnico/pvp.md</c>): branco, roxo ou vermelho pelo
+    /// <see cref="PvpNameColors"/>. No próprio personagem, o
+    /// <see cref="PvpStatus.Normal"/> mantém a cor de sempre
+    /// (<see cref="SelfOutlineColor"/>). A compensação de luz continua valendo.
+    /// </summary>
+    public void SetPvpStatus(PvpStatus status)
+    {
+        if (_nameLabel is null)
+        {
+            return;
+        }
+
+        Color color;
+        if (IsSelf && status == PvpStatus.Normal)
+        {
+            color = SelfOutlineColor;
+        }
+        else
+        {
+            var (r, g, b) = PvpNameColors.Of(status);
+            color = Color.Color8(r, g, b);
+        }
+
+        _nameLabel.AddThemeColorOverride("font_color", color);
+        ApplyTextModulate(_nameLabel);
     }
 
     /// <summary>Troca o nível (e o rótulo, nos monstros).</summary>
@@ -485,8 +602,14 @@ public partial class EntityAvatar : Node2D
 
     public override void _Draw()
     {
-        // O jogador é desenhado pelo LayeredCharacter; o círculo é só de monstro e NPC.
-        if (_character is null)
+        // O jogador e o NPC com aparência são desenhados pelo LayeredCharacter;
+        // o quadro de avisos é uma placa; o círculo fica para monstro, item de
+        // coleta e NPC sem aparência.
+        if (_isBoard)
+        {
+            DrawBoard(_flashRemaining > 0);
+        }
+        else if (_character is null)
         {
             DrawCircle(_drawOffset, Radius, _flashRemaining > 0 ? FlashColor : _bodyColor);
         }
@@ -495,6 +618,31 @@ public partial class EntityAvatar : Node2D
         {
             DrawArc(_drawOffset, Radius + TargetRingGap, 0f, Mathf.Tau, 40, TargetRingColor, TargetRingWidth);
         }
+    }
+
+    /// <summary>
+    /// Placa de madeira do quadro de avisos: dois postes do centro do tile até
+    /// a tábua, a tábua com borda e dois papéis. Valores provisórios em
+    /// <c>docs/design/2026-12-03-valores-provisorios-aparencia-dos-npcs.md</c>.
+    /// </summary>
+    /// <param name="flash">Se está piscando com o dano (a tábua fica branca).</param>
+    private void DrawBoard(bool flash)
+    {
+        var o = _drawOffset;
+        var boardTop = -BoardTopHeight;
+        var boardLeft = -BoardWidth / 2f;
+        var postTop = -BoardPostHeight;
+        var postInset = 3f;
+        DrawRect(new Rect2(o.X + boardLeft + postInset, o.Y + postTop, BoardPostWidth, BoardPostHeight), BoardEdgeColor);
+        DrawRect(
+            new Rect2(o.X - boardLeft - postInset - BoardPostWidth, o.Y + postTop, BoardPostWidth, BoardPostHeight),
+            BoardEdgeColor);
+        DrawRect(new Rect2(o.X + boardLeft, o.Y + boardTop, BoardWidth, BoardHeight), BoardEdgeColor);
+        DrawRect(
+            new Rect2(o.X + boardLeft + 1f, o.Y + boardTop + 1f, BoardWidth - 2f, BoardHeight - 2f),
+            flash ? FlashColor : BoardColor);
+        DrawRect(new Rect2(o.X - 8f, o.Y + boardTop + 4f, BoardPaperWidth, BoardPaperHeight), BoardPaperColor);
+        DrawRect(new Rect2(o.X + 2f, o.Y + boardTop + 5f, BoardPaperWidth, BoardPaperHeight), BoardPaperColor);
     }
 
     /// <summary>Avanço curto do círculo na direção indicada e volta, sem mexer na posição do passo.</summary>
@@ -507,6 +655,22 @@ public partial class EntityAvatar : Node2D
 
         _lungeDirection = towards.Normalized();
         _lungeElapsed = 0;
+    }
+
+    /// <summary>
+    /// Direção desenhada do boneco em camadas; <see cref="SpriteFacing.Down"/>
+    /// nas entidades sem boneco.
+    /// </summary>
+    public SpriteFacing Facing => _character?.Facing ?? SpriteFacing.Down;
+
+    /// <summary>
+    /// Fixa a direção do boneco em camadas, sem mexer na animação de
+    /// movimento (o passo seguinte vira o boneco pelo lado do passo, como
+    /// sempre). Nas entidades sem boneco, não faz nada.
+    /// </summary>
+    public void Face(SpriteFacing facing)
+    {
+        _character?.SetFacing(facing);
     }
 
     /// <summary>Vira o boneco em camadas pelo deslocamento (delta zero mantém a direção).</summary>

@@ -111,6 +111,35 @@ public class ExperienceRulesTests
         Assert.True(experience - loss >= 0);
     }
 
+    [Theory]
+    [InlineData(1, 100)]
+    [InlineData(5, 1000)]
+    [InlineData(20, 1_000_000)]
+    public void DeathLoss_WithMultiplier200_IsTheDoubleOfThePercent(int level, long experience)
+    {
+        var expected = Math.Min(
+            experience, (long)Real.ExperienceToNext(level) * Real.DeathLossPercent(level) * 2 / 100);
+
+        Assert.Equal(expected, ExperienceRules.DeathLoss(Real, level, experience, 200));
+        Assert.True(ExperienceRules.DeathLoss(Real, level, experience, 200) >= ExperienceRules.DeathLoss(Real, level, experience));
+    }
+
+    [Fact]
+    public void DeathLoss_WithMultiplier200_IsLimitedToTheCurrentExperience()
+    {
+        var normal = ExperienceRules.DeathLoss(Real, 5, 1_000_000);
+        var experience = normal + 1;
+
+        Assert.Equal(experience, ExperienceRules.DeathLoss(Real, 5, experience, 200));
+        Assert.Equal(0, ExperienceRules.DeathLoss(Real, 5, 0, 200));
+    }
+
+    [Fact]
+    public void DeathLoss_WithMultiplier200_AtTop_IsZero()
+    {
+        Assert.Equal(0, ExperienceRules.DeathLoss(Real, 30, 500, 200));
+    }
+
     [Fact]
     public void DeathLoss_AtTop_IsZero()
     {
