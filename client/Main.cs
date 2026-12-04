@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using Valdren.Client.Audio;
 using Valdren.Client.Interface;
 using Valdren.Client.Network;
 using Valdren.Client.Screens;
 using Valdren.Shared;
 using Valdren.Shared.ActionBar;
+using Valdren.Shared.Audio;
 using Valdren.Shared.Chat;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
@@ -339,12 +341,27 @@ public partial class Main : Control
     private bool _minimapEnabled = true;
     private ulong _loadingHideAtMs;
 
+    /// <summary>
+    /// Intervalo da conferência do chefe perto (música de chefe), em
+    /// milissegundos. PROVISÓRIO: 500.
+    /// </summary>
+    private const ulong MusicCheckIntervalMs = 500;
+
+    // Som do jogo (#273): barramentos, música por zona e efeitos.
+    private AudioDirector _audio = null!;
+    private ulong _musicCheckAtMs;
+
     public override void _Ready()
     {
+        // Som primeiro: os botões criados a seguir já ganham o clique.
+        _audio = new AudioDirector { Name = "AudioDirector" };
+        AddChild(_audio);
+
         // O Main cobre a tela inteira: sem isto, ele pegaria o clique no mundo.
         MouseFilter = MouseFilterEnum.Ignore;
 
         _world = GetNode<Node2D>("World");
+        _audio.AttachWorld(_world);
         _avatarLayer = GetNode<Node2D>("World/Avatars");
         _zoneView = GetNode<ZoneView>("World/ZoneView");
 
@@ -539,6 +556,18 @@ public partial class Main : Control
         var displayModeToggle = new DisplayModeToggle { Name = "DisplayModeToggle" };
         AddChild(displayModeToggle);
 
+        // Som de abrir e fechar as janelas do jogador e volumes das Opções (#273).
+        foreach (CanvasItem window in new CanvasItem[]
+                 {
+                     _inventoryWindow, _equipmentWindow, _questJournal, _skillBook, _huntWindow,
+                     _tradeWindow, _shopSetupWindow, _shopWindow,
+                 })
+        {
+            window.VisibilityChanged += () => PlayWindowSound(window);
+        }
+
+        _loginScreen.SoundSettingsChanged += _audio.ApplySettings;
+
         ShowLoginScreen(string.Empty);
     }
 
@@ -585,6 +614,7 @@ public partial class Main : Control
         UpdateMinimapMarker();
         UpdateAboveFade(delta);
         UpdateLighting(delta);
+        UpdateMusic();
 
         if (_noticeLabel.Text.Length > 0 && Time.GetTicksMsec() >= _noticeHideAtMs)
         {
@@ -2801,6 +2831,12 @@ public partial class Main : Control
 
     private void HandleMessage(IMessage message)
     {
+        // Sons das mensagens (#273); os de dano e de skill saem no ShowDamage e no NoteSkillProjectile.
+        if (message is IServerMessage serverMessage)
+        {
+            PlayCues(SoundCueRules.ForMessage(serverMessage, _selfId));
+        }
+
         switch (message)
         {
             case ServerWelcome welcome:
@@ -2811,6 +2847,8 @@ public partial class Main : Control
                     EndSession(PlayerMessages.ZoneLoadFailed);
                     break;
                 }
+
+                _audio.SetZone(welcome.ZoneId);
 
                 // Entrada aceita e zona carregada: o personagem vira o último usado da conta.
                 if (_pendingEnterName is { } enteredName)
@@ -3319,7 +3357,16 @@ public partial class Main : Control
         if (damaged.AttackerId != damaged.TargetId && _avatars.TryGetValue(damaged.AttackerId, out var attacker))
         {
             attacker.PlayBasicAttack(target.Position - attacker.Position);
-            ShowProjectile(damaged, attacker, target);
+
+            // Som do golpe (#273): o tipo do projétil escolhido; sem projétil, o básico do atacante.
+            var kind = ShowProjectile(damaged, attacker, target) ?? attacker.BasicProjectile;
+            PlayCues(SoundCueRules.ForDamage(
+                kind,
+                damaged.AttackerId,
+                damaged.TargetId,
+                _selfId,
+                target.Kind == EntityKind.Monster,
+                damaged.TargetHpPermille));
         }
 
         if (damaged.TargetId == _targetId)
@@ -3349,16 +3396,21 @@ public partial class Main : Control
         }
 
         var weapon = _avatars.TryGetValue(used.CasterId, out var caster) ? caster.Weapon : null;
-        _projectiles.NoteSkill(used.CasterId, ProjectileRules.ForSkill(skill, weapon), (long)Time.GetTicksMsec());
+        var kind = ProjectileRules.ForSkill(skill, weapon);
+        _projectiles.NoteSkill(used.CasterId, kind, (long)Time.GetTicksMsec());
+
+        // Som de lançar a skill (#273), na posição de quem lançou.
+        PlayCues(SoundCueRules.ForSkillUsed(skill, kind, used.CasterId, _selfId));
     }
 
     /// <summary>
     /// Golpe que viaja do atacante ao alvo (#229), desenhado em código. O tipo
     /// vem do <see cref="ProjectileSelector"/>: a skill anotada há pouco ou o
     /// básico pela arma. Monstro perto não ganha projétil. O número de dano e
-    /// a reação não esperam o projétil.
+    /// a reação não esperam o projétil. Devolve o tipo escolhido (nulo sem
+    /// projétil), para o som do golpe (#273).
     /// </summary>
-    private void ShowProjectile(EntityDamaged damaged, EntityAvatar attacker, EntityAvatar target)
+    private ProjectileKind? ShowProjectile(EntityDamaged damaged, EntityAvatar attacker, EntityAvatar target)
     {
         var distance = Math.Max(Math.Abs(target.TileX - attacker.TileX), Math.Abs(target.TileY - attacker.TileY));
         var kind = _projectiles.ForDamage(
@@ -3370,12 +3422,82 @@ public partial class Main : Control
             (long)Time.GetTicksMsec());
         if (kind is not { } projectileKind)
         {
-            return;
+            return null;
         }
 
         var projectile = new ProjectileEffect();
         projectile.Setup(projectileKind, attacker.Position, target.Position, _zoneLighting.TextCompensation);
         _avatarLayer.AddChild(projectile);
+        return projectileKind;
+    }
+
+    /// <summary>
+    /// Toca os sons (#273). Som com entidade de origem sai na posição do
+    /// boneco; se o boneco não existe, não toca.
+    /// </summary>
+    private void PlayCues(IReadOnlyList<SoundCue> cues)
+    {
+        foreach (var cue in cues)
+        {
+            if (cue.SourceEntityId is { } sourceId)
+            {
+                if (_avatars.TryGetValue(sourceId, out var source))
+                {
+                    _audio.Play(cue.EventId, cue.Channel, source.GlobalPosition);
+                }
+
+                continue;
+            }
+
+            _audio.Play(cue.EventId, cue.Channel, null);
+        }
+    }
+
+    /// <summary>Som de abrir ou fechar uma janela do jogador, só em jogo e sem a tela de carregamento (#273).</summary>
+    private void PlayWindowSound(CanvasItem window)
+    {
+        if (!_inGame || _loadingScreen.Visible)
+        {
+            return;
+        }
+
+        _audio.Play(window.Visible ? SoundEvents.WindowOpen : SoundEvents.WindowClose, SoundChannel.Interface, null);
+    }
+
+    /// <summary>
+    /// A cada <see cref="MusicCheckIntervalMs"/>, confere se há um chefe vivo
+    /// a até <see cref="SoundMusicSelector.BossRadiusTiles"/> tiles do próprio
+    /// jogador, para a música de chefe (#273).
+    /// </summary>
+    private void UpdateMusic()
+    {
+        var now = Time.GetTicksMsec();
+        if (now < _musicCheckAtMs)
+        {
+            return;
+        }
+
+        _musicCheckAtMs = now + MusicCheckIntervalMs;
+        if (!_inGame || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+        {
+            return;
+        }
+
+        var bosses = new List<(int X, int Y)>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (avatar.Kind == EntityKind.Monster
+                && avatar.HpPermille > 0
+                && ClientGameData.Data is { } data
+                && data.TryGetMonsterByName(avatar.DisplayName, out var monster)
+                && monster.Boss)
+            {
+                bosses.Add((avatar.TileX, avatar.TileY));
+            }
+        }
+
+        _audio.SetBossNearby(
+            SoundMusicSelector.IsBossNearby(self.TileX, self.TileY, bosses, SoundMusicSelector.BossRadiusTiles));
     }
 
     /// <summary>
@@ -3671,6 +3793,7 @@ public partial class Main : Control
             return;
         }
 
+        _audio.SetZone(change.ZoneId);
         ApplyZoneLighting();
 
         // Entrou numa zona segura ou saiu dela (docs/tecnico/pvp.md); sem mudança, nada.
@@ -3759,6 +3882,9 @@ public partial class Main : Control
         _faceNpcUntilMoved = false;
         _inGame = false;
         _movement.Reset();
+
+        // Música das telas de entrada (#273): a mesma no login, na lista e na criação.
+        _audio.SetZone(SoundMusicSelector.LoginZone);
 
         // Inventário, equipamento e janelas começam do zero na próxima entrada;
         // a troca de zona não passa por aqui (o inventário não é reenviado nela).
