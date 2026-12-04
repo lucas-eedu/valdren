@@ -539,7 +539,12 @@ public sealed class TradeManager
             trade.B, new TradeState(trade.Revision, trade.OfferB, trade.OfferA, trade.ConfirmedB, trade.ConfirmedA));
     }
 
-    private bool IsBusy(long sessionId) => _tradeOf.ContainsKey(sessionId) || HasRequest(sessionId);
+    /// <summary>
+    /// Diz se a sessão está ocupada com troca: numa troca aberta ou com um
+    /// pedido de troca pendente, feito ou recebido. A loja de jogador usa
+    /// para recusar a abertura (<c>ShopRejectReason.Busy</c>).
+    /// </summary>
+    public bool IsBusy(long sessionId) => _tradeOf.ContainsKey(sessionId) || HasRequest(sessionId);
 
     private bool HasRequest(long sessionId) => _requests.Exists(r => r.Requester == sessionId || r.Target == sessionId);
 

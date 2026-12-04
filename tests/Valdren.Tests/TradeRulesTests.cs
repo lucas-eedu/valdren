@@ -31,6 +31,7 @@ public class TradeRulesTests
     [InlineData("tonico-de-cicatriz", true)]
     [InlineData("pedra-com-marca", false)]
     [InlineData("carta-do-comprador", false)]
+    [InlineData("ouro", true)]
     public void IsTradable_EverythingButQuestItems(string itemId, bool tradable)
     {
         Assert.True(TestGameData.Real.TryGetItem(itemId, out var item));

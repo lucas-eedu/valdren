@@ -58,6 +58,14 @@ public class ItemUsabilityTests
     }
 
     [Theory]
+    [InlineData("dk", 1)]
+    [InlineData("arqueiro", 0)]
+    public void Gold_IsNeverHighlighted(string classId, int level)
+    {
+        Assert.Equal(ItemUseBlock.None, ItemUsability.Check(Item("ouro"), classId, level));
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData(null)]
     public void EmptyClass_IsNotHighlighted(string? classId)

@@ -6,6 +6,7 @@ using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Shops;
 
 namespace Valdren.Tests;
 
@@ -160,6 +161,15 @@ public class MessageCodecTests
             (new TradeState(1, [], [], false, false), 155),
             (new TradeClosed("Ana", TradeCloseReason.Completed), 156),
             (new TradeRejected(TradeRejectReason.TooFar), 157),
+            (new ShopOpen(PlayerShopKind.Sell, "Barato", []), 35),
+            (new ShopClose(), 36),
+            (new ShopView(1), 37),
+            (new ShopDeal(1, 1, 0, 1, 10), 38),
+            (new ShopSign(1, PlayerShopKind.Sell, "Barato"), 158),
+            (new ShopContents(1, 1, PlayerShopKind.Sell, "Barato", "Ana", []), 159),
+            (new ShopClosed(ShopCloseReason.Closed), 160),
+            (new ShopRejected(ShopRejectReason.TooFar), 161),
+            (new ShopDealCompleted(1, "ouro", 1, 10, 0, "Ana", false), 162),
         ];
 
         foreach (var (message, tag) in expected)
@@ -646,6 +656,118 @@ public class MessageCodecTests
                 TradeRejectReason.TargetDead,
             }.Select(r => (byte)r));
         Assert.Equal(18, Enum.GetValues<TradeRejectReason>().Length);
+    }
+
+    [Fact]
+    public void RoundTrip_ShopMessages()
+    {
+        ShopListing[] listings = [new("tonico-de-cicatriz", 5, 10), new("espada-de-desbravador", 0, 500)];
+        IMessage[] originals =
+        [
+            new ShopOpen(PlayerShopKind.Sell, "Barato", listings),
+            new ShopOpen(PlayerShopKind.Buy, string.Empty, []),
+            new ShopOpen((PlayerShopKind)200, "x", [new ShopListing("x", -3, -1)]),
+            new ShopClose(),
+            new ShopView(42),
+            new ShopView(-1),
+            new ShopDeal(42, 7, 1, 3, 500),
+            new ShopDeal(0, -1, -1, -1, -1),
+            new ShopSign(42, PlayerShopKind.Buy, "Compro"),
+            new ShopSign(42, PlayerShopKind.Unknown, string.Empty),
+            new ShopContents(42, 7, PlayerShopKind.Sell, "Barato", "Ana", listings),
+            new ShopContents(42, 7, PlayerShopKind.Buy, string.Empty, string.Empty, []),
+            new ShopClosed(ShopCloseReason.Completed),
+            new ShopClosed((ShopCloseReason)200),
+            new ShopRejected(ShopRejectReason.OwnerInventoryFull),
+            new ShopRejected((ShopRejectReason)200),
+            new ShopDealCompleted(42, "tonico-de-cicatriz", 2, 100, 2, "Brann", true),
+            new ShopDealCompleted(42, string.Empty, 0, 0, 0, string.Empty, false),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void ShopListing_RoundTripsInsideTheContents()
+    {
+        var decoded = Assert.IsType<ShopContents>(
+            RoundTrip(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [new ShopListing("pedra", 12, 3)])));
+
+        Assert.Equal(new ShopListing("pedra", 12, 3), Assert.Single(decoded.Listings));
+        Assert.Contains("Listings = [ShopListing { ItemId = pedra, Quantity = 12, UnitPrice = 3 }]", decoded.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShopContentsAndOpen_EqualityIsByContentInOrder()
+    {
+        var a = new ShopListing("a", 1, 1);
+        var b = new ShopListing("b", 2, 2);
+        var contents = new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [a, b]);
+
+        Assert.Equal(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [a, b]), contents);
+        Assert.Equal(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [a, b]).GetHashCode(), contents.GetHashCode());
+        Assert.NotEqual(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Ana", [b, a]), contents);
+        Assert.NotEqual(new ShopContents(1, 3, PlayerShopKind.Sell, "T", "Ana", [a, b]), contents);
+        Assert.NotEqual(new ShopContents(1, 2, PlayerShopKind.Buy, "T", "Ana", [a, b]), contents);
+        Assert.NotEqual(new ShopContents(1, 2, PlayerShopKind.Sell, "U", "Ana", [a, b]), contents);
+        Assert.NotEqual(new ShopContents(1, 2, PlayerShopKind.Sell, "T", "Bia", [a, b]), contents);
+        Assert.NotEqual(new ShopContents(2, 2, PlayerShopKind.Sell, "T", "Ana", [a, b]), contents);
+        Assert.Equal(new ShopOpen(PlayerShopKind.Sell, "T", [a, b]), new ShopOpen(PlayerShopKind.Sell, "T", [a, b]));
+        Assert.NotEqual(new ShopOpen(PlayerShopKind.Sell, "T", [b, a]), new ShopOpen(PlayerShopKind.Sell, "T", [a, b]));
+    }
+
+    [Fact]
+    public void ShopEnums_ValuesAreFixed()
+    {
+        Assert.Equal(
+            Enumerable.Range(0, 3).Select(i => (byte)i),
+            new[] { PlayerShopKind.Unknown, PlayerShopKind.Sell, PlayerShopKind.Buy }.Select(k => (byte)k));
+        Assert.Equal(3, Enum.GetValues<PlayerShopKind>().Length);
+        Assert.Equal(
+            Enumerable.Range(0, 5).Select(i => (byte)i),
+            new[]
+            {
+                ShopCloseReason.Unknown,
+                ShopCloseReason.Closed,
+                ShopCloseReason.Moved,
+                ShopCloseReason.Died,
+                ShopCloseReason.Completed,
+            }.Select(r => (byte)r));
+        Assert.Equal(5, Enum.GetValues<ShopCloseReason>().Length);
+        Assert.Equal(
+            Enumerable.Range(0, 25).Select(i => (byte)i),
+            new[]
+            {
+                ShopRejectReason.Unknown,
+                ShopRejectReason.InvalidKind,
+                ShopRejectReason.Dead,
+                ShopRejectReason.NotInSafeZone,
+                ShopRejectReason.InCombat,
+                ShopRejectReason.AlreadyOpen,
+                ShopRejectReason.Busy,
+                ShopRejectReason.InvalidTitle,
+                ShopRejectReason.NoListings,
+                ShopRejectReason.TooManyListings,
+                ShopRejectReason.InvalidQuantity,
+                ShopRejectReason.InvalidPrice,
+                ShopRejectReason.TotalTooHigh,
+                ShopRejectReason.ItemNotTradable,
+                ShopRejectReason.DuplicateItem,
+                ShopRejectReason.NotEnough,
+                ShopRejectReason.NotEnoughGold,
+                ShopRejectReason.ShopNotFound,
+                ShopRejectReason.TooFar,
+                ShopRejectReason.ShopChanged,
+                ShopRejectReason.OwnShop,
+                ShopRejectReason.SoldOut,
+                ShopRejectReason.OwnerUnavailable,
+                ShopRejectReason.InventoryFull,
+                ShopRejectReason.OwnerInventoryFull,
+            }.Select(r => (byte)r));
+        Assert.Equal(25, Enum.GetValues<ShopRejectReason>().Length);
     }
 
     [Fact]

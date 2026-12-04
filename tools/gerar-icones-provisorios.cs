@@ -14,7 +14,7 @@
 // em client/assets/provisorio/icones/:
 //
 //     mao_principal.png, mao_secundaria.png, elmo.png, torso.png, perna.png,
-//     luva.png, bota.png, capa.png, missao.png, consumivel.png
+//     luva.png, bota.png, capa.png, missao.png, consumivel.png, moeda.png
 //
 // As chaves são as de Valdren.Shared.Items.ItemIcons.AllKeys; o teste
 // ItemIconsTests confere que existe um PNG de 32×32 para cada uma.
@@ -76,6 +76,7 @@ static class Icons
         ("capa", new byte[] { 0x4A, 0x6A, 0x48 }),
         ("missao", new byte[] { 0xE0, 0xD0, 0x90 }),
         ("consumivel", new byte[] { 0x90, 0x50, 0xB0 }),
+        ("moeda", new byte[] { 0xE8, 0xB8, 0x30 }),
     };
 
     /// <summary>PNG RGB 8 bits de 32×32: a cor no meio e a borda a 50 % do brilho.</summary>

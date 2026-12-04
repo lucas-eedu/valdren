@@ -13,7 +13,9 @@ No servidor, a troca é atômica em dois níveis:
 1. **Memória (thread do ciclo):** os dois inventários mudam juntos ou nenhum muda (`TradeExchange`).
 2. **Banco:** as cópias de salvamento dos dois personagens são gravadas numa única transação, pela gravação conjunta do `CharacterSaver`, e nenhuma gravação individual posterior de um dos dois passa à frente dela.
 
-Cada troca concluída gera uma linha de log no servidor. Ouro fica fora (não há moeda); itens de missão e equipamento vestido também.
+Cada troca concluída gera uma linha de log no servidor. Itens de missão e equipamento vestido ficam fora.
+
+Desde a #237 (`docs/tecnico/2026-12-04-lojas-de-jogador.md`), o ouro é o item `ouro` (tipo `moeda`) e entra na troca como qualquer item do inventário, sem campo novo no `TradeSetOffer`; e o `TradeExchange.TryExecute` passa pelo caminho geral `TradeExchange.TryApply`, sem mudar de assinatura nem de comportamento.
 
 ## Peças
 
@@ -89,7 +91,7 @@ Os dois lados recebem `TradeClosed`; quem fechou com `Cancelled` e o outro com o
 
 ### Em memória
 
-`TradeExchange.TryExecute` monta cópias dos dois inventários (`Inventory.TryFromEntries(x.ToEntries(), …)`) e aplica nelas `TryExchange(retiradas = a própria oferta, adições = a oferta do outro)`. O espaço liberado pelas retiradas conta para as adições. Só com as duas cópias aceitas o mesmo `TryExchange` é aplicado às instâncias reais, **sem trocar a instância**: a zona e o personagem em jogo compartilham a mesma. Falta de item em qualquer lado → `OfferUnavailable`; o que entra não cabe → `InventoryFull`. Na falha, nenhum dos dois muda.
+`TradeExchange.TryExecute` (desde a #237, pelo caminho geral `TryApply`, com os dois lados simétricos) monta cópias dos dois inventários (`Inventory.TryFromEntries(x.ToEntries(), …)`) e aplica nelas `TryExchange(retiradas = a própria oferta, adições = a oferta do outro)`. O espaço liberado pelas retiradas conta para as adições. Só com as duas cópias aceitas o mesmo `TryExchange` é aplicado às instâncias reais, **sem trocar a instância**: a zona e o personagem em jogo compartilham a mesma. Falta de item em qualquer lado → `OfferUnavailable`; o que entra não cabe → `InventoryFull`. Na falha, nenhum dos dois muda.
 
 A troca executa na thread do ciclo, no tratamento do `TradeConfirm`. Qualquer coisa que tire o item do inventário entre a confirmação e a execução (equipar, usar o consumível pela barra ou pelo uso automático) cai no `OfferUnavailable`, sem duplicar. Mover o item dentro do inventário não muda o total e a troca segue.
 
@@ -166,7 +168,7 @@ Com o servidor e dois clientes abertos, cada um com um personagem na Vila de Tha
 
 ## O que fica fora
 
-- Ouro e moeda (entram quando houver moeda, com campo novo no `TradeSetOffer` e versão nova do protocolo).
+- ~~Ouro e moeda~~: entraram na #237 como o item `ouro`, trocado como qualquer item.
 - Itens presos ao personagem (o conceito não existe; entrará em `TradeRules.IsTradable`).
 - Escolher parte de uma pilha (campo de quantidade na janela).
 - Loja de NPC, leilão e tabela de auditoria das trocas no banco.

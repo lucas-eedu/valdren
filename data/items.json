@@ -1242,6 +1242,13 @@
       "restoreHp": 0,
       "restoreMp": 40,
       "cooldownMs": 10000
+    },
+    {
+      "id": "ouro",
+      "name": "Ouro",
+      "type": "moeda",
+      "stackable": true,
+      "maxStack": 1000000000
     }
   ]
 }

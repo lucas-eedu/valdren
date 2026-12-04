@@ -240,7 +240,7 @@ public static class GameDataLoader
     private const string SkillClassField = "classId";
 
     /// <summary>Valores de <c>type</c> dos itens no JSON, na ordem de <see cref="ItemType"/>.</summary>
-    public static IReadOnlyList<string> ItemTypeNames { get; } = ["equipamento", "missao", "consumivel"];
+    public static IReadOnlyList<string> ItemTypeNames { get; } = ["equipamento", "missao", "consumivel", "moeda"];
 
     /// <summary>Valores de <c>slot</c> dos itens no JSON, na ordem de <see cref="EquipmentSlot"/>.</summary>
     public static IReadOnlyList<string> EquipmentSlotNames { get; } =

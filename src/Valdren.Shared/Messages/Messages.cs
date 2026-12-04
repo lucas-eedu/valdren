@@ -3,6 +3,7 @@ using MemoryPack;
 using Valdren.Shared.ActionBar;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
+using Valdren.Shared.Shops;
 
 namespace Valdren.Shared.Messages;
 
@@ -47,6 +48,10 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(32, typeof(TradeSetOffer))]
 [MemoryPackUnion(33, typeof(TradeConfirm))]
 [MemoryPackUnion(34, typeof(TradeCancel))]
+[MemoryPackUnion(35, typeof(ShopOpen))]
+[MemoryPackUnion(36, typeof(ShopClose))]
+[MemoryPackUnion(37, typeof(ShopView))]
+[MemoryPackUnion(38, typeof(ShopDeal))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -105,6 +110,11 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(155, typeof(TradeState))]
 [MemoryPackUnion(156, typeof(TradeClosed))]
 [MemoryPackUnion(157, typeof(TradeRejected))]
+[MemoryPackUnion(158, typeof(ShopSign))]
+[MemoryPackUnion(159, typeof(ShopContents))]
+[MemoryPackUnion(160, typeof(ShopClosed))]
+[MemoryPackUnion(161, typeof(ShopRejected))]
+[MemoryPackUnion(162, typeof(ShopDealCompleted))]
 public partial interface IMessage
 {
 }
@@ -1989,3 +1999,281 @@ public enum TradeRejectReason : byte
 /// <param name="Reason">Motivo.</param>
 [MemoryPackable]
 public sealed partial record TradeRejected(TradeRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Uma entrada de loja de jogador (<see cref="ShopOpen"/> e
+/// <see cref="ShopContents"/>). Não é uma mensagem: não entra na união.
+/// </summary>
+/// <param name="ItemId">Id do item em <c>data/items.json</c>.</param>
+/// <param name="Quantity">
+/// Quantidade: na abertura, a listada; no <see cref="ShopContents"/>, o que
+/// resta (0 quando esgotada).
+/// </param>
+/// <param name="UnitPrice">Preço unitário em ouro.</param>
+[MemoryPackable]
+public sealed partial record ShopListing(string ItemId, int Quantity, int UnitPrice);
+
+/// <summary>
+/// Abre a loja de jogador do próprio jogador (ver
+/// <c>docs/tecnico/2026-12-04-lojas-de-jogador.md</c>). Aceita: o dono recebe
+/// <see cref="ShopContents"/> e quem vê o tile recebe <see cref="ShopSign"/>.
+/// Recusada: <see cref="ShopRejected"/> só a quem pediu.
+/// </summary>
+/// <param name="Kind">Venda ou compra.</param>
+/// <param name="Title">Título mostrado sobre a cabeça.</param>
+/// <param name="Listings">Entradas: item, quantidade e preço unitário.</param>
+[MemoryPackable]
+public sealed partial record ShopOpen(PlayerShopKind Kind, string Title, ShopListing[] Listings) : IClientMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o das entradas (em ordem).</summary>
+    public bool Equals(ShopOpen? other) =>
+        other is not null
+        && Kind == other.Kind
+        && string.Equals(Title, other.Title, StringComparison.Ordinal)
+        && (Listings ?? []).SequenceEqual(other.Listings ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Kind);
+        hash.Add(Title, StringComparer.Ordinal);
+        foreach (var listing in Listings ?? [])
+        {
+            hash.Add(listing);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Kind = ").Append(Kind)
+            .Append(", Title = ").Append(Title)
+            .Append(", Listings = [").AppendJoin<ShopListing>(", ", Listings ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// Fecha a loja do próprio jogador. Sem loja: <see cref="ShopRejected"/> com
+/// <see cref="ShopRejectReason.ShopNotFound"/>.
+/// </summary>
+[MemoryPackable]
+public sealed partial record ShopClose : IClientMessage;
+
+/// <summary>
+/// Pede o conteúdo da loja de um jogador. Responde com
+/// <see cref="ShopContents"/> ou <see cref="ShopRejected"/>.
+/// </summary>
+/// <param name="OwnerEntityId">Id da entidade do dono da loja.</param>
+[MemoryPackable]
+public sealed partial record ShopView(int OwnerEntityId) : IClientMessage;
+
+/// <summary>
+/// Negócio numa loja de jogador: compra (loja de venda) ou venda (loja de
+/// compra) de uma entrada. Leva o id da loja e o preço vistos; mudança de
+/// qualquer um é <see cref="ShopRejectReason.ShopChanged"/>.
+/// </summary>
+/// <param name="OwnerEntityId">Id da entidade do dono da loja.</param>
+/// <param name="ShopId">Id da loja vista.</param>
+/// <param name="ListingIndex">Índice da entrada na lista vista.</param>
+/// <param name="Quantity">Quantidade a negociar.</param>
+/// <param name="UnitPrice">Preço unitário visto.</param>
+[MemoryPackable]
+public sealed partial record ShopDeal(
+    int OwnerEntityId, int ShopId, int ListingIndex, int Quantity, int UnitPrice) : IClientMessage;
+
+/// <summary>
+/// Placa de loja sobre um jogador, a quem vê o tile (inclusive o dono).
+/// Título vazio: a loja fechou.
+/// </summary>
+/// <param name="EntityId">Id da entidade do dono.</param>
+/// <param name="Kind">Venda ou compra; <see cref="PlayerShopKind.Unknown"/> com título vazio.</param>
+/// <param name="Title">Título da loja; vazio quando ela fechou.</param>
+[MemoryPackable]
+public sealed partial record ShopSign(int EntityId, PlayerShopKind Kind, string Title) : IServerMessage;
+
+/// <summary>
+/// Conteúdo de uma loja de jogador, a quem pediu para ver, ao dono na
+/// abertura e aos dois lados depois de cada negócio.
+/// </summary>
+/// <param name="OwnerEntityId">Id da entidade do dono.</param>
+/// <param name="ShopId">Id da loja (muda a cada abertura).</param>
+/// <param name="Kind">Venda ou compra.</param>
+/// <param name="Title">Título da loja.</param>
+/// <param name="OwnerName">Nome do dono.</param>
+/// <param name="Listings">Entradas com o que resta de cada uma (0 quando esgotada), na ordem da abertura.</param>
+[MemoryPackable]
+public sealed partial record ShopContents(
+    int OwnerEntityId,
+    int ShopId,
+    PlayerShopKind Kind,
+    string Title,
+    string OwnerName,
+    ShopListing[] Listings) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o das entradas (em ordem).</summary>
+    public bool Equals(ShopContents? other) =>
+        other is not null
+        && OwnerEntityId == other.OwnerEntityId
+        && ShopId == other.ShopId
+        && Kind == other.Kind
+        && string.Equals(Title, other.Title, StringComparison.Ordinal)
+        && string.Equals(OwnerName, other.OwnerName, StringComparison.Ordinal)
+        && (Listings ?? []).SequenceEqual(other.Listings ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(OwnerEntityId);
+        hash.Add(ShopId);
+        hash.Add(Kind);
+        hash.Add(Title, StringComparer.Ordinal);
+        hash.Add(OwnerName, StringComparer.Ordinal);
+        foreach (var listing in Listings ?? [])
+        {
+            hash.Add(listing);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("OwnerEntityId = ").Append(OwnerEntityId)
+            .Append(", ShopId = ").Append(ShopId)
+            .Append(", Kind = ").Append(Kind)
+            .Append(", Title = ").Append(Title)
+            .Append(", OwnerName = ").Append(OwnerName)
+            .Append(", Listings = [").AppendJoin<ShopListing>(", ", Listings ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>Por que a loja do próprio jogador fechou.</summary>
+public enum ShopCloseReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>O dono fechou.</summary>
+    Closed = 1,
+
+    /// <summary>O dono se moveu (ou saiu da zona).</summary>
+    Moved = 2,
+
+    /// <summary>O dono morreu.</summary>
+    Died = 3,
+
+    /// <summary>Todas as entradas foram negociadas.</summary>
+    Completed = 4,
+}
+
+/// <summary>A loja do próprio jogador fechou. Só o dono recebe.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record ShopClosed(ShopCloseReason Reason) : IServerMessage;
+
+/// <summary>Motivo da recusa de um pedido de loja de jogador.</summary>
+public enum ShopRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Tipo de loja inválido.</summary>
+    InvalidKind = 1,
+
+    /// <summary>O próprio jogador está morto.</summary>
+    Dead = 2,
+
+    /// <summary>Fora de zona segura.</summary>
+    NotInSafeZone = 3,
+
+    /// <summary>O próprio jogador está em combate.</summary>
+    InCombat = 4,
+
+    /// <summary>O jogador já tem loja aberta.</summary>
+    AlreadyOpen = 5,
+
+    /// <summary>O jogador está numa troca ou tem pedido de troca pendente.</summary>
+    Busy = 6,
+
+    /// <summary>Título vazio, longo demais ou com caractere de controle.</summary>
+    InvalidTitle = 7,
+
+    /// <summary>Nenhuma entrada.</summary>
+    NoListings = 8,
+
+    /// <summary>Entradas demais.</summary>
+    TooManyListings = 9,
+
+    /// <summary>Quantidade menor que 1.</summary>
+    InvalidQuantity = 10,
+
+    /// <summary>Preço unitário fora do intervalo.</summary>
+    InvalidPrice = 11,
+
+    /// <summary>Preço × quantidade de uma entrada alto demais.</summary>
+    TotalTooHigh = 12,
+
+    /// <summary>Item inexistente, de missão ou o próprio ouro.</summary>
+    ItemNotTradable = 13,
+
+    /// <summary>O mesmo item em duas entradas.</summary>
+    DuplicateItem = 14,
+
+    /// <summary>O inventário não tem a quantidade.</summary>
+    NotEnough = 15,
+
+    /// <summary>Ouro insuficiente.</summary>
+    NotEnoughGold = 16,
+
+    /// <summary>A entidade não tem loja aberta.</summary>
+    ShopNotFound = 17,
+
+    /// <summary>Outra zona ou longe demais.</summary>
+    TooFar = 18,
+
+    /// <summary>A loja mudou (id, índice ou preço); confira de novo.</summary>
+    ShopChanged = 19,
+
+    /// <summary>O jogador tentou negociar na própria loja.</summary>
+    OwnShop = 20,
+
+    /// <summary>A entrada não tem tantas unidades.</summary>
+    SoldOut = 21,
+
+    /// <summary>O dono não tem mais o item ou o ouro.</summary>
+    OwnerUnavailable = 22,
+
+    /// <summary>O inventário de quem pediu está cheio.</summary>
+    InventoryFull = 23,
+
+    /// <summary>O inventário do dono está cheio.</summary>
+    OwnerInventoryFull = 24,
+}
+
+/// <summary>O pedido de loja foi recusado. Só quem pediu recebe; nada mudou.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record ShopRejected(ShopRejectReason Reason) : IServerMessage;
+
+/// <summary>Um negócio numa loja de jogador foi feito. Os dois lados recebem.</summary>
+/// <param name="OwnerEntityId">Id da entidade do dono da loja.</param>
+/// <param name="ItemId">Id do item negociado.</param>
+/// <param name="Quantity">Quantidade negociada.</param>
+/// <param name="Total">Preço × quantidade, em ouro.</param>
+/// <param name="Tax">Taxa descontada de quem recebeu o ouro.</param>
+/// <param name="OtherName">Nome do outro lado.</param>
+/// <param name="IsOwner">Se quem recebe é o dono da loja.</param>
+[MemoryPackable]
+public sealed partial record ShopDealCompleted(
+    int OwnerEntityId,
+    string ItemId,
+    int Quantity,
+    int Total,
+    int Tax,
+    string OtherName,
+    bool IsOwner) : IServerMessage;

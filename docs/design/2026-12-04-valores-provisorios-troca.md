@@ -12,7 +12,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 
 ## Escolhas (decididas por delegação, 2026-12-04, #236, a revisar)
 
-- **Ouro:** não existe moeda no jogo; a troca cobre **só itens**. A troca de ouro entra quando houver moeda, pelo mesmo `TradeSetOffer` (campo novo e versão nova do protocolo).
+- **Ouro:** não existia moeda no jogo; a troca cobria **só itens**. Desde a #237 (decidido por delegação, 2026-12-04, a revisar; ver `docs/design/2026-12-04-valores-provisorios-lojas.md`), o ouro é o item `ouro` (tipo `moeda`) e entra na troca como qualquer item, sem campo novo no `TradeSetOffer`.
 - **Itens presos ao personagem:** não existem hoje, e esta issue não cria o conceito. A regra `TradeRules.IsTradable` é o ponto onde ele entrará.
 - **Equipamento vestido** não entra; para trocar, o jogador desequipa antes.
 - **Consumíveis** (tipo `consumivel`, da #233) entram na troca como qualquer item de inventário. Um consumível oferecido que é usado depois da confirmação (pela barra ou pelo uso automático do macro) cai no caso `OfferUnavailable`, sem duplicar.
@@ -20,7 +20,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 - **Registro (log):** uma linha de texto no log do servidor por troca concluída, sem tabela no banco (tabela de auditoria pediria migração e fica para depois).
 - **Atomicidade no banco:** o ciclo nunca chama o banco; a "transação do banco" da issue é a gravação conjunta das duas cópias numa transação só (`ICharacterRepository.SaveSnapshotsAsync`). A ordem do `CharacterSaver` garante que nenhuma gravação individual posterior passe à frente dela. Limite: se as três tentativas falharem, a troca fica só na memória até as próximas gravações individuais, como qualquer progresso quando o banco cai.
 - **Troca de zona** durante a troca cancela com `TooFar`.
-- **Comércio no escopo da base:** o design da base lista "comércio entre jogadores" como fora da base. A troca direta entra por esta issue, por delegação e a revisar; loja de NPC, leilão e moeda continuam fora.
+- **Comércio no escopo da base:** o design da base lista "comércio entre jogadores" como fora da base. A troca direta entra por esta issue, por delegação e a revisar; loja de NPC, leilão e moeda continuam fora (a moeda e a loja de jogador entraram depois, na #237).
 - **Item movido dentro do inventário** depois da confirmação não cancela a troca: a conta é pelo total de cada item, e a soma se mantém (o teste `OfferedItemMovedInsideTheInventory_StillTrades_WithoutDuplicatingOrLosing` confere).
 - **`TradeCancel` com pedido feito e ainda pendente** retira o pedido (quem pediu recebe `Cancelled`, o alvo `PartnerCancelled`).
 - **Painel do pedido recebido** fica logo abaixo do painel do convite de grupo, para os dois não se cobrirem.
@@ -64,6 +64,6 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 | `OfferUnavailable` | "A troca falhou: um item oferecido não está mais no inventário." |
 | Recusas (`TradeRejectReason`, na ordem do enum a partir de `TargetNotFound`) | "Jogador não encontrado.", "Você não pode trocar consigo mesmo.", "Longe demais para trocar.", "Esse jogador já está em uma troca.", "Você já está em uma troca.", "Não é possível trocar em combate.", "Não é possível trocar morto.", "Esse jogador já tem um pedido de troca.", "Nenhum pedido de troca.", "Você não está em uma troca.", "Esse item não pode ser trocado.", "Você não tem essa quantidade.", "Oferta grande demais (máximo de 10 itens).", "Quantidade inválida.", "A oferta mudou; confira e confirme de novo.", "Esse jogador está em combate.", "Esse jogador está morto." |
 | `/trocar` sem nome | "Use /trocar <nome>." |
-| Comando desconhecido | "Comando desconhecido: {comando}. Use /g, /convidar, /sair, /recolher ou /trocar." |
+| Comando desconhecido | "Comando desconhecido: {comando}. Use /g, /convidar, /sair, /recolher ou /trocar." (desde a #237: "... /trocar ou /loja.", ver `docs/design/2026-12-04-valores-provisorios-lojas.md`) |
 
 Mesmo tom curto dos avisos do grupo e do loot. Nenhum desses valores contradiz o decidido.

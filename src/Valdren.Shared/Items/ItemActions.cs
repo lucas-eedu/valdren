@@ -41,8 +41,8 @@ public static class ItemActions
     /// <summary>
     /// Clique duplo num espaço do inventário: equipamento vira
     /// <see cref="EquipItem"/> no espaço do item; consumível vira
-    /// <see cref="UseItem"/> com o id do item; vazio, item de missão ou id
-    /// desconhecido não envia nada.
+    /// <see cref="UseItem"/> com o id do item; vazio, item de missão, moeda
+    /// (o ouro) ou id desconhecido não envia nada.
     /// </summary>
     public static IClientMessage? InventoryDoubleClick(ClientItemState state, int slot, GameData? data)
     {

@@ -38,6 +38,62 @@ public sealed class TradeExchangeResult
     internal static TradeExchangeResult Failed(TradeCloseReason reason) => new(false, reason, [], []);
 }
 
+/// <summary>Lado de <see cref="TradeExchange.TryApply"/> que falhou.</summary>
+public enum ExchangeSide
+{
+    /// <summary>Nenhum (sucesso).</summary>
+    None,
+
+    /// <summary>O inventário A.</summary>
+    A,
+
+    /// <summary>O inventário B.</summary>
+    B,
+}
+
+/// <summary>Resultado de <see cref="TradeExchange.TryApply"/>.</summary>
+public sealed class ExchangeApplyResult
+{
+    private ExchangeApplyResult(
+        bool success,
+        ExchangeSide failedSide,
+        InventoryRejectReason reason,
+        IReadOnlyList<int> changedA,
+        IReadOnlyList<int> changedB)
+    {
+        Success = success;
+        FailedSide = failedSide;
+        Reason = reason;
+        ChangedSlotsA = changedA;
+        ChangedSlotsB = changedB;
+    }
+
+    /// <summary>Se a troca foi aplicada aos dois inventários.</summary>
+    public bool Success { get; }
+
+    /// <summary>Lado que falhou; <see cref="ExchangeSide.None"/> no sucesso.</summary>
+    public ExchangeSide FailedSide { get; }
+
+    /// <summary>
+    /// Motivo do inventário que falhou (<see cref="InventoryRejectReason.NotEnough"/>,
+    /// <see cref="InventoryRejectReason.Full"/> e os outros de
+    /// <see cref="Inventory.TryExchange"/>); <see cref="InventoryRejectReason.None"/> no sucesso.
+    /// </summary>
+    public InventoryRejectReason Reason { get; }
+
+    /// <summary>Espaços mudados do inventário A, em ordem crescente; vazia na falha.</summary>
+    public IReadOnlyList<int> ChangedSlotsA { get; }
+
+    /// <summary>Espaços mudados do inventário B, em ordem crescente; vazia na falha.</summary>
+    public IReadOnlyList<int> ChangedSlotsB { get; }
+
+    internal static ExchangeApplyResult Completed(IReadOnlyList<int> changedA, IReadOnlyList<int> changedB) =>
+        new(true, ExchangeSide.None, InventoryRejectReason.None, changedA, changedB);
+
+    internal static ExchangeApplyResult Failed(ExchangeSide side, InventoryRejectReason reason) =>
+        new(false, side, reason, [], []);
+}
+
 /// <summary>
 /// Troca atômica entre dois inventários: os dois mudam juntos ou nenhum muda.
 /// A conta é feita primeiro em cópias; só com as duas cópias aceitas o mesmo
@@ -80,45 +136,96 @@ public static class TradeExchange
         var fromA = ToPairs(offerA);
         var fromB = ToPairs(offerB);
 
-        // Primeiro nas cópias: nada real muda até as duas passarem.
-        if (!Inventory.TryFromEntries(a.ToEntries(), gameData, out var copyA, out _)
-            || !Inventory.TryFromEntries(b.ToEntries(), gameData, out var copyB, out _))
+        var result = TryApply(a, fromA, fromB, b, fromB, fromA, gameData);
+        return result.Success
+            ? TradeExchangeResult.Completed(result.ChangedSlotsA, result.ChangedSlotsB)
+            : TradeExchangeResult.Failed(ReasonOf(result.Reason));
+    }
+
+    /// <summary>
+    /// Caminho geral da troca entre dois inventários: A tira
+    /// <paramref name="removeA"/> e recebe <paramref name="addA"/>; B tira
+    /// <paramref name="removeB"/> e recebe <paramref name="addB"/> (regra de
+    /// <see cref="Inventory.TryExchange"/> em cada lado). A conta é feita
+    /// primeiro em cópias, A antes de B; só com as duas aceitas o mesmo
+    /// cálculo é aplicado às instâncias reais. Na falha, nenhum dos dois muda,
+    /// e o resultado diz qual lado falhou e o motivo do inventário. Os dois
+    /// lados não precisam ser simétricos (na loja de jogador quem recebe o
+    /// ouro recebe o total menos a taxa).
+    /// </summary>
+    /// <param name="a">Inventário de A (instância real).</param>
+    /// <param name="removeA">Itens e quantidades que saem de A.</param>
+    /// <param name="addA">Itens e quantidades que entram em A.</param>
+    /// <param name="b">Inventário de B (instância real), diferente de A.</param>
+    /// <param name="removeB">Itens e quantidades que saem de B.</param>
+    /// <param name="addB">Itens e quantidades que entram em B.</param>
+    /// <param name="gameData">Dados do jogo: os itens e as pilhas máximas.</param>
+    public static ExchangeApplyResult TryApply(
+        Inventory a,
+        IReadOnlyList<(string ItemId, int Quantity)> removeA,
+        IReadOnlyList<(string ItemId, int Quantity)> addA,
+        Inventory b,
+        IReadOnlyList<(string ItemId, int Quantity)> removeB,
+        IReadOnlyList<(string ItemId, int Quantity)> addB,
+        GameData gameData)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(removeA);
+        ArgumentNullException.ThrowIfNull(addA);
+        ArgumentNullException.ThrowIfNull(b);
+        ArgumentNullException.ThrowIfNull(removeB);
+        ArgumentNullException.ThrowIfNull(addB);
+        ArgumentNullException.ThrowIfNull(gameData);
+
+        if (ReferenceEquals(a, b))
         {
-            return TradeExchangeResult.Failed(TradeCloseReason.OfferUnavailable);
+            throw new ArgumentException("Os dois lados da troca precisam ser inventários diferentes.", nameof(b));
         }
 
-        var checkA = copyA.TryExchange(fromA, fromB);
+        // Primeiro nas cópias: nada real muda até as duas passarem.
+        if (!Inventory.TryFromEntries(a.ToEntries(), gameData, out var copyA, out _))
+        {
+            return ExchangeApplyResult.Failed(ExchangeSide.A, InventoryRejectReason.NotEnough);
+        }
+
+        if (!Inventory.TryFromEntries(b.ToEntries(), gameData, out var copyB, out _))
+        {
+            return ExchangeApplyResult.Failed(ExchangeSide.B, InventoryRejectReason.NotEnough);
+        }
+
+        var checkA = copyA.TryExchange(removeA, addA);
         if (!checkA.Success)
         {
-            return TradeExchangeResult.Failed(ReasonOf(checkA.Reason));
+            return ExchangeApplyResult.Failed(ExchangeSide.A, checkA.Reason);
         }
 
-        var checkB = copyB.TryExchange(fromB, fromA);
+        var checkB = copyB.TryExchange(removeB, addB);
         if (!checkB.Success)
         {
-            return TradeExchangeResult.Failed(ReasonOf(checkB.Reason));
+            return ExchangeApplyResult.Failed(ExchangeSide.B, checkB.Reason);
         }
 
         // As cópias passaram: o mesmo cálculo nas instâncias reais dá o mesmo resultado.
-        var changeA = a.TryExchange(fromA, fromB);
-        var changeB = b.TryExchange(fromB, fromA);
+        var changeA = a.TryExchange(removeA, addA);
+        var changeB = b.TryExchange(removeB, addB);
         if (!changeA.Success || !changeB.Success)
         {
             // Não acontece (as cópias são idênticas); por segurança, nada fica pela metade.
             if (changeA.Success)
             {
-                a.TryExchange(fromB, fromA);
+                a.TryExchange(addA, removeA);
             }
 
             if (changeB.Success)
             {
-                b.TryExchange(fromA, fromB);
+                b.TryExchange(addB, removeB);
             }
 
-            return TradeExchangeResult.Failed(TradeCloseReason.OfferUnavailable);
+            return ExchangeApplyResult.Failed(
+                changeA.Success ? ExchangeSide.B : ExchangeSide.A, InventoryRejectReason.NotEnough);
         }
 
-        return TradeExchangeResult.Completed(changeA.ChangedSlots, changeB.ChangedSlots);
+        return ExchangeApplyResult.Completed(changeA.ChangedSlots, changeB.ChangedSlots);
     }
 
     private static (string ItemId, int Quantity)[] ToPairs(IReadOnlyList<TradeOfferItem> offer) =>

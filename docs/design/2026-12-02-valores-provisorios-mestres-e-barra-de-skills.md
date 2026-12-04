@@ -42,7 +42,7 @@ Escolhas de cada nó, na ordem: as skills da classe em ordem de nível ("Aprende
 
 | Valor | Escolha | Motivo |
 | --- | --- | --- |
-| Custo para aprender | nenhum | Os documentos não preveem custo; ainda não há moeda no jogo. |
+| Custo para aprender | nenhum | Os documentos não preveem custo; quando este valor foi fixado não havia moeda no jogo (o ouro entrou na #237, sem mudar este custo). |
 | Skill inicial | desde a #230, a `startingSkill` da classe já vem aprendida na criação e no espaço 1 da barra; o mestre não a oferece | Decisão do Lucas (2026-12-03, #230); antes, nenhuma, e a do nível 1 se aprendia com o mestre. |
 | Alcance para aprender | o mesmo da conversa, `ZoneOptions.NpcInteractRangeTiles` (3) | Uma regra só para falar e aprender. |
 | Diálogo depois de aprender | fecha (`DialogClosed`); na recusa continua aberto | Confirmação clara; na recusa o jogador escolhe outra. |

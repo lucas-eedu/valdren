@@ -226,7 +226,7 @@ public class LpcPiecesTests
             Assert.True(LpcPieces.TryGet(visual.Piece, out var piece), $"{item.Id}: {visual.Piece}");
             Assert.Equal(LpcPieces.KindFor(item.Equipment.Slot), piece.Kind);
         });
-        Assert.All(TestGameData.Real.Items.Where(i => i.Equipment is null), i => Assert.Contains(i.Type, new[] { ItemType.Quest, ItemType.Consumable }));
+        Assert.All(TestGameData.Real.Items.Where(i => i.Equipment is null), i => Assert.Contains(i.Type, new[] { ItemType.Quest, ItemType.Consumable, ItemType.Currency }));
     }
 
     /// <summary>

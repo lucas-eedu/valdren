@@ -229,7 +229,7 @@ Os itens (tarefa 5.1). O uso no inventário está em `docs/tecnico/inventario.md
 | --- | --- | --- |
 | `id` | texto | Convenção de id; é o que o banco grava no inventário (`CharacterItems.ItemId`). |
 | `name` | texto | Não vazio. |
-| `type` | texto | `equipamento`, `missao` ou `consumivel` (`ItemType.Equipment`, `Quest`, `Consumable`; o consumível desde a #233). |
+| `type` | texto | `equipamento`, `missao`, `consumivel` ou `moeda` (`ItemType.Equipment`, `Quest`, `Consumable`, `Currency`; o consumível desde a #233, a moeda desde a #237). `moeda` é o tipo do item `ouro`, sem campo próprio: os de equipamento e de consumível são recusados nele. |
 | `stackable` | booleano | Obrigatório. Equipamento nunca empilha. |
 | `maxStack` | inteiro | Pelo menos 1; **exatamente 1** quando `stackable` é `false` e **pelo menos 2** quando é `true`. |
 | `slot` | texto | Só em `equipamento` (obrigatório nele): `mao_principal`, `mao_secundaria`, `elmo`, `torso`, `perna`, `luva`, `bota` ou `capa` (`EquipmentSlot`, na ordem do design). |

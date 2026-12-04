@@ -11,12 +11,22 @@ namespace Valdren.Tests;
 public class ItemIconsTests
 {
     [Fact]
-    public void AllKeys_AreTheEightSlotsQuestAndConsumable()
+    public void AllKeys_AreTheEightSlotsQuestConsumableAndCurrency()
     {
         Assert.Equal(
-            ["mao_principal", "mao_secundaria", "elmo", "torso", "perna", "luva", "bota", "capa", "missao", "consumivel"],
+            ["mao_principal", "mao_secundaria", "elmo", "torso", "perna", "luva", "bota", "capa", "missao", "consumivel", "moeda"],
             ItemIcons.AllKeys);
-        Assert.Equal(10, ItemIcons.AllKeys.Count);
+        Assert.Equal(11, ItemIcons.AllKeys.Count);
+    }
+
+    [Fact]
+    public void KeyFor_Gold_IsMoeda()
+    {
+        Assert.True(TestGameData.Real.TryGetItem("ouro", out var gold));
+
+        Assert.Equal(ItemIcons.CurrencyKey, ItemIcons.KeyFor(gold));
+        Assert.Equal("moeda", ItemIcons.CurrencyKey);
+        Assert.True(File.Exists(Path.Combine(RepoPaths.IconsDir, "moeda.png")));
     }
 
     [Fact]

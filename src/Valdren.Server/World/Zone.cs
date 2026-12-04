@@ -6,6 +6,7 @@ using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Quests;
+using Valdren.Shared.Shops;
 using Valdren.Shared.Stats;
 using Valdren.Shared.World;
 
@@ -140,6 +141,9 @@ public sealed partial class Zone
     private readonly MonsterAiOptions _aiOptions;
     private readonly double _diagonalFactor;
 
+    // Ouro por nível do monstro abatido (0 = desligado; ver ZoneOptions.GoldPerMonsterLevel).
+    private readonly int _goldPerMonsterLevel;
+
     // Lista para ordem estável de envio e de passo; dicionários para achar pela sessão e pelo id.
     private readonly List<Entity> _entities = [];
     private readonly Dictionary<long, Entity> _bySession = new();
@@ -254,6 +258,7 @@ public sealed partial class Zone
         _aiOptions = ai;
         _diagonalFactor = effective.DiagonalFactor;
         _npcRange = effective.NpcInteractRangeTiles;
+        _goldPerMonsterLevel = effective.GoldPerMonsterLevel;
     }
 
     /// <summary>
@@ -886,6 +891,31 @@ public sealed partial class Zone
     }
 
     /// <summary>
+    /// Liga ou desliga a placa de loja de jogador da entidade da sessão (ver
+    /// <c>docs/tecnico/2026-12-04-lojas-de-jogador.md</c>) e envia o
+    /// <see cref="ShopSign"/> às sessões que veem o tile dela, inclusive a
+    /// própria. Título vazio (ou nulo) desliga: o <see cref="ShopSign"/> vai
+    /// com o título <c>""</c> e o tipo <see cref="PlayerShopKind.Unknown"/>.
+    /// Quem entra na visão depois recebe o <see cref="ShopSign"/> logo depois
+    /// do <see cref="EntityAppearance"/>. A placa fica só nesta entidade: a
+    /// troca de zona e o renascimento criam outra, sem placa.
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está na zona.</returns>
+    public bool SetShopSign(long sessionId, PlayerShopKind kind, string? title)
+    {
+        if (!_bySession.TryGetValue(sessionId, out var entity))
+        {
+            return false;
+        }
+
+        var text = title ?? string.Empty;
+        entity.ShopTitle = text;
+        entity.ShopKind = text.Length == 0 ? PlayerShopKind.Unknown : kind;
+        SendToViewers(entity, new ShopSign(entity.Id, entity.ShopKind, entity.ShopTitle));
+        return true;
+    }
+
+    /// <summary>
     /// Força o estado "em combate" da entidade da sessão: <c>true</c> marca o
     /// último combate agora (dura <see cref="ZoneOptions.CombatTimeoutMs"/>),
     /// <c>false</c> limpa. Usado pelos testes. Sessão fora da zona: nada muda.
@@ -1207,6 +1237,10 @@ public sealed partial class Zone
         if (subject.HasSession)
         {
             Send(receiver, AppearanceOf(subject));
+            if (subject.ShopTitle.Length > 0)
+            {
+                Send(receiver, new ShopSign(subject.Id, subject.ShopKind, subject.ShopTitle));
+            }
         }
 
         if (subject.Npc is not null)
@@ -1420,6 +1454,15 @@ public sealed partial class Zone
         /// cabelo); a padrão quando o jogador entrou sem ela. Não muda com o equipamento.
         /// </summary>
         public CharacterLook Look { get; set; } = CharacterLookDefaults.Look;
+
+        /// <summary>
+        /// Tipo da loja de jogador aberta; <see cref="PlayerShopKind.Unknown"/>
+        /// sem loja. Não passa para a entidade nova da troca de zona nem do renascimento.
+        /// </summary>
+        public PlayerShopKind ShopKind { get; set; }
+
+        /// <summary>Título da placa da loja de jogador; vazio sem loja.</summary>
+        public string ShopTitle { get; set; } = string.Empty;
 
         /// <summary>Dados do NPC; só as entidades de NPC vindas de ponto <c>npc</c> têm.</summary>
         public NpcData? Npc { get; init; }

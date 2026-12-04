@@ -17,6 +17,7 @@ using Valdren.Shared.Messages;
 using Valdren.Shared.Navigation;
 using Valdren.Shared.Parties;
 using Valdren.Shared.Quests;
+using Valdren.Shared.Shops;
 using Valdren.Shared.Skills;
 using Valdren.Shared.Trade;
 using Valdren.Shared.World;
@@ -167,9 +168,13 @@ public partial class Main : Control
     // Ids dos itens do menu do botão direito num jogador.
     private const int InviteMenuId = 1;
     private const int TradeMenuId = 2;
+    private const int ShopMenuId = 3;
 
     // Troca aberta do próprio jogador, como o servidor a enviou.
     private readonly ClientTradeState _trade = new();
+
+    // Lojas de jogador: a montagem da própria, a loja vista e as placas (#237).
+    private readonly ClientShopState _shop = new();
 
     // Missões ativas e marcadores dos NPCs, como o servidor os enviou.
     private readonly ClientQuestState _quests = new();
@@ -263,6 +268,8 @@ public partial class Main : Control
     private PartyInviteDialog _inviteDialog = null!;
     private TradeWindow _tradeWindow = null!;
     private TradeRequestDialog _tradeRequestDialog = null!;
+    private ShopSetupWindow _shopSetupWindow = null!;
+    private ShopWindow _shopWindow = null!;
     private PopupMenu _playerMenu = null!;
 
     // Jogador do menu do botão direito aberto.
@@ -418,6 +425,7 @@ public partial class Main : Control
         _playerMenu = new PopupMenu { Name = "PlayerMenu" };
         _playerMenu.AddItem(ChatClientTexts.InviteToParty, InviteMenuId);
         _playerMenu.AddItem(TradeTexts.ProposeTrade, TradeMenuId);
+        _playerMenu.AddItem(ShopTexts.ViewShop, ShopMenuId);
         _playerMenu.IdPressed += HandlePlayerMenu;
         AddChild(_playerMenu);
 
@@ -498,6 +506,23 @@ public partial class Main : Control
         _tradeRequestDialog = new TradeRequestDialog { Name = "TradeRequestDialog" };
         windowsLayer.AddChild(_tradeRequestDialog);
         _tradeRequestDialog.Answered += accept => SendPartyRequest(new TradeRequestResponse(accept));
+
+        // A montagem da própria loja e a janela da loja vista (#237).
+        _shopSetupWindow = new ShopSetupWindow { Name = "ShopSetupWindow" };
+        windowsLayer.AddChild(_shopSetupWindow);
+        _shopSetupWindow.ItemDropped += AddDroppedShopItem;
+        _shopSetupWindow.KindChanged += kind => _shop.SetKind(kind);
+        _shopSetupWindow.TitleChanged += title => _shop.SetTitle(title);
+        _shopSetupWindow.QuantityChanged += (index, quantity) => _shop.SetQuantity(index, quantity);
+        _shopSetupWindow.PriceChanged += (index, price) => _shop.SetPrice(index, price);
+        _shopSetupWindow.RemoveRequested += RemoveShopEntry;
+        _shopSetupWindow.OpenRequested += RequestOpenShop;
+        _shopSetupWindow.CloseRequested += _shopSetupWindow.Close;
+        _shopWindow = new ShopWindow { Name = "ShopWindow" };
+        windowsLayer.AddChild(_shopWindow);
+        _shopWindow.DealRequested += RequestShopDeal;
+        _shopWindow.CloseShopRequested += () => SendPartyRequest(new ShopClose());
+        _shopWindow.CloseRequested += CloseShopWindow;
 
         // Alt+Enter alterna tela cheia e janela, em qualquer tela (#220). Fica
         // como o último filho de propósito: no Godot o _Input corre na ordem
@@ -669,7 +694,8 @@ public partial class Main : Control
             case Key.Escape:
                 // Esc: com o diálogo visível, só o esconde (sem escolha e sem
                 // mexer em outra janela); senão, com a janela de troca visível,
-                // cancela a troca; senão sai da mira; senão fecha o
+                // cancela a troca; senão fecha as janelas de loja (a loja
+                // continua aberta); senão sai da mira; senão fecha o
                 // diário; senão fecha o livro de skills; senão fecha o painel
                 // da caça; senão fecha as janelas de itens; sem nada disso,
                 // limpa o alvo.
@@ -680,6 +706,11 @@ public partial class Main : Control
                 else if (_tradeWindow.Visible)
                 {
                     CancelTrade();
+                }
+                else if (_shopWindow.Visible || _shopSetupWindow.Visible)
+                {
+                    CloseShopWindow();
+                    _shopSetupWindow.Close();
                 }
                 else if (_aimingSkill is not null)
                 {
@@ -892,7 +923,7 @@ public partial class Main : Control
 
     /// <summary>
     /// Botão direito em jogo: sobre outro jogador, abre o menu "Convidar para
-    /// o grupo" e "Propor troca"; em monstro, NPC, item de coleta, no próprio boneco ou no
+    /// o grupo", "Propor troca" e "Ver loja" (ativo só com placa de loja); em monstro, NPC, item de coleta, no próprio boneco ou no
     /// chão, nada.
     /// </summary>
     private void OpenPlayerMenu()
@@ -912,6 +943,9 @@ public partial class Main : Control
 
         _playerMenuTargetId = id;
         _playerMenuTargetName = avatar.DisplayName;
+
+        // "Ver loja" só fica ativo sobre quem tem placa de loja.
+        _playerMenu.SetItemDisabled(_playerMenu.GetItemIndex(ShopMenuId), !_shop.HasSign(id));
         _playerMenu.Position = (Vector2I)GetViewport().GetMousePosition();
         _playerMenu.ResetSize();
         _playerMenu.Popup();
@@ -939,12 +973,16 @@ public partial class Main : Control
                 }
 
                 break;
+            case ShopMenuId:
+                SendPartyRequest(new ShopView(_playerMenuTargetId));
+                break;
         }
     }
 
     /// <summary>
     /// Linha enviada no chat: texto local, <c>/g</c>, <c>/convidar</c>,
-    /// <c>/sair</c>, <c>/recolher</c> e <c>/trocar</c> viram pedidos; comando desconhecido, sem argumento ou
+    /// <c>/sair</c>, <c>/recolher</c> e <c>/trocar</c> viram pedidos; <c>/loja</c> abre a
+    /// montagem da loja (ou a janela da própria loja aberta); comando desconhecido, sem argumento ou
     /// texto longo demais só viram aviso no chat, sem enviar nada.
     /// </summary>
     private void HandleChatLine(string line)
@@ -991,7 +1029,205 @@ public partial class Main : Control
                 }
 
                 break;
+            case ChatCommandKind.Shop:
+                OpenShopCommand();
+                break;
         }
+    }
+
+    /// <summary>
+    /// <c>/loja</c>: com a própria loja aberta (placa na própria entidade), pede
+    /// o conteúdo dela e a janela do dono abre com a resposta; senão abre a montagem.
+    /// </summary>
+    private void OpenShopCommand()
+    {
+        if (!_inGame || _connection is null)
+        {
+            return;
+        }
+
+        if (_selfId is { } selfId && _shop.HasSign(selfId))
+        {
+            SendPartyRequest(new ShopView(selfId));
+            return;
+        }
+
+        _shopSetupWindow.Refresh(_shop, ClientGameData.Data);
+        _shopSetupWindow.Open();
+    }
+
+    /// <summary>Item do inventário solto na montagem: entra com a quantidade inteira do espaço.</summary>
+    private void AddDroppedShopItem(ItemSlotRef from)
+    {
+        if (from.Area != ItemArea.Inventory || from.Index < 0 || from.Index >= _items.SlotCount)
+        {
+            return;
+        }
+
+        var content = _items.SlotAt(from.Index);
+        if (!content.IsEmpty && _shop.AddItem(content.ItemId, content.Quantity, _items.CountOf(content.ItemId)))
+        {
+            _shopSetupWindow.Refresh(_shop, ClientGameData.Data);
+        }
+    }
+
+    /// <summary>Botão de tirar uma entrada da montagem.</summary>
+    private void RemoveShopEntry(int index)
+    {
+        if (_shop.RemoveAt(index))
+        {
+            _shopSetupWindow.Refresh(_shop, ClientGameData.Data);
+        }
+    }
+
+    /// <summary>Botão "Abrir loja": manda o pedido; a janela fecha quando o conteúdo da própria loja chega.</summary>
+    private void RequestOpenShop()
+    {
+        if (_shop.BuildOpen() is { } open)
+        {
+            SendPartyRequest(open);
+        }
+    }
+
+    /// <summary>Botão de negócio na janela da loja vista.</summary>
+    private void RequestShopDeal(int index, int quantity)
+    {
+        if (_shop.BuildDeal(index, quantity) is { } deal)
+        {
+            SendPartyRequest(deal);
+        }
+    }
+
+    /// <summary>Fecha a janela da loja vista (a loja continua aberta).</summary>
+    private void CloseShopWindow()
+    {
+        _shop.CloseViewed();
+        _shopWindow.Close();
+    }
+
+    /// <summary>
+    /// Conteúdo de uma loja: guarda e mostra a janela. Da própria loja, a
+    /// montagem fecha e a montagem é esquecida (a loja está aberta).
+    /// </summary>
+    private void HandleShopContents(ShopContents contents)
+    {
+        _shop.ApplyContents(contents);
+        var isOwner = _selfId is { } selfId && contents.OwnerEntityId == selfId;
+        if (isOwner && _shopSetupWindow.Visible)
+        {
+            _shopSetupWindow.Close();
+            _shop.ClearSetup();
+        }
+
+        _shopWindow.Refresh(contents, isOwner, ClientGameData.Data);
+        _shopWindow.Open();
+    }
+
+    /// <summary>
+    /// Placa de loja de uma entidade: o rótulo sobre a cabeça muda; placa
+    /// vazia da loja vista fecha a janela, com a linha no chat (a própria
+    /// loja já avisa pelo <see cref="ShopClosed"/>).
+    /// </summary>
+    private void HandleShopSign(ShopSign sign)
+    {
+        var viewedClosed = _shop.ApplySign(sign);
+        if (_avatars.TryGetValue(sign.EntityId, out var avatar))
+        {
+            SetShopSignLabel(avatar, sign.Kind, sign.Title ?? string.Empty);
+        }
+
+        // O próprio boneco fica parado, virado para o sul, com a loja aberta
+        // (substituto provisório da pose sentada).
+        if (sign.EntityId == _selfId && !string.IsNullOrEmpty(sign.Title) && avatar is not null)
+        {
+            avatar.Face(Valdren.Shared.Appearance.SpriteFacing.Down);
+        }
+
+        if (viewedClosed)
+        {
+            _shopWindow.Close();
+            if (sign.EntityId != _selfId)
+            {
+                AddChatLine(ChatLine.Notice(ShopTexts.ViewedShopClosed));
+            }
+        }
+    }
+
+    /// <summary>A própria loja fechou: a linha no chat e a janela do dono some.</summary>
+    private void HandleShopClosed(ShopClosed closed)
+    {
+        AddChatLine(ChatLine.Notice(ShopTexts.Closed(closed.Reason)));
+        if (_selfId is { } selfId && _shopWindow.OwnerEntityId == selfId)
+        {
+            CloseShopWindow();
+        }
+    }
+
+    /// <summary>Negócio feito: a linha no chat, com o tipo da loja guardado.</summary>
+    private void HandleShopDealCompleted(ShopDealCompleted deal)
+    {
+        var kind = _shop.Viewed is { } viewed && viewed.OwnerEntityId == deal.OwnerEntityId
+            ? viewed.Kind
+            : _shop.SignOf(deal.OwnerEntityId)?.Kind ?? PlayerShopKind.Sell;
+        ItemData? item = null;
+        ClientGameData.Data?.TryGetItem(deal.ItemId, out item);
+        AddChatLine(ChatLine.Notice(ShopTexts.DealCompleted(kind, deal, item?.Name ?? deal.ItemId)));
+    }
+
+    /// <summary>Esquece as lojas e esconde as janelas, sem mandar nada.</summary>
+    private void CloseShopViews()
+    {
+        _shop.Clear();
+        _shopWindow.Close();
+        _shopSetupWindow.Close();
+    }
+
+    /// <summary>Nome do rótulo da placa de loja, filho do boneco.</summary>
+    private const string ShopSignLabelName = "ShopSignLabel";
+
+    /// <summary>Cor do título da loja de venda sobre a cabeça. PROVISÓRIO.</summary>
+    private static readonly Color ShopSellSignColor = Color.FromHtml("#f0c040");
+
+    /// <summary>Cor do título da loja de compra sobre a cabeça. PROVISÓRIO.</summary>
+    private static readonly Color ShopBuySignColor = Color.FromHtml("#60c0f0");
+
+    /// <summary>Altura do título da loja acima do alto do desenho, em pixels (acima do nome). PROVISÓRIO.</summary>
+    private const float ShopSignAboveTop = 52f;
+
+    /// <summary>
+    /// Placa sobre a cabeça: um rótulo com o título acima do nome, uma cor
+    /// por tipo; título vazio tira o rótulo.
+    /// </summary>
+    private static void SetShopSignLabel(EntityAvatar avatar, PlayerShopKind kind, string title)
+    {
+        var label = avatar.GetNodeOrNull<Label>(ShopSignLabelName);
+        if (title.Length == 0)
+        {
+            if (label is not null)
+            {
+                label.Visible = false;
+            }
+
+            return;
+        }
+
+        if (label is null)
+        {
+            label = new Label
+            {
+                Name = ShopSignLabelName,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Size = new Vector2(ZoneView.TileSize * 8, 0),
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                ZIndex = EntityAvatar.NameZIndex,
+            };
+            label.Position = new Vector2(-label.Size.X / 2f, -avatar.TopHeight - ShopSignAboveTop);
+            avatar.AddChild(label);
+        }
+
+        label.Text = title;
+        label.Visible = true;
+        label.AddThemeColorOverride("font_color", kind == PlayerShopKind.Buy ? ShopBuySignColor : ShopSellSignColor);
     }
 
     /// <summary>Pedido de troca recebido: mostra o painel e a linha de sistema no chat.</summary>
@@ -2589,6 +2825,9 @@ public partial class Main : Control
                 break;
             case EntityDespawned despawned:
                 Despawn(despawned.EntityId);
+
+                // A placa volta com o ShopSign se a entidade reaparecer com loja.
+                _shop.ForgetEntity(despawned.EntityId);
                 break;
             case PlayerStatus status:
                 _hud.SetPlayerStatus(status.Level, status.Experience, ClientGameData.Data);
@@ -2805,6 +3044,21 @@ public partial class Main : Control
                 break;
             case TradeRejected tradeRejected:
                 HandleTradeRejected(tradeRejected);
+                break;
+            case ShopSign shopSign:
+                HandleShopSign(shopSign);
+                break;
+            case ShopContents shopContents:
+                HandleShopContents(shopContents);
+                break;
+            case ShopClosed shopClosed:
+                HandleShopClosed(shopClosed);
+                break;
+            case ShopRejected shopRejected:
+                AddChatLine(ChatLine.Notice(ShopTexts.Rejected(shopRejected.Reason)));
+                break;
+            case ShopDealCompleted shopDeal:
+                HandleShopDealCompleted(shopDeal);
                 break;
             case AccountResult result:
                 HandleAccountResult(result);
@@ -3337,6 +3591,9 @@ public partial class Main : Control
         // A troca de zona cancela a troca no servidor (o TradeClosed vem a seguir); a janela e o pedido somem já.
         CloseTradeViews();
 
+        // A loja fecha no servidor ao sair da zona (o ShopClosed vem a seguir); as placas voltam na zona nova.
+        CloseShopViews();
+
         // Os buffs voltam com os EffectApplied da chegada.
         _effects.Clear();
 
@@ -3472,6 +3729,9 @@ public partial class Main : Control
 
         // A troca e o pedido de troca também.
         CloseTradeViews();
+
+        // E as lojas.
+        CloseShopViews();
 
         // A escolha da tecla M vale só para a sessão; a próxima começa com o minimapa ligado.
         _minimapEnabled = true;

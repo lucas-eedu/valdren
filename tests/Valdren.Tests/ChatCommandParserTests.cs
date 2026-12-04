@@ -156,6 +156,24 @@ public class ChatCommandParserTests
     }
 
     [Theory]
+    [InlineData("/loja")]
+    [InlineData("/LOJA")]
+    [InlineData("/Loja")]
+    [InlineData("   /loja   ")]
+    [InlineData("/loja resto da linha")]
+    public void ShopCommand_IgnoresTheRestOfTheLine(string line)
+    {
+        Assert.Equal(new ChatCommand(ChatCommandKind.Shop, string.Empty), ChatCommandParser.Parse(line));
+    }
+
+    [Fact]
+    public void ShopCommand_IsLoja()
+    {
+        Assert.Equal("/loja", ChatCommandParser.ShopCommand);
+        Assert.Equal(ChatCommandKind.Unknown, ChatCommandParser.Parse("/lojas").Kind);
+    }
+
+    [Theory]
     [InlineData("/xyz", "/xyz")]
     [InlineData("/xyz algo", "/xyz")]
     [InlineData("/", "/")]

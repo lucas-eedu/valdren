@@ -25,7 +25,7 @@ public static class ItemUsability
 {
     /// <summary>
     /// O motivo de não poder usar, ou <see cref="ItemUseBlock.None"/>. Item que
-    /// não é equipamento (item de missão) sempre pode: não é destacado. Classe
+    /// não é equipamento (item de missão, consumível ou moeda) sempre pode: não é destacado. Classe
     /// vazia (ainda sem a classe do personagem) também pode, para não pintar
     /// tudo de vermelho sem informação.
     /// </summary>

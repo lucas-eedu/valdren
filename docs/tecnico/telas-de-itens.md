@@ -77,7 +77,7 @@ Cada `EquipmentRejected` mostra o texto de `ItemTexts.ForReject` por 3 s na linh
 
 ## Ícones
 
-Os 10 ícones (`client/assets/provisorio/icones/<chave>.png`; o `consumivel.png`, `#9050b0`, desde a #233) são PROVISÓRIOS: quadrados de 32×32 de cor sólida com borda de 2 px na mesma cor a 50 % do brilho, um por chave. São gerados por `tools/gerar-icones-provisorios.cs`, que grava sempre os mesmos bytes, sem nada baixado:
+Os 11 ícones (`client/assets/provisorio/icones/<chave>.png`; o `consumivel.png`, `#9050b0`, desde a #233, e o `moeda.png` do ouro, `#e8b830`, desde a #237) são PROVISÓRIOS: quadrados de 32×32 de cor sólida com borda de 2 px na mesma cor a 50 % do brilho, um por chave. São gerados por `tools/gerar-icones-provisorios.cs`, que grava sempre os mesmos bytes, sem nada baixado:
 
 ```
 dotnet run tools/gerar-icones-provisorios.cs -- <raiz do repositório>
