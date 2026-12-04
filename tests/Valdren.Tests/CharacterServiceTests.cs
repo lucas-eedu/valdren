@@ -760,6 +760,100 @@ public class CharacterServiceTests
             outcome.Character.ActiveQuests!);
     }
 
+    // Missão inicial e primeiro acesso (#223)
+
+    private CharacterService ServiceWithStartingQuest(string? questId) =>
+        new(_repository, _saver, TestGameData.Real, BirthZone, BirthX, BirthY, _log, () => Now, startingQuestId: questId);
+
+    [Fact]
+    public async Task Create_WithStartingQuest_SavesItActiveWithZeroProgressAndNothingCompleted()
+    {
+        var service = ServiceWithStartingQuest("chegada-a-tharn");
+
+        Assert.Equal(CharacterOutcome.Created(), await service.CreateAsync(7, "Aldric", "dk"));
+
+        var character = Assert.Single(_repository.Characters);
+        Assert.Equal((BirthZone, BirthX, BirthY), (character.ZoneId, character.X, character.Y));
+        var quests = _repository.QuestsOf(character.Id);
+        Assert.Equal([new Valdren.Shared.Quests.QuestProgressEntry("chegada-a-tharn", [0, 0])], quests.Active);
+        Assert.Empty(quests.Completed);
+        Assert.Equal(string.Empty, _log.ToString());
+    }
+
+    [Fact]
+    public async Task Create_WithoutStartingQuest_HasNoQuest()
+    {
+        Assert.True((await _service.CreateAsync(7, "Aldric", "dk")).Success);
+
+        var quests = _repository.QuestsOf(Assert.Single(_repository.Characters).Id);
+        Assert.Empty(quests.Active);
+        Assert.Empty(quests.Completed);
+    }
+
+    [Fact]
+    public async Task Create_WithUnknownStartingQuest_CreatesWithoutQuestAndLogs()
+    {
+        var service = ServiceWithStartingQuest("missao-que-nao-existe");
+
+        Assert.Equal(CharacterOutcome.Created(), await service.CreateAsync(7, "Aldric", "dk"));
+
+        var quests = _repository.QuestsOf(Assert.Single(_repository.Characters).Id);
+        Assert.Empty(quests.Active);
+        var line = Assert.Single(_log.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("'missao-que-nao-existe'", line);
+    }
+
+    [Fact]
+    public async Task Create_NameInUse_WithStartingQuest_SavesNothing()
+    {
+        var service = ServiceWithStartingQuest("chegada-a-tharn");
+        Assert.True((await service.CreateAsync(7, "Aldric", "dk")).Success);
+        var first = Assert.Single(_repository.Characters).Id;
+
+        Assert.Equal(
+            CharacterOutcome.Failed(CharacterRequestKind.Create, RejectReason.NameInUse),
+            await service.CreateAsync(8, "ALDRIC", "mago"));
+
+        Assert.Equal(first, Assert.Single(_repository.Characters).Id);
+    }
+
+    [Fact]
+    public async Task Enter_FirstAccess_LoadsTheStartingQuestAndTheBirthPosition()
+    {
+        var service = ServiceWithStartingQuest("chegada-a-tharn");
+        await service.CreateAsync(7, "Aldric", "dk");
+
+        var outcome = await service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal((BirthZone, BirthX, BirthY), (outcome.Character!.ZoneId, outcome.Character.X, outcome.Character.Y));
+        Assert.Equal(
+            [new Valdren.Shared.Quests.QuestProgressEntry("chegada-a-tharn", [0, 0])],
+            outcome.Character.ActiveQuests!);
+        Assert.Empty(outcome.Character.CompletedQuests!);
+    }
+
+    [Fact]
+    public async Task Enter_SecondAccess_UsesTheSavedPositionNotTheBirthPoint()
+    {
+        var service = ServiceWithStartingQuest("chegada-a-tharn");
+        await service.CreateAsync(7, "Aldric", "dk");
+        var id = Assert.Single(_repository.Characters).Id;
+        Assert.True(await _repository.SaveSnapshotAsync(
+            new CharacterSnapshot(
+                id, "pastos-do-moinho", 5, 6, 1, 0, 100, 20, Now, [], [], null,
+                [new Valdren.Shared.Quests.QuestProgressEntry("chegada-a-tharn", [1, 0])], []),
+            CancellationToken.None));
+
+        var outcome = await service.EnterAsync(7, "Aldric");
+
+        Assert.True(outcome.Success);
+        Assert.Equal(("pastos-do-moinho", 5, 6), (outcome.Character!.ZoneId, outcome.Character.X, outcome.Character.Y));
+        Assert.Equal(
+            [new Valdren.Shared.Quests.QuestProgressEntry("chegada-a-tharn", [1, 0])],
+            outcome.Character.ActiveQuests!);
+    }
+
     /// <summary>Grava um personagem direto no repositório, sem as regras da criação.</summary>
     private async Task AddRaw(string name, string classId, int level, int? hp, int? mp)
     {

@@ -79,7 +79,7 @@ public sealed class SkillPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], CancellationToken.None));
         Assert.Empty(await repository.LoadSkillsAsync(character.Id, CancellationToken.None));
 
         Assert.True(await repository.SaveSnapshotAsync(
@@ -111,8 +111,8 @@ public sealed class SkillPersistenceTests
         var accountId = await AddAccountAsync(factory);
         var aldric = NewCharacter(accountId, "Aldric");
         var brena = NewCharacter(accountId, "Brena", "mago");
-        Assert.True(await repository.TryAddAsync(aldric, [], CancellationToken.None));
-        Assert.True(await repository.TryAddAsync(brena, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(aldric, [], [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(brena, [], [], CancellationToken.None));
 
         Assert.True(await repository.SaveSnapshotAsync(Snapshot(aldric.Id, 1, [], "talho-firme"), CancellationToken.None));
         Assert.True(await repository.SaveSnapshotAsync(Snapshot(brena.Id, 1, [], "seta-de-brasa"), CancellationToken.None));
@@ -128,7 +128,7 @@ public sealed class SkillPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], CancellationToken.None));
 
         InventoryEntry[] goodInventory = [new(0, "pedra-com-marca", 5)];
         Assert.True(await repository.SaveSnapshotAsync(
@@ -158,7 +158,7 @@ public sealed class SkillPersistenceTests
         var factory = await MigratedFactoryAsync();
         var repository = new EfCharacterRepository(factory);
         var character = NewCharacter(await AddAccountAsync(factory), "Aldric");
-        Assert.True(await repository.TryAddAsync(character, [], CancellationToken.None));
+        Assert.True(await repository.TryAddAsync(character, [], [], CancellationToken.None));
         Assert.True(await repository.SaveSnapshotAsync(
             Snapshot(character.Id, 1, [], "talho-firme", "postura-de-muralha"), CancellationToken.None));
         Assert.Equal(2, await CountSkillsAsync(factory));
