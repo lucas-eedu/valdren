@@ -21,16 +21,22 @@ O cliente só mostra o que o servidor mandou. Os marcadores "!" (missão dispon�
 
 - **Primeiro clique** esquerdo numa entidade que não é o alvo: só a escolhe como alvo (mudou na 6.4: antes o clique num NPC já abria a conversa).
 - **Segundo clique** no alvo atual, se for NPC (`EntityKind.Npc`) ou item de coleta (`EntityKind.Gatherable`): manda `InteractWithEntity`.
-- **F** (tecla física), em jogo, vivo e sem tela de carregamento: com NPC ou item de coleta no alvo, manda `InteractWithEntity(alvo)`; sem, aviso local "Selecione um NPC." sem mandar nada. O cliente não confere a distância: o servidor responde `DialogRejected(OutOfRange)` ou `GatherRejected(OutOfRange)`, que viram aviso.
+- **F** (tecla física; mudou na #227), em jogo, vivo, sem tela de carregamento e sem digitar no chat (com o chat em foco, F digita a letra). A decisão é pura, em `InteractKey.Resolve` (`src/Valdren.Shared/Dialogs/`):
+  - com a janela de diálogo visível: escolhe a **primeira opção visível** (índice 0), pelo mesmo caminho do clique; sem escolha ou esperando a resposta da escolha anterior, não faz nada. Nunca abre outra conversa. Regra **decidida por delegação (2026-12-03, #227), a revisar**; as outras opções ficam no mouse e nas teclas 1 a 9;
+  - sem diálogo: com NPC ou item de coleta no alvo e ao alcance, manda `InteractWithEntity(alvo)`; senão, com um NPC ao alcance, manda `InteractWithEntity` do **NPC mais próximo** (`NpcInteraction.Nearest`: Chebyshev, depois distância euclidiana ao quadrado, depois menor id, como o Tab); sem NPC por perto, **não faz nada e não mostra aviso** (o antigo "Selecione um NPC." saiu).
+  - O alcance é `NpcInteraction.RangeTiles` (3 tiles, Chebyshev), a mesma constante do padrão do servidor (`ZoneOptions.DefaultNpcInteractRangeTiles`). O servidor continua conferindo a distância e responde `DialogRejected(OutOfRange)` ou `GatherRejected(OutOfRange)`, que viram aviso.
+- **Dica "F — Falar"**: um `Label` no centro inferior, uma linha (24 px) acima da linha de avisos, sem pegar clique. Aparece só em jogo, vivo, sem carregamento, sem digitar no chat, com o diálogo escondido e um NPC ao alcance; é atualizada a cada quadro.
 - **1 a 9** com a janela de diálogo visível: escolhem a opção de mesmo número e têm precedência sobre a barra de skills (sem a opção daquele número, a tecla não faz nada e não usa skill). Com a janela escondida, 1 a 5 continuam na barra.
+- **Uma escolha por vez**: toda escolha (F, número ou clique) passa pelo `DialogReplyGate`; depois de mandar `ChooseDialogOption`, as próximas esperam a resposta (`DialogShown`, `DialogClosed`, `DialogRejected`, `QuestAccepted`, `QuestCompleted`, `QuestRejected`, `SkillLearned` ou `SkillLearnRejected`) ou o prazo de 1000 ms, para duas teclas rápidas não pularem uma fala. Troca de zona, morte, volta ao login e Esc também liberam.
 - **L** (tecla física): abre e fecha o diário.
-- **Esc**, em ordem: sai da mira; senão esconde o diálogo; senão fecha o diário; senão fecha as janelas de itens; senão limpa o alvo.
+- **Esc**, em ordem (mudou na #227): com o diálogo visível, **só** o esconde (no cliente, sem mandar escolha e sem fechar ou abrir outra janela); senão sai da mira; senão fecha o diário; senão fecha as janelas de itens; senão limpa o alvo. Quando chega um `DialogShown` com a mira de área ligada, a mira sai, para Esc e F não disputarem.
+- **Ordem das escolhas** (`data/dialogs.json`, #227): para a primeira opção ser sempre aceitar, entregar ou continuar, em todo nó as escolhas de missão vêm antes das outras, nos nós de conversa "Até logo." vem antes de "Voltar." (o F repetido termina a conversa) e a escolha de fechar continua a última do nó inicial. Ver `docs/design/2026-12-04-valores-provisorios-dialogo-pelo-teclado.md`.
 
 ## Janelas
 
 Todas são cenas `.tscn` em `client/Screens/` com controles nativos do Godot; nenhuma conhece a rede (avisam a cena principal por eventos).
 
-- **Diálogo** (`DialogWindow`): nome do NPC, fala e um botão por escolha, numerado ("1. texto"). `TryChooseByNumber(n)` escolhe pela tecla; o evento `ChoiceSelected` continua com o índice da lista do `DialogShown`.
+- **Diálogo** (`DialogWindow`): nome do NPC, fala, um botão por escolha, numerado ("1. texto"), e um rodapé criado em código com as teclas ("F: primeira opção · 1–9: escolher · Esc: sair"). `TryChooseByNumber(n)` escolhe pelo número e `TryChooseFirst()` pela tecla F; o evento `ChoiceSelected` continua com o índice da lista do `DialogShown`.
 - **Rastreador** (`QuestTracker`, `PanelContainer` com `Label`s): lado direito, logo abaixo do minimapa (no topo quando o minimapa está escondido com M). Cada missão ativa com o nome e uma linha por objetivo; com todos completos, a linha "Pronta: fale com <NPC>.". Sem missão ativa, escondido. Não pega o clique do mundo (`MouseFilter.Ignore`). Fica na camada do minimapa.
 - **Diário** (`QuestJournal`, na camada das janelas): `ItemList` com as ativas; a selecionada mostra nome, categoria, o `offerText` como descrição, os objetivos com o progresso e o botão Abandonar. Abandonar abre um `ConfirmationDialog`; confirmado, a cena principal manda `AbandonQuest(questId)`. A lista só muda com o `QuestAbandoned`. Sem missão, "Nenhuma missão ativa.".
 
@@ -51,13 +57,14 @@ Na linha de avisos acima da barra: `QuestAccepted` ("Missão aceita: ..."), `Que
 - `ZoneChange`: limpa os marcadores (eram dos NPCs da zona antiga); as missões ficam, porque o servidor não reenvia `ActiveQuests` na troca.
 - `EntityDespawned`: esquece o marcador daquela entidade (o servidor manda outro quando o NPC volta à vista).
 - Volta ao login: limpa missões e marcadores e esconde rastreador e diário.
-- Morte do próprio jogador: fecha o diálogo (como antes) e o diário.
+- Morte do próprio jogador: fecha o diálogo (como antes) e o diário, e libera o portão de resposta.
 
 ## Testes
 
 - `tests/Valdren.Tests/ClientQuestStateTests.cs`: cada mensagem, missão desconhecida e índice fora da lista ignorados, ordem de chegada, marcadores (gravar, `None`, esquecer, limpar), `ActiveGoToLocalIds`, `CompletesObjective` e `AllObjectivesDone`.
 - `tests/Valdren.Tests/QuestTextsTests.cs`: texto não vazio para cada `QuestRejectReason` e `GatherRejectReason`, as linhas dos cinco tipos com nomes de `data/` e o id como reserva, o valor limitado ao `count` e os textos provisórios.
 - `tests/Valdren.Tests/QuestMapPointsTests.cs`: só os `local` com id ativo, na ordem da zona.
+- `tests/Valdren.Tests/InteractKeyTests.cs`, `NpcInteractionTests.cs`, `DialogReplyGateTests.cs` e `DialogKeyOrderContentTests.cs` (#227): cada ramo da tecla F, o NPC mais próximo e o alcance igual ao do servidor, o portão de resposta com o prazo e a ordem das escolhas no `data/dialogs.json` real.
 - As janelas e o desenho não têm teste automático (o Godot não roda na esteira); o roteiro manual vai no PR.
 
 ## O que fica fora

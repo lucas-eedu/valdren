@@ -221,8 +221,6 @@ public class GameDataContentTests
         Assert.Equal(
             new[]
             {
-                new DialogChoiceData("O que aconteceu com este lugar?", NextNodeId: "mareth-sobre-tharn"),
-                new DialogChoiceData("Estou pronto para servir.", NextNodeId: "mareth-pronto"),
                 new DialogChoiceData(
                     "Cheguei com a leva do sul.", ActionId: DialogActionIds.AcceptQuest, QuestId: "chegada-a-tharn"),
                 new DialogChoiceData(
@@ -254,6 +252,8 @@ public class GameDataContentTests
                 Deliver("Achei o santuário na Orla da Mata.", "o-rastro-ate-a-mata"),
                 Accept("Quem guarda o santuário?", "o-arauto-cinzento"),
                 Deliver("O Arauto Cinzento caiu. Ele guardava isto.", "o-arauto-cinzento"),
+                new DialogChoiceData("O que aconteceu com este lugar?", NextNodeId: "mareth-sobre-tharn"),
+                new DialogChoiceData("Estou pronto para servir.", NextNodeId: "mareth-pronto"),
                 new DialogChoiceData("Quem são os Desbravadores?", NextNodeId: "mareth-desbravadores"),
                 new DialogChoiceData("Do que o posto precisa?", NextNodeId: "mareth-suprimentos"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
@@ -279,8 +279,8 @@ public class GameDataContentTests
             Assert.Equal(
                 new[]
                 {
-                    new DialogChoiceData("Voltar.", NextNodeId: "mareth-boas-vindas"),
                     new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+                    new DialogChoiceData("Voltar.", NextNodeId: "mareth-boas-vindas"),
                 },
                 node.Choices);
         }
@@ -420,17 +420,17 @@ public class GameDataContentTests
         Assert.Equal(
             new[]
             {
-                new DialogChoiceData("Cuide dos meus ferimentos.", ActionId: DialogActionIds.Heal),
-                new DialogChoiceData("Que templo é este?", NextNodeId: "doran-templo"),
-                new DialogChoiceData("O que acontece com quem cai lá fora?", NextNodeId: "doran-renascimento"),
                 Accept("Faltam curativos?", "erva-para-o-templo"),
                 Deliver("Trouxe a erva-de-cicatriz.", "erva-para-o-templo"),
                 Accept("Como preparo o templo para o ataque?", "juncos-do-vau"),
                 Deliver("Trouxe os juncos do vau.", "juncos-do-vau"),
+                new DialogChoiceData("Cuide dos meus ferimentos.", ActionId: DialogActionIds.Heal),
+                new DialogChoiceData("Que templo é este?", NextNodeId: "doran-templo"),
+                new DialogChoiceData("O que acontece com quem cai lá fora?", NextNodeId: "doran-renascimento"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
-        Assert.False(start.Choices[0].HasCondition);
+        Assert.False(start.Choices.Single(c => c.ActionId == DialogActionIds.Heal).HasCondition);
 
         AssertBackAndBye("doran-templo", "doran-inicio", "Era a capela da vila");
         AssertBackAndBye("doran-renascimento", "doran-inicio", "Quem cai nos campos acorda aqui");
@@ -444,13 +444,13 @@ public class GameDataContentTests
         Assert.Equal(
             new[]
             {
-                new DialogChoiceData("Por que falta ferro?", NextNodeId: "olna-ferro"),
-                new DialogChoiceData("O que você forja?", NextNodeId: "olna-sets"),
                 Accept("Posso arranjar ferro?", "ferro-roubado"),
                 Deliver("Trouxe o ferro dos saqueadores.", "ferro-roubado"),
                 Accept("Pedra que anda?", "pedra-que-anda"),
                 Deliver("Trouxe os núcleos dos guardiões.", "pedra-que-anda"),
                 Deliver("A Capitã mandou mostrar estas pedras.", "ferro-e-pedra"),
+                new DialogChoiceData("Por que falta ferro?", NextNodeId: "olna-ferro"),
+                new DialogChoiceData("O que você forja?", NextNodeId: "olna-sets"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
@@ -467,12 +467,12 @@ public class GameDataContentTests
         Assert.Equal(
             new[]
             {
-                new DialogChoiceData("Conte sobre a Noite das Cinzas.", NextNodeId: "tobias-noite"),
                 Accept("Quem servia na torre das colinas?", "a-insignia-do-vigia"),
                 Deliver("Trouxe a insígnia do vigia.", "a-insignia-do-vigia"),
                 Accept("E a granja do norte?", "a-casa-da-granja-norte"),
                 Deliver("Trouxe a caixa da granja do norte.", "a-casa-da-granja-norte"),
                 Deliver("A Capitã mandou mostrar esta carta.", "as-marcas-da-carta"),
+                new DialogChoiceData("Conte sobre a Noite das Cinzas.", NextNodeId: "tobias-noite"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
             },
             start.Choices);
@@ -484,8 +484,8 @@ public class GameDataContentTests
             {
                 new DialogChoiceData("E o rei?", NextNodeId: "tobias-rei"),
                 new DialogChoiceData("E a vila, depois?", NextNodeId: "tobias-vila"),
-                new DialogChoiceData("Voltar.", NextNodeId: "tobias-inicio"),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+                new DialogChoiceData("Voltar.", NextNodeId: "tobias-inicio"),
             },
             night.Choices);
 
@@ -583,8 +583,8 @@ public class GameDataContentTests
         Assert.Equal(
             new[]
             {
-                new DialogChoiceData("Voltar.", NextNodeId: backTo),
                 new DialogChoiceData("Até logo.", ActionId: DialogActionIds.Close),
+                new DialogChoiceData("Voltar.", NextNodeId: backTo),
             },
             node.Choices);
     }

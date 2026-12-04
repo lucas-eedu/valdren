@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Valdren.Shared.Dialogs;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Client.Screens;
@@ -7,15 +8,18 @@ namespace Valdren.Client.Screens;
 /// <summary>
 /// Janela de diálogo com NPC: o nome do NPC, a fala e um botão numerado por
 /// escolha visível ("1. texto", "2. texto"...), no centro inferior da tela,
-/// acima da barra de skills. Com a janela visível, as teclas 1 a 9 escolhem
-/// pela cena principal (<see cref="TryChooseByNumber"/>). Não conhece a rede:
-/// o clique numa escolha avisa a cena principal pelo
-/// <see cref="ChoiceSelected"/> com o índice da lista do
+/// acima da barra de skills, com um rodapé que lembra as teclas
+/// (<see cref="DialogKeyTexts.WindowHint"/>). Com a janela visível, a tecla F
+/// escolhe a primeira opção (<see cref="TryChooseFirst"/>) e as teclas 1 a 9
+/// escolhem pelo número (<see cref="TryChooseByNumber"/>), pela cena
+/// principal; Esc a esconde. Não conhece a rede: o clique numa escolha avisa
+/// a cena principal pelo <see cref="ChoiceSelected"/> com o índice da lista do
 /// <see cref="DialogShown"/>, e a janela só muda com <see cref="ShowDialog"/>
 /// e <see cref="Close"/>. Ver <c>docs/tecnico/interface-de-missoes.md</c>;
 /// valores provisórios em
-/// <c>docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md</c>
-/// e <c>docs/design/2026-12-02-valores-provisorios-interface-de-missoes.md</c>.
+/// <c>docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md</c>,
+/// <c>docs/design/2026-12-02-valores-provisorios-interface-de-missoes.md</c>
+/// e <c>docs/design/2026-12-04-valores-provisorios-dialogo-pelo-teclado.md</c>.
 /// </summary>
 public partial class DialogWindow : PanelContainer
 {
@@ -39,12 +43,26 @@ public partial class DialogWindow : PanelContainer
     /// <summary>Id da entidade do NPC do diálogo aberto; <c>null</c> com a janela fechada.</summary>
     public int? NpcEntityId { get; private set; }
 
+    /// <summary>Quantas escolhas a janela mostra; 0 com a janela fechada.</summary>
+    public int ChoiceCount => Visible ? _choiceCount : 0;
+
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Stop;
         _nameLabel = GetNode<Label>("Content/NameLabel");
         _textLabel = GetNode<Label>("Content/TextLabel");
         _choices = GetNode<VBoxContainer>("Content/Choices");
+
+        // Rodapé com as teclas, criado aqui para não mexer na cena. PROVISÓRIO.
+        var footer = new Label
+        {
+            Name = "KeysHint",
+            Text = DialogKeyTexts.WindowHint,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Modulate = new Color(1f, 1f, 1f, 0.7f),
+        };
+        GetNode<VBoxContainer>("Content").AddChild(footer);
         Visible = false;
     }
 
@@ -97,6 +115,13 @@ public partial class DialogWindow : PanelContainer
         ChoiceSelected?.Invoke(number - 1);
         return true;
     }
+
+    /// <summary>
+    /// Tecla F com a janela visível: escolhe a primeira opção (índice 0), se
+    /// existir, pelo mesmo caminho do clique.
+    /// </summary>
+    /// <returns><c>false</c> com a janela escondida ou sem escolha.</returns>
+    public bool TryChooseFirst() => TryChooseByNumber(1);
 
     /// <summary>Esconde a janela (só no cliente; o servidor fecha o dele por conta própria).</summary>
     public void Close()

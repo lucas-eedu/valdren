@@ -8,6 +8,7 @@ using Valdren.Shared;
 using Valdren.Shared.Chat;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
+using Valdren.Shared.Dialogs;
 using Valdren.Shared.Interface;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
@@ -60,18 +61,23 @@ namespace Valdren.Client;
 /// As teclas 1 a 5 usam as skills da barra (<see cref="SkillBar"/>), com a
 /// mira de área (<see cref="AreaAimIndicator"/>) para as skills de chão (ver
 /// <c>docs/tecnico/mestres-e-barra-de-skills.md</c>). O primeiro clique num
-/// NPC só o escolhe como alvo; o segundo clique nele, ou a tecla F com ele no
-/// alvo, abre a conversa (<see cref="InteractWithEntity"/>, que também pega o
-/// item de coleta), mostrada na <see cref="DialogWindow"/>, onde as teclas 1 a
-/// 9 escolhem a opção com precedência sobre a barra. As missões ativas vêm do
+/// NPC só o escolhe como alvo; o segundo clique nele abre a conversa
+/// (<see cref="InteractWithEntity"/>, que também pega o item de coleta). A
+/// tecla F (<see cref="InteractKey"/>) conversa com o alvo, quando é NPC ou
+/// item de coleta ao alcance, ou senão com o NPC mais próximo ao alcance
+/// (<see cref="NpcInteraction"/>); sem NPC por perto, não faz nada. Com um NPC
+/// ao alcance aparece a dica "F — Falar". A conversa é mostrada na
+/// <see cref="DialogWindow"/>, onde F escolhe a primeira opção e as teclas 1 a
+/// 9 escolhem pelo número, com precedência sobre a barra; uma escolha por vez
+/// até a resposta do servidor (<see cref="DialogReplyGate"/>). As missões ativas vêm do
 /// servidor para o <see cref="ClientQuestState"/> e aparecem no
 /// <see cref="QuestTracker"/> e no <see cref="QuestJournal"/> (tecla L, com o
 /// abandono confirmado); os marcadores "!" e "?" são sempre os do último
 /// <see cref="NpcQuestMarker"/>, acima do NPC e no minimapa, que também mostra
 /// os NPCs e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos (ver
-/// <c>docs/tecnico/interface-de-missoes.md</c>). Esc sai da mira, depois
-/// esconde o diálogo, depois fecha o diário, depois as janelas de itens e por
-/// último limpa o alvo. Recusas, o aprendizado e os avisos de missão aparecem
+/// <c>docs/tecnico/interface-de-missoes.md</c>). Esc esconde o diálogo (e só
+/// isso, quando ele está aberto), senão sai da mira, depois fecha o diário,
+/// depois as janelas de itens e por último limpa o alvo. Recusas, o aprendizado e os avisos de missão aparecem
 /// como aviso curto acima da barra. O chat (<see cref="ChatWindow"/>, com o
 /// histórico em <see cref="ChatLog"/>) abre com Enter: enquanto digita, Enter
 /// envia, Esc cancela, WASD não move e nenhum atalho age; a linha passa pelo
@@ -202,6 +208,12 @@ public partial class Main : Control
     private AreaAimIndicator _areaAim = null!;
     private Label _noticeLabel = null!;
     private ulong _noticeHideAtMs;
+
+    // Dica "F — Falar", visível com um NPC ao alcance e o diálogo escondido.
+    private Label _talkHintLabel = null!;
+
+    // Uma escolha de diálogo por vez, até a resposta do servidor (ou o prazo).
+    private readonly DialogReplyGate _replyGate = new();
     private ChatWindow _chatWindow = null!;
     private PartyFrame _partyFrame = null!;
     private PartyInviteDialog _inviteDialog = null!;
@@ -322,6 +334,8 @@ public partial class Main : Control
         hudLayer.AddChild(_skillBar);
         _noticeLabel = CreateNoticeLabel();
         hudLayer.AddChild(_noticeLabel);
+        _talkHintLabel = CreateTalkHintLabel();
+        hudLayer.AddChild(_talkHintLabel);
 
         // O chat e o quadro do grupo também ficam na camada do HUD.
         _chatWindow = GD.Load<PackedScene>("res://Screens/ChatWindow.tscn").Instantiate<ChatWindow>();
@@ -420,6 +434,8 @@ public partial class Main : Control
             _noticeLabel.Text = string.Empty;
         }
 
+        UpdateTalkHint();
+
         if (_aimingSkill is not null && _selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
         {
             _areaAim.Refresh(self.TileX, self.TileY);
@@ -514,22 +530,23 @@ public partial class Main : Control
                 ToggleWindow(_equipmentWindow);
                 break;
             case Key.F:
-                InteractWithTarget();
+                PressInteractKey();
                 break;
             case Key.L:
                 ToggleJournal();
                 break;
             case Key.Escape:
-                // Esc: sai da mira; senão esconde o diálogo; senão fecha o
+                // Esc: com o diálogo visível, só o esconde (sem escolha e sem
+                // mexer em outra janela); senão sai da mira; senão fecha o
                 // diário; senão fecha as janelas de itens; sem nada disso,
                 // limpa o alvo.
-                if (_aimingSkill is not null)
+                if (_dialogWindow.Visible)
+                {
+                    CloseDialog();
+                }
+                else if (_aimingSkill is not null)
                 {
                     CancelAim();
-                }
-                else if (_dialogWindow.Visible)
-                {
-                    _dialogWindow.Close();
                 }
                 else if (_questJournal.Visible)
                 {
@@ -935,24 +952,101 @@ public partial class Main : Control
         && avatar.Kind is EntityKind.Npc or EntityKind.Gatherable;
 
     /// <summary>
-    /// Tecla F: pede a interação com o alvo, se for NPC ou item de coleta;
-    /// sem um desses no alvo, só o aviso local. A distância fica com o servidor.
+    /// Tecla F (<see cref="InteractKey.Resolve"/>): com o diálogo visível,
+    /// escolhe a primeira opção, pelo mesmo caminho do clique; sem diálogo,
+    /// pede a interação com o alvo (NPC ou item de coleta ao alcance) ou, sem
+    /// ele, com o NPC mais próximo ao alcance. Sem nada disso, não faz nada.
     /// </summary>
-    private void InteractWithTarget()
+    private void PressInteractKey()
     {
-        if (!CanTarget())
+        var now = Time.GetTicksMsec();
+        var hasSelf = _selfId is { } selfId && _avatars.TryGetValue(selfId, out _);
+        var context = new InteractKeyContext(
+            InGame: _inGame && _connection is not null && hasSelf,
+            Typing: _chatWindow.IsTyping || GetViewport().GuiGetFocusOwner() is LineEdit,
+            Loading: _loadingScreen.Visible,
+            Alive: !_selfDead,
+            DialogVisible: _dialogWindow.Visible,
+            VisibleChoices: _dialogWindow.ChoiceCount,
+            AwaitingReply: _replyGate.IsWaiting(now),
+            TargetInRange: TargetInTalkRange(),
+            NearestNpc: NearestNpcInRange());
+
+        var result = InteractKey.Resolve(context);
+        switch (result.Action)
         {
-            return;
+            case InteractKeyAction.ChooseFirst:
+                _dialogWindow.TryChooseFirst();
+                break;
+            case InteractKeyAction.Interact:
+                _connection?.Send(new InteractWithEntity(result.EntityId));
+                break;
+        }
+    }
+
+    /// <summary>
+    /// O alvo atual, se é NPC ou item de coleta a até
+    /// <see cref="NpcInteraction.RangeTiles"/> do próprio boneco; senão <c>null</c>.
+    /// </summary>
+    private int? TargetInTalkRange()
+    {
+        if (_targetId is not { } targetId || !IsInteractable(targetId)
+            || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self)
+            || !_avatars.TryGetValue(targetId, out var target))
+        {
+            return null;
         }
 
-        if (_targetId is { } targetId && IsInteractable(targetId))
+        return NpcInteraction.InRange(self.TileX, self.TileY, target.TileX, target.TileY, NpcInteraction.RangeTiles)
+            ? targetId
+            : null;
+    }
+
+    /// <summary>
+    /// O NPC mais próximo do próprio boneco a até
+    /// <see cref="NpcInteraction.RangeTiles"/> (<see cref="NpcInteraction.Nearest"/>); <c>null</c> sem NPC.
+    /// </summary>
+    private int? NearestNpcInRange()
+    {
+        if (_selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
         {
-            _connection?.Send(new InteractWithEntity(targetId));
+            return null;
         }
-        else
+
+        var candidates = new List<TargetCandidate>();
+        foreach (var avatar in _avatars.Values)
         {
-            ShowNotice(QuestTexts.SelectNpc);
+            if (avatar.Kind == EntityKind.Npc)
+            {
+                candidates.Add(new TargetCandidate(avatar.EntityId, avatar.TileX, avatar.TileY));
+            }
         }
+
+        return NpcInteraction.Nearest(self.TileX, self.TileY, candidates, NpcInteraction.RangeTiles);
+    }
+
+    /// <summary>
+    /// Mostra a dica "F — Falar" só em jogo, vivo, sem carregamento, sem
+    /// digitar no chat, com o diálogo escondido e um NPC ao alcance.
+    /// </summary>
+    private void UpdateTalkHint()
+    {
+        var show = _inGame && !_selfDead && !_loadingScreen.Visible && !_chatWindow.IsTyping
+            && !_dialogWindow.Visible && NearestNpcInRange() is not null;
+        if (_talkHintLabel.Visible != show)
+        {
+            _talkHintLabel.Visible = show;
+        }
+    }
+
+    /// <summary>
+    /// Esconde o diálogo no cliente e libera o portão de resposta (Esc, fim do
+    /// diálogo, morte, troca de zona e volta ao login).
+    /// </summary>
+    private void CloseDialog()
+    {
+        _dialogWindow.Close();
+        _replyGate.Release();
     }
 
     /// <summary>Tecla L: abre o diário com o estado atual ou o fecha. Nada com a tela de carregamento visível.</summary>
@@ -1136,12 +1230,16 @@ public partial class Main : Control
         _areaAim.End();
     }
 
-    /// <summary>Clique numa escolha do diálogo: manda o índice ao servidor.</summary>
+    /// <summary>
+    /// Escolha do diálogo (clique, número ou F): manda o índice ao servidor,
+    /// uma por vez até a resposta (<see cref="DialogReplyGate"/>).
+    /// </summary>
     private void RequestDialogChoice(int index)
     {
-        if (_inGame && !_loadingScreen.Visible)
+        if (_inGame && !_loadingScreen.Visible && _connection is not null
+            && _replyGate.TryBegin(Time.GetTicksMsec()))
         {
-            _connection?.Send(new ChooseDialogOption(index));
+            _connection.Send(new ChooseDialogOption(index));
         }
     }
 
@@ -1174,6 +1272,30 @@ public partial class Main : Control
         label.OffsetLeft = -300;
         label.OffsetRight = 300;
         label.OffsetBottom = -(CombatHud.Margin + SkillBar.SlotPixels + 8);
+        label.OffsetTop = label.OffsetBottom - 24;
+        return label;
+    }
+
+    /// <summary>
+    /// Dica "F — Falar", no centro inferior, uma linha (24 px) acima da linha
+    /// dos avisos curtos. Começa escondida. PROVISÓRIO.
+    /// </summary>
+    private static Label CreateTalkHintLabel()
+    {
+        var label = new Label
+        {
+            Name = "TalkHintLabel",
+            Text = DialogKeyTexts.TalkHint,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            MouseFilter = MouseFilterEnum.Ignore,
+            Visible = false,
+        };
+        label.SetAnchorsPreset(LayoutPreset.CenterBottom);
+        label.GrowHorizontal = GrowDirection.Both;
+        label.GrowVertical = GrowDirection.Begin;
+        label.OffsetLeft = -300;
+        label.OffsetRight = 300;
+        label.OffsetBottom = -(CombatHud.Margin + SkillBar.SlotPixels + 8 + 24);
         label.OffsetTop = label.OffsetBottom - 24;
         return label;
     }
@@ -1652,10 +1774,12 @@ public partial class Main : Control
                 _skills?.SetLearned(learned.SkillIds ?? []);
                 break;
             case SkillLearned skillLearned:
+                _replyGate.Release();
                 _skills?.AddLearned(skillLearned.SkillId ?? string.Empty);
                 ShowNotice(SkillTexts.Learned(SkillName(skillLearned.SkillId)));
                 break;
             case SkillLearnRejected learnRejected:
+                _replyGate.Release();
                 ShowNotice(SkillTexts.LearnRejected(
                     learnRejected.Reason, FindSkill(learnRejected.SkillId), learnRejected.SkillId));
                 break;
@@ -1663,12 +1787,21 @@ public partial class Main : Control
                 ShowNotice(SkillTexts.Rejected(skillRejected.Reason));
                 break;
             case DialogShown shown:
+                _replyGate.Release();
+
+                // A mira de área sai, para Esc e F não disputarem com o diálogo.
+                if (_aimingSkill is not null)
+                {
+                    CancelAim();
+                }
+
                 _dialogWindow.ShowDialog(shown);
                 break;
             case DialogClosed:
-                _dialogWindow.Close();
+                CloseDialog();
                 break;
             case DialogRejected dialogRejected:
+                _replyGate.Release();
                 ShowNotice(SkillTexts.DialogRejected(dialogRejected.Reason));
                 break;
             case ActiveQuests activeQuests:
@@ -1676,6 +1809,7 @@ public partial class Main : Control
                 RefreshQuestViews();
                 break;
             case QuestAccepted accepted:
+                _replyGate.Release();
                 _quests.Apply(accepted);
                 ShowNotice(QuestTexts.Accepted(QuestTexts.QuestName(accepted.QuestId, ClientGameData.Data)));
                 RefreshQuestViews();
@@ -1684,6 +1818,7 @@ public partial class Main : Control
                 ApplyQuestProgress(progress);
                 break;
             case QuestCompleted completed:
+                _replyGate.Release();
                 _quests.Apply(completed);
                 ShowNotice(QuestTexts.Completed(QuestTexts.QuestName(completed.QuestId, ClientGameData.Data)));
                 RefreshQuestViews();
@@ -1699,6 +1834,7 @@ public partial class Main : Control
                 RefreshQuestViews();
                 break;
             case QuestRejected questRejected:
+                _replyGate.Release();
                 ShowNotice(QuestTexts.Rejected(questRejected.Reason));
                 break;
             case NpcQuestMarker questMarker:
@@ -1996,7 +2132,7 @@ public partial class Main : Control
             _selfDead = true;
             ClearLocalTarget();
             CancelAim();
-            _dialogWindow.Close();
+            CloseDialog();
             _questJournal.Close();
             _deathScreen.Open();
         }
@@ -2222,7 +2358,7 @@ public partial class Main : Control
         ClearAvatars();
 
         // O servidor descarta o diálogo na troca de zona, sem mensagem; a mira também sai.
-        _dialogWindow.Close();
+        CloseDialog();
         CancelAim();
 
         // A direção segurada volta a ser enviada depois da troca.
@@ -2317,7 +2453,7 @@ public partial class Main : Control
 
         // Barra, mira, diálogo, missões e avisos também recomeçam do zero.
         CancelAim();
-        _dialogWindow.Close();
+        CloseDialog();
         _quests.Clear();
         _questJournal.Close();
         _questJournal.Refresh(_quests, ClientGameData.Data);
