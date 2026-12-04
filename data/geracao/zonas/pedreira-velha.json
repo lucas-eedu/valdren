@@ -1,0 +1,80 @@
+{
+  "provisorio": true,
+  "nota": "Pedreira Velha, top spot solo dos níveis 20 a 27 (issue #239), feita pelo gerador v2. Semente, manchas, platôs, vegetação, clareiras, pontos, níveis e posições são provisórios; resumo em docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md.",
+  "semente": 239,
+  "manchas": [
+    { "bloco": "cascalho_escuro", "escala": 8, "cobertura": 0.20 },
+    { "bloco": "terra", "escala": 10, "cobertura": 0.10 }
+  ],
+  "platos": [
+    {
+      "retangulo": { "x": 10, "y": 60, "largura": 18, "altura": 16 },
+      "rampas": [
+        { "lado": "leste", "posicao": 68 },
+        { "lado": "norte", "posicao": 18 }
+      ]
+    },
+    {
+      "retangulo": { "x": 58, "y": 8, "largura": 18, "altura": 16 },
+      "rampas": [
+        { "lado": "oeste", "posicao": 16 },
+        { "lado": "sul", "posicao": 66 }
+      ]
+    }
+  ],
+  "vegetacao": {
+    "bordaFloresta": 6,
+    "densidadeFloresta": 0.25,
+    "densidadeCampo": 0.02,
+    "objetosFloresta": [
+      { "objeto": "arvore_seca", "peso": 4 },
+      { "objeto": "tronco_cortado", "peso": 2 },
+      { "objeto": "arbusto_grande_2", "peso": 1 }
+    ],
+    "objetosCampo": [
+      { "objeto": "arvore_seca", "peso": 3 },
+      { "objeto": "tronco_cortado", "peso": 2 },
+      { "objeto": "arbusto_grande_2", "peso": 2 }
+    ]
+  },
+  "saidas": [
+    { "nome": "saida_orla", "x": 0, "y": 44, "largura": 2, "altura": 8, "destino_zona": "orla-da-mata", "destino_x": 91, "destino_y": 80 },
+    { "nome": "saida_guarnicao", "x": 44, "y": 0, "largura": 8, "altura": 2, "destino_zona": "guarnicao-caida", "destino_x": 48, "destino_y": 91 }
+  ],
+  "pontos": [
+    { "nome": "cavadores_frente_norte", "tipo": "monstro", "id": "cavador-morto", "x": 40, "y": 44, "quantidade": 4, "raio": 3, "nivel": 20 },
+    { "nome": "cavadores_frente_sul", "tipo": "monstro", "id": "cavador-morto", "x": 40, "y": 62, "quantidade": 4, "raio": 3, "nivel": 20 },
+    { "nome": "cavadores_entulho_sul", "tipo": "monstro", "id": "cavador-morto", "x": 40, "y": 80, "quantidade": 4, "raio": 3, "nivel": 21 },
+    { "nome": "cavadores_fundo_oeste", "tipo": "monstro", "id": "cavador-morto", "x": 20, "y": 88, "quantidade": 4, "raio": 3, "nivel": 21 },
+    { "nome": "cavadores_corte_norte", "tipo": "monstro", "id": "cavador-morto", "x": 56, "y": 48, "quantidade": 4, "raio": 3, "nivel": 22 },
+    { "nome": "cavadores_corte_sul", "tipo": "monstro", "id": "cavador-morto", "x": 56, "y": 66, "quantidade": 4, "raio": 3, "nivel": 22 },
+    { "nome": "cavadores_fundo_sul", "tipo": "monstro", "id": "cavador-morto", "x": 58, "y": 86, "quantidade": 4, "raio": 3, "nivel": 23 },
+    { "nome": "cavadores_talude_norte", "tipo": "monstro", "id": "cavador-morto", "x": 72, "y": 40, "quantidade": 4, "raio": 3, "nivel": 23 },
+    { "nome": "cavadores_talude_meio", "tipo": "monstro", "id": "cavador-morto", "x": 74, "y": 58, "quantidade": 4, "raio": 3, "nivel": 24 },
+    { "nome": "cavadores_talude_sul", "tipo": "monstro", "id": "cavador-morto", "x": 76, "y": 78, "quantidade": 4, "raio": 3, "nivel": 24 },
+    { "nome": "capatazes_noroeste", "tipo": "monstro", "id": "capataz-morto", "x": 20, "y": 18, "quantidade": 3, "raio": 3, "nivel": 23 },
+    { "nome": "capatazes_sudeste", "tipo": "monstro", "id": "capataz-morto", "x": 88, "y": 86, "quantidade": 3, "raio": 3, "nivel": 24 },
+    { "nome": "capatazes_leste", "tipo": "monstro", "id": "capataz-morto", "x": 89, "y": 62, "quantidade": 3, "raio": 3, "nivel": 25 },
+    { "nome": "capatazes_nordeste", "tipo": "monstro", "id": "capataz-morto", "x": 88, "y": 40, "quantidade": 3, "raio": 3, "nivel": 26 },
+    { "nome": "capatazes_guarita", "tipo": "monstro", "id": "capataz-morto", "x": 88, "y": 20, "quantidade": 3, "raio": 3, "nivel": 27 }
+  ],
+  "clareiras": [
+    { "retangulo": { "x": 33, "y": 37, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 33, "y": 55, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 33, "y": 73, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 13, "y": 81, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 49, "y": 41, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 49, "y": 59, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 51, "y": 79, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 65, "y": 33, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 67, "y": 51, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 69, "y": 71, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 13, "y": 11, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 81, "y": 79, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 82, "y": 55, "largura": 14, "altura": 15 } },
+    { "retangulo": { "x": 81, "y": 33, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 81, "y": 13, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 2, "y": 44, "largura": 6, "altura": 8 } },
+    { "retangulo": { "x": 44, "y": 2, "largura": 8, "altura": 6 } }
+  ]
+}

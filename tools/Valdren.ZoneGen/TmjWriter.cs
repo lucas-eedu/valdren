@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Valdren.Shared.World;
 
 namespace Valdren.ZoneGen;
 
@@ -36,13 +37,17 @@ public static class TmjWriter
             points.Add(Point(nextId++, point));
         }
 
-        // Propriedades do mapa em ordem alfabética; 'luz_ambiente' e 'segura'
-        // só quando a configuração pede, para as zonas sem elas saírem iguais
-        // a antes.
-        var mapProperties = new List<object>
+        // Propriedades do mapa em ordem alfabética; 'bonus_grupo_*', 'luz_ambiente'
+        // e 'segura' só quando a configuração pede, para as zonas sem elas
+        // saírem iguais a antes.
+        var mapProperties = new List<object>();
+        if (config.PartyBonus is { } bonus)
         {
-            Property("gerador", "string", "v2"),
-        };
+            mapProperties.Add(Property(TmjZoneReader.PartyBonusLootProperty, "int", bonus.LootPercent));
+            mapProperties.Add(Property(TmjZoneReader.PartyBonusExperienceProperty, "int", bonus.ExperiencePercent));
+        }
+
+        mapProperties.Add(Property("gerador", "string", "v2"));
         if (config.AmbientLight is not null)
         {
             mapProperties.Add(Property("luz_ambiente", "color", config.AmbientLight));

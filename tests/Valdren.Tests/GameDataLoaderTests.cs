@@ -427,6 +427,75 @@ public class GameDataLoaderTests
             SingleError(Load(monsters: withBoss)));
     }
 
+    // Tabela de loot dos monstros (#239)
+
+    /// <summary>Itens dos testes de <c>drops</c>: um que empilha até 5 e um que não empilha.</summary>
+    private const string DropItems = """
+        {
+          "provisorio": true,
+          "items": [
+            { "id": "pedra", "name": "Pedra", "type": "missao", "stackable": true, "maxStack": 5 },
+            { "id": "carta", "name": "Carta", "type": "missao", "stackable": false, "maxStack": 1 }
+          ]
+        }
+        """;
+
+    private static GameDataLoadResult LoadWithDrops(string drops, string items = DropItems) =>
+        GameDataLoader.Load(new Dictionary<string, string>
+        {
+            ["classes.json"] = ValidClasses,
+            ["monsters.json"] = WithMonsterFields($"\"drops\": {drops}"),
+            ["levels.json"] = ValidLevels,
+            ["skills.json"] = EmptySkills,
+            ["items.json"] = items,
+            ["dialogs.json"] = EmptyDialogs,
+            ["npcs.json"] = EmptyNpcs,
+            ["quests.json"] = EmptyQuests,
+            ["appearance.json"] = ValidAppearance,
+        });
+
+    [Fact]
+    public void MonstersSpec_DropsIsAnOptionalObjectList()
+    {
+        var drops = Assert.Single(GameDataLoader.MonstersSpec.Fields, f => f.Name == "drops");
+        Assert.Equal((DataFieldKind.ObjectList, false), (drops.Kind, drops.Required));
+    }
+
+    [Fact]
+    public void Monster_Drops_AreReadFromTheFile_InOrder()
+    {
+        var result = LoadWithDrops(
+            """[ { "itemId": "pedra", "chancePercent": 5, "quantity": 5 }, { "itemId": "carta", "chancePercent": 100, "quantity": 1 } ]""");
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        var monster = Assert.Single(result.Data.Monsters);
+        Assert.Equal([new MonsterDropData("pedra", 5, 5), new MonsterDropData("carta", 100, 1)], monster.DropList);
+
+        var plain = Assert.Single(Load().Data!.Monsters);
+        Assert.Null(plain.Drops);
+        Assert.Empty(plain.DropList);
+    }
+
+    [Theory]
+    [InlineData("[]", "drops: lista vazia")]
+    [InlineData("\"pedra\"", "drops: esperado lista de objetos, veio texto")]
+    [InlineData("""[ "pedra" ]""", "drops: esperado lista de objetos, veio texto em [0]")]
+    [InlineData("""[ { "itemId": "ferro", "chancePercent": 5, "quantity": 1 } ]""", "drops[0].itemId: id 'ferro' não existe em items.json")]
+    [InlineData("""[ { "itemId": 3, "chancePercent": 5, "quantity": 1 } ]""", "drops[0].itemId: esperado texto, veio número")]
+    [InlineData("""[ { "itemId": "pedra", "chancePercent": 0, "quantity": 1 } ]""", "drops[0].chancePercent: 0 é menor que o mínimo 1")]
+    [InlineData("""[ { "itemId": "pedra", "chancePercent": 101, "quantity": 1 } ]""", "drops[0].chancePercent: 101 é maior que o máximo 100")]
+    [InlineData("""[ { "itemId": "pedra", "chancePercent": "5", "quantity": 1 } ]""", "drops[0].chancePercent: esperado número inteiro, veio texto")]
+    [InlineData("""[ { "itemId": "pedra", "chancePercent": 5, "quantity": 0 } ]""", "drops[0].quantity: 0 é menor que o mínimo 1")]
+    [InlineData("""[ { "itemId": "pedra", "chancePercent": 5, "quantity": 6 } ]""", "drops[0].quantity: 6 é maior que a pilha máxima 5 do item 'pedra'")]
+    [InlineData("""[ { "itemId": "carta", "chancePercent": 5, "quantity": 2 } ]""", "drops[0].quantity: 2 é maior que a pilha máxima 1 do item 'carta'")]
+    [InlineData("""[ { "itemId": "pedra", "chancePercent": 5 } ]""", "drops[0].quantity: campo obrigatório ausente")]
+    [InlineData("""[ { "itemId": "pedra", "chancePercent": 5, "quantity": 1, "cor": "azul" } ]""", "drops[0].cor: campo desconhecido")]
+    [InlineData("""[ { "itemId": "pedra", "chancePercent": 5, "quantity": 1 }, { "itemId": "pedra", "chancePercent": 9, "quantity": 1 } ]""", "drops[1].itemId: item 'pedra' repetido em drops")]
+    public void Monster_InvalidDrops_AreRefused(string drops, string message)
+    {
+        Assert.Equal($"monsters.json: saqueador: {message}", SingleError(LoadWithDrops(drops)));
+    }
+
     // Fases de chefe e skills de chefe (tarefa 8.7)
 
     /// <summary>Um <c>skills.json</c> com uma skill de monstro de cada alvo aceito: inimigo, proprio e area_no_chao.</summary>

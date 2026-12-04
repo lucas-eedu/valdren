@@ -101,7 +101,10 @@ public static class GameDataLoader
     /// tamanho de grupo (os dois ou nenhum; <c>minGroupSize</c> ≥ 2,
     /// <c>maxGroupSize</c> ≥ <c>minGroupSize</c>), conferido contra a
     /// <c>quantidade</c> dos pontos na montagem da zona; <c>phases</c>, as
-    /// fases do chefe (só com <c>boss: true</c>; ver <c>docs/tecnico/chefes.md</c>).
+    /// fases do chefe (só com <c>boss: true</c>; ver <c>docs/tecnico/chefes.md</c>);
+    /// <c>drops</c>, a tabela de loot (cada item com <c>itemId</c> de
+    /// <c>items.json</c> sem repetir, <c>chancePercent</c> de 1 a 100 e
+    /// <c>quantity</c> de 1 ao <c>maxStack</c> do item; ver <c>docs/tecnico/monstros.md</c>).
     /// </summary>
     public static DataFileSpec MonstersSpec { get; } = new(
         "monsters",
@@ -132,9 +135,17 @@ public static class GameDataLoader
             new DataFieldSpec(
                 MaxGroupSizeField, DataFieldKind.Integer, Required: false, MinValue: MinGroupSize, AtLeastField: MinGroupSizeField),
             new DataFieldSpec(PhasesField, DataFieldKind.ObjectList, Required: false),
+            new DataFieldSpec(MonsterDropsField, DataFieldKind.ObjectList, Required: false),
         ]);
 
     private const string BossField = "boss";
+    private const string MonsterDropsField = "drops";
+
+    private static readonly DataFieldSpec MonsterDropItemId = new("itemId", DataFieldKind.Text);
+    private static readonly DataFieldSpec MonsterDropChance = new("chancePercent", DataFieldKind.Integer, MinValue: 1);
+    private static readonly DataFieldSpec MonsterDropQuantity = new("quantity", DataFieldKind.Integer, MinValue: 1);
+
+    private static readonly DataFieldSpec[] MonsterDropFields = [MonsterDropItemId, MonsterDropChance, MonsterDropQuantity];
     private const string MonsterSkillsField = "skills";
     private const string MinGroupSizeField = "minGroupSize";
     private const string MaxGroupSizeField = "maxGroupSize";
@@ -572,6 +583,12 @@ public static class GameDataLoader
 
         if (collections.TryGetValue(MonstersSpec.Collection, out var groupMonsters))
         {
+            // O item dos drops só é conferido contra items.json quando a coleção existe;
+            // sem ela, o erro dela já foi registrado.
+            ValidateMonsterDrops(
+                groupMonsters,
+                collections.TryGetValue(ItemsSpec.Collection, out var dropItems) ? dropItems : null,
+                errors);
             ValidateMonsterGroupSize(groupMonsters, errors);
             ValidateMonsterPhases(groupMonsters, skillItems, errors);
 
@@ -2822,7 +2839,119 @@ public static class GameDataLoader
         item.Values.TryGetValue(MaxGroupSizeField, out var maxGroup) ? maxGroup.GetInt32() : null,
         item.Values.TryGetValue(PhasesField, out var phases)
             ? phases.EnumerateArray().Select(ReadPhase).ToArray()
+            : null,
+        item.Values.TryGetValue(MonsterDropsField, out var drops)
+            ? drops.EnumerateArray()
+                .Select(d => new MonsterDropData(
+                    d.GetProperty(MonsterDropItemId.Name).GetString()!,
+                    d.GetProperty(MonsterDropChance.Name).GetInt32(),
+                    d.GetProperty(MonsterDropQuantity.Name).GetInt32()))
+                .ToArray()
             : null);
+
+    /// <summary>
+    /// Tabela de loot dos monstros (<c>drops</c>, já uma lista não vazia de
+    /// objetos): em cada item, só <c>itemId</c>, <c>chancePercent</c> e
+    /// <c>quantity</c>, todos obrigatórios; <c>itemId</c> existente em
+    /// <c>items.json</c> (conferido quando a coleção carregou) e sem repetir
+    /// no mesmo monstro; <c>chancePercent</c> de 1 a 100; <c>quantity</c> de 1
+    /// ao <c>maxStack</c> do item (1 em item que não empilha).
+    /// </summary>
+    private static void ValidateMonsterDrops(List<ParsedItem> monsters, List<ParsedItem>? items, List<DataError> errors)
+    {
+        var file = MonstersSpec.FileName;
+        Dictionary<string, ParsedItem>? itemById = null;
+        if (items is not null)
+        {
+            itemById = new Dictionary<string, ParsedItem>(StringComparer.Ordinal);
+            foreach (var item in items)
+            {
+                itemById.TryAdd(item.Id, item);
+            }
+        }
+
+        foreach (var monster in monsters)
+        {
+            if (!monster.Values.TryGetValue(MonsterDropsField, out var drops)
+                || ValidateValue(MonstersSpec.Fields.First(f => f.Name == MonsterDropsField), drops, out _) is not null)
+            {
+                continue;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var index = 0;
+            foreach (var drop in drops.EnumerateArray())
+            {
+                var path = $"{MonsterDropsField}[{index}]";
+                index++;
+                var values = ReadObjectFields(file, monster.Id, path, drop, errors);
+                foreach (var name in values.Keys)
+                {
+                    if (!MonsterDropFields.Any(f => f.Name == name))
+                    {
+                        errors.Add(new DataError(file, monster.Id, $"{path}.{name}", "campo desconhecido"));
+                    }
+                }
+
+                ParsedItem? dropItem = null;
+                foreach (var field in MonsterDropFields)
+                {
+                    var fieldPath = $"{path}.{field.Name}";
+                    if (!values.TryGetValue(field.Name, out var value))
+                    {
+                        errors.Add(new DataError(file, monster.Id, fieldPath, "campo obrigatório ausente"));
+                        continue;
+                    }
+
+                    if (ValidateValue(field, value, out var number) is { } problem)
+                    {
+                        errors.Add(new DataError(file, monster.Id, fieldPath, problem));
+                        continue;
+                    }
+
+                    if (field == MonsterDropItemId)
+                    {
+                        var id = value.GetString()!;
+                        if (!seen.Add(id))
+                        {
+                            errors.Add(new DataError(file, monster.Id, fieldPath, $"item '{id}' repetido em {MonsterDropsField}"));
+                        }
+                        else if (itemById is not null && !itemById.TryGetValue(id, out dropItem))
+                        {
+                            errors.Add(new DataError(file, monster.Id, fieldPath, $"id '{id}' não existe em {ItemsSpec.FileName}"));
+                        }
+                    }
+                    else if (field == MonsterDropChance && number > MaxDropChancePercent)
+                    {
+                        errors.Add(new DataError(
+                            file, monster.Id, fieldPath, $"{number} é maior que o máximo {MaxDropChancePercent}"));
+                    }
+                    else if (field == MonsterDropQuantity
+                        && dropItem is not null
+                        && MaxStackOf(dropItem) is { } maxStack
+                        && number > maxStack)
+                    {
+                        errors.Add(new DataError(
+                            file,
+                            monster.Id,
+                            fieldPath,
+                            $"{number} é maior que a pilha máxima {maxStack} do item '{dropItem.Id}'"));
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>Pilha máxima do item: 1 em item que não empilha; <c>null</c> sem os campos válidos.</summary>
+    private static int? MaxStackOf(ParsedItem item)
+    {
+        if (TryBoolean(item, "stackable", out var stackable) && !stackable)
+        {
+            return 1;
+        }
+
+        return TryInteger(item, "maxStack", out var maxStack) ? maxStack : null;
+    }
 
     private static BossPhaseData ReadPhase(JsonElement phase)
     {

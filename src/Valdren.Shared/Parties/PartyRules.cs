@@ -27,16 +27,23 @@ public static class PartyRules
 
     /// <summary>
     /// Parte da experiência base do monstro de cada membro elegível, antes da
-    /// redução por nível de cada um: total = ⌊base × (100 + 10 × (n − 1)) / 100⌋,
+    /// redução por nível de cada um: total = ⌊base × (100 + 10 × (n − 1) + bônus da zona) / 100⌋,
     /// parte = ⌊total / n⌋, mínimo 1 com base maior que 0. Com 1 elegível,
-    /// devolve a base sem mudança (o jogo solo fica igual).
+    /// devolve a base sem mudança (o jogo solo fica igual, com ou sem bônus da zona).
     /// </summary>
     /// <param name="baseExperience">Experiência do monstro no nível dele; em grupo, 0 ou negativa dá 0.</param>
     /// <param name="eligibleCount">Membros elegíveis (quem recebe o abate incluído).</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="eligibleCount"/> menor que 1.</exception>
-    public static long ShareBaseExperience(long baseExperience, int eligibleCount)
+    /// <param name="zoneBonusPercent">
+    /// Bônus de grupo da zona, em pontos percentuais (<c>bonus_grupo_xp</c>);
+    /// 0 é a divisão sem bônus de zona.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="eligibleCount"/> menor que 1 ou <paramref name="zoneBonusPercent"/> negativo.
+    /// </exception>
+    public static long ShareBaseExperience(long baseExperience, int eligibleCount, int zoneBonusPercent = 0)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(eligibleCount, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(zoneBonusPercent);
 
         if (eligibleCount == 1)
         {
@@ -48,9 +55,34 @@ public static class PartyRules
             return 0;
         }
 
-        var percent = 100L + (BonusPercentPerExtraMember * (eligibleCount - 1L));
+        var percent = 100L + (BonusPercentPerExtraMember * (eligibleCount - 1L)) + zoneBonusPercent;
         var total = baseExperience * percent / 100;
         return Math.Max(1, total / eligibleCount);
+    }
+
+    /// <summary>
+    /// Chance de um item de <c>drops</c> do monstro com o bônus de grupo da
+    /// zona: com 2 ou mais elegíveis, min(100, ⌊chance × (100 + bônus) / 100⌋);
+    /// com 1 elegível, a chance sem mudança.
+    /// </summary>
+    /// <param name="chancePercent">Chance do item nos dados, em porcentagem.</param>
+    /// <param name="eligibleCount">Membros elegíveis do abate.</param>
+    /// <param name="lootBonusPercent">Bônus de loot da zona (<c>bonus_grupo_loot</c>); 0 é sem bônus.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="eligibleCount"/> menor que 1 ou <paramref name="lootBonusPercent"/> negativo.
+    /// </exception>
+    public static int BonusedDropChance(int chancePercent, int eligibleCount, int lootBonusPercent)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(eligibleCount, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(lootBonusPercent);
+
+        if (eligibleCount == 1 || chancePercent <= 0)
+        {
+            return chancePercent;
+        }
+
+        var bonused = (long)chancePercent * (100 + lootBonusPercent) / 100;
+        return (int)Math.Min(100, bonused);
     }
 
     /// <summary>

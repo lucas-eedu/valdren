@@ -17,6 +17,11 @@ public static class ZoneDisplayNames
         ["colinas-do-vigia"] = "Colinas do Vigia",
         ["granjas-queimadas"] = "Granjas Queimadas",
         ["orla-da-mata"] = "Orla da Mata",
+
+        // Pontos de caça dos níveis 20 a 30 (#239): nomes PROVISÓRIOS, a revisar
+        // (docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md).
+        ["pedreira-velha"] = "Pedreira Velha",
+        ["guarnicao-caida"] = "Guarnição Caída",
     };
 
     /// <summary>Nome de exibição; <c>false</c> para zona sem nome registrado.</summary>

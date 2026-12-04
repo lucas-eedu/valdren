@@ -78,6 +78,60 @@ public class PartyStepTests
             zone.Kills);
     }
 
+    /// <summary>
+    /// Bônus de grupo da zona (#239): com 2 elegíveis numa zona de +30, cada um
+    /// recebe ⌊⌊100 × 140 / 100⌋ / 2⌋ = 70; na mesma zona sem bônus, os 55 de hoje.
+    /// </summary>
+    [Theory]
+    [InlineData(30, 70L)]
+    [InlineData(0, 55L)]
+    public void Zone_Kill_InGroup_AddsTheZonePartyBonus(int zoneBonus, long expectedShare)
+    {
+        var zone = Zone.FromMap(
+            Field,
+            MonsterTestWorld.Map(MonsterTestWorld.Open(80, 20), [MonsterTestWorld.Point(20, 10, "javali")])
+                with { PartyBonus = new ZonePartyBonus(zoneBonus, 50) },
+            _clock,
+            _sessions,
+            random: new FixedCombatRandom(10),
+            gameData: MonsterTestWorld.Data(Javali()),
+            behaviorRandom: new FixedCombatRandom(0));
+        Assert.Equal(new ZonePartyBonus(zoneBonus, 50), zone.PartyBonus);
+        zone.SetParties(new FixedParties([1, 2]));
+        var monster = Assert.Single(zone.MonsterIds);
+        var ana = zone.JoinAt(1, "Ana", 21, 10, MonsterTestWorld.Combatant("dk"));
+        var bia = zone.JoinAt(2, "Bia", 22, 10, MonsterTestWorld.Combatant("dk"));
+        zone.SetTarget(1, monster);
+
+        zone.Step();
+
+        Assert.Equal(
+            [new MonsterKill(1, ana, monster, "javali", 1, expectedShare, 2), new MonsterKill(2, bia, monster, "javali", 1, expectedShare, 2)],
+            zone.Kills);
+    }
+
+    /// <summary>Solo numa zona com bônus de grupo: a experiência é a base, sem bônus.</summary>
+    [Fact]
+    public void Zone_Kill_Solo_InZoneWithPartyBonus_IsTheBase()
+    {
+        var zone = Zone.FromMap(
+            Field,
+            MonsterTestWorld.Map(MonsterTestWorld.Open(80, 20), [MonsterTestWorld.Point(20, 10, "javali")])
+                with { PartyBonus = new ZonePartyBonus(30, 50) },
+            _clock,
+            _sessions,
+            random: new FixedCombatRandom(10),
+            gameData: MonsterTestWorld.Data(Javali()),
+            behaviorRandom: new FixedCombatRandom(0));
+        var monster = Assert.Single(zone.MonsterIds);
+        var ana = zone.JoinAt(1, "Ana", 21, 10, MonsterTestWorld.Combatant("dk"));
+        zone.SetTarget(1, monster);
+
+        zone.Step();
+
+        Assert.Equal(new MonsterKill(1, ana, monster, "javali", 1, 100), Assert.Single(zone.Kills));
+    }
+
     [Fact]
     public void Zone_Kill_WithoutParty_IsTheSoloKill()
     {

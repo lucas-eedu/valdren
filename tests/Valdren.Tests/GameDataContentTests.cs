@@ -904,7 +904,10 @@ public class GameDataContentTests
                     CharacterStats.Zero,
                     AttackType.Magic, 350, 6, 10, 300000, 600, 0, Boss: true),
             },
-            TestGameData.Real.Monsters.Select(m => m with { Skills = null, Phases = null }));
+            TharnMonsters().Select(m => m with { Skills = null, Phases = null }));
+
+        // Os dez de Tharn não têm tabela de loot (#239): só os dos pontos de caça têm drops.
+        Assert.All(TharnMonsters(), m => Assert.Null(m.Drops));
 
         Assert.Equal(
             ["acolito-do-culto", "brask-o-meio-nome", "arauto-cinzento"],
@@ -912,6 +915,73 @@ public class GameDataContentTests
         Assert.Equal(
             ["brask-o-meio-nome", "arauto-cinzento"],
             TestGameData.Real.Monsters.Where(m => m.Phases is not null).Select(m => m.Id));
+    }
+
+    /// <summary>Ids dos quatro monstros dos pontos de caça (#239), na ordem de <c>data/monsters.json</c>.</summary>
+    private static readonly string[] HuntingMonsterIds = ["cavador-morto", "capataz-morto", "cavaleiro-morto", "besteiro-morto"];
+
+    /// <summary>Os dez monstros dos Campos de Tharn: todos menos os dos pontos de caça (#239).</summary>
+    private static IEnumerable<MonsterData> TharnMonsters() =>
+        TestGameData.Real.Monsters.Where(m => !HuntingMonsterIds.Contains(m.Id));
+
+    /// <summary>
+    /// Os quatro monstros dos pontos de caça (#239), depois dos dez de Tharn,
+    /// com os valores provisórios de
+    /// <c>docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md</c>; só
+    /// eles têm <c>drops</c>, só com os dois tônicos e nunca com ouro.
+    /// </summary>
+    [Fact]
+    public void Monsters_TheFourHuntingSpotMonstersAreThoseOfTheProposal()
+    {
+        Assert.Equal(14, TestGameData.Real.Monsters.Count);
+        Assert.Equal(HuntingMonsterIds, TestGameData.Real.Monsters.Skip(10).Select(m => m.Id));
+
+        Assert.Equal(
+            new[]
+            {
+                new MonsterData(
+                    "cavador-morto", "Cavador morto", 20, 24, MonsterBehavior.Aggressive,
+                    new CharacterStats(60, 1, 14, 0, 6, 5, 2000, 1, 0, 0),
+                    new CharacterStats(9, 0, 3, 0, 2, 2, 0, 0, 0, 0),
+                    AttackType.Physical, 450, 4, 8, 12000, 20, 5),
+                new MonsterData(
+                    "capataz-morto", "Capataz morto", 23, 27, MonsterBehavior.Aggressive,
+                    new CharacterStats(90, 1, 16, 0, 8, 6, 2200, 1, 0, 0),
+                    new CharacterStats(11, 0, 3, 0, 2, 2, 0, 0, 0, 0),
+                    AttackType.Physical, 450, 4, 8, 15000, 25, 6),
+                new MonsterData(
+                    "cavaleiro-morto", "Cavaleiro morto", 26, 30, MonsterBehavior.Aggressive,
+                    new CharacterStats(200, 1, 24, 0, 14, 10, 1800, 1, 0, 0),
+                    new CharacterStats(20, 0, 4, 0, 3, 3, 0, 0, 0, 0),
+                    AttackType.Physical, 350, 6, 12, 30000, 60, 12, MinGroupSize: 3, MaxGroupSize: 4),
+                new MonsterData(
+                    "besteiro-morto", "Besteiro morto", 26, 30, MonsterBehavior.Aggressive,
+                    new CharacterStats(140, 1, 26, 0, 10, 10, 2000, 5, 0, 0),
+                    new CharacterStats(14, 0, 4, 0, 2, 2, 0, 0, 0, 0),
+                    AttackType.Physical, 350, 7, 12, 30000, 50, 10, MinGroupSize: 2, MaxGroupSize: 3),
+            },
+            TestGameData.Real.Monsters.Skip(10).Select(m => m with { Drops = null }));
+
+        MonsterDropData[] Drops(string id) =>
+            TestGameData.Real.TryGetMonster(id, out var m) ? [.. m.DropList] : throw new ArgumentException(id, nameof(id));
+
+        Assert.Equal(
+            [new MonsterDropData("tonico-de-cicatriz", 5, 1), new MonsterDropData("infusao-de-vigilia", 3, 1)],
+            Drops("cavador-morto"));
+        Assert.Equal(
+            [new MonsterDropData("tonico-de-cicatriz", 8, 1), new MonsterDropData("infusao-de-vigilia", 5, 1)],
+            Drops("capataz-morto"));
+        Assert.Equal(
+            [new MonsterDropData("tonico-de-cicatriz", 12, 2), new MonsterDropData("infusao-de-vigilia", 8, 2)],
+            Drops("cavaleiro-morto"));
+        Assert.Equal(
+            [new MonsterDropData("tonico-de-cicatriz", 10, 2), new MonsterDropData("infusao-de-vigilia", 10, 2)],
+            Drops("besteiro-morto"));
+
+        Assert.Equal(HuntingMonsterIds, TestGameData.Real.Monsters.Where(m => m.Drops is not null).Select(m => m.Id));
+        Assert.All(
+            TestGameData.Real.Monsters.SelectMany(m => m.DropList),
+            d => Assert.NotEqual("ouro", d.ItemId));
     }
 
     /// <summary>
@@ -969,6 +1039,8 @@ public class GameDataContentTests
         // Desde a issue #148, a regra "persegue mais longe que o Guardião" vale só
         // para os monstros comuns; os chefes perseguem pelo menos tanto quanto ele
         // (o Brask, com 6, não sai do acampamento do Vau).
+        // A regra do ataque mais forte que o do Guardião vale entre os monstros de
+        // Tharn; os dos pontos de caça (#239) são dos níveis 20 a 30 e ficam de fora.
         Assert.All(
             TestGameData.Real.Monsters.Where(m => !m.Boss && m.Id != guardian.Id),
             m => Assert.True(m.ChaseRadiusTiles > guardian.ChaseRadiusTiles, m.Id));
@@ -976,14 +1048,14 @@ public class GameDataContentTests
             TestGameData.Real.Monsters.Where(m => m.Boss),
             m => Assert.True(m.ChaseRadiusTiles >= guardian.ChaseRadiusTiles, m.Id));
         Assert.All(
-            TestGameData.Real.Monsters.Where(m => !m.Boss && m.Id != guardian.Id),
+            TharnMonsters().Where(m => !m.Boss && m.Id != guardian.Id),
             m => Assert.True(
                 m.StatsAt(m.MaxLevel).PhysicalAttack < guardian.StatsAt(guardian.MinLevel).PhysicalAttack, m.Id));
 
         Assert.Equal((3, 4), (wolf.MinGroupSize, wolf.MaxGroupSize));
         Assert.Equal((2, 3), (raider.MinGroupSize, raider.MaxGroupSize));
         Assert.Equal(
-            ["saqueador", "lobo-das-colinas"],
+            ["saqueador", "lobo-das-colinas", "cavaleiro-morto", "besteiro-morto"],
             TestGameData.Real.Monsters.Where(m => m.HasGroupSize).Select(m => m.Id));
 
         Assert.Equal(AttackType.Magic, acolyte.BasicAttack);
@@ -1008,6 +1080,10 @@ public class GameDataContentTests
     [InlineData("guardiao-de-pedra", 10, 264, 56, 0, 26, 24, 121)]
     [InlineData("brask-o-meio-nome", 5, 260, 22, 0, 12, 6, 150)]
     [InlineData("arauto-cinzento", 10, 1200, 0, 50, 22, 26, 600)]
+    [InlineData("cavador-morto", 20, 231, 71, 0, 44, 43, 115)]
+    [InlineData("capataz-morto", 27, 376, 94, 0, 60, 58, 181)]
+    [InlineData("cavaleiro-morto", 28, 740, 132, 0, 95, 91, 384)]
+    [InlineData("besteiro-morto", 30, 546, 142, 0, 68, 68, 340)]
     public void Monsters_NewOnesStatsAndExperienceAtLevel(
         string id, int level, int maxHp, int physicalAttack, int magicAttack, int physicalDefense, int magicDefense, long experience)
     {

@@ -86,6 +86,9 @@ public class ItemDataLoaderTests
         // Desde a #233, a chegada e os coelhos dão tônicos reais de recompensa;
         // os itens de recompensa saem de todas as missões que ficam.
         files["quests.json"] = WithoutRewardItems(files["quests.json"]);
+
+        // Desde a #239, os monstros dos pontos de caça têm drops com tônicos reais; a tabela de loot sai de todos os monstros.
+        files["monsters.json"] = WithoutMonsterDrops(files["monsters.json"]);
         return GameDataLoader.Load(files);
     }
 
@@ -98,6 +101,21 @@ public class ItemDataLoaderTests
             if (quest!["rewards"] is System.Text.Json.Nodes.JsonObject rewards)
             {
                 rewards.Remove("items");
+            }
+        }
+
+        return root.ToJsonString();
+    }
+
+    /// <summary>O texto de <c>monsters.json</c> sem o <c>drops</c> de nenhum monstro.</summary>
+    private static string WithoutMonsterDrops(string monstersJson)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(monstersJson)!.AsObject();
+        foreach (var monster in root["monsters"]!.AsArray())
+        {
+            if (monster is System.Text.Json.Nodes.JsonObject obj)
+            {
+                obj.Remove("drops");
             }
         }
 

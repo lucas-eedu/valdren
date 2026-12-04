@@ -1,6 +1,6 @@
 {
   "provisorio": true,
-  "nota": "Orla da Mata refeita pelo gerador v2 (issue #151). Semente, luz ambiente, manchas, vegetação, florestas, clareiras, carimbo e posições são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md.",
+  "nota": "Orla da Mata refeita pelo gerador v2 (issue #151). Semente, luz ambiente, manchas, vegetação, florestas, clareiras, carimbo e posições são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md. A saída saida_pedreira na borda leste, com a clareira na frente dela, entrou na issue #239 (docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md).",
   "semente": 151,
   "luzAmbiente": "#ff5a6478",
   "manchas": [
@@ -34,7 +34,8 @@
   "saidas": [
     { "nome": "saida_colinas", "x": 12, "y": 94, "largura": 8, "altura": 2, "destino_zona": "colinas-do-vigia", "destino_x": 87, "destino_y": 4 },
     { "nome": "saida_granjas", "x": 76, "y": 94, "largura": 8, "altura": 2, "destino_zona": "granjas-queimadas", "destino_x": 40, "destino_y": 4 },
-    { "nome": "saida_bosque", "x": 76, "y": 0, "largura": 8, "altura": 2, "destino_zona": "bosque-de-ysmer", "destino_x": 47, "destino_y": 91, "reservada": true }
+    { "nome": "saida_bosque", "x": 76, "y": 0, "largura": 8, "altura": 2, "destino_zona": "bosque-de-ysmer", "destino_x": 47, "destino_y": 91, "reservada": true },
+    { "nome": "saida_pedreira", "x": 94, "y": 76, "largura": 2, "altura": 8, "destino_zona": "pedreira-velha", "destino_x": 4, "destino_y": 48 }
   ],
   "pontos": [
     { "nome": "acolitos_trilha_oeste", "tipo": "monstro", "id": "acolito-do-culto", "x": 20, "y": 56, "quantidade": 2, "raio": 1, "nivel": 8 },
@@ -70,6 +71,7 @@
     { "retangulo": { "x": 24, "y": 24, "largura": 9, "altura": 8 } },
     { "retangulo": { "x": 12, "y": 88, "largura": 8, "altura": 6 } },
     { "retangulo": { "x": 76, "y": 88, "largura": 8, "altura": 6 } },
-    { "retangulo": { "x": 76, "y": 2, "largura": 8, "altura": 6 } }
+    { "retangulo": { "x": 76, "y": 2, "largura": 8, "altura": 6 } },
+    { "retangulo": { "x": 88, "y": 76, "largura": 6, "altura": 8 } }
   ]
 }

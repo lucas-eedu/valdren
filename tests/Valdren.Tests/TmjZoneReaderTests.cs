@@ -302,6 +302,57 @@ public class TmjZoneReaderTests
         Assert.Contains("o mapa", ex.Message);
     }
 
+    // Bônus de grupo da zona (#239)
+
+    [Fact]
+    public void Read_WithoutPartyBonusProperties_HasNoBonus()
+    {
+        var map = TmjZoneReader.Read(Map(), Source);
+
+        Assert.Equal(default, map.PartyBonus);
+        Assert.Equal((0, 0), (map.PartyBonus.ExperiencePercent, map.PartyBonus.LootPercent));
+    }
+
+    [Theory]
+    [InlineData(30, 50)]
+    [InlineData(0, 0)]
+    [InlineData(500, 500)]
+    public void Read_PartyBonusProperties_AreRead(int experience, int loot)
+    {
+        var properties = $$"""
+            "properties": [
+              { "name": "bonus_grupo_loot", "type": "int", "value": {{loot}} },
+              { "name": "bonus_grupo_xp", "type": "int", "value": {{experience}} },
+              { "name": "provisorio", "type": "bool", "value": true }
+            ],
+            """;
+
+        Assert.Equal(new ZonePartyBonus(experience, loot), TmjZoneReader.Read(Map(extraFields: properties), Source).PartyBonus);
+    }
+
+    [Fact]
+    public void Read_OnlyOnePartyBonusProperty_LeavesTheOtherAtZero()
+    {
+        var properties = """ "properties": [ { "name": "bonus_grupo_xp", "type": "int", "value": 20 } ], """;
+
+        Assert.Equal(new ZonePartyBonus(20, 0), TmjZoneReader.Read(Map(extraFields: properties), Source).PartyBonus);
+    }
+
+    [Theory]
+    [InlineData("bonus_grupo_xp", "\"string\"", "\"30\"", "do tipo \"string\"")]
+    [InlineData("bonus_grupo_loot", "\"float\"", "1.5", "do tipo \"float\"")]
+    [InlineData("bonus_grupo_xp", "\"int\"", "-1", "igual a -1")]
+    [InlineData("bonus_grupo_loot", "\"int\"", "501", "igual a 501")]
+    [InlineData("bonus_grupo_xp", "\"int\"", "\"30\"", "igual a \"30\"")]
+    public void Read_PartyBonusOutOfRangeOrWithWrongType_IsRejected(string name, string type, string value, string expected)
+    {
+        var ex = Rejects(Map(extraFields: $$""" "properties": [ { "name": "{{name}}", "type": {{type}}, "value": {{value}} } ], """));
+
+        Assert.Contains($"'{name}'", ex.Message);
+        Assert.Contains(expected, ex.Message);
+        Assert.Contains("o mapa", ex.Message);
+    }
+
     [Fact]
     public void Read_MapPropertiesNotAList_IsRejected()
     {

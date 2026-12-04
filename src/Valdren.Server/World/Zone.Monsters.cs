@@ -797,7 +797,9 @@ public sealed partial class Zone
     /// (decisão do dono, #132); de monstro que não é chefe, o <c>chefe</c>
     /// avança junto com o <c>derrotar</c>. Com <see cref="ZoneOptions.GoldPerMonsterLevel"/>
     /// maior que 0, cada elegível recebe ainda, logo depois das missões dele,
-    /// a parte de ouro (<c>EconomyRules.GoldShare</c>) pelo <see cref="DeliverLoot"/>.
+    /// a parte de ouro (<c>EconomyRules.GoldShare</c>) pelo <see cref="DeliverLoot"/>,
+    /// e depois sorteia os <c>drops</c> do monstro (ver <see cref="RollMonsterDrops"/>).
+    /// A experiência em grupo soma o bônus de grupo da zona (<see cref="PartyBonus"/>).
     /// Ajudante chamado por chefe sai sem abate, sem ouro, sem
     /// missão e sem reaparecimento; chefe que morre leva junto os ajudantes
     /// vivos (somem, ver <c>docs/tecnico/chefes.md</c>).
@@ -813,7 +815,8 @@ public sealed partial class Zone
                 : [];
             if (eligible.Count > 0)
             {
-                var share = PartyRules.ShareBaseExperience(data.ExperienceAt(monster.Level), eligible.Count);
+                var share = PartyRules.ShareBaseExperience(
+                    data.ExperienceAt(monster.Level), eligible.Count, _partyBonus.ExperiencePercent);
                 foreach (var member in eligible)
                 {
                     _kills.Add(new MonsterKill(
@@ -839,7 +842,8 @@ public sealed partial class Zone
 
             // Depois derrotar e, em monstro que não é chefe, queda de item, para cada
             // elegível, na mesma ordem; logo depois das missões, o ouro dele
-            // (ZoneOptions.GoldPerMonsterLevel; 0 = desligado), pelo ponto único do loot.
+            // (ZoneOptions.GoldPerMonsterLevel; 0 = desligado), pelo ponto único do loot;
+            // por último, os drops do monstro (#239), com o bônus de loot da zona em grupo.
             var gold = EconomyRules.GoldShare(monster.Level, eligible.Count, _goldPerMonsterLevel);
             foreach (var member in eligible)
             {
@@ -848,6 +852,8 @@ public sealed partial class Zone
                 {
                     DeliverLoot(member, EconomyRules.GoldItemId, gold, monster.X, monster.Y);
                 }
+
+                RollMonsterDrops(member, data, eligible.Count, monster.X, monster.Y);
             }
 
             // Sai da zona: os efeitos somem sem mensagem (quem o via recebe o EntityDespawned).

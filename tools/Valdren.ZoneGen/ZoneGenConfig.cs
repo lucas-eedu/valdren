@@ -208,7 +208,8 @@ public sealed record ZoneConfig(
     VegetationSettings Vegetation,
     IReadOnlyList<BridgeConfig> Bridges,
     bool Safe = false,
-    string? AmbientLight = null);
+    string? AmbientLight = null,
+    ZonePartyBonus? PartyBonus = null);
 
 /// <summary>Leitura e validação de <c>terreno.json</c> e da configuração da zona.</summary>
 public static class ZoneGenConfig
@@ -385,7 +386,27 @@ public static class ZoneGenConfig
             ? ReadBridges(f, f.RequireArray(root, "pontes", "pontes"), "pontes")
             : terrain.Bridges;
 
-        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges, safe, ambientLight);
+        var partyBonus = ReadPartyBonus(f, root);
+
+        return new ZoneConfig(seed, width, height, patches, rivers, lakes, plateaus, exits, points, forests, clearings, stamps, vegetation, bridges, safe, ambientLight, partyBonus);
+    }
+
+    /// <summary>
+    /// Bônus de grupo opcional (<c>bonusGrupo</c>): objeto com
+    /// <c>experiencia</c> e <c>loot</c>, inteiros de 0 a 500, os dois
+    /// obrigatórios; ausente é <c>null</c> (o mapa sai sem as propriedades).
+    /// </summary>
+    private static ZonePartyBonus? ReadPartyBonus(JsonFields f, JsonElement root)
+    {
+        if (!root.TryGetProperty("bonusGrupo", out var bonus) || bonus.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        f.RequireObject(bonus, "bonusGrupo");
+        return new ZonePartyBonus(
+            f.RequireInt(bonus, "experiencia", "bonusGrupo.experiencia", ZonePartyBonus.MinPercent, ZonePartyBonus.MaxPercent),
+            f.RequireInt(bonus, "loot", "bonusGrupo.loot", ZonePartyBonus.MinPercent, ZonePartyBonus.MaxPercent));
     }
 
     /// <summary>
