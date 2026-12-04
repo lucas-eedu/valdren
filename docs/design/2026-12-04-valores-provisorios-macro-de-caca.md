@@ -36,6 +36,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 | Alvo sem caminho ignorado por | 5.000 ms | Evita ficar preso num monstro atrás de obstáculo. |
 | Tecla do painel | `` ` `` (tecla física `QuoteLeft`, à esquerda do `1`; no ABNT2, a do apóstrofo) | Fora das teclas aceitas pela barra (A–Z, 0–9, `-`, `=`, F1–F12), então não muda as reservadas nem invalida mapas de teclas já salvos. |
 | Comando do chat | `/cacar` e `/caçar` | No padrão do `/recolher`; as duas grafias por causa do cedilha. |
+| Texto: comando desconhecido | "... /trocar, /loja ou /cacar." (desde a #244) | O aviso cita todos os comandos do chat; antes o /cacar ficava de fora. |
 | Preferências | `user://preferencias.cfg`, seção `caca`, chave `ajustes`, texto `raio,vida,mana` | Por máquina, como as teclas da barra. |
 | Bolsa cheia | continua caçando | O auto-loot (#231) já põe no chão o que não cabe. |
 | Texto: ligado | "Caça automática ligada (raio de {N} tiles)." | Tom curto dos avisos atuais. |
