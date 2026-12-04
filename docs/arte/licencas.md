@@ -211,3 +211,14 @@ As pontes de tábua dos carimbos de ponte vêm do `lpc-terreno.png` que já esta
 | Licença usada | OGA-BY 3.0 (coelho, lobo e golem); **CC-BY-SA 3.0** no javali, que só existe em CC-BY-SA 3.0 / GPL 3.0. O `Read Me.txt` do javali vai junto, como `criaturas/javali/LEIAME-original.txt` |
 | Alteração | Nenhuma: os arquivos estão como vieram, só com outro nome |
 | Uso | Monstros `coelho-de-chifre`, `javali-do-campo`, `lobo-das-colinas` e `guardiao-de-pedra` (ver `docs/arte/2026-12-04-sprites-dos-monstros.md`) |
+
+### Áudio: efeitos, músicas e ambientes (#273, 2026-12-04)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `client/assets/audio/` (`efeitos/`, `musica/`, `ambiente/`), com `CREDITS.csv` na pasta |
+| Origem | Pacotes do OpenGameArt: RPG Audio, Interface Sounds e Music Jingles do Kenney; 150 Combat Sound Effects (coletânea de untamedpixels com sons do Kenney e do lentikula); sons de StarNinjas, Ogrebane, artisticdude, JaggedStone, rubberduck, thebardofblasphemy e Quitschie; músicas de SubspaceAudio (Juhani Junkala), Tsorthan Grove e CleytonKauffman; ambientes de Kresiek The Furry e isaiah658. Lista completa em `docs/arte/2026-12-04-sons.md` |
+| Baixado em | 2026-12-04 |
+| Licença usada | **CC0** em todos os 52 arquivos. Músicas só em CC-BY 3.0 ficaram de fora, pela regra acima |
+| Alteração | Os `.wav` têm o pico normalizado para -3 dBFS. Dano levado, morte do jogador e subir de nível são trechos recortados de arquivos maiores. Os `.ogg` estão como vieram |
+| Uso | Tabela de evento e de zona em `data/sons.json` (provisória) |
