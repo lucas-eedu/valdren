@@ -54,7 +54,7 @@ Escolhas de cada nó, na ordem: as skills da classe em ordem de nível ("Aprende
 | Valor | Escolha | Motivo |
 | --- | --- | --- |
 | Iniciar conversa | clique esquerdo no NPC escolhe o alvo e já manda `InteractWithEntity` | Convenção do gênero; evita tecla nova. |
-| Janela de diálogo | painel no centro inferior: nome, fala, um botão por escolha; Esc só esconde no cliente | Mínimo para aprender; a 6.4 completa. |
+| Janela de diálogo | painel no centro inferior (desde a #240, à direita do chat, x 396..784 em 960×540; ver `2026-12-04-valores-provisorios-telas-em-960x540.md`): nome, fala, um botão por escolha; Esc só esconde no cliente | Mínimo para aprender; a 6.4 completa. |
 | Barra | 5 espaços de 40×40 px, centro inferior, 8 px da borda, 4 px entre os espaços, número da tecla no canto | Mesma margem do HUD (`CombatHud.Margin`); o espaço entre os espaços não estava no plano e foi escolhido pequeno. |
 | Recarga | camada preta a 60 % sobre o ícone e os segundos restantes arredondados para cima | Leitura rápida. |
 | Falta de mana | tom `#c03030` a 50 % sobre o ícone | Cor da barra de vida do HUD, para alerta. |

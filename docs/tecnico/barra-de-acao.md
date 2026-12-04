@@ -94,7 +94,7 @@ Posições do `ActionBarLayout`, presas ao centro inferior; na base 960×540:
 | Vida (acima do bloco esquerdo) e mana (acima do direito), "atual / máximo" | vida x 248..450, mana x 510..712, y 448..462 |
 | Fileira de buffs (acima da mana) | x 510..712, y 414..444 |
 | Avisos curtos e a dica "F — Falar" | x 400..712, y 384..406 e 360..382 |
-| Base da janela de diálogo | y 410 |
+| Janela de diálogo | x 396..784, base em y 410, cresce para cima |
 
 O fundo é o `panel_brown.png` do kit CC0 em 9-slice. O espaço central mostra o nível do último `PlayerStatus` numa moldura, sem ação nem tecla. No canto inferior esquerdo ficam só o nível e a experiência (`CombatHud`).
 

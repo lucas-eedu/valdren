@@ -9,12 +9,13 @@ using Valdren.Shared.Stats;
 namespace Valdren.Client.Screens;
 
 /// <summary>
-/// Janela de equipamento (tecla C): os 8 espaços na ordem de
-/// <see cref="EquipmentSlot"/>, cada um com o nome (<see cref="ItemTexts"/>;
-/// a mão secundária marcada "(bloqueada)" com arma de duas mãos na
-/// principal), o painel de atributos do último <see cref="PlayerStatus"/>
-/// (<see cref="StatsPanelText"/>), uma linha de aviso para as recusas e o
-/// botão de fechar. Não conhece a rede: avisa a cena principal pelos eventos
+/// Janela de equipamento (tecla C), em duas colunas para caber em 960×540:
+/// à esquerda os 8 espaços na ordem de <see cref="EquipmentSlot"/>, cada um
+/// com o nome (<see cref="ItemTexts"/>; a mão secundária marcada
+/// "(bloqueada)" com arma de duas mãos na principal); à direita o painel de
+/// atributos do último <see cref="PlayerStatus"/> (<see cref="StatsPanelText"/>);
+/// embaixo, na largura toda, uma linha de aviso para as recusas; e o botão
+/// de fechar. Não conhece a rede: avisa a cena principal pelos eventos
 /// e só muda com <see cref="Refresh"/>.
 /// </summary>
 public partial class EquipmentWindow : PanelContainer
@@ -39,12 +40,12 @@ public partial class EquipmentWindow : PanelContainer
     {
         MouseFilter = MouseFilterEnum.Stop;
         GetNode<Label>("Content/Header/TitleLabel").Text = PlayerMessages.EquipmentTitle;
-        GetNode<Label>("Content/AttributesTitle").Text = PlayerMessages.AttributesTitle;
+        GetNode<Label>("Content/Body/Attributes/AttributesTitle").Text = PlayerMessages.AttributesTitle;
         GetNode<Button>("Content/Header/CloseButton").Pressed += () => CloseRequested?.Invoke();
-        _statsLabel = GetNode<Label>("Content/StatsLabel");
+        _statsLabel = GetNode<Label>("Content/Body/Attributes/StatsLabel");
         _noticeLabel = GetNode<Label>("Content/NoticeLabel");
 
-        var grid = GetNode<GridContainer>("Content/Slots");
+        var grid = GetNode<GridContainer>("Content/Body/Slots");
         foreach (var slot in Enum.GetValues<EquipmentSlot>())
         {
             var name = new Label

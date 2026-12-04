@@ -70,25 +70,23 @@ Posições conferidas pelas constantes do código e pelos tamanhos mínimos dos 
 | Buffs (`BuffRow`, #233) | baixo, centro, acima da mana | 202 × 30 (ícones de 20 com o tempo embaixo) | x 510..712, y 414..444 | sim |
 | Avisos curtos (`Main.CreateNoticeLabel` e a dica "F — Falar", #233) | baixo, centro, acima dos buffs | 312 × 22 cada | x 400..712; aviso y 384..406, dica y 360..382 | sim; fora do chat (x ≤ 388) |
 | Convite de grupo (`PartyInviteDialog`) | topo, centro | 320 × conforme o texto | x 320..640, topo em y 88 | sim |
-| Diálogo (`DialogWindow`) | baixo, centro, acima dos buffs | 480 × conforme as opções | x 240..720, base em y 410 (era 452 até a #233), cresce para cima | sim; aberto, cobre a parte direita do chat (x 240..388), como já acontecia em 1152×648 |
+| Diálogo (`DialogWindow`, #240) | baixo, esquerda, à direita do chat, acima dos buffs | 388 × conforme as opções (texto com 368 de largura) | x 396..784, base em y 410, cresce para cima (até 322 de altura, topo em y 88, abaixo do quadro do alvo) | sim; não cobre o chat (x ≤ 388, mesmo com a caixa de digitação aberta) nem o minimapa (x ≥ 792); cobre os avisos curtos, como já cobria antes |
 | Diário de missões (`QuestJournal`) | centro | 520 × 360 | x 220..740, y 90..450 | sim |
 | Inventário (`InventoryWindow`) | direita, centro vertical, margem 16 | ≈ 280 × ≈ 300 (6×5 espaços de 40 px) | x ≈ 664..944, y ≈ 120..420 | sim |
-| Equipamento (`EquipmentWindow`) | esquerda, centro vertical, margem 16 | ≈ 300 × ≈ 700 (8 espaços de 40 px, título dos atributos, 10 linhas de atributos e aviso) | x 16..≈ 316; mais alta que a tela | **não**: pendência (abaixo) |
+| Equipamento (`EquipmentWindow`, #240) | esquerda, centro vertical, margem 16 | ≤ 560 × ≈ 450 (duas colunas, separação 12: os 8 espaços de 40 px à esquerda; título e 10 linhas de atributos, 240 de largura mínima, à direita; aviso embaixo, na largura toda) | x 16..≈ 576, y ≈ 45..≈ 495 | sim, sem rolagem |
 
 Telas de entrada:
 
 | Tela | Medidas | Em 960×540 | Cabe? |
 | --- | --- | --- | --- |
 | Login | logo 480×128, separação 16, painel do formulário 360 de largura + coluna lateral 160 (separação 16): 536 de largura; formulário de entrada ≈ 240 de altura | coluna centrada, ≈ 384 de altura | sim |
-| Login, painel "Criar conta" | mesmo logo; ≈ 330 de altura com as dicas vazias, ≈ 420 com as três dicas e o aviso preenchidos | ≈ 475 a ≈ 565 de altura | **talvez não**: com todas as dicas e o aviso visíveis pode passar de 540 por poucos pixels; pendência (abaixo) |
-| Seleção de personagem | coluna de cartões 320 de largura (cartão 300×72, até 4 por conta), topo em y 24; aviso em y 428..460; barra de baixo em y 468..516 (Voltar x 24..224, Entrar x 360..600); confirmação de apagar 440×240 no centro | coluna com 4 cartões termina em y ≈ 450 | **apertado**: com 4 cartões e o texto de informação, a coluna encosta no aviso (y 428); conferir na tela |
+| Login, painel "Criar conta" (#240) | mesmo logo; sem os três rótulos acima dos campos (o texto virou placeholder: "Usuário", "Senha", "Confirmar senha"); dicas em fonte 13; ≤ 350 de altura com as três dicas e o aviso de 2 linhas preenchidos | ≤ 494 de altura (logo 128 + separação 16 + painel) | sim |
+| Seleção de personagem (#240) | coluna de cartões 320 de largura, x 616..936 (cartão 300×64, separação 4, até 4 por conta), topo em y 24; aviso em x 24..592, y 428..460, à esquerda da coluna; barra de baixo em y 468..516 (Voltar x 24..224, Entrar x 360..600); confirmação de apagar 440×240 no centro | coluna com 4 cartões e o texto de limite (até 2 linhas) termina em y ≈ 451 (≤ 470) | sim; a coluna não cruza o aviso nem os botões de baixo |
 | Criação de personagem | coluna da classe x 24..344, y 64..436 (com rolagem); palco x 368..632, y 64..404 (264×340; boneco 64 px em 3× = 192); coluna da aparência x 656..936, topo em y 64; aviso y 408..440; barra de baixo y 448..524 | tudo dentro | sim |
 
-### Pendências (não redesenhadas nesta issue)
+### Pendências
 
-- **Janela de equipamento:** com os 8 espaços e as 10 linhas de atributos, passa de 540 px de altura (e já passava dos 648 da resolução antiga). Precisa de issue nova (por exemplo, atributos ao lado dos espaços ou em duas colunas).
-- **Painel "Criar conta" do login:** pode passar de 540 px com as três dicas e o aviso preenchidos. Conferir na tela; se cortar, issue nova.
-- **Seleção com 4 personagens:** a coluna de cartões encosta no aviso. Conferir na tela; se sobrepor, issue nova.
+Nenhuma; as três pendências desta issue (janela de equipamento, painel "Criar conta" e seleção com 4 personagens) e a janela de diálogo sobre o chat foram resolvidas pela #240. Valores provisórios em [valores provisórios das telas em 960×540](../design/2026-12-04-valores-provisorios-telas-em-960x540.md).
 
 ## Retângulo verde-escuro translúcido
 
@@ -108,4 +106,4 @@ Conferência visual pendente, fora da missão: se o retângulo não sumir ao che
 2. Alt+Enter: vai para janela de 1280×720; Alt+Enter de novo volta à tela cheia. Testar no login (não confirma), na seleção (não entra no mundo) e no jogo com o chat aberto (não envia).
 3. Em jogo, escolher um alvo: o quadro aparece inteiro, no alto ao centro; o nível e a experiência aparecem no canto inferior esquerdo, e a vida e a mana acima da barra de ação (desde a #233).
 4. Morrer: a tela de morte cobre a tela inteira, com o botão no centro.
-5. Conferir as pendências acima (equipamento, "Criar conta", seleção com 4 personagens) e o retângulo do chat.
+5. Conferir na tela as quatro telas da #240: equipamento (C) em duas colunas, inteiro e sem rolagem; painel "Criar conta" com as três dicas e o aviso preenchidos, dentro da tela; seleção com 4 personagens, com a coluna de cartões sem cruzar o aviso nem os botões de baixo; diálogo com NPC à direita do chat, sem cobri-lo (também com a caixa de digitação aberta) nem o minimapa. Conferir também o retângulo do chat.

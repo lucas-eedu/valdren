@@ -38,6 +38,37 @@ public class ActionBarLayoutTests
         Assert.Equal(new LayoutRect(400, 360, 312, 22), Base.Notice2);
         Assert.Equal(410, Base.DialogBottom);
         Assert.Equal(532, Base.Bar.Bottom);
+        Assert.Equal(396, ActionBarLayout.DialogLeft);
+        Assert.Equal(388, ActionBarLayout.DialogWidth);
+        Assert.Equal(new LayoutRect(396, 210, 388, 200), Base.DialogRect(200));
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(200)]
+    [InlineData(322)]
+    public void Dialog_StaysOffTheChatAndTheMinimap(int height)
+    {
+        // Chat com a caixa de digitação aberta (32 a mais para cima, ChatWindow.InputSlack).
+        var chatWithInput = new LayoutRect(8, 236, 380, 192);
+        // Quadro do alvo, no centro de cima.
+        var targetFrame = new LayoutRect(370, 8, 220, 72);
+        var dialog = Base.DialogRect(height);
+
+        Assert.True(dialog.IsInside(960, 540), dialog.ToString());
+        Assert.False(dialog.Intersects(chatWithInput), $"{dialog} cobre o chat");
+        foreach (var piece in new[] { Minimap.ZoneBar, Minimap.Circle, Minimap.ButtonZoomIn, Minimap.ButtonZoomOut, Minimap.ButtonCenter })
+        {
+            Assert.False(dialog.Intersects(piece), $"{dialog} cobre o minimapa");
+        }
+
+        Assert.False(dialog.Intersects(Minimap.QuestPanel), $"{dialog} cobre a missão atual");
+        foreach (var part in new[] { Base.BuffRow, Base.Bar, Base.HpBar, Base.MpBar })
+        {
+            Assert.False(dialog.Intersects(part), $"{dialog} cobre {part}");
+        }
+
+        Assert.False(dialog.Intersects(targetFrame), $"{dialog} cobre o quadro do alvo");
     }
 
     [Theory]
@@ -117,6 +148,12 @@ public class ActionBarLayoutTests
         Assert.Equal(720 - 8, large.Bar.Bottom);
         Assert.Equal(640, large.Bar.X + (large.Bar.Width / 2));
         Assert.Equal(Base.DialogBottom + dy, large.DialogBottom);
+
+        // O diálogo fica preso à esquerda, como o chat: mesmo x, base deslocada.
+        var largeDialog = large.DialogRect(200);
+        Assert.Equal(396, largeDialog.X);
+        Assert.Equal(784, largeDialog.Right);
+        Assert.Equal(Base.DialogBottom + dy, largeDialog.Bottom);
     }
 
     [Fact]
