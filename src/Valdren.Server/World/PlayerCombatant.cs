@@ -43,10 +43,16 @@ namespace Valdren.Server.World;
 /// Aparência escolhida na criação (gênero, pele, penteado e cor do cabelo);
 /// nula é a padrão. Vai junto na troca de zona e no renascimento.
 /// </param>
+/// <param name="Loot">
+/// Preferências de loot da sessão (auto-loot), a mesma instância do
+/// personagem em jogo; nula é auto-loot ligado. Vai junto na troca de zona e
+/// no renascimento.
+/// </param>
 /// <remarks>
 /// A igualdade compara o conteúdo da aparência, com nulo igual a tudo vazio,
-/// o conjunto das skills aprendidas, com nulo igual a vazio, as missões e o
-/// inventário por referência e o <see cref="Look"/>, com nulo igual ao padrão.
+/// o conjunto das skills aprendidas, com nulo igual a vazio, as missões, o
+/// inventário e as preferências de loot por referência e o <see cref="Look"/>,
+/// com nulo igual ao padrão.
 /// </remarks>
 public sealed record PlayerCombatant(
     int Level,
@@ -58,7 +64,8 @@ public sealed record PlayerCombatant(
     IReadOnlyCollection<string>? LearnedSkills = null,
     QuestLog? Quests = null,
     Inventory? Inventory = null,
-    CharacterLook? Look = null)
+    CharacterLook? Look = null,
+    LootPreferences? Loot = null)
 {
     /// <summary>A aparência escolhida na criação; nula vira a padrão (<see cref="CharacterLookDefaults.Look"/>).</summary>
     public CharacterLook LookOrDefault => Look ?? CharacterLookDefaults.Look;
@@ -75,7 +82,8 @@ public sealed record PlayerCombatant(
         && SortedSkills(LearnedSkills).SequenceEqual(SortedSkills(other.LearnedSkills), StringComparer.Ordinal)
         && ReferenceEquals(Quests, other.Quests)
         && ReferenceEquals(Inventory, other.Inventory)
-        && LookOrDefault == other.LookOrDefault;
+        && LookOrDefault == other.LookOrDefault
+        && ReferenceEquals(Loot, other.Loot);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -99,6 +107,7 @@ public sealed record PlayerCombatant(
         hash.Add(Quests is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Quests));
         hash.Add(Inventory is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Inventory));
         hash.Add(LookOrDefault);
+        hash.Add(Loot is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Loot));
         return hash.ToHashCode();
     }
 

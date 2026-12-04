@@ -162,6 +162,54 @@ public class PartyStepTests
         Assert.True(firstAna < firstBia);
     }
 
+    [Fact]
+    public void Zone_Drops_FollowEachMembersOwnAutoLoot()
+    {
+        // Ana com o auto-loot ligado (padrão) e Bia com ele desligado: a pedra
+        // de Ana vai ao inventário; a de Bia cai no chão, no tile do rato, e só ela a pega.
+        var zone = Zone.FromMap(
+            "zona-de-missoes",
+            MonsterTestWorld.Map(
+                MonsterTestWorld.Open(80, 20),
+                [new ZonePoint(1, 1, ZonePointType.Entry, null), new ZonePoint(20, 10, ZonePointType.Monster, "rato-de-teste")]),
+            _clock,
+            _sessions,
+            random: new FixedCombatRandom(10),
+            gameData: TestQuests.Data,
+            behaviorRandom: new FixedCombatRandom(0));
+        zone.SetParties(new FixedParties([1, 2]));
+        var (ana, _, anaBag) = QuestPlayer(true);
+        var (bia, _, biaBag) = QuestPlayer(true);
+        zone.JoinAt(1, "Ana", 19, 10, ana with { Loot = new LootPreferences() });
+        zone.JoinAt(2, "Bia", 21, 10, bia with { Loot = new LootPreferences() });
+        Assert.True(zone.SetAutoLoot(2, false));
+        _sessions.Sends.Clear();
+
+        _clock.Advance(TimeSpan.FromMilliseconds(1500));
+        zone.Step();
+        zone.SetTarget(1, Assert.Single(zone.MonsterIds));
+        _clock.Advance(TimeSpan.FromMilliseconds(Tick));
+        zone.Step();
+        Assert.Empty(zone.MonsterIds);
+
+        Assert.Equal(1, anaBag.CountOf(Stone));
+        Assert.Equal([new ItemLooted(Stone, 1, LootDestination.Inventory)], Sent<ItemLooted>(1));
+        Assert.Equal(0, biaBag.CountOf(Stone));
+        Assert.Equal([new ItemLooted(Stone, 1, LootDestination.GroundAutoLootOff)], Sent<ItemLooted>(2));
+        var dropped = Assert.Single(zone.LootIds);
+        Assert.True(zone.TryGetLoot(dropped, out var itemId, out var quantity, out var owner));
+        Assert.Equal((Stone, 1, 2L), (itemId, quantity, owner));
+
+        zone.Interact(1, dropped);
+        Assert.Equal([new GatherRejected(dropped, GatherRejectReason.NotYours)], Sent<GatherRejected>(1));
+        Assert.Equal(1, anaBag.CountOf(Stone));
+
+        zone.Interact(2, dropped);
+        Assert.Empty(Sent<GatherRejected>(2));
+        Assert.Equal(1, biaBag.CountOf(Stone));
+        Assert.Empty(zone.LootIds);
+    }
+
     /// <summary>Um DK com inventário e, se pedido, com teste-derrotar e teste-coletar ativas.</summary>
     private static (PlayerCombatant Combat, QuestLog Log, Inventory Inventory) QuestPlayer(bool withQuests)
     {

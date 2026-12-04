@@ -334,6 +334,15 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>Liga ou desliga o auto-loot na zona em que a sessão está (ver <see cref="Zone.SetAutoLoot"/>).</summary>
+    public void SetAutoLoot(long sessionId, bool enabled)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.SetAutoLoot(sessionId, enabled);
+        }
+    }
+
     /// <summary>
     /// Confere os objetivos <c>ir_ate</c> do jogador na zona em que ele está
     /// (ver <see cref="Zone.CheckLocals(long)"/>); usado depois da entrada no mundo.

@@ -155,6 +155,7 @@ public static class QuestTexts
         GatherRejectReason.OutOfRange => "Chegue mais perto para pegar.",
         GatherRejectReason.NotNeeded => "Você não precisa disto agora.",
         GatherRejectReason.InventoryFull => "Inventário cheio.",
+        GatherRejectReason.NotYours => "Este item não é seu.",
         _ => "Não foi possível pegar.",
     };
 

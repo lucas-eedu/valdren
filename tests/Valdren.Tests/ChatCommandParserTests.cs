@@ -4,7 +4,7 @@ namespace Valdren.Tests;
 
 /// <summary>
 /// Linha digitada no chat (<see cref="ChatCommandParser"/>): texto local,
-/// <c>/g</c>, <c>/convidar</c>, <c>/sair</c>, comandos desconhecidos ou sem
+/// <c>/g</c>, <c>/convidar</c>, <c>/sair</c>, <c>/recolher</c>, comandos desconhecidos ou sem
 /// argumento e o limite de tamanho depois da limpeza.
 /// </summary>
 public class ChatCommandParserTests
@@ -88,6 +88,24 @@ public class ChatCommandParserTests
     public void LeaveCommand_IsLeave(string line)
     {
         Assert.Equal(ChatCommandKind.Leave, ChatCommandParser.Parse(line).Kind);
+    }
+
+    [Theory]
+    [InlineData("/recolher")]
+    [InlineData("/RECOLHER")]
+    [InlineData("/Recolher")]
+    [InlineData("   /recolher")]
+    [InlineData("/recolher agora mesmo")]
+    public void AutoLootCommand_IsToggleAutoLoot_WithoutArgument(string line)
+    {
+        Assert.Equal(new ChatCommand(ChatCommandKind.ToggleAutoLoot, string.Empty), ChatCommandParser.Parse(line));
+    }
+
+    [Fact]
+    public void AutoLootCommand_IsRecolher()
+    {
+        Assert.Equal("/recolher", ChatCommandParser.AutoLootCommand);
+        Assert.Equal(ChatCommandKind.Unknown, ChatCommandParser.Parse("/recolherja").Kind);
     }
 
     [Theory]

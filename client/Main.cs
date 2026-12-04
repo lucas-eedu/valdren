@@ -287,6 +287,10 @@ public partial class Main : Control
     // boneco, o círculo fica aqui enquanto só a força desce.
     private Vector2 _lastAboveCenter = Vector2.Zero;
     private bool _inGame;
+
+    // Recolher automático do loot: espelho do servidor, ligado a cada entrada
+    // no mundo e atualizado pelo AutoLootState.
+    private bool _autoLoot = true;
     private bool _minimapEnabled = true;
     private ulong _loadingHideAtMs;
 
@@ -814,8 +818,8 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Linha enviada no chat: texto local, <c>/g</c>, <c>/convidar</c> e
-    /// <c>/sair</c> viram pedidos; comando desconhecido, sem argumento ou
+    /// Linha enviada no chat: texto local, <c>/g</c>, <c>/convidar</c>,
+    /// <c>/sair</c> e <c>/recolher</c> viram pedidos; comando desconhecido, sem argumento ou
     /// texto longo demais só viram aviso no chat, sem enviar nada.
     /// </summary>
     private void HandleChatLine(string line)
@@ -847,6 +851,10 @@ public partial class Main : Control
                 break;
             case ChatCommandKind.TooLong:
                 AddChatLine(ChatLine.Notice(ChatClientTexts.MessageTooLong));
+                break;
+            case ChatCommandKind.ToggleAutoLoot:
+                // A linha de aviso vem com o AutoLootState do servidor.
+                SendPartyRequest(new SetAutoLoot(!_autoLoot));
                 break;
         }
     }
@@ -2196,6 +2204,13 @@ public partial class Main : Control
             case ChatRejected chatRejected:
                 AddChatLine(ChatLine.Notice(ChatClientTexts.ChatRejected(chatRejected.Reason)));
                 break;
+            case AutoLootState autoLootState:
+                _autoLoot = autoLootState.Enabled;
+                AddChatLine(ChatLine.Notice(LootTexts.AutoLootState(autoLootState.Enabled)));
+                break;
+            case ItemLooted looted:
+                AddChatLine(ChatLine.Notice(LootTexts.Looted(looted, ClientGameData.Data)));
+                break;
             case PartyInviteReceived invite:
                 ShowPartyInvite(invite);
                 break;
@@ -2655,6 +2670,7 @@ public partial class Main : Control
     private void EnterGame()
     {
         _inGame = true;
+        _autoLoot = true;
         _loginScreen.SetNotice(string.Empty);
         _listScreen.SetNotice(string.Empty);
 

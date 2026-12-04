@@ -75,7 +75,7 @@ Progresso que completa ou desfaz um objetivo recalcula os marcadores.
 
 ### Item que cai de monstro
 
-No abate de monstro que não é chefe, para quem recebe o abate e, em grupo, para cada membro elegível (cada um com o próprio sorteio, na ordem dos elegíveis, logo depois do `derrotar` dele); na morte de um chefe, para todos do crédito do `chefe` (a tabela de dano e os elegíveis, uma vez cada, logo depois do `chefe` de cada um; decisão do dono, #132, ver abaixo), cada objetivo `coletar` **incompleto** de missão **ativa** com uma entrada em `drops` para aquele monstro sorteia a chance pelo sorteio injetável da zona (o do dano, `random` de `Zone.FromMap`; cai quando `Next(0, 100) < chancePercent`). Sucesso dá 1 unidade direto no inventário (`InventorySlotChanged` e `QuestProgress`). Inventário cheio: a unidade se perde, sem mensagem (**provisório**). Sem missão ativa ou com o objetivo completo, nada cai.
+No abate de monstro que não é chefe, para quem recebe o abate e, em grupo, para cada membro elegível (cada um com o próprio sorteio, na ordem dos elegíveis, logo depois do `derrotar` dele); na morte de um chefe, para todos do crédito do `chefe` (a tabela de dano e os elegíveis, uma vez cada, logo depois do `chefe` de cada um; decisão do dono, #132, ver abaixo), cada objetivo `coletar` **incompleto** de missão **ativa** com uma entrada em `drops` para aquele monstro sorteia a chance pelo sorteio injetável da zona (o do dano, `random` de `Zone.FromMap`; cai quando `Next(0, 100) < chancePercent`). Sucesso entrega 1 unidade pelo ponto único do loot (`Zone.DeliverLoot`, auto-loot, #231): com o auto-loot ligado (padrão), vai direto ao inventário (`InventorySlotChanged` e `QuestProgress`); se não cabe, ou com o auto-loot desligado (`/recolher`), cai no chão, no tile do monstro, como item só do dono, que pega depois com `InteractWithEntity`. Em todos os casos o dono recebe um `ItemLooted` com o destino. Nada se perde. Regras completas em `docs/tecnico/2026-12-04-auto-loot.md`. Sem missão ativa ou com o objetivo completo, nada cai.
 
 ### Pegar item de coleta (`InteractWithEntity` numa entidade `Gatherable`)
 
@@ -107,7 +107,7 @@ A zona guarda por jogador o último marcador enviado de cada NPC à vista. Quand
 | `QuestAbandoned` | 134 | servidor → só o jogador | `QuestId` |
 | `QuestRejected` | 135 | servidor → só o jogador | `QuestId`, `Reason` (`QuestRejectReason : byte`: `Unknown = 0`, `UnknownQuest = 1`, `OutOfRange = 2`, `WrongNpc = 3`, `AlreadyActive = 4`, `AlreadyCompleted = 5`, `LevelTooLow = 6`, `MissingPrerequisite = 7`, `TooManyActive = 8`, `NotActive = 9`, `ObjectivesIncomplete = 10`, `InventoryFull = 11`) |
 | `NpcQuestMarker` | 136 | servidor → só o jogador | `NpcEntityId`, `Marker` (`QuestMarker`) |
-| `GatherRejected` | 137 | servidor → só o jogador | `EntityId`, `Reason` (`GatherRejectReason : byte`: `Unknown = 0`, `OutOfRange = 1`, `NotNeeded = 2`, `InventoryFull = 3`) |
+| `GatherRejected` | 137 | servidor → só o jogador | `EntityId`, `Reason` (`GatherRejectReason : byte`: `Unknown = 0`, `OutOfRange = 1`, `NotNeeded = 2`, `InventoryFull = 3`; `NotYours = 4` desde a versão 22, para o item no chão de outro jogador, ver `docs/tecnico/2026-12-04-auto-loot.md`) |
 | `QuestRewarded` | 138 | servidor → só o jogador | `QuestId`, `Experience` (`long`, efetivamente ganha; 0 no nível 30), `Items`: lista de `QuestRewardItemState(ItemId, Quantity)` na ordem do arquivo; igualdade pelo conteúdo |
 
 Como o cliente mostra essas mensagens (aviso da recompensa, rastreador, diário, marcadores e minimapa) está em `docs/tecnico/interface-de-missoes.md` (tarefa 6.4, sem mudar o protocolo).
@@ -213,7 +213,7 @@ O jogo tem só a linha de missão principal, cada missão levando à seguinte (d
 
 - Escolha entre recompensas e moeda (fora da 6.3). A recompensa por classe e o set do nível 5 entraram na 8.4a; o set e a arma do nível 10, na 8.4c. A recompensa de missão não é dividida em grupo: cada um entrega a própria missão.
 - Limite diário ou semanal das repetíveis e contador de vezes (a regra de repetição atual é provisória).
-- Item de missão no chão (queda com inventário cheio se perde).
+- A queda com inventário cheio deixou de se perder: desde a #231 ela cai no chão como item do dono (ver `docs/tecnico/2026-12-04-auto-loot.md`). Tabela de loot de monstro (equipamento, materiais) e ouro continuam fora.
 - Os pontos `local` e `coleta` das missões opcionais entraram na 8.5; os do ato 1, na 8.4a; o do ato 2, na 8.4b; os do ato 3, na 8.4c. O comportamento dos chefes reais entrou na 8.7: ver `docs/tecnico/chefes.md`.
 
 ## Crédito do `chefe` e as missões dos chefes (8.7)

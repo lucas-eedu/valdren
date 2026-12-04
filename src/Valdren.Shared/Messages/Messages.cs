@@ -37,6 +37,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(23, typeof(SendChatMessage))]
 [MemoryPackUnion(24, typeof(DeleteCharacterRequest))]
 [MemoryPackUnion(25, typeof(StatusRequest))]
+[MemoryPackUnion(26, typeof(SetAutoLoot))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -84,6 +85,8 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(144, typeof(ChatMessageReceived))]
 [MemoryPackUnion(145, typeof(ChatRejected))]
 [MemoryPackUnion(146, typeof(ServerStatusReply))]
+[MemoryPackUnion(147, typeof(AutoLootState))]
+[MemoryPackUnion(148, typeof(ItemLooted))]
 public partial interface IMessage
 {
 }
@@ -1234,12 +1237,18 @@ public enum GatherRejectReason : byte
     /// <summary>Nenhuma missão ativa precisa do item.</summary>
     NotNeeded = 2,
 
-    /// <summary>O item não cabe no inventário; o ponto não some.</summary>
+    /// <summary>O item não cabe no inventário; o ponto (ou o item no chão) não some.</summary>
     InventoryFull = 3,
+
+    /// <summary>O item no chão é de outro jogador; só o dono pega.</summary>
+    NotYours = 4,
 }
 
-/// <summary>O pedido de pegar o item de coleta foi recusado. Só quem pediu recebe; nada mudou.</summary>
-/// <param name="EntityId">Id da entidade do item de coleta.</param>
+/// <summary>
+/// O pedido de pegar o item de coleta (ou o item no chão) foi recusado. Só
+/// quem pediu recebe; nada mudou.
+/// </summary>
+/// <param name="EntityId">Id da entidade do item de coleta ou do item no chão.</param>
 /// <param name="Reason">Motivo.</param>
 [MemoryPackable]
 public sealed partial record GatherRejected(int EntityId, GatherRejectReason Reason) : IServerMessage;
@@ -1567,3 +1576,44 @@ public sealed partial record StatusRequest : IClientMessage;
 /// <param name="ProtocolVersion">Versão do protocolo do servidor.</param>
 [MemoryPackable]
 public sealed partial record ServerStatusReply(int ProtocolVersion) : IServerMessage;
+
+/// <summary>
+/// Liga ou desliga o recolhimento automático do loot (auto-loot) do próprio
+/// personagem. Vale para a sessão: a cada entrada no mundo volta a ligado.
+/// A resposta é um <see cref="AutoLootState"/>, só a quem pediu.
+/// </summary>
+/// <param name="Enabled"><c>true</c> liga; <c>false</c> desliga.</param>
+[MemoryPackable]
+public sealed partial record SetAutoLoot(bool Enabled) : IClientMessage;
+
+/// <summary>Estado do recolhimento automático depois de um <see cref="SetAutoLoot"/>. Só quem pediu recebe.</summary>
+/// <param name="Enabled">Se o auto-loot ficou ligado.</param>
+[MemoryPackable]
+public sealed partial record AutoLootState(bool Enabled) : IServerMessage;
+
+/// <summary>Para onde foi o loot de um monstro (ver <see cref="ItemLooted"/>).</summary>
+public enum LootDestination : byte
+{
+    /// <summary>Destino não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Foi direto ao inventário (auto-loot ligado).</summary>
+    Inventory = 1,
+
+    /// <summary>Não coube no inventário e caiu no chão, como item do dono.</summary>
+    GroundInventoryFull = 2,
+
+    /// <summary>O auto-loot está desligado: caiu no chão, como item do dono.</summary>
+    GroundAutoLootOff = 3,
+}
+
+/// <summary>
+/// Loot de monstro entregue ao jogador: foi ao inventário ou caiu no chão,
+/// como item dele, no tile do monstro. Só o dono recebe; os espaços mudados
+/// do inventário vêm nos <see cref="InventorySlotChanged"/> de antes.
+/// </summary>
+/// <param name="ItemId">Id do item (de <c>data/items.json</c>).</param>
+/// <param name="Quantity">Quantidade.</param>
+/// <param name="Destination">Para onde foi.</param>
+[MemoryPackable]
+public sealed partial record ItemLooted(string ItemId, int Quantity, LootDestination Destination) : IServerMessage;

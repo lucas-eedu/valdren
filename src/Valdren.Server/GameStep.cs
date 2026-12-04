@@ -218,6 +218,10 @@ public sealed class GameStep
                             HandleAbandonQuest(command.SessionId, abandon.QuestId);
                             break;
 
+                        case SetAutoLoot autoLoot:
+                            HandleSetAutoLoot(command.SessionId, autoLoot.Enabled);
+                            break;
+
                         case RespawnRequest:
                             Respawn(command.SessionId);
                             break;
@@ -439,7 +443,8 @@ public sealed class GameStep
             quests);
 
         // A zona recebe a mesma instância de vida e mana, das missões e do
-        // inventário do personagem em jogo.
+        // inventário do personagem em jogo. As preferências de loot são da
+        // sessão: cada entrada no mundo começa com o auto-loot ligado.
         var combat = new PlayerCombatant(
             character.Level,
             stats,
@@ -450,7 +455,8 @@ public sealed class GameStep
             learned,
             quests,
             inventory,
-            character.Look);
+            character.Look,
+            new LootPreferences());
         if (vitals.IsDead)
         {
             vitals.RestoreFull();
@@ -488,6 +494,19 @@ public sealed class GameStep
         if (_online.TryGet(sessionId, out _))
         {
             _world.AbandonQuest(sessionId, questId);
+        }
+    }
+
+    /// <summary>
+    /// Pedido de ligar ou desligar o auto-loot: entregue à zona da sessão (ver
+    /// <see cref="Zone.SetAutoLoot"/>), que responde o <see cref="AutoLootState"/>;
+    /// sessão fora do jogo: ignorado. Não vai ao banco.
+    /// </summary>
+    private void HandleSetAutoLoot(long sessionId, bool enabled)
+    {
+        if (_online.TryGet(sessionId, out _))
+        {
+            _world.SetAutoLoot(sessionId, enabled);
         }
     }
 

@@ -281,7 +281,11 @@ public sealed partial class Zone
     /// do chefe (decisão do dono, #132; ver <c>docs/tecnico/chefes.md</c>);
     /// de monstro que não é chefe, avançam junto, como antes.
     /// </summary>
-    private void OnMonsterKilled(Entity player, MonsterData monster)
+    /// <param name="player">Quem recebe o abate.</param>
+    /// <param name="monster">Dados do monstro.</param>
+    /// <param name="x">Coluna do tile do monstro morto (onde cai o loot que não vai ao inventário).</param>
+    /// <param name="y">Fileira do tile do monstro morto.</param>
+    private void OnMonsterKilled(Entity player, MonsterData monster, int x, int y)
     {
         if (player.Quests is not { } log || _npcData is null)
         {
@@ -300,7 +304,7 @@ public sealed partial class Zone
             o => (o.Type == QuestObjectiveType.Defeat || (withBoss && o.Type == QuestObjectiveType.Boss))
                 && string.Equals(o.MonsterId, monster.Id, StringComparison.Ordinal));
 
-        RollQuestDrops(player, drops);
+        RollQuestDrops(player, drops, x, y);
     }
 
     /// <summary>
@@ -312,7 +316,11 @@ public sealed partial class Zone
     /// recebe o item, vivo ou morto (decisão do dono em 2026-12-02, #132).
     /// PROVISÓRIO (docs/design/2026-12-02-valores-provisorios-chefes.md).
     /// </summary>
-    private void OnBossCredited(Entity player, MonsterData monster)
+    /// <param name="player">Jogador do crédito.</param>
+    /// <param name="monster">Dados do chefe.</param>
+    /// <param name="x">Coluna do tile do chefe morto (onde cai o loot que não vai ao inventário).</param>
+    /// <param name="y">Fileira do tile do chefe morto.</param>
+    private void OnBossCredited(Entity player, MonsterData monster, int x, int y)
     {
         if (player.Quests is not { } log || _npcData is null)
         {
@@ -326,16 +334,19 @@ public sealed partial class Zone
             player,
             o => o.Type == QuestObjectiveType.Boss && string.Equals(o.MonsterId, monster.Id, StringComparison.Ordinal));
 
-        RollQuestDrops(player, drops);
+        RollQuestDrops(player, drops, x, y);
     }
 
     /// <summary>
     /// Sorteio das quedas de item de missão para o jogador: as chances de
     /// <see cref="QuestRules.DropChances"/> dos objetivos <c>coletar</c>
     /// incompletos, calculadas pelo chamador pelo estado antes do avanço,
-    /// cada uma com o próprio sorteio e 1 unidade por sucesso.
+    /// cada uma com o próprio sorteio e 1 unidade por sucesso. Cada unidade
+    /// sai pelo ponto único do loot (<see cref="DeliverLoot"/>): inventário
+    /// com o auto-loot ligado; chão, no tile do monstro, quando não cabe ou
+    /// com ele desligado.
     /// </summary>
-    private void RollQuestDrops(Entity player, IReadOnlyList<(string ItemId, int ChancePercent)> drops)
+    private void RollQuestDrops(Entity player, IReadOnlyList<(string ItemId, int ChancePercent)> drops, int x, int y)
     {
         foreach (var (itemId, chance) in drops)
         {
@@ -344,8 +355,7 @@ public sealed partial class Zone
                 continue;
             }
 
-            // Inventário cheio: a unidade se perde, sem mensagem (PROVISÓRIO).
-            GiveItem(player, itemId);
+            DeliverLoot(player, itemId, 1, x, y);
         }
     }
 
@@ -376,18 +386,18 @@ public sealed partial class Zone
     }
 
     /// <summary>
-    /// Dá 1 unidade do item ao jogador: um <see cref="InventorySlotChanged"/>
-    /// por espaço mudado e o recálculo de <c>coletar</c>.
+    /// Dá a quantidade do item (padrão 1) ao jogador: um
+    /// <see cref="InventorySlotChanged"/> por espaço mudado e o recálculo de <c>coletar</c>.
     /// </summary>
     /// <returns><c>false</c> se não coube (nada muda).</returns>
-    private bool GiveItem(Entity player, string itemId)
+    private bool GiveItem(Entity player, string itemId, int quantity = 1)
     {
         if (player.Inventory is not { } inventory)
         {
             return false;
         }
 
-        var change = inventory.TryAdd(itemId, 1);
+        var change = inventory.TryAdd(itemId, quantity);
         if (!change.Success)
         {
             return false;

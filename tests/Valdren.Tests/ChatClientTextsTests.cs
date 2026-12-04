@@ -80,7 +80,7 @@ public class ChatClientTextsTests
         Assert.Equal("Você não está em um grupo.", ChatClientTexts.ChatRejected(ChatRejectReason.NotInParty));
         Assert.Equal("Não foi possível enviar a mensagem.", ChatClientTexts.ChatRejected(ChatRejectReason.Unknown));
         Assert.Equal("Mensagem longa demais (máximo de 200 caracteres).", ChatClientTexts.MessageTooLong);
-        Assert.Equal("Comando desconhecido: /xyz. Use /g, /convidar ou /sair.", ChatClientTexts.UnknownCommand("/xyz"));
+        Assert.Equal("Comando desconhecido: /xyz. Use /g, /convidar, /sair ou /recolher.", ChatClientTexts.UnknownCommand("/xyz"));
         Assert.Equal("Escreva a mensagem depois de /g.", ChatClientTexts.MissingArgument("/g"));
         Assert.Equal("Escreva o nome depois de /convidar.", ChatClientTexts.MissingArgument("/convidar"));
         Assert.Equal("Esse membro está longe demais.", ChatClientTexts.MemberTooFar);

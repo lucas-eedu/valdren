@@ -35,11 +35,12 @@ O chat e o quadro ficam na camada do HUD; o convite, na camada das janelas. As t
 | `/g <texto>` | `SendChatMessage(Party, texto)`. Sem grupo, o servidor responde `NotInParty`. |
 | `/convidar <nome>` | `PartyInvite(0, nome)` com a primeira palavra; o cliente não valida o nome (o servidor responde `TargetNotFound`). Aviso "Convite enviado para <nome>." |
 | `/sair` | `PartyLeave`; o resto da linha é ignorado. |
+| `/recolher` | `SetAutoLoot` com o contrário do estado atual (auto-loot, #231); o resto da linha é ignorado. A linha de aviso vem com o `AutoLootState` do servidor. Ver `docs/tecnico/2026-12-04-auto-loot.md`. |
 | `/g` ou `/convidar` sem argumento | Só aviso no chat. |
 | Outra palavra com `/` | Só aviso de comando desconhecido. |
 | Texto local ou de grupo com mais de 200 caracteres depois da limpeza | Só aviso de mensagem longa. |
 
-**O que vira linha.** `ChatMessageReceived` (local, grupo ou sistema, pelo `ChatLine.FromMessage`; canal desconhecido vira local); `ChatRejected`, `PartyRejected`, `PartyInviteAnswered` e `PartyLeft` como aviso, com os textos de `ChatClientTexts`; o convite recebido como linha de sistema; os avisos dos comandos, do convite enviado e do membro longe. Cada tipo tem a sua cor.
+**O que vira linha.** `ChatMessageReceived` (local, grupo ou sistema, pelo `ChatLine.FromMessage`; canal desconhecido vira local); `ChatRejected`, `PartyRejected`, `PartyInviteAnswered` e `PartyLeft` como aviso, com os textos de `ChatClientTexts`; `AutoLootState` e `ItemLooted` como aviso, com os textos de `LootTexts` (#231); o convite recebido como linha de sistema; os avisos dos comandos, do convite enviado e do membro longe. Cada tipo tem a sua cor.
 
 **Sem BBCode e sem quebra.** O histórico é um `RichTextLabel` com `BbcodeEnabled` falso, e o texto entra só com `PushColor`, `AddText`, `Pop` e `Newline`, nunca com `AppendText`: nome ou texto de jogador nunca vira formatação. Antes de entrar, nome e texto passam por `ChatDisplay.Sanitize`, que troca por espaço todo `char.IsControl` e os separadores U+2028 e U+2029, para nenhuma linha quebrar. Essa limpeza é só de exibição; nada mais é removido. Desde a #130, o servidor (`ChatRules.Clean`) já remove os caracteres invisíveis e de direção (controles bidirecionais, como U+202E, largura zero e os separadores U+2028 e U+2029; lista em `docs/tecnico/chat.md`); a exibição continua trocando os controles e U+2028/U+2029 por espaço, como defesa.
 
@@ -64,7 +65,7 @@ O chat e o quadro ficam na camada do HUD; o convite, na camada das janelas. As t
 
 ## Testes
 
-- `tests/Valdren.Tests/ChatCommandParserTests.cs`: vazio, texto local limpo, `/g` (maiúsculas, sem texto, `/grupo`), `/convidar` (primeira palavra, sem nome), `/sair` com ou sem resto, desconhecido, 200 aceitos e 201 recusados (local e grupo, depois da limpeza), controles removidos.
+- `tests/Valdren.Tests/ChatCommandParserTests.cs`: vazio, texto local limpo, `/g` (maiúsculas, sem texto, `/grupo`), `/convidar` (primeira palavra, sem nome), `/sair` com ou sem resto, `/recolher` (maiúsculas, espaços antes, resto ignorado), desconhecido, 200 aceitos e 201 recusados (local e grupo, depois da limpeza), controles removidos.
 - `tests/Valdren.Tests/ChatLogTests.cs`: ordem, limite de 100, `Clear`, `FromMessage` para local, grupo, sistema e canal desconhecido.
 - `tests/Valdren.Tests/ChatDisplayTests.cs`: U+2028, U+2029, controles viram espaço; U+202E e U+200B continuam; formato de cada tipo.
 - `tests/Valdren.Tests/ChatClientTextsTests.cs`: texto para todo valor dos enums (inclusive fora deles), nomes nos textos e os textos provisórios exatos.

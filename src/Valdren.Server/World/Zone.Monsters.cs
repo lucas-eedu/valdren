@@ -813,14 +813,14 @@ public sealed partial class Zone
             {
                 foreach (var player in BossCreditOf(monster.Brain, eligible))
                 {
-                    OnBossCredited(player, data);
+                    OnBossCredited(player, data, monster.X, monster.Y);
                 }
             }
 
             // Depois derrotar e, em monstro que não é chefe, queda de item, para cada elegível, na mesma ordem.
             foreach (var member in eligible)
             {
-                OnMonsterKilled(member, data);
+                OnMonsterKilled(member, data, monster.X, monster.Y);
             }
 
             // Sai da zona: os efeitos somem sem mensagem (quem o via recebe o EntityDespawned).

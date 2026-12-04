@@ -35,6 +35,7 @@ public class QuestTextsTests
         Assert.Equal("Chegue mais perto para pegar.", QuestTexts.GatherRejected(GatherRejectReason.OutOfRange));
         Assert.Equal("Você não precisa disto agora.", QuestTexts.GatherRejected(GatherRejectReason.NotNeeded));
         Assert.Equal("Inventário cheio.", QuestTexts.GatherRejected(GatherRejectReason.InventoryFull));
+        Assert.Equal("Este item não é seu.", QuestTexts.GatherRejected(GatherRejectReason.NotYours));
         Assert.Equal("Não foi possível pegar.", QuestTexts.GatherRejected(GatherRejectReason.Unknown));
     }
 
