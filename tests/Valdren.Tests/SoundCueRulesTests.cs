@@ -2,6 +2,7 @@ using Valdren.Shared.Audio;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Shops;
 
 namespace Valdren.Tests;
 
@@ -29,7 +30,7 @@ public class SoundCueRulesTests
     [MemberData(nameof(EffectMessages))]
     public void Messages_OfTheSelf_PlayTheirEffect_WithoutPosition(IServerMessage message, string expected)
     {
-        var cue = Assert.Single(SoundCueRules.ForMessage(message, Self));
+        var cue = Assert.Single(SoundCueRules.ForMessage(message, Self, false));
 
         Assert.Equal(new SoundCue(expected, SoundChannel.Effects, null), cue);
     }
@@ -39,17 +40,93 @@ public class SoundCueRulesTests
     {
         Assert.Equal(
             new SoundCue(SoundEvents.LevelUp, SoundChannel.Effects, Other),
-            Assert.Single(SoundCueRules.ForMessage(new EntityLevelUp(Other, 3), Self)));
+            Assert.Single(SoundCueRules.ForMessage(new EntityLevelUp(Other, 3), Self, false)));
         Assert.Equal(
             new SoundCue(SoundEvents.PlayerDeath, SoundChannel.Effects, Other),
-            Assert.Single(SoundCueRules.ForMessage(new EntityDied(Other), Self)));
+            Assert.Single(SoundCueRules.ForMessage(new EntityDied(Other), Self, false)));
+    }
+
+    [Fact]
+    public void Death_FromSnapshot_DoesNotPlay()
+    {
+        Assert.Empty(SoundCueRules.ForMessage(new EntityDied(Other), Self, true));
+        Assert.Empty(SoundCueRules.ForMessage(new EntityDied(Self), Self, true));
+    }
+
+    [Fact]
+    public void Snapshot_OfADeadPlayer_DoesNotPlayDeath_ButARealDeathLaterDoes()
+    {
+        var tracker = new SoundSnapshotTracker();
+        IServerMessage[] snapshot =
+        [
+            new EntitySpawned(Other, "Fulano", 3, 4),
+            new EntityAppearance(Other, [], new CharacterLook("masculino", "clara", "curto", "preto")),
+            new ShopSign(Other, PlayerShopKind.Sell, "Loja"),
+            new EntityPvpStatus(Other, Valdren.Shared.Pvp.PvpStatus.Flagged),
+            new EntityDied(Other),
+        ];
+
+        var cues = snapshot.SelectMany(m => SoundCueRules.ForMessage(m, Self, tracker.Observe(m))).ToList();
+
+        Assert.Empty(cues);
+
+        // Renasce, entra de novo na vista vivo e morre de verdade depois.
+        IServerMessage[] later =
+        [
+            new EntitySpawned(Other, "Fulano", 3, 4),
+            new EntityMoved(Other, 3, 5, 300),
+            new EntityDied(Other),
+        ];
+        cues = later.SelectMany(m => SoundCueRules.ForMessage(m, Self, tracker.Observe(m))).ToList();
+
+        Assert.Equal([new SoundCue(SoundEvents.PlayerDeath, SoundChannel.Effects, Other)], cues);
+    }
+
+    [Fact]
+    public void Snapshot_OfTheSelfOnEntry_DoesNotPlayDeath()
+    {
+        var tracker = new SoundSnapshotTracker();
+        IServerMessage[] entry =
+        [
+            new ServerWelcome(Self, "vila-de-tharn"),
+            new EntitySpawned(Self, "Eu", 3, 4),
+            new EntityDied(Self),
+        ];
+
+        Assert.Empty(entry.SelectMany(m => SoundCueRules.ForMessage(m, Self, tracker.Observe(m))));
+    }
+
+    [Fact]
+    public void Tracker_DeathOfAnotherEntity_AfterASpawn_IsReal()
+    {
+        var tracker = new SoundSnapshotTracker();
+
+        Assert.True(tracker.Observe(new EntitySpawned(Other, "Fulano", 3, 4)));
+        Assert.False(tracker.Observe(new EntityDied(Other + 1)));
+        Assert.False(tracker.Observe(new EntityDied(Other)));
+    }
+
+    [Fact]
+    public void Tracker_AppearanceOfAnotherEntity_EndsTheSnapshot()
+    {
+        var tracker = new SoundSnapshotTracker();
+
+        tracker.Observe(new EntitySpawned(Other, "Fulano", 3, 4));
+        Assert.False(tracker.Observe(new EntityAppearance(Other + 1, [], new CharacterLook("a", "b", "c", "d"))));
+        Assert.False(tracker.Observe(new EntityDied(Other)));
+    }
+
+    [Fact]
+    public void Tracker_DeathWithoutSpawn_IsReal()
+    {
+        Assert.False(new SoundSnapshotTracker().Observe(new EntityDied(Other)));
     }
 
     [Fact]
     public void StepsOfOthers_AndOutsideTheGame_DoNotPlay()
     {
-        Assert.Empty(SoundCueRules.ForMessage(new EntityMoved(Other, 1, 1, 300), Self));
-        Assert.Empty(SoundCueRules.ForMessage(new EntityMoved(Self, 1, 1, 300), null));
+        Assert.Empty(SoundCueRules.ForMessage(new EntityMoved(Other, 1, 1, 300), Self, false));
+        Assert.Empty(SoundCueRules.ForMessage(new EntityMoved(Self, 1, 1, 300), null, false));
     }
 
     [Theory]
@@ -59,7 +136,7 @@ public class SoundCueRulesTests
     [InlineData(TradeCloseReason.InventoryFull)]
     public void TradeClosed_NotCompleted_DoesNotPlay(TradeCloseReason reason)
     {
-        Assert.Empty(SoundCueRules.ForMessage(new TradeClosed("Fulano", reason), Self));
+        Assert.Empty(SoundCueRules.ForMessage(new TradeClosed("Fulano", reason), Self, false));
     }
 
     public static TheoryData<IServerMessage> Rejections() => new()
@@ -83,14 +160,14 @@ public class SoundCueRulesTests
     {
         Assert.Equal(
             new SoundCue(SoundEvents.Error, SoundChannel.Interface, null),
-            Assert.Single(SoundCueRules.ForMessage(message, Self)));
+            Assert.Single(SoundCueRules.ForMessage(message, Self, false)));
     }
 
     [Fact]
     public void OtherMessages_DoNotPlay()
     {
-        Assert.Empty(SoundCueRules.ForMessage(new EntityDespawned(Other), Self));
-        Assert.Empty(SoundCueRules.ForMessage(new KarmaChanged(3), Self));
+        Assert.Empty(SoundCueRules.ForMessage(new EntityDespawned(Other), Self, false));
+        Assert.Empty(SoundCueRules.ForMessage(new KarmaChanged(3), Self, false));
     }
 
     [Theory]

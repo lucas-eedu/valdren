@@ -302,8 +302,8 @@ public partial class LoginScreen : HBoxContainer
     /// Monta o som nas Opções (#273), em código e sem mexer no <c>.tscn</c>:
     /// quatro sliders de 0 a 100 (passo 5) e a caixa de silenciar fora de
     /// foco, antes do botão Voltar. Muda ao vivo pelo
-    /// <see cref="SoundSettingsChanged"/>; grava ao soltar o slider e ao
-    /// mudar a caixa.
+    /// <see cref="SoundSettingsChanged"/>; grava ao soltar o slider, ao
+    /// mudar a caixa e ao voltar das Opções.
     /// </summary>
     private void BuildSoundOptions()
     {
@@ -375,6 +375,9 @@ public partial class LoginScreen : HBoxContainer
         {
             return;
         }
+
+        // O som também é gravado aqui: o slider mudado pelo teclado não emite DragEnded.
+        AudioPreferences.Save(_soundSettings);
 
         var host = _serverEdit.Text.Trim();
         if (host.Length == 0)

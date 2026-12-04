@@ -350,6 +350,7 @@ public partial class Main : Control
     // Som do jogo (#273): barramentos, música por zona e efeitos.
     private AudioDirector _audio = null!;
     private ulong _musicCheckAtMs;
+    private readonly SoundSnapshotTracker _soundSnapshot = new();
 
     public override void _Ready()
     {
@@ -2832,9 +2833,11 @@ public partial class Main : Control
     private void HandleMessage(IMessage message)
     {
         // Sons das mensagens (#273); os de dano e de skill saem no ShowDamage e no NoteSkillProjectile.
+        // O EntityDied que acompanha a entrada na vista de um jogador já morto é estado, não morte.
         if (message is IServerMessage serverMessage)
         {
-            PlayCues(SoundCueRules.ForMessage(serverMessage, _selfId));
+            var fromSnapshot = _soundSnapshot.Observe(serverMessage);
+            PlayCues(SoundCueRules.ForMessage(serverMessage, _selfId, fromSnapshot));
         }
 
         switch (message)

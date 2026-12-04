@@ -23,8 +23,14 @@ public static class SoundCueRules
     /// </summary>
     /// <param name="message">A mensagem.</param>
     /// <param name="selfId">Id da entidade do próprio jogador; nulo fora do jogo.</param>
-    public static IReadOnlyList<SoundCue> ForMessage(IServerMessage message, int? selfId) => message switch
+    /// <param name="fromSnapshot">
+    /// Se a mensagem é estado inicial de uma entidade que entrou na vista (ver
+    /// <see cref="SoundSnapshotTracker"/>): o <see cref="EntityDied"/> de um
+    /// jogador que já estava morto não toca.
+    /// </param>
+    public static IReadOnlyList<SoundCue> ForMessage(IServerMessage message, int? selfId, bool fromSnapshot) => message switch
     {
+        EntityDied when fromSnapshot => None,
         QuestAccepted => Effect(SoundEvents.QuestAccepted),
         QuestCompleted => Effect(SoundEvents.QuestCompleted),
         ItemLooted looted => Effect(

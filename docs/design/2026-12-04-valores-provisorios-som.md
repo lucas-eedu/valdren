@@ -39,3 +39,19 @@ Onde ficam: o campo `padrao` em `data/sons.json` (com `"provisorio": true`) e as
 | Erro | `erro` no canal Interface para as recusas: `ItemUseRejected`, `SkillLearnRejected`, `SkillRejected`, `DialogRejected`, `QuestRejected`, `GatherRejected`, `EquipmentRejected`, `ChatRejected`, `PartyRejected`, `TradeRejected` e `ShopRejected` | A issue pede som para "erro ou ação recusada". |
 | Interface | `interface-clique` em todo botão (`BaseButton.Pressed`); `janela-abrir` e `janela-fechar` nas 8 janelas do jogador (não no diálogo nem nos pedidos de grupo ou de troca) | Clique e janelas, como na issue, sem som a cada fala de NPC. |
 | Canal de cada som | Interface: clique, janelas e erro. Efeitos: todo o resto | Separa a interface do jogo. |
+| Jogador que já entra morto na vista | O `EntityDied` que o servidor manda junto com a entrada na vista de um jogador já morto (inclusive na entrada no mundo e na troca de zona) não toca `morte-jogador`; só a morte de verdade toca (`SoundSnapshotTracker`) | O corpo que aparece não é uma morte nova. |
+
+## Detalhes de implementação
+
+Também decididos por delegação, a revisar.
+
+| Detalhe | Escolha | Motivo |
+| --- | --- | --- |
+| Volume 0 e fora de foco | O barramento vai a −80 dB (`SoundSettings.SilentDb`) e também fica mudo | Evita −∞ dB e garante silêncio. |
+| Tocadores de efeito | Um tocador novo por som, liberado no fim (`Finished`), sem reaproveitar | É simples, e o limite de 4 cópias já segura a quantidade. |
+| Troca interrompida | Uma troca nova no meio de outra parte do volume atual da faixa que estava entrando. A faixa que ainda estava saindo para na hora | Com dois tocadores por faixa, um deles precisa ser liberado para a faixa nova. |
+| Som do golpe | Só toca quando o atacante está visível e é diferente do alvo | É o mesmo caso em que o cliente já desenha o ataque e o projétil. |
+
+## Pendências
+
+- **Troca interrompida sem corte:** hoje, quando uma troca começa no meio de outra, a faixa que ainda estava saindo para de uma vez. Isso pode soar como um corte se a troca anterior tiver começado há pouco. Para resolver, seria preciso um terceiro tocador por faixa, só para esse resto sumir aos poucos, e o plano da #273 prevê dois.

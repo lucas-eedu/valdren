@@ -35,6 +35,8 @@ Cada stream é carregado uma vez e guardado num cache.
 `SoundCueRules` devolve a lista de sons (`SoundCue`: evento, canal e entidade de origem) e o `Main` só os toca:
 
 - `ForMessage`: chamada na primeira linha do `HandleMessage`, para toda mensagem do servidor. Cobre missão aceita e concluída, loot e ouro, negócio da loja, troca concluída, subida de nível, morte de jogador, passo do próprio jogador e as recusas, que tocam `erro` no canal Interface.
+  - Quando um jogador já morto entra na vista, o servidor manda o `EntitySpawned` dele seguido de um `EntityDied` (`Zone.SendSpawned`). Isso também vale na entrada no mundo e na troca de zona.
+  - O `SoundSnapshotTracker` observa as mensagens em ordem e marca esse `EntityDied` como estado inicial. O `ForMessage` recebe essa marca (`fromSnapshot`) e não toca `morte-jogador`.
 - `ForDamage`: chamada no `ShowDamage`. O golpe sai pelo tipo do projétil escolhido pelo `ProjectileSelector`, ou pelo golpe básico do atacante quando não há projétil. Também cobre `acerto-alvo`, `dano-levado` e `morte-monstro`.
 - `ForSkillUsed`: chamada no `NoteSkillProjectile`. Toca `cura` ou `magia-lancar`.
 
@@ -45,7 +47,7 @@ O clique (`interface-clique`) toca em todo `BaseButton`: o `AudioDirector` perco
 - **Por zona:** `SoundMusicSelector.Choose` devolve a música e o ambiente da zona. Zona fora da tabela usa o `padrao`. As telas de entrada usam a zona `login`.
 - **Quando muda:** o `Main` informa a zona ao `AudioDirector` no `ServerWelcome` e no `ZoneChange`, depois do `TryLoad` bem-sucedido, e na volta ao login.
 - **Chefe:** a cada 500 ms, o `UpdateMusic` procura um monstro com `"boss": true` (pelo nome, em `GameData.TryGetMonsterByName`) e vida acima de 0 a até 12 tiles do jogador (`SoundMusicSelector.IsBossNearby`). Com chefe perto, toca a `musicaDeChefe`, e o ambiente continua o da zona.
-- **Troca suave:** cada faixa (música e ambiente) usa dois `AudioStreamPlayer`. O que sai baixa e o que entra sobe de forma linear (`SoundCrossfade.Gains`) em `crossfadeSegundos` (1,5 s). A mesma faixa não recomeça.
+- **Troca suave:** cada faixa (música e ambiente) usa dois `AudioStreamPlayer`. O que sai baixa e o que entra sobe de forma linear (`SoundCrossfade.Gains`) em `crossfadeSegundos` (1,5 s). A mesma faixa não recomeça. Uma troca no meio de outra parte do volume atual da faixa que entrava, e a que ainda saía para na hora (pendência em [`2026-12-04-valores-provisorios-som.md`](../design/2026-12-04-valores-provisorios-som.md#pendências)).
 
 ## Loop sem editar `.import`
 
