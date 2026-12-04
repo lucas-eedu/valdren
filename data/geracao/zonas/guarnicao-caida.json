@@ -1,0 +1,55 @@
+{
+  "provisorio": true,
+  "nota": "Guarnição Caída, zona difícil de grupo dos níveis 26 a 30 (issue #239), feita pelo gerador v2. Semente, luz ambiente, manchas, vegetação, clareiras, carimbo, pontos, níveis, posições e bônus de grupo são provisórios; resumo em docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md.",
+  "semente": 2391,
+  "luzAmbiente": "#ff8c8c9a",
+  "bonusGrupo": { "experiencia": 30, "loot": 50 },
+  "manchas": [
+    { "bloco": "cascalho_escuro", "escala": 8, "cobertura": 0.18 },
+    { "bloco": "terra_escura", "escala": 12, "cobertura": 0.08 }
+  ],
+  "vegetacao": {
+    "bordaFloresta": 6,
+    "densidadeFloresta": 0.25,
+    "densidadeCampo": 0.02,
+    "objetosFloresta": [
+      { "objeto": "arvore_seca", "peso": 4 },
+      { "objeto": "tronco_cortado", "peso": 2 }
+    ],
+    "objetosCampo": [
+      { "objeto": "arvore_seca", "peso": 4 },
+      { "objeto": "tronco_cortado", "peso": 2 }
+    ]
+  },
+  "saidas": [
+    { "nome": "saida_pedreira", "x": 44, "y": 94, "largura": 8, "altura": 2, "destino_zona": "pedreira-velha", "destino_x": 48, "destino_y": 4 }
+  ],
+  "pontos": [
+    { "nome": "cavaleiros_portao_oeste", "tipo": "monstro", "id": "cavaleiro-morto", "x": 20, "y": 80, "quantidade": 3, "raio": 2, "nivel": 26 },
+    { "nome": "cavaleiros_portao_leste", "tipo": "monstro", "id": "cavaleiro-morto", "x": 86, "y": 80, "quantidade": 4, "raio": 2, "nivel": 26 },
+    { "nome": "cavaleiros_patio_oeste", "tipo": "monstro", "id": "cavaleiro-morto", "x": 30, "y": 50, "quantidade": 3, "raio": 2, "nivel": 27 },
+    { "nome": "cavaleiros_patio_leste", "tipo": "monstro", "id": "cavaleiro-morto", "x": 66, "y": 50, "quantidade": 4, "raio": 2, "nivel": 28 },
+    { "nome": "cavaleiros_quartel_oeste", "tipo": "monstro", "id": "cavaleiro-morto", "x": 30, "y": 20, "quantidade": 4, "raio": 2, "nivel": 29 },
+    { "nome": "cavaleiros_quartel_leste", "tipo": "monstro", "id": "cavaleiro-morto", "x": 66, "y": 20, "quantidade": 3, "raio": 2, "nivel": 30 },
+    { "nome": "besteiros_patio_sul", "tipo": "monstro", "id": "besteiro-morto", "x": 48, "y": 58, "quantidade": 2, "raio": 1, "nivel": 27 },
+    { "nome": "besteiros_muralha_oeste", "tipo": "monstro", "id": "besteiro-morto", "x": 14, "y": 40, "quantidade": 3, "raio": 1, "nivel": 28 },
+    { "nome": "besteiros_muralha_leste", "tipo": "monstro", "id": "besteiro-morto", "x": 82, "y": 40, "quantidade": 3, "raio": 1, "nivel": 29 },
+    { "nome": "besteiros_quartel", "tipo": "monstro", "id": "besteiro-morto", "x": 48, "y": 28, "quantidade": 2, "raio": 1, "nivel": 30 }
+  ],
+  "carimbos": [
+    { "arquivo": "torre-ruina", "x": 60, "y": 70 }
+  ],
+  "clareiras": [
+    { "retangulo": { "x": 14, "y": 74, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 80, "y": 74, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 24, "y": 44, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 60, "y": 44, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 24, "y": 14, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 60, "y": 14, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 43, "y": 53, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 9, "y": 35, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 77, "y": 35, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 43, "y": 23, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 44, "y": 88, "largura": 8, "altura": 6 } }
+  ]
+}

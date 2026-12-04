@@ -90,6 +90,16 @@ O `GameStep.ApplyKill` não mudou: para cada `MonsterKill` aplica a redução po
 
 Exemplo: base 100, dois elegíveis → total 110, parte 55 para cada; cinco elegíveis → total 140, parte 28.
 
+### Bônus de grupo da zona (#239)
+
+**Decidido por delegação, a revisar** (2026-12-04, #239). Uma zona pode ter bônus de grupo, pelas propriedades de mapa `bonus_grupo_xp` e `bonus_grupo_loot` (tipo `int`, de 0 a 500, ver `docs/tecnico/formato-de-zona.md`), lidas em `ZoneMap.PartyBonus` e guardadas pela zona (`Zone.PartyBonus`). Ausentes são 0. Hoje só a Guarnição Caída tem bônus (+30 de experiência, +50 % de loot; valores **provisórios** em `docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md`).
+
+O bônus só vale com **2 ou mais elegíveis**; solo, nada muda em zona nenhuma.
+
+- **Experiência:** `PartyRules.ShareBaseExperience(base, n, bônus_xp)` soma o bônus da zona ao bônus por membro: `total = ⌊base × (100 + 10 × (n − 1) + bônus_xp) / 100⌋`, `parte = ⌊total / n⌋` (mínimo 1). Na Guarnição, dois elegíveis ficam com 140 % da base no total (70 % cada); cinco, com 170 % (34 % cada).
+- **Loot:** a chance de cada item de `drops` do monstro vira `PartyRules.BonusedDropChance(chance, n, bônus_loot)` = min(100, ⌊chance × (100 + bônus_loot) / 100⌋), sorteada por cada elegível (ver "Loot dos monstros" em `docs/tecnico/monstros.md`).
+- **Ouro:** sem bônus. O ouro do abate segue a regra da #237 (`EconomyRules.GoldShare`, dividido entre os elegíveis), em qualquer zona.
+
 A zona recebe a consulta de grupos por `Zone.SetParties(IPartyLookup?)`; nulo (o padrão, e o caso dos testes de zona antigos) é todo mundo solo. O `GameStep` cria o `PartyManager` com o relógio do ciclo e o entrega ao `GameWorld.SetParties`, que o repassa a todas as zonas.
 
 ## Missões em grupo
@@ -98,6 +108,8 @@ A zona recebe a consulta de grupos por `Zone.SetParties(IPartyLookup?)`; nulo (o
 
 - `derrotar` avança para quem tem a missão ativa (inclusive uma `repetivel`, que enquanto ativa é uma missão como as outras; o conteúdo atual é só `principal` desde a #222, mas o motor aceita as três categorias); o `chefe` de monstro que não é chefe avança junto;
 - em monstro que não é chefe, cada um sorteia as **próprias** quedas de item de missão (só objetivo `coletar` incompleto de missão ativa), pelo sorteio injetável da zona, na ordem dos elegíveis.
+
+Logo depois das missões de cada elegível vêm o ouro dele (#237) e os `drops` do monstro dele (#239), nessa ordem.
 
 O `chefe` de um chefe (tarefa 8.7, **provisório**) vem antes e por outro caminho (`Zone.OnBossCredited`): avança, uma vez por jogador, para cada jogador da **tabela de dano** do chefe ainda na zona (vivo ou morto), mesmo sem grupo com quem recebeu, e para os elegíveis do grupo que não bateram. Logo depois do `chefe` de cada um, sai para ele a queda de item de missão do chefe, uma vez só (**decidido** pelo dono, #132); os elegíveis não a sorteiam de novo no `OnMonsterKilled`. Ver `docs/tecnico/chefes.md`.
 
@@ -126,9 +138,9 @@ Os cinco comandos de grupo são tratados com os outros comandos, antes do passo 
 
 ## Testes
 
-- `tests/Valdren.Tests/PartyRulesTests.cs`: divisão (1 membro igual à base, 2, 3 e 5 membros, arredondamento, mínimo 1, base 0, `n` inválido) e milésimos.
+- `tests/Valdren.Tests/PartyRulesTests.cs`: divisão (1 membro igual à base, 2, 3 e 5 membros, arredondamento, mínimo 1, base 0, `n` inválido), bônus de grupo da zona na divisão e na chance de loot (#239) e milésimos.
 - `tests/Valdren.Tests/PartyManagerTests.cs` (`PartyManager` com `FakeClock` e diretório falso): convite por entidade e por nome, cada recusa e a ordem delas, aceite criando o grupo e entrando no fim, recusa, expiração em 30 s, `NoInvite`, `PartyFull` no aceite atrasado, `InviterUnavailable`, saída do líder e do membro, grupo de dois se desfazendo, expulsão, passar a liderança, desconexão (com os convites somindo) e o estado de todos os grupos.
-- `tests/Valdren.Tests/PartyStepTests.cs` (zona e `GameStep` sem rede): divisão só com membros vivos, na zona e a até 30 tiles (30 entra, 31 não), abate solo igual ao de antes, `derrotar` e queda de item para cada elegível com a missão, comandos pelas mensagens, convite por nome entre zonas, estado a cada segundo com membros em zonas diferentes, expiração, desconexão no mesmo passo, o `derrotar` de uma missão real avançando para dois membros (a `coelhos-dos-pastos`; era a repetível `javalis-nas-cercas`, que saiu dos dados na #222), o grupo intacto depois de morte e renascimento (com troca de zona) e vida e mana em milésimos.
+- `tests/Valdren.Tests/PartyStepTests.cs` (zona e `GameStep` sem rede): divisão só com membros vivos, na zona e a até 30 tiles (30 entra, 31 não), abate solo igual ao de antes, `derrotar` e queda de item para cada elegível com a missão, comandos pelas mensagens, convite por nome entre zonas, estado a cada segundo com membros em zonas diferentes, expiração, desconexão no mesmo passo, o `derrotar` de uma missão real avançando para dois membros (a `coelhos-dos-pastos`; era a repetível `javalis-nas-cercas`, que saiu dos dados na #222), o grupo intacto depois de morte e renascimento (com troca de zona), vida e mana em milésimos e, desde a #239, o abate em grupo numa zona com bônus (e solo nela, sem bônus). O loot com bônus está em `MonsterDropTests.cs`.
 - `MessageCodecTests` (tags 18 a 22 e 139 a 143, ida e volta, enums, igualdade do `PartyState`) e `ProtocolTests` (versão 16).
 - Sem mudança e passando: `ProgressionTests`, `SkillTests` (constroem `MonsterKill` com seis argumentos; `PartySize` tem padrão 1), `QuestTests` e `QuestPersistenceTests` (inclusive os de repetição).
 

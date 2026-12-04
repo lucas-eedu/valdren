@@ -129,6 +129,20 @@ Cada monstro de ponto guarda, por jogador (id da entidade), o **dano efetivo** q
 - Monstro de ponto que chega a vida 0 por ataque de jogador: depois do `EntityDamaged`, na fase das mortes do mesmo passo, o abate entra em `Zone.Kills` (`MonsterKill`) com quem recebe a experiência: o jogador com mais dano efetivo que ainda está na zona e vivo; empate, quem golpeou primeiro; ninguém serve, nenhum abate é registrado. Depois ele sai da zona e dos setores; quem o via recebe `EntityDespawned` e quem o tinha como alvo fica sem alvo (como no `Leave`).
 - O reaparecimento fica marcado para `agora + respawnMs`. No primeiro passo em que o relógio chega a esse instante (nem um passo antes), um monstro novo (id novo do alocador) surge num tile sorteado do mesmo ponto, pela mesma regra do surgimento inicial, com vida cheia, vagando; quem vê o tile recebe `EntitySpawned`.
 
+## Loot dos monstros (#239)
+
+**Decidido por delegação, a revisar** (2026-12-04, #239): a tabela de loot mínima.
+
+- Campo opcional `drops` em `data/monsters.json`: lista de `{ "itemId", "chancePercent", "quantity" }`, lida em `MonsterData.Drops` (`MonsterDropData`, atalho `DropList`). Validação em `docs/tecnico/formato-de-dados.md`.
+- No abate, cada elegível (quem recebe e os membros do grupo dele que dividem a experiência, ver `docs/tecnico/grupo.md`), na ordem dos elegíveis, faz: missões (`OnMonsterKilled`), ouro (`EconomyRules.GoldShare`, quando ligado) e por último os `drops` (`Zone.RollMonsterDrops`, em `Zone.Loot.cs`).
+- Cada item da lista tem um sorteio do `_random` da zona (o mesmo das quedas de missão): sai quando `Next(0, 100) < chance`. Com 2 ou mais elegíveis, a chance tem o bônus de loot da zona (`PartyRules.BonusedDropChance`: min(100, ⌊chance × (100 + bônus) / 100⌋)); solo, a chance dos dados. Cada sucesso entrega `quantity` unidades pelo `Zone.DeliverLoot` (inventário com auto-loot ligado; chão no tile do monstro quando não cabe ou com ele desligado; sempre um `ItemLooted`).
+- Monstro sem `drops` não consome sorteio. Ajudante chamado por chefe não tem loot (sai sem abate). Chefe pode ter `drops` pelos dados, mas nenhum tem.
+- Só os quatro monstros dos pontos de caça têm `drops`, com os dois tônicos que já existem; os dez de Tharn não têm. Valores em `docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md`.
+
+## Monstros dos pontos de caça (#239)
+
+Quatro monstros dos níveis 20 a 30, todos agressivos e de ataque físico, com os números **provisórios** de `docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md`: `cavador-morto` (20–24) e `capataz-morto` (23–27), na Pedreira Velha; `cavaleiro-morto` (26–30, bandos de 3 a 4) e `besteiro-morto` (27–30, bandos de 2 a 3, ataque de longe), na Guarnição Caída.
+
 ## Leitura para testes
 
 - `Zone.MonsterIds`: ids dos monstros de ponto vivos, na ordem das entidades.
@@ -138,13 +152,13 @@ Cada monstro de ponto guarda, por jogador (id da entidade), o **dano efetivo** q
 - `Zone.DamagedSessions` e `GameWorld.DamagedSessions`.
 - `Zone.Kills`, `Zone.Deaths`, `GameWorld.Kills` e `GameWorld.Deaths` (refeitas a cada passo).
 
-Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSkillTests.cs` (skills de monstro), `BossFightTests.cs` e `BossZoneTests.cs` (chefes), `MonsterSpawnTests.cs`, `ProgressionTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
+Os testes estão em `tests/Valdren.Tests/MonsterAiTests.cs`, `MonsterSkillTests.cs` (skills de monstro), `MonsterDropTests.cs` (loot dos monstros), `BossFightTests.cs` e `BossZoneTests.cs` (chefes), `MonsterSpawnTests.cs`, `ProgressionTests.cs` e `TilePathfinderTests.cs`; usam `FakeClock`, `RecordingSessionControl`, dano fixo e sorteio de comportamento fixo, sem socket.
 
 ## O que fica fora
 
-- Saque (itens) e experiência dividida em grupo (tarefa 7.2).
+- Saque de equipamento e de materiais, com raridade: a tabela de loot mínima da #239 só entrega itens que já existem (ver "Loot dos monstros"). A experiência dividida em grupo entrou na tarefa 7.2 (`docs/tecnico/grupo.md`).
 - Ataque à distância com projétil, monstros que usam saídas.
 - Skill de monstro com buff próprio ou em área e comportamento único de chefe: entraram na tarefa 8.7, só para chefe (ver `docs/tecnico/chefes.md`).
 - Ameaça ("aggro") por dano nos monstros comuns: o monstro persegue quem o provocou primeiro, sem trocar pelo que bate mais (só o Arauto Cinzento troca de alvo pelo dano, ver `docs/tecnico/chefes.md`).
-- Monstros das outras zonas.
+- Monstros das regiões seguintes (Bosque de Ysmer e adiante); os dos pontos de caça dos níveis 20 a 30 entraram na #239.
 - Mostrar no cliente a IA (animações, barra de vida do monstro).

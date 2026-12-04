@@ -82,6 +82,18 @@ public static class TmjZoneReader
     public const string AmbientLightProperty = "luz_ambiente";
 
     /// <summary>
+    /// Propriedade do mapa com o bônus de grupo na experiência, em pontos
+    /// percentuais (tipo <c>int</c>, de 0 a 500; ausente é 0). Ver <see cref="ZoneMap.PartyBonus"/>.
+    /// </summary>
+    public const string PartyBonusExperienceProperty = "bonus_grupo_xp";
+
+    /// <summary>
+    /// Propriedade do mapa com o bônus de grupo na chance de loot, em
+    /// porcentagem (tipo <c>int</c>, de 0 a 500; ausente é 0). Ver <see cref="ZoneMap.PartyBonus"/>.
+    /// </summary>
+    public const string PartyBonusLootProperty = "bonus_grupo_loot";
+
+    /// <summary>
     /// Valor de <c>tipo</c> dos pontos que são fontes de luz. Esses pontos vão
     /// para <see cref="ZoneMap.Lights"/>, não para <see cref="ZoneMap.Points"/>.
     /// </summary>
@@ -212,9 +224,25 @@ public static class TmjZoneReader
             var mapProperties = PropertiesOf(root, "o mapa");
             var isSafe = OptionalBoolProperty(mapProperties, SafeProperty, "o mapa") ?? false;
             var ambient = OptionalColorProperty(mapProperties, AmbientLightProperty, "o mapa");
+            var partyBonus = new ZonePartyBonus(
+                PartyBonusProperty(mapProperties, PartyBonusExperienceProperty),
+                PartyBonusProperty(mapProperties, PartyBonusLootProperty));
 
             return new ZoneMap(
-                grid, exits, points, ground, decoration, tilesets, isSafe, ground2, objects, above, ambient, lights);
+                grid, exits, points, ground, decoration, tilesets, isSafe, ground2, objects, above, ambient, lights, partyBonus);
+        }
+
+        /// <summary>Propriedade de bônus de grupo do mapa: inteiro de 0 a 500; ausente é 0.</summary>
+        private int PartyBonusProperty(Dictionary<string, JsonElement> properties, string name)
+        {
+            var value = OptionalIntProperty(properties, name, "o mapa", ZonePartyBonus.MinPercent) ?? 0;
+            if (value > ZonePartyBonus.MaxPercent)
+            {
+                throw Error(
+                    $"o mapa tem a propriedade '{name}' igual a {value}, mas o esperado é um inteiro de {ZonePartyBonus.MinPercent} a {ZonePartyBonus.MaxPercent}.");
+            }
+
+            return value;
         }
 
         /// <summary>

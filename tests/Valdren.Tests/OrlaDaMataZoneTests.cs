@@ -21,6 +21,7 @@ public class OrlaDaMataZoneTests
     private const string Colinas = "colinas-do-vigia";
     private const string Granjas = "granjas-queimadas";
     private const string Bosque = "bosque-de-ysmer";
+    private const string Pedreira = "pedreira-velha";
     private const string Shrine = "santuario-arauto";
 
     /// <summary>Borda deixada de fora na conta da vegetação por faixa.</summary>
@@ -113,8 +114,18 @@ public class OrlaDaMataZoneTests
         return (exit.X + (exit.Width / 2) - 1, exit.Y + exit.Height + 2);
     }
 
-    /// <summary>As três chegadas: das Colinas, das Granjas e a futura, do Bosque.</summary>
-    private static (int X, int Y)[] AllArrivals(ZoneMap map) => [.. SouthArrivals(), BosqueArrival(map)];
+    /// <summary>A chegada da Pedreira Velha na borda leste (#239), lida da saída dela.</summary>
+    private static (int X, int Y) PedreiraArrival()
+    {
+        var exit = Assert.Single(VilaDeTharnZoneTests.LoadCombined(Pedreira).Exits, e => e.DestinationZone == Orla);
+        return (exit.DestinationX, exit.DestinationY);
+    }
+
+    /// <summary>As chegadas que existem: das Colinas, das Granjas e da Pedreira Velha.</summary>
+    private static (int X, int Y)[] PlayerArrivals() => [.. SouthArrivals(), PedreiraArrival()];
+
+    /// <summary>As quatro chegadas: das Colinas, das Granjas, da Pedreira Velha e a futura, do Bosque.</summary>
+    private static (int X, int Y)[] AllArrivals(ZoneMap map) => [.. PlayerArrivals(), BosqueArrival(map)];
 
     /// <summary>
     /// Tiles alcançáveis a partir de um tile livre, andando em 8 direções com a
@@ -444,7 +455,7 @@ public class OrlaDaMataZoneTests
     }
 
     [Fact]
-    public void KeepsTheThreeExitsWithTheirNamesAndDestinations_OnlyTheBosqueReserved()
+    public void KeepsTheFourExitsWithTheirNamesAndDestinations_OnlyTheBosqueReserved()
     {
         using var document = OrlaJson();
         var exits = document.RootElement.GetProperty("layers").EnumerateArray()
@@ -454,19 +465,26 @@ public class OrlaDaMataZoneTests
             .ToArray();
 
         Assert.Equal(
-            new (string?, string?)[] { ("saida_colinas", Colinas), ("saida_granjas", Granjas), ("saida_bosque", Bosque) },
+            new (string?, string?)[]
+            {
+                ("saida_colinas", Colinas), ("saida_granjas", Granjas), ("saida_bosque", Bosque), ("saida_pedreira", Pedreira),
+            },
             exits);
 
         var reserved = TharnDraftZonesTests.ReservedByDestination(Orla);
         Assert.Equal(
-            new[] { (Colinas, false), (Granjas, false), (Bosque, true) },
+            new[] { (Colinas, false), (Granjas, false), (Bosque, true), (Pedreira, false) },
             reserved.Select(p => (p.Key, p.Value)).ToArray());
 
-        // As saídas do sul chegam nas Colinas e nas Granjas nos mesmos tiles de antes.
+        // As saídas do sul chegam nas Colinas e nas Granjas nos mesmos tiles de
+        // antes; a da Pedreira (#239), na borda leste, chega em (4, 48).
         var map = Load();
         Assert.Equal(
-            new[] { (Colinas, 87, 4), (Granjas, 40, 4) },
+            new[] { (Colinas, 87, 4), (Granjas, 40, 4), (Pedreira, 4, 48) },
             map.Exits.Where(e => e.DestinationZone != Bosque).Select(e => (e.DestinationZone, e.DestinationX, e.DestinationY)).ToArray());
+
+        var pedreira = Assert.Single(map.Exits, e => e.DestinationZone == Pedreira);
+        Assert.Equal((94, 76, 2, 8), (pedreira.X, pedreira.Y, pedreira.Width, pedreira.Height));
 
         foreach (var exit in map.Exits)
         {
@@ -519,10 +537,10 @@ public class OrlaDaMataZoneTests
     }
 
     [Fact]
-    public void Points_AreFreeOutsideExits_AndReachableFromBothSouthArrivals()
+    public void Points_AreFreeOutsideExits_AndReachableFromEveryArrival()
     {
         var map = Load();
-        var arrivals = SouthArrivals();
+        var arrivals = PlayerArrivals();
         var reachables = arrivals.Select(a => Reachable(map.Grid, a.X, a.Y)).ToArray();
 
         foreach (var p in map.Points)
@@ -538,7 +556,7 @@ public class OrlaDaMataZoneTests
 
     /// <summary>
     /// Surgimento livre; vagar dentro da grade, fora das saídas e da área de
-    /// interesse das três chegadas, e livre fora do santuário (dentro dele o
+    /// interesse das quatro chegadas, e livre fora do santuário (dentro dele o
     /// Arauto vaga entre as estátuas e a pedra do carimbo).
     /// </summary>
     [Fact]
@@ -604,8 +622,8 @@ public class OrlaDaMataZoneTests
     public void Arrivals_AreFreeTilesAtLeastTwoTilesFromEveryExit_InFrontOfTheWayBack()
     {
         var map = Load();
-        var backs = new[] { Colinas, Granjas };
-        var arrivals = SouthArrivals();
+        var backs = new[] { Colinas, Granjas, Pedreira };
+        var arrivals = PlayerArrivals();
 
         for (var i = 0; i < arrivals.Length; i++)
         {

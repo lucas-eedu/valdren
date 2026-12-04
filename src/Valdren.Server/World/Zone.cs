@@ -154,6 +154,9 @@ public sealed partial class Zone
     // Ouro por nível do monstro abatido (0 = desligado; ver ZoneOptions.GoldPerMonsterLevel).
     private readonly int _goldPerMonsterLevel;
 
+    // Bônus de grupo da zona (propriedades bonus_grupo_xp e bonus_grupo_loot do mapa; padrão sem bônus).
+    private ZonePartyBonus _partyBonus;
+
     // Lista para ordem estável de envio e de passo; dicionários para achar pela sessão e pelo id.
     private readonly List<Entity> _entities = [];
     private readonly Dictionary<long, Entity> _bySession = new();
@@ -276,7 +279,9 @@ public sealed partial class Zone
     /// colisão, o primeiro ponto <c>entrada</c> (se houver) é o ponto de
     /// entrada, o primeiro ponto <c>renascimento</c> (se houver) é o ponto de
     /// renascimento, as saídas do mapa ficam guardadas, inativas, e a propriedade
-    /// <c>segura</c> do mapa marca a zona como segura. Cada ponto
+    /// <c>segura</c> do mapa marca a zona como segura e as propriedades
+    /// <c>bonus_grupo_xp</c> e <c>bonus_grupo_loot</c> dão o bônus de grupo
+    /// (<see cref="PartyBonus"/>). Cada ponto
     /// <c>monstro</c> é resolvido contra os dados do jogo e faz surgir
     /// <c>quantidade</c> monstros, cada um num tile livre sorteado a no máximo
     /// <c>raio</c> (Chebyshev) do ponto, fora das saídas. Cada ponto
@@ -330,6 +335,7 @@ public sealed partial class Zone
             zoneId, map.Grid, entryTile, respawnTile, clock, sessions, options, ids, map.Exits, map.IsSafe, random, behaviorRandom, aiOptions)
         {
             _npcData = gameData,
+            _partyBonus = map.PartyBonus,
         };
         foreach (var point in spawnPoints)
         {
@@ -358,6 +364,12 @@ public sealed partial class Zone
 
     /// <summary>Zona segura: escolher alvo vale, mas nenhum ataque acontece.</summary>
     public bool IsSafe => _isSafe;
+
+    /// <summary>
+    /// Bônus de grupo da zona, lido do mapa em <see cref="FromMap"/> (sem bônus
+    /// nas zonas criadas sem mapa). Só vale com 2 ou mais elegíveis no abate.
+    /// </summary>
+    public ZonePartyBonus PartyBonus => _partyBonus;
 
     /// <summary>Diz se a zona tem ponto de entrada (só assim aceita <see cref="Join"/>).</summary>
     public bool HasEntry => _entry is not null;

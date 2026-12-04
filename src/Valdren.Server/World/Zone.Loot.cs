@@ -1,4 +1,6 @@
+using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Parties;
 
 namespace Valdren.Server.World;
 
@@ -104,6 +106,33 @@ public sealed partial class Zone
         }
 
         Send(player, new ItemLooted(itemId, quantity, destination));
+    }
+
+    /// <summary>
+    /// Sorteio da tabela de loot do monstro (<c>drops</c>, #239) para um
+    /// elegível do abate: cada item da lista, na ordem dos dados, com um
+    /// sorteio do <c>_random</c> da zona; a chance tem o bônus de loot da zona
+    /// quando há 2 ou mais elegíveis (<see cref="PartyRules.BonusedDropChance"/>).
+    /// Cada sucesso entrega <c>quantity</c> unidades pelo <see cref="DeliverLoot"/>.
+    /// Monstro sem <c>drops</c> não consome sorteio.
+    /// </summary>
+    /// <param name="player">Elegível do abate.</param>
+    /// <param name="monster">Dados do monstro abatido.</param>
+    /// <param name="eligibleCount">Quantos elegíveis o abate teve.</param>
+    /// <param name="x">Coluna do tile do monstro morto (onde cai o loot que não vai ao inventário).</param>
+    /// <param name="y">Fileira do tile do monstro morto.</param>
+    private void RollMonsterDrops(Entity player, MonsterData monster, int eligibleCount, int x, int y)
+    {
+        foreach (var drop in monster.DropList)
+        {
+            var chance = PartyRules.BonusedDropChance(drop.ChancePercent, eligibleCount, _partyBonus.LootPercent);
+            if (_random.Next(0, 100) >= chance)
+            {
+                continue;
+            }
+
+            DeliverLoot(player, drop.ItemId, drop.Quantity, x, y);
+        }
     }
 
     /// <summary>

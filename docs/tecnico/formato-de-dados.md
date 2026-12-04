@@ -116,6 +116,7 @@ Os monstros. Faixas e comportamentos da tabela de monstros **decidida** de `docs
 | `skills` | lista de referências | **Opcional** (tarefa 8.3); ausente é nenhuma (`MonsterData.Skills` nulo, `SkillIds` vazia). Ids de `skills.json` que a IA usa, na ordem de preferência (ver `docs/tecnico/monstros.md`); cada um precisa ser **skill de monstro** (sem `classId`). Monstro que não é chefe só lista skill de alvo `inimigo`; os alvos `area_no_chao` e `proprio` são só de chefe (tarefa 8.7, ver `docs/tecnico/chefes.md`). |
 | `minGroupSize` / `maxGroupSize` | inteiro | **Opcionais** (tarefa 8.3), os dois ou nenhum; ausentes, o monstro não tem tamanho de grupo. `minGroupSize` pelo menos 2; `maxGroupSize` pelo menos `minGroupSize`. É a faixa aceita para a `quantidade` dos pontos `monstro` deste monstro, conferida na montagem da zona (ver `docs/tecnico/formato-de-zona.md`). |
 | `phases` | lista de objetos | **Opcional** (tarefa 8.7), só em monstro com `boss: true`; ausente é nenhuma (`MonsterData.Phases` nulo, `PhaseList` vazia). As fases do chefe (`BossPhaseData`), em ordem decrescente de vida (ver a tabela abaixo e `docs/tecnico/chefes.md`). |
+| `drops` | lista de objetos | **Opcional** (#239); ausente é nenhuma (`MonsterData.Drops` nulo, `DropList` vazia). A tabela de loot do monstro (`MonsterDropData`), na ordem do sorteio: cada elegível do abate sorteia cada item (ver "Loot dos monstros" em `docs/tecnico/monstros.md`). Campos de cada item na tabela abaixo. |
 
 Cada fase de `phases` é um objeto com estes campos (nenhum outro):
 
@@ -148,9 +149,27 @@ Validações dos campos opcionais das tarefas 8.3 e 8.7, uma mensagem por caso:
 - `selfSkillId` fora da lista ou sem alvo `proprio`: `monsters.json: brask-o-meio-nome: phases[0].selfSkillId: a skill 'chuva-de-cinzas' não está na lista skills do chefe` e `… a skill 'x' tem alvo inimigo; selfSkillId precisa de alvo proprio`;
 - fase vazia: `monsters.json: brask-o-meio-nome: phases[0]: fase sem chamado nem selfSkillId`; campo a mais: `monsters.json: brask-o-meio-nome: phases[0].cor: campo desconhecido`.
 
-Todos os campos são obrigatórios, menos `boss`, `skills`, `minGroupSize`, `maxGroupSize` e `phases`. Hoje os chefes são `brask-o-meio-nome` (nível 5) e `arauto-cinzento` (nível 10), com `minLevel = maxLevel` e ganho por nível 0. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
+Cada item de `drops` é um objeto com estes campos, todos obrigatórios (nenhum outro):
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `itemId` | texto | Id de `items.json` (conferido quando a coleção carregou), sem repetir no mesmo monstro. |
+| `chancePercent` | inteiro | De 1 a 100: a chance de sair, antes do bônus de grupo da zona. |
+| `quantity` | inteiro | De 1 ao `maxStack` do item (1 em item que não empilha): unidades entregues a cada sucesso. |
+
+Validações de `drops`, uma mensagem por caso (citam o arquivo, o monstro e o campo):
+
+- `drops` vazia ou que não é lista de objetos: `monsters.json: cavador-morto: drops: lista vazia` e `… drops: esperado lista de objetos, veio texto` (como em toda lista de objetos);
+- item inexistente: `monsters.json: cavador-morto: drops[0].itemId: id 'ferro' não existe em items.json`; repetido: `… drops[1].itemId: item 'pedra' repetido em drops`;
+- chance fora de 1–100: `monsters.json: cavador-morto: drops[0].chancePercent: 0 é menor que o mínimo 1` e `… 101 é maior que o máximo 100`;
+- quantidade menor que 1 ou maior que a pilha: `monsters.json: cavador-morto: drops[0].quantity: 0 é menor que o mínimo 1` e `… 6 é maior que a pilha máxima 5 do item 'pedra'`;
+- campo de outro tipo, ausente ou a mais: `… drops[0].chancePercent: esperado número inteiro, veio texto`, `… drops[0].quantity: campo obrigatório ausente` e `… drops[0].cor: campo desconhecido`.
+
+Todos os campos são obrigatórios, menos `boss`, `skills`, `minGroupSize`, `maxGroupSize`, `phases` e `drops`. Hoje os chefes são `brask-o-meio-nome` (nível 5) e `arauto-cinzento` (nível 10), com `minLevel = maxLevel` e ganho por nível 0. O valor no nível N é `nível 1 + ganho × (N − 1)`, calculado por `MonsterData.StatsAt` (vida, ataques e defesas; intervalo e alcance não mudam com o nível), e a experiência por `MonsterData.ExperienceAt`. O monstro não tem mana nem regenera: o `CharacterStats` dele tem mana máxima 1 (o `Vitals` exige pelo menos 1) e regeneração 0, fixas no código, sem campo no JSON. A vida só volta quando o monstro volta ao ponto ou reaparece (ver `docs/tecnico/monstros.md`).
 
 Hoje, os 8 monstros e os 2 chefes dos Campos de Tharn, nesta ordem: `coelho-de-chifre` (1–2, `passivo`), `javali-do-campo` (2–4, `defensivo`), `saqueador` (2–7, `agressivo`, grupo de 2 a 3), `saqueador-arqueiro` (4–7, alcance 5), `lobo-das-colinas` (5–7, grupo de 3 a 4), `morto-das-granjas` (6–8, passo 500), `acolito-do-culto` (7–10, ataque básico `magico`, skills `marca-da-fraqueza` e `lanca-de-cinza`), `guardiao-de-pedra` (8–10, passo 550, perseguição 6), `brask-o-meio-nome` (chefe, 5, perseguição 8, skill `furia-do-meio-nome`, fase de 50 %) e `arauto-cinzento` (chefe, 10, skill `chuva-de-cinzas`, fases de 66 % e 33 %). "Foge" e "anda em grupo" são comportamento do código (`docs/tecnico/monstros.md`), não campos deste arquivo; o grupo vem da `quantidade` do ponto no mapa, dentro de `minGroupSize`–`maxGroupSize` quando o monstro os tem. As outras diferenças de comportamento (atacar de longe, lento, resistente, perto do santuário) vêm só dos números.
+
+Depois deles, os 4 monstros dos pontos de caça (#239, valores **provisórios** em `docs/design/2026-12-04-valores-provisorios-pontos-de-caca.md`), os únicos com `drops`: `cavador-morto` (20–24) e `capataz-morto` (23–27), da Pedreira Velha; `cavaleiro-morto` (26–30, grupo de 3 a 4) e `besteiro-morto` (27–30, grupo de 2 a 3, alcance 5), da Guarnição Caída.
 
 ## `data/levels.json`
 

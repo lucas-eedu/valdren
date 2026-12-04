@@ -86,6 +86,8 @@ public class ZoneMinimapTests
     [InlineData("colinas-do-vigia")]
     [InlineData("granjas-queimadas")]
     [InlineData("orla-da-mata")]
+    [InlineData("pedreira-velha")]
+    [InlineData("guarnicao-caida")]
     public void TharnZones_ExitTilesAreExit_RestFollowsGrid(string name)
     {
         var map = Load(name);
@@ -116,6 +118,8 @@ public class ZoneMinimapTests
     [InlineData("colinas-do-vigia")]
     [InlineData("granjas-queimadas")]
     [InlineData("orla-da-mata")]
+    [InlineData("pedreira-velha")]
+    [InlineData("guarnicao-caida")]
     public void TharnZones_BorderExitsAppearAsExit_AndBothFreeAndBlockedExist(string name)
     {
         var map = Load(name);

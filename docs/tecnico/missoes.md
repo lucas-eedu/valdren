@@ -213,7 +213,7 @@ O jogo tem só a linha de missão principal, cada missão levando à seguinte (d
 
 - Escolha entre recompensas e moeda (fora da 6.3). A recompensa por classe e o set do nível 5 entraram na 8.4a; o set e a arma do nível 10, na 8.4c. A recompensa de missão não é dividida em grupo: cada um entrega a própria missão.
 - Limite diário ou semanal das repetíveis e contador de vezes (a regra de repetição atual é provisória).
-- A queda com inventário cheio deixou de se perder: desde a #231 ela cai no chão como item do dono (ver `docs/tecnico/2026-12-04-auto-loot.md`). Tabela de loot de monstro (equipamento, materiais) continua fora; o ouro entrou na #237, pelo mesmo `DeliverLoot` (ver `docs/tecnico/2026-12-04-lojas-de-jogador.md`).
+- A queda com inventário cheio deixou de se perder: desde a #231 ela cai no chão como item do dono (ver `docs/tecnico/2026-12-04-auto-loot.md`). O ouro entrou na #237, pelo mesmo `DeliverLoot` (ver `docs/tecnico/2026-12-04-lojas-de-jogador.md`), e a tabela de loot mínima de monstro (`drops`, só com itens que já existem) entrou na #239, também pelo `DeliverLoot`, depois do ouro (ver "Loot dos monstros" em `docs/tecnico/monstros.md`); equipamento, materiais e raridade no loot continuam fora.
 - Os pontos `local` e `coleta` das missões opcionais entraram na 8.5; os do ato 1, na 8.4a; o do ato 2, na 8.4b; os do ato 3, na 8.4c. O comportamento dos chefes reais entrou na 8.7: ver `docs/tecnico/chefes.md`.
 
 ## Crédito do `chefe` e as missões dos chefes (8.7)
