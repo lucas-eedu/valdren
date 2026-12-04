@@ -90,13 +90,25 @@ Grava, na pasta do cliente exportado, primeiro o `valdren-versao.json` (`{"proto
 
 Depois, sobe a pasta inteira (com o `manifesto.json`) para a base de `atualizacaoUrl`.
 
-## Fica para a #195
+## Publicação (#195)
 
-- Workflow de publicação no CI, disparado por **tag em `main`**.
-- Exportação do cliente Godot (`client/export_presets.cfg`) e geração do manifesto com o `Valdren.Publish`.
-- Empacotar e publicar o launcher com `vpk pack` e `vpk upload` (ferramenta local já em `.config/dotnet-tools.json`).
-- Criar o repositório público de distribuição e preencher `atualizacaoUrl` e `launcherAtualizacaoUrl`.
-- Segredos do CI (token de publicação), nunca no repositório.
+Feita em 2026-12-03, fora da esteira.
+
+- **Repositório de distribuição:** `lucas-eedu/valdren-dist`, público, só com o README. Cada versão é uma release com o launcher (Velopack) e o cliente juntos.
+- **Segredo:** `DIST_TOKEN` no repositório `valdren`, um token fine-grained com só Contents (leitura e escrita) no `valdren-dist`. Nada fica no repositório.
+- **Exportação:** `client/export_presets.cfg` tem os presets "Windows Desktop" (x86_64) e "macOS" (universal), com `dotnet/embed_build_outputs` e `binary_format/embed_pck`. Assim o cliente sai num arquivo só (`Valdren.exe`, cerca de 190 MB), sem subpastas. Isso permite que o manifesto aponte para arquivos soltos de uma release. O Godot exige `client/Valdren.Client.sln` para compilar o C# na exportação.
+- **Workflow:** `.github/workflows/publicar.yml`, disparado por tag `v<maior>.<menor>.<correção>` num commit que já está em `main`. No runner Windows, ele:
+  1. baixa o Godot 4.7.2 .NET e os templates e confere o SHA-512;
+  2. exporta o cliente e gera o manifesto, com o protocolo lido de `Protocol.cs`;
+  3. publica o launcher `win-x64` self-contained, preenche as URLs na cópia publicada e empacota com `vpk pack`;
+  4. sobe tudo como rascunho (`vpk upload github` e `gh release upload`) e só no fim marca a release como a mais recente.
+- **URLs na versão publicada:**
+  - `atualizacaoUrl = https://github.com/lucas-eedu/valdren-dist/releases/latest/download/`: o manifesto e o `Valdren.exe` saem da release mais recente;
+  - `launcherAtualizacaoUrl = https://github.com/lucas-eedu/valdren-dist`, que vira `GithubSource`.
+
+  No repositório, as duas continuam vazias.
+- **Instalador para o jogador:** `Valdren.Launcher-win-Setup.exe`, na página de releases do `valdren-dist`.
+- **Fica para depois:** a publicação para macOS, que precisa de runner macOS para o `vpk` e de assinatura e notarização da Apple.
 
 ## Configurações novas
 
