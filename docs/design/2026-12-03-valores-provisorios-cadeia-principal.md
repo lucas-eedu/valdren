@@ -2,7 +2,7 @@
 
 Data: 2026-12-03
 
-Status: **proposta provisória, a revisar pelo Lucas**. Entrou com a issue #222. O jogo ter só a linha de missão principal, com cada missão levando à seguinte, foi **decidido pelo Lucas em 2026-12-03**. Todo o resto deste documento foi **decidido por delegação (2026-12-03, #222), a revisar**: quais secundárias e repetíveis entram e onde, a remoção das outras, a cadeia até o nível 10, o quadro de avisos desativado e o descarte dos itens que saíram do jogo.
+Status: **proposta provisória, a revisar pelo Lucas**. Entrou com a issue #222. O jogo ter só a linha de missão principal, com cada missão levando à seguinte, foi **decidido pelo Lucas em 2026-12-03**. Todo o resto deste documento foi **decidido por delegação (2026-12-03, #222), a revisar**: quais secundárias e repetíveis entram e onde, a remoção das outras, a cadeia até o nível 10, o quadro de avisos desativado e o descarte dos itens que saíram do jogo. Três escolhas dos testes e dos dados foram **aceitas por delegação (2026-12-04), a revisar**; estão na seção do mesmo nome, no fim.
 
 Tudo aqui é dado: `data/quests.json`, `data/dialogs.json` e `data/items.json` (os três com `"provisorio": true`). Trocar um texto ou número é editar o arquivo de `data/`. Nenhuma zona, NPC ou curva de nível mudou: `data/zones/`, `data/geracao/`, `data/npcs.json` e `data/levels.json` ficam como estavam.
 
@@ -32,7 +32,7 @@ Tudo aqui é dado: `data/quests.json`, `data/dialogs.json` e `data/items.json` (
 | 18 | `pedra-que-anda` | Olna → Olna | secundária | Orla | Os guardiões de pedra guardam o santuário; Olna estuda os núcleos antes do ataque ao Arauto |
 | 19 | `o-arauto-cinzento` | Mareth → Mareth | principal | Orla | Chefe da região, set e arma do nível 10, saída para o Posto Ardun |
 
-Os atos ficam assim: ato 1 com as missões 1 a 5, ato 2 com as 6 a 11 e ato 3 com as 12 a 19.
+Os atos ficam assim: ato 1 com as missões 1 a 5, ato 2 com as 6 a 11 e ato 3 com as 12 a 19 (a `a-insignia-do-vigia` conta no ato 3; ver "Aceito por delegação (2026-12-04), a revisar").
 
 ## O que saiu, e por quê
 
@@ -119,3 +119,13 @@ A entrada segue com o resto. Nada é apagado do banco na entrada: a próxima gra
 
 - O motor aceita as três categorias (`principal`, `secundaria`, `repetivel`) e o NPC do tipo `quadro`; só o conteúdo atual é todo `principal`. O diário mostra sempre o rótulo "Principal".
 - Zonas, NPCs, monstros, curva de nível e recompensas de itens.
+
+## Aceito por delegação (2026-12-04), a revisar
+
+Três escolhas feitas na implementação, aceitas por delegação em 2026-12-04 e a revisar pelo Lucas:
+
+- **A `a-insignia-do-vigia` fica no ato 3 dos testes.** Ela é dada pelo Tobias logo depois da `as-marcas-da-carta`, que fecha o ato 2, e é cumprida nas Colinas, a zona que abre o ato 3. Os testes de percurso (`MainQuestsAct3Tests`) a contam como a missão 12, a primeira do ato 3. Motivo: o lugar dela é decidido pela zona onde se joga, não por quem a dá; e o ato 2 termina com a carta lida, como antes.
+- **O percurso de teste do ato 2 roda no nível 20 e espera as coletas reaparecerem.** O `Act2_Walkthrough_EndsWithTheTobiasReadingTheMarks` cria o personagem no nível 20, e o Vau tem só 4 pontos de coleta de junco para 5 feixes: o teste espera na Vila e volta ao Vau (`WaitInTheVillage` e `WaitForGatherRespawn`, 30 s de reaparecimento nos dados), e espera de novo (45 s) para os saqueadores abatidos pelo ferro voltarem antes do acampamento. Motivo: sem regeneração, com os juncos e o ferro antes do acampamento são 6 abates de saqueador a mais no Vau, e no nível 15 o mago morre no acampamento. O nível alto é só do teste; os níveis mínimos da cadeia não mudam.
+- **`pedra-com-marca` e `carta-do-comprador` são exceção entre os itens de missão sem uso.** O teste `QuestItems_AreAllUsedByTheChain` exige que todo item de missão seja coletado ou dado por alguma missão da cadeia, menos esses dois, numa lista de exceção explícita. Motivo: são os itens de exemplo do inventário, de antes das missões, e vários testes de inventário, equipamento e carga os usam; tirá-los mexeria nesses testes sem ganho para o jogo.
+
+Com a cadeia, `data/items.json` fica com 100 itens (87 equipamentos e 13 de missão) e `data/quests.json` com 19 missões; os testes de contagem (`EquipmentSetsTests.Items_CountsMatchTheRegion` e `ServerGameDataLoadingTests.TryLoad_RealData_SucceedsWithoutWritingErrors`) conferem esses números.

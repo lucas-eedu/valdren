@@ -19,7 +19,7 @@ Atualizado em 2026-12-04. Este é o ponto de partida de qualquer nova conversa s
 | Objetivo | Produto comercial, construído como hobby, testado com amigos durante o desenvolvimento |
 | Referências | MU, Lineage 2, Perfect World, Karos, Ravendawn — sem cópia |
 | Escopo do jogo | Nível 1–50; PvP e grinding depois do 30. Só a linha de missão principal, cada missão levando à seguinte (decidido pelo Lucas em 2026-12-03, #222). A cadeia leva ao nível 20: hoje chega ao 10, e do 10 ao 20 continua com o Bosque de Ysmer (até lá, caça); do 20 ao 30, grind em pontos de caça (#232) (decidido por delegação, 2026-12-03, #222, a revisar) |
-| Escopo da base | Nível 1–30, só missões, sem crafting; três regiões (1–10, 10–20, 20–30) |
+| Escopo da base | Nível 1–30: cadeia principal até o 10 (até o 20 quando houver o Bosque de Ysmer), grind depois; sem crafting; três regiões (1–10, 10–20, 20–30) |
 | Equipamento | Set a cada 5 níveis, arma a cada 10; visível no boneco em camadas |
 | Skills | 5 por classe |
 | Combate | Alvo selecionado |
