@@ -150,6 +150,16 @@ public class MessageCodecTests
             (new ActionBarSlotChanged(0, ActionBarSlotKind.Empty, string.Empty, false), 150),
             (new ItemUsed("tonico-de-cicatriz", 10000), 151),
             (new ItemUseRejected("tonico-de-cicatriz", ItemUseRejectReason.OnCooldown), 152),
+            (new TradeRequest(1, null), 30),
+            (new TradeRequestResponse(true), 31),
+            (new TradeSetOffer([]), 32),
+            (new TradeConfirm(1), 33),
+            (new TradeCancel(), 34),
+            (new TradeRequestReceived(1, "Ana", 30), 153),
+            (new TradeOpened(1, "Ana"), 154),
+            (new TradeState(1, [], [], false, false), 155),
+            (new TradeClosed("Ana", TradeCloseReason.Completed), 156),
+            (new TradeRejected(TradeRejectReason.TooFar), 157),
         ];
 
         foreach (var (message, tag) in expected)
@@ -528,6 +538,114 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_TradeMessages()
+    {
+        TradeOfferItem[] offer = [new("espada-de-desbravador", 1), new("tonico-de-cicatriz", 5)];
+        IMessage[] originals =
+        [
+            new TradeRequest(42, null),
+            new TradeRequest(0, "Ana"),
+            new TradeRequest(0, string.Empty),
+            new TradeRequestResponse(true),
+            new TradeRequestResponse(false),
+            new TradeSetOffer(offer),
+            new TradeSetOffer([]),
+            new TradeSetOffer([new TradeOfferItem("x", -3)]),
+            new TradeConfirm(7),
+            new TradeConfirm(-1),
+            new TradeCancel(),
+            new TradeRequestReceived(5, "Brann", 30),
+            new TradeOpened(5, "Brann"),
+            new TradeState(3, offer, [], true, false),
+            new TradeState(1, [], [], false, false),
+            new TradeClosed("Brann", TradeCloseReason.OfferUnavailable),
+            new TradeClosed(string.Empty, (TradeCloseReason)200),
+            new TradeRejected(TradeRejectReason.StaleRevision),
+            new TradeRejected((TradeRejectReason)200),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void TradeOfferItem_RoundTripsInsideTheOffer()
+    {
+        var decoded = Assert.IsType<TradeSetOffer>(RoundTrip(new TradeSetOffer([new TradeOfferItem("pedra", 12)])));
+
+        Assert.Equal(new TradeOfferItem("pedra", 12), Assert.Single(decoded.Items));
+        Assert.Equal("TradeSetOffer { Items = [TradeOfferItem { ItemId = pedra, Quantity = 12 }] }", decoded.ToString());
+    }
+
+    [Fact]
+    public void TradeState_EqualityIsByContentInOrder()
+    {
+        var a = new TradeOfferItem("a", 1);
+        var b = new TradeOfferItem("b", 2);
+        var state = new TradeState(2, [a, b], [b], true, false);
+
+        Assert.Equal(new TradeState(2, [a, b], [b], true, false), state);
+        Assert.Equal(new TradeState(2, [a, b], [b], true, false).GetHashCode(), state.GetHashCode());
+        Assert.NotEqual(new TradeState(2, [b, a], [b], true, false), state);
+        Assert.NotEqual(new TradeState(2, [b], [a, b], true, false), state);
+        Assert.NotEqual(new TradeState(3, [a, b], [b], true, false), state);
+        Assert.NotEqual(new TradeState(2, [a, b], [b], false, false), state);
+        Assert.NotEqual(new TradeState(2, [a, b], [b], true, true), state);
+        Assert.Contains("MyOffer = [TradeOfferItem { ItemId = a, Quantity = 1 }", state.ToString(), StringComparison.Ordinal);
+        Assert.Equal(new TradeSetOffer([a, b]), new TradeSetOffer([a, b]));
+        Assert.NotEqual(new TradeSetOffer([b, a]), new TradeSetOffer([a, b]));
+    }
+
+    [Fact]
+    public void TradeEnums_ValuesAreFixed()
+    {
+        Assert.Equal(
+            Enumerable.Range(0, 12).Select(i => (byte)i),
+            new[]
+            {
+                TradeCloseReason.Unknown,
+                TradeCloseReason.Completed,
+                TradeCloseReason.Cancelled,
+                TradeCloseReason.PartnerCancelled,
+                TradeCloseReason.Declined,
+                TradeCloseReason.Expired,
+                TradeCloseReason.TooFar,
+                TradeCloseReason.Died,
+                TradeCloseReason.InCombat,
+                TradeCloseReason.Disconnected,
+                TradeCloseReason.InventoryFull,
+                TradeCloseReason.OfferUnavailable,
+            }.Select(r => (byte)r));
+        Assert.Equal(12, Enum.GetValues<TradeCloseReason>().Length);
+        Assert.Equal(
+            Enumerable.Range(0, 18).Select(i => (byte)i),
+            new[]
+            {
+                TradeRejectReason.Unknown,
+                TradeRejectReason.TargetNotFound,
+                TradeRejectReason.CannotTradeSelf,
+                TradeRejectReason.TooFar,
+                TradeRejectReason.TargetBusy,
+                TradeRejectReason.AlreadyTrading,
+                TradeRejectReason.InCombat,
+                TradeRejectReason.Dead,
+                TradeRejectReason.TargetHasRequest,
+                TradeRejectReason.NoRequest,
+                TradeRejectReason.NotTrading,
+                TradeRejectReason.ItemNotTradable,
+                TradeRejectReason.NotEnough,
+                TradeRejectReason.OfferTooLarge,
+                TradeRejectReason.InvalidQuantity,
+                TradeRejectReason.StaleRevision,
+                TradeRejectReason.TargetInCombat,
+                TradeRejectReason.TargetDead,
+            }.Select(r => (byte)r));
+        Assert.Equal(18, Enum.GetValues<TradeRejectReason>().Length);
     }
 
     [Fact]

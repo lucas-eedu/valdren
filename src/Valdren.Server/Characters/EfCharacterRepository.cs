@@ -122,6 +122,53 @@ public sealed class EfCharacterRepository : ICharacterRepository
         // skills e as missões: sem o CommitAsync, o descarte da transação desfaz tudo
         // (inclusive quando uma exceção sobe).
         await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        if (!await WriteSnapshotAsync(context, snapshot, cancellationToken))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return false;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> SaveSnapshotsAsync(
+        IReadOnlyList<CharacterSnapshot> snapshots, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(snapshots);
+        if (snapshots.Any(s => s is null))
+        {
+            throw new ArgumentException("Cópia nula na gravação conjunta.", nameof(snapshots));
+        }
+
+        await using var context = await _factory.CreateDbContextAsync(cancellationToken);
+
+        // Uma transação para todos; a ordem crescente de id evita impasse entre
+        // duas gravações conjuntas com os mesmos personagens.
+        await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        foreach (var snapshot in snapshots.OrderBy(s => s.CharacterId))
+        {
+            if (!await WriteSnapshotAsync(context, snapshot, cancellationToken))
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return false;
+            }
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>
+    /// Grava uma cópia no contexto já em transação: o personagem e as tabelas
+    /// filhas (inventário, equipamento, skills, missões ativas e concluídas e
+    /// barra de ação), trocadas inteiras. Não confirma a transação.
+    /// </summary>
+    /// <returns><c>false</c> se o personagem não existe (nada desta cópia é gravado).</returns>
+    private static async Task<bool> WriteSnapshotAsync(
+        ValdrenDbContext context, CharacterSnapshot snapshot, CancellationToken cancellationToken)
+    {
         var updated = await context.Characters
             .Where(c => c.Id == snapshot.CharacterId)
             .ExecuteUpdateAsync(
@@ -137,7 +184,6 @@ public sealed class EfCharacterRepository : ICharacterRepository
                 cancellationToken);
         if (updated == 0)
         {
-            await transaction.RollbackAsync(cancellationToken);
             return false;
         }
 
@@ -215,7 +261,6 @@ public sealed class EfCharacterRepository : ICharacterRepository
                 AutoUse = e.AutoUse,
             }));
         await context.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
         return true;
     }
 

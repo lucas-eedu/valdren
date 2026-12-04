@@ -119,7 +119,7 @@ try
     // enfileira, e todo efeito no jogo acontece no GameStep, na thread do
     // ciclo (handshake, entrada e saída das zonas, movimento, troca de zona,
     // cópias para o salvamento, regeneração e o estado do jogador).
-    var gameStep = new GameStep(commands, gate, world, saver, clock, gameData, server);
+    var gameStep = new GameStep(commands, gate, world, saver, clock, gameData, server, log: Console.Out);
     var loop = new FixedTickLoop(clock, gameStep.Run);
 
     try

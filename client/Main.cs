@@ -18,6 +18,7 @@ using Valdren.Shared.Navigation;
 using Valdren.Shared.Parties;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Skills;
+using Valdren.Shared.Trade;
 using Valdren.Shared.World;
 
 namespace Valdren.Client;
@@ -163,8 +164,12 @@ public partial class Main : Control
     private static readonly Key[] DialogChoiceKeys =
         [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5, Key.Key6, Key.Key7, Key.Key8, Key.Key9];
 
-    // Id do único item do menu do botão direito num jogador.
+    // Ids dos itens do menu do botão direito num jogador.
     private const int InviteMenuId = 1;
+    private const int TradeMenuId = 2;
+
+    // Troca aberta do próprio jogador, como o servidor a enviou.
+    private readonly ClientTradeState _trade = new();
 
     // Missões ativas e marcadores dos NPCs, como o servidor os enviou.
     private readonly ClientQuestState _quests = new();
@@ -256,6 +261,8 @@ public partial class Main : Control
     private ChatWindow _chatWindow = null!;
     private PartyFrame _partyFrame = null!;
     private PartyInviteDialog _inviteDialog = null!;
+    private TradeWindow _tradeWindow = null!;
+    private TradeRequestDialog _tradeRequestDialog = null!;
     private PopupMenu _playerMenu = null!;
 
     // Jogador do menu do botão direito aberto.
@@ -410,6 +417,7 @@ public partial class Main : Control
         // Menu do botão direito num jogador no mundo.
         _playerMenu = new PopupMenu { Name = "PlayerMenu" };
         _playerMenu.AddItem(ChatClientTexts.InviteToParty, InviteMenuId);
+        _playerMenu.AddItem(TradeTexts.ProposeTrade, TradeMenuId);
         _playerMenu.IdPressed += HandlePlayerMenu;
         AddChild(_playerMenu);
 
@@ -479,6 +487,17 @@ public partial class Main : Control
         windowsLayer.AddChild(_inviteDialog);
         _inviteDialog.Answered += AnswerInvite;
         _inviteDialog.TimedOut += _party.ClearInvite;
+
+        // A janela da troca e o pedido de troca recebido também (#236).
+        _tradeWindow = new TradeWindow { Name = "TradeWindow" };
+        windowsLayer.AddChild(_tradeWindow);
+        _tradeWindow.ItemDropped += OfferDroppedItem;
+        _tradeWindow.EntryClicked += RemoveOfferedItem;
+        _tradeWindow.ConfirmRequested += ConfirmTrade;
+        _tradeWindow.CancelRequested += CancelTrade;
+        _tradeRequestDialog = new TradeRequestDialog { Name = "TradeRequestDialog" };
+        windowsLayer.AddChild(_tradeRequestDialog);
+        _tradeRequestDialog.Answered += accept => SendPartyRequest(new TradeRequestResponse(accept));
 
         // Alt+Enter alterna tela cheia e janela, em qualquer tela (#220). Fica
         // como o último filho de propósito: no Godot o _Input corre na ordem
@@ -649,13 +668,18 @@ public partial class Main : Control
                 break;
             case Key.Escape:
                 // Esc: com o diálogo visível, só o esconde (sem escolha e sem
-                // mexer em outra janela); senão sai da mira; senão fecha o
+                // mexer em outra janela); senão, com a janela de troca visível,
+                // cancela a troca; senão sai da mira; senão fecha o
                 // diário; senão fecha o livro de skills; senão fecha o painel
                 // da caça; senão fecha as janelas de itens; sem nada disso,
                 // limpa o alvo.
                 if (_dialogWindow.Visible)
                 {
                     CloseDialog();
+                }
+                else if (_tradeWindow.Visible)
+                {
+                    CancelTrade();
                 }
                 else if (_aimingSkill is not null)
                 {
@@ -868,7 +892,7 @@ public partial class Main : Control
 
     /// <summary>
     /// Botão direito em jogo: sobre outro jogador, abre o menu "Convidar para
-    /// o grupo"; em monstro, NPC, item de coleta, no próprio boneco ou no
+    /// o grupo" e "Propor troca"; em monstro, NPC, item de coleta, no próprio boneco ou no
     /// chão, nada.
     /// </summary>
     private void OpenPlayerMenu()
@@ -893,20 +917,34 @@ public partial class Main : Control
         _playerMenu.Popup();
     }
 
-    /// <summary>Item do menu do jogador: manda o convite pelo id da entidade e avisa no chat.</summary>
+    /// <summary>
+    /// Item do menu do jogador: manda o convite de grupo ou o pedido de troca
+    /// pelo id da entidade e avisa no chat.
+    /// </summary>
     private void HandlePlayerMenu(long id)
     {
-        if (id != InviteMenuId || !SendPartyRequest(new PartyInvite(_playerMenuTargetId, null)))
+        switch (id)
         {
-            return;
-        }
+            case InviteMenuId:
+                if (SendPartyRequest(new PartyInvite(_playerMenuTargetId, null)))
+                {
+                    AddChatLine(ChatLine.Notice(ChatClientTexts.InviteSent(_playerMenuTargetName)));
+                }
 
-        AddChatLine(ChatLine.Notice(ChatClientTexts.InviteSent(_playerMenuTargetName)));
+                break;
+            case TradeMenuId:
+                if (SendPartyRequest(new TradeRequest(_playerMenuTargetId, null)))
+                {
+                    AddChatLine(ChatLine.Notice(TradeTexts.RequestSent(_playerMenuTargetName)));
+                }
+
+                break;
+        }
     }
 
     /// <summary>
     /// Linha enviada no chat: texto local, <c>/g</c>, <c>/convidar</c>,
-    /// <c>/sair</c> e <c>/recolher</c> viram pedidos; comando desconhecido, sem argumento ou
+    /// <c>/sair</c>, <c>/recolher</c> e <c>/trocar</c> viram pedidos; comando desconhecido, sem argumento ou
     /// texto longo demais só viram aviso no chat, sem enviar nada.
     /// </summary>
     private void HandleChatLine(string line)
@@ -946,7 +984,117 @@ public partial class Main : Control
             case ChatCommandKind.ToggleHunt:
                 ToggleHunt();
                 break;
+            case ChatCommandKind.Trade:
+                if (SendPartyRequest(new TradeRequest(0, command.Argument)))
+                {
+                    AddChatLine(ChatLine.Notice(TradeTexts.RequestSent(command.Argument)));
+                }
+
+                break;
         }
+    }
+
+    /// <summary>Pedido de troca recebido: mostra o painel e a linha de sistema no chat.</summary>
+    private void ShowTradeRequest(TradeRequestReceived request)
+    {
+        var name = request.RequesterName ?? string.Empty;
+        _tradeRequestDialog.ShowRequest(name, request.ExpiresInSeconds);
+        AddChatLine(ChatLine.System(TradeTexts.RequestReceived(name)));
+    }
+
+    /// <summary>A troca abriu: o painel do pedido some, o espelho começa e a janela abre.</summary>
+    private void OpenTrade(TradeOpened opened)
+    {
+        _tradeRequestDialog.Close();
+        _trade.Open(opened);
+        _tradeWindow.Refresh(_trade, ClientGameData.Data);
+        _tradeWindow.Open();
+    }
+
+    /// <summary>Estado da troca vindo do servidor: a janela só muda aqui.</summary>
+    private void ApplyTradeState(TradeState state)
+    {
+        _trade.Apply(state);
+        if (_trade.IsOpen)
+        {
+            _tradeWindow.Refresh(_trade, ClientGameData.Data);
+        }
+    }
+
+    /// <summary>A troca (ou o pedido) terminou: a linha no chat, a janela e o painel somem.</summary>
+    private void HandleTradeClosed(TradeClosed closed)
+    {
+        AddChatLine(ChatLine.Notice(TradeTexts.Closed(closed.PartnerName ?? string.Empty, closed.Reason)));
+        CloseTradeViews();
+    }
+
+    /// <summary>Recusa de pedido de troca: só a linha no chat; o painel do pedido some na falta dele.</summary>
+    private void HandleTradeRejected(TradeRejected rejected)
+    {
+        AddChatLine(ChatLine.Notice(TradeTexts.Rejected(rejected.Reason)));
+        if (rejected.Reason == TradeRejectReason.NoRequest)
+        {
+            _tradeRequestDialog.Close();
+        }
+    }
+
+    /// <summary>
+    /// Item do inventário solto na própria oferta: oferece a quantidade inteira
+    /// do espaço (somada ao que já está oferecido, até o total do inventário).
+    /// </summary>
+    private void OfferDroppedItem(ItemSlotRef from)
+    {
+        if (from.Area != ItemArea.Inventory || from.Index < 0 || from.Index >= _items.SlotCount)
+        {
+            return;
+        }
+
+        var content = _items.SlotAt(from.Index);
+        if (content.IsEmpty
+            || _trade.WithItemAdded(content.ItemId, content.Quantity, _items.CountOf(content.ItemId)) is not { } offer)
+        {
+            return;
+        }
+
+        SendPartyRequest(offer);
+    }
+
+    /// <summary>Clique numa entrada da própria oferta: pede a oferta sem ela.</summary>
+    private void RemoveOfferedItem(string itemId)
+    {
+        if (_trade.WithItemRemoved(itemId) is { } offer)
+        {
+            SendPartyRequest(offer);
+        }
+    }
+
+    /// <summary>Botão "Confirmar": confirma a revisão atual.</summary>
+    private void ConfirmTrade()
+    {
+        if (_trade.Confirm() is { } confirm)
+        {
+            SendPartyRequest(confirm);
+        }
+    }
+
+    /// <summary>Botão "Cancelar" ou Esc: manda o cancelamento e fecha a janela já.</summary>
+    private void CancelTrade()
+    {
+        if (_trade.IsOpen)
+        {
+            SendPartyRequest(new TradeCancel());
+        }
+
+        _trade.Clear();
+        _tradeWindow.Close();
+    }
+
+    /// <summary>Esquece a troca e esconde a janela e o painel do pedido, sem mandar nada.</summary>
+    private void CloseTradeViews()
+    {
+        _trade.Clear();
+        _tradeWindow.Close();
+        _tradeRequestDialog.Close();
     }
 
     /// <summary>Envia um pedido de chat ou de grupo, só em jogo e conectado; devolve se enviou.</summary>
@@ -2643,6 +2791,21 @@ public partial class Main : Control
             case PartyLeft partyLeft:
                 ApplyPartyLeft(partyLeft);
                 break;
+            case TradeRequestReceived tradeRequest:
+                ShowTradeRequest(tradeRequest);
+                break;
+            case TradeOpened tradeOpened:
+                OpenTrade(tradeOpened);
+                break;
+            case TradeState tradeState:
+                ApplyTradeState(tradeState);
+                break;
+            case TradeClosed tradeClosed:
+                HandleTradeClosed(tradeClosed);
+                break;
+            case TradeRejected tradeRejected:
+                HandleTradeRejected(tradeRejected);
+                break;
             case AccountResult result:
                 HandleAccountResult(result);
                 break;
@@ -3171,6 +3334,9 @@ public partial class Main : Control
         CloseDialog();
         CancelAim();
 
+        // A troca de zona cancela a troca no servidor (o TradeClosed vem a seguir); a janela e o pedido somem já.
+        CloseTradeViews();
+
         // Os buffs voltam com os EffectApplied da chegada.
         _effects.Clear();
 
@@ -3303,6 +3469,9 @@ public partial class Main : Control
         _partyFrame.Clear();
         _inviteDialog.Close();
         _playerMenu.Hide();
+
+        // A troca e o pedido de troca também.
+        CloseTradeViews();
 
         // A escolha da tecla M vale só para a sessão; a próxima começa com o minimapa ligado.
         _minimapEnabled = true;

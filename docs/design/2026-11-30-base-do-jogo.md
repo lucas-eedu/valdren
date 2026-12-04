@@ -89,6 +89,8 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 
 Crafting, refino e encantamento, drops, comércio entre jogadores, PvP, guildas e guerra de guildas, níveis 30–50 e grinding, as classes SK, Assassino e Mago das sombras, casas e mobile.
 
+Nota (2026-12-04, #236): a **troca direta** entre dois jogadores próximos (só itens, com dupla confirmação) entrou na base pela #236, **decidido por delegação, a revisar** pelo dono; ver `docs/tecnico/2026-12-04-troca-entre-jogadores.md` e `docs/design/2026-12-04-valores-provisorios-troca.md`. Loja de NPC, leilão e moeda continuam fora.
+
 ## Anti-objetivos
 
 - Copiar ativos, nomes ou mapas dos jogos de referência.

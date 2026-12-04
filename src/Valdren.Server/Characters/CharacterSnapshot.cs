@@ -166,4 +166,13 @@ public interface ICharacterSnapshotSink
 {
     /// <summary>Entrega a cópia para gravação e retorna na hora.</summary>
     void Submit(CharacterSnapshot snapshot);
+
+    /// <summary>
+    /// Gravação conjunta (troca entre jogadores): entrega duas ou mais cópias
+    /// de personagens diferentes para serem gravadas juntas, numa única
+    /// transação, e retorna na hora. Nenhuma cópia individual entregue depois
+    /// passa à frente do grupo.
+    /// </summary>
+    /// <param name="snapshots">Cópias, uma por personagem (pelo menos duas).</param>
+    void SubmitTogether(IReadOnlyList<CharacterSnapshot> snapshots);
 }

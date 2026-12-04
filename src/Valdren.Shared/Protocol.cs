@@ -91,8 +91,16 @@ public static class Protocol
     /// <c>InventoryState</c>, <c>ActionBarSlotChanged</c> (150),
     /// <c>ItemUsed</c> (151) e <c>ItemUseRejected</c> (152), com os enums
     /// <c>ActionBarSlotKind</c> e <c>ItemUseRejectReason</c>.
+    /// Versão 24: troca direta entre jogadores; entram <c>TradeRequest</c>
+    /// (tag 30), <c>TradeRequestResponse</c> (31), <c>TradeSetOffer</c> (32),
+    /// <c>TradeConfirm</c> (33), <c>TradeCancel</c> (34),
+    /// <c>TradeRequestReceived</c> (153), só ao alvo, <c>TradeOpened</c>
+    /// (154), <c>TradeState</c> (155), cada lado com a própria visão,
+    /// <c>TradeClosed</c> (156) e <c>TradeRejected</c> (157), só a quem pediu,
+    /// com o registro <c>TradeOfferItem</c> e os enums <c>TradeCloseReason</c>
+    /// e <c>TradeRejectReason</c>.
     /// </summary>
-    public const int Version = 23;
+    public const int Version = 24;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),
