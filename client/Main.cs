@@ -166,6 +166,9 @@ public partial class Main : Control
 
     private readonly Dictionary<int, EntityAvatar> _avatars = new();
 
+    /// <summary>Escolhe o projétil de cada dano pela última skill de quem atacou (#229).</summary>
+    private readonly ProjectileSelector _projectiles = new();
+
     // Última aparência recebida de cada jogador (equipamento e Look); aplicada também ao boneco criado depois dela.
     private readonly Dictionary<int, (string[] Slots, CharacterLook? Look)> _appearances = new();
     private readonly MovementInput _movement = new();
@@ -2164,6 +2167,7 @@ public partial class Main : Control
                 break;
             case SkillUsed skillUsed:
                 ShowSkill(skillUsed);
+                NoteSkillProjectile(skillUsed);
                 if (_selfId is { } ownId)
                 {
                     _skills?.OnSkillUsed(skillUsed, ownId, (long)Time.GetTicksMsec());
@@ -2316,6 +2320,7 @@ public partial class Main : Control
         // Quem volta à vista recebe outro EntityAppearance logo depois do EntitySpawned
         // (e o NPC, outro NpcQuestMarker).
         _appearances.Remove(entityId);
+        _projectiles.Forget(entityId);
         if (_quests.MarkerFor(entityId) != QuestMarker.None)
         {
             _quests.ForgetEntity(entityId);
@@ -2405,6 +2410,7 @@ public partial class Main : Control
         if (damaged.AttackerId != damaged.TargetId && _avatars.TryGetValue(damaged.AttackerId, out var attacker))
         {
             attacker.PlayBasicAttack(target.Position - attacker.Position);
+            ShowProjectile(damaged, attacker, target);
         }
 
         if (damaged.TargetId == _targetId)
@@ -2419,6 +2425,48 @@ public partial class Main : Control
                 UpdateTargetFrame();
             }
         }
+    }
+
+    /// <summary>
+    /// Anota o projétil da skill usada (#229), para o dano que vem logo depois
+    /// do mesmo lançador: tipo pela skill dos dados do cliente e pela arma do
+    /// lançador. Skill desconhecida não anota nada (o dano usa o básico).
+    /// </summary>
+    private void NoteSkillProjectile(SkillUsed used)
+    {
+        if (FindSkill(used.SkillId) is not { } skill)
+        {
+            return;
+        }
+
+        var weapon = _avatars.TryGetValue(used.CasterId, out var caster) ? caster.Weapon : null;
+        _projectiles.NoteSkill(used.CasterId, ProjectileRules.ForSkill(skill, weapon), (long)Time.GetTicksMsec());
+    }
+
+    /// <summary>
+    /// Golpe que viaja do atacante ao alvo (#229), desenhado em código. O tipo
+    /// vem do <see cref="ProjectileSelector"/>: a skill anotada há pouco ou o
+    /// básico pela arma. Monstro perto não ganha projétil. O número de dano e
+    /// a reação não esperam o projétil.
+    /// </summary>
+    private void ShowProjectile(EntityDamaged damaged, EntityAvatar attacker, EntityAvatar target)
+    {
+        var distance = Math.Max(Math.Abs(target.TileX - attacker.TileX), Math.Abs(target.TileY - attacker.TileY));
+        var kind = _projectiles.ForDamage(
+            damaged.AttackerId,
+            damaged.TargetId,
+            attacker.Kind == EntityKind.Player,
+            ProjectileRules.ForBasicAttack(attacker.Weapon),
+            distance,
+            (long)Time.GetTicksMsec());
+        if (kind is not { } projectileKind)
+        {
+            return;
+        }
+
+        var projectile = new ProjectileEffect();
+        projectile.Setup(projectileKind, attacker.Position, target.Position, _zoneLighting.TextCompensation);
+        _avatarLayer.AddChild(projectile);
     }
 
     /// <summary>
@@ -2715,6 +2763,7 @@ public partial class Main : Control
 
         _avatars.Clear();
         _appearances.Clear();
+        _projectiles.Clear();
         RemoveCamera();
     }
 

@@ -64,7 +64,7 @@ public class CombatTests
     [Fact]
     public void Attack_StartsAtOnceAndFollowsClassInterval()
     {
-        // DK: intervalo de 1500 ms, alcance 1.
+        // DK: intervalo de 1500 ms, alcance 3 (#229).
         var zone = CreateZone();
         var ana = zone.Join(1, "Ana", Combatant("dk"));
         var javali = AddMonster(zone, 6, 5, maxHp: 1000);
@@ -176,7 +176,7 @@ public class CombatTests
     {
         var zone = CreateZone();
         zone.Join(1, "Ana", Combatant("dk"));
-        var javali = AddMonster(zone, 8, 5);
+        var javali = AddMonster(zone, 10, 5); // distância 5; o DK alcança 3
         zone.SetTarget(1, javali);
         _sessions.Sends.Clear();
 
@@ -190,9 +190,9 @@ public class CombatTests
         Assert.DoesNotContain(_sessions.Sends, s => s.Message is EntityMoved);
 
         zone.SetIntent(1, Direction.East);
-        Advance(zone); // (5,5) -> (6,5): distância 2
+        Advance(zone); // (5,5) -> (6,5): distância 4
         Assert.Empty(DamageTo(1));
-        Advance(zone, 250); // (6,5) -> (7,5): distância 1, ataca andando
+        Advance(zone, 250); // (6,5) -> (7,5): distância 3, ataca andando
         zone.SetIntent(1, Direction.None);
 
         Assert.Equal((7, 5), (BySession(zone, 1).X, BySession(zone, 1).Y));
@@ -204,12 +204,44 @@ public class CombatTests
     {
         var zone = CreateZone();
         zone.Join(1, "Ana", Combatant("dk"));
-        var javali = AddMonster(zone, 6, 6);
+        var javali = AddMonster(zone, 8, 8); // diagonal na borda do alcance 3 do DK
 
         zone.SetTarget(1, javali);
         zone.Step();
 
         Assert.Single(DamageTo(1));
+    }
+
+    /// <summary>
+    /// Todas as classes atacam à distância (#229), com a mesma regra de
+    /// alcance (Chebyshev) para todas: cada uma ataca exatamente no seu
+    /// alcance e não ataca um tile além.
+    /// </summary>
+    [Theory]
+    [InlineData("dk", 3)]
+    [InlineData("arqueiro", 6)]
+    [InlineData("mago", 5)]
+    [InlineData("healer", 4)]
+    public void EachClass_AttacksAtItsRangeAndNotOneTileBeyond(string classId, int range)
+    {
+        var atRange = CreateZone(id: "no-alcance");
+        atRange.Join(1, "Ana", Combatant(classId));
+        var near = AddMonster(atRange, 5 + range, 5);
+        atRange.SetTarget(1, near);
+        atRange.Step();
+
+        var beyond = CreateZone(id: "alem-do-alcance");
+        beyond.Join(2, "Brann", Combatant(classId));
+        var far = AddMonster(beyond, 5 + range + 1, 5);
+        beyond.SetTarget(2, far);
+        for (var i = 0; i < 40; i++)
+        {
+            Advance(beyond);
+        }
+
+        Assert.Equal(near, Assert.Single(DamageTo(1)).TargetId);
+        Assert.Empty(DamageTo(2));
+        Assert.Equal(100, ById(beyond, far).CurrentHp);
     }
 
     [Fact]

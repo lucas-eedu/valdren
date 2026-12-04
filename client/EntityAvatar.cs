@@ -197,6 +197,13 @@ public partial class EntityAvatar : Node2D
     public int TileY { get; private set; }
 
     /// <summary>
+    /// Tipo da arma na mão principal do boneco em camadas (só leitura, para o
+    /// projétil do golpe); <c>null</c> no círculo de monstro e sem arma.
+    /// </summary>
+    public WeaponKind? Weapon =>
+        _character?.Weapon is { Kind: LpcPieceKind.Weapon } weapon ? weapon.Weapon : null;
+
+    /// <summary>
     /// Altura do alto do desenho acima do centro do tile, em pixels: a cabeça
     /// do boneco em camadas, o topo da placa do quadro de avisos ou o raio do
     /// círculo. O nome, o marcador de missão e os números de dano ficam acima dela.

@@ -401,7 +401,7 @@ public class ProgressionTests
         game.Run();
 
         // 145 + 10 = 155: sobe para o 2 com 5. DK nível 2: vida 134, mana 33.
-        Assert.Equal(new PlayerStatus(2, 5, 134, 134, 33, 33, 15, 3, 13, 8, 1500, 1, 23, 6), LastStatus(1));
+        Assert.Equal(new PlayerStatus(2, 5, 134, 134, 33, 33, 15, 3, 13, 8, 1500, 3, 23, 6), LastStatus(1));
         var toAna = SentTo(1);
         Assert.True(Array.FindIndex(toAna, m => m is ExperienceGained) < Array.IndexOf(toAna, new EntityLevelUp(ana.EntityId, 2)));
         Assert.Contains(new EntityLevelUp(ana.EntityId, 2), SentTo(2));
@@ -428,7 +428,7 @@ public class ProgressionTests
         game.Run();
 
         // DK nível 2 (vida 134, defesa física 13) mais o gibão (+10 de vida, +2 de defesa física).
-        Assert.Equal(new PlayerStatus(2, 5, 144, 144, 33, 33, 15, 3, 15, 8, 1500, 1, 23, 6), LastStatus(1));
+        Assert.Equal(new PlayerStatus(2, 5, 144, 144, 33, 33, 15, 3, 15, 8, 1500, 3, 23, 6), LastStatus(1));
     }
 
     [Fact]
@@ -442,7 +442,7 @@ public class ProgressionTests
         game.Run();
 
         // 150 + 400 + 750 = 1300 até o 4; sobram 100. DK nível 4: vida 162, mana 39.
-        Assert.Equal(new PlayerStatus(4, 100, 162, 162, 39, 39, 21, 5, 19, 12, 1500, 1, 29, 8), LastStatus(1));
+        Assert.Equal(new PlayerStatus(4, 100, 162, 162, 39, 39, 21, 5, 19, 12, 1500, 3, 29, 8), LastStatus(1));
         Assert.Contains(new EntityLevelUp(ana.EntityId, 4), SentTo(1));
         Assert.Single(SentTo(1).OfType<EntityLevelUp>());
     }

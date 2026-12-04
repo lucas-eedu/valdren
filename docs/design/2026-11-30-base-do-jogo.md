@@ -34,12 +34,12 @@ Planejadas para o jogo:
 
 | Classe | Papel | Referência | Arma |
 | --- | --- | --- | --- |
-| **DK (Dark Knight)** | Tanque e dano corpo a corpo | Dark Knight do MU | Espada e escudo |
+| **DK (Dark Knight)** | Tanque e dano físico (golpes que viajam até o alvo; revisto em 2026-12-03, #229) | Dark Knight do MU | Espada e escudo |
 | **Arqueiro** | Dano físico à distância | Clássico | Arco (duas mãos) |
 | **Mago** | Dano mágico em área | Clássico | Cajado (duas mãos) |
 | **Healer** | Cura e buffs | Clássico | Cetro e escudo |
-| **SK** | Híbrido: dano corpo a corpo e mágico com a espada, controle (atordoar, lentidão), segundo tanque | Seeker do Perfect World | Espada longa de duas mãos |
-| **Assassino** | Dano físico corpo a corpo, rápido | Clássico | Duas adagas (a segunda na mão secundária) |
+| **SK** | Híbrido: dano corpo a corpo e mágico com a espada, controle (atordoar, lentidão), segundo tanque (quando entrar, também ataca à distância, #229) | Seeker do Perfect World | Espada longa de duas mãos |
+| **Assassino** | Dano físico corpo a corpo, rápido (quando entrar, também ataca à distância, #229) | Clássico | Duas adagas (a segunda na mão secundária) |
 | **Mago das sombras** | Dano mágico com maldições e efeitos negativos | Dark elf do Lineage 2 | Cajado ou livro sombrio |
 
 **Na base (proposta aceita):** DK, Arqueiro, Mago e Healer — fecham um grupo completo. SK, Assassino e Mago das sombras entram depois.
@@ -59,6 +59,8 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 ## Combate
 
 **Alvo selecionado** (decidido): o jogador anda com WASD, seleciona o alvo com clique ou Tab, o ataque básico é automático e as skills ficam nas teclas 1–5. Skills de área são lançadas num ponto do chão. O servidor valida alcance, recarga, custo de mana e linha de visão. Skills com mira direcional podem entrar depois, sem refazer a base.
+
+**Todas as classes atacam à distância** (decidido pelo Lucas em 2026-12-03, #229): nenhuma classe precisa encostar no alvo. As classes físicas lançam o golpe, que viaja até o alvo (o corte da espada do DK corre pelo ar); o tipo de dano continua físico ou mágico. O servidor usa a mesma regra de alcance e de linha de visão para todas. Os alcances (DK 3, Healer 4, Mago 5, Arqueiro 6 tiles) e o efeito do golpe desenhado em código por tipo (corte, perfuração, impacto, magia) foram decididos por delegação, a revisar: ver `docs/design/2026-12-04-valores-provisorios-combate-a-distancia.md`. A regra vale também para SK e Assassino quando entrarem.
 
 ## Equipamento
 

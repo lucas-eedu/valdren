@@ -86,7 +86,7 @@ public class CharacterCreationTests
         var overview = ClassOverview.For(Class("dk"), Data);
 
         Assert.Equal("120", overview.Stats[0].Value);
-        Assert.Equal("1 tile", overview.Stats[6].Value);
+        Assert.Equal("3 tiles", overview.Stats[6].Value);
         Assert.Equal("1,5 s", overview.Stats[7].Value);
     }
 
