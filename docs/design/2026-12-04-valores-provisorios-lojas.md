@@ -61,6 +61,6 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 | `Completed` | "Tudo negociado: a loja fechou." |
 | Loja vista que fecha | "A loja fechou." |
 | Recusas (`ShopRejectReason`, na ordem do enum a partir de `InvalidKind`) | "Tipo de loja inválido.", "Não é possível abrir loja morto.", "Lojas só em zona segura.", "Não é possível abrir loja em combate.", "Sua loja já está aberta.", "Termine a troca antes de abrir a loja.", "Título inválido (até 24 caracteres).", "Coloque pelo menos um item.", "Itens demais (máximo de 8).", "Quantidade inválida.", "Preço inválido (de 1 a 10.000.000).", "Total alto demais.", "Esse item não pode ser negociado.", "Item repetido na loja.", "Você não tem essa quantidade.", "Ouro insuficiente.", "Essa loja não existe mais.", "Longe demais da loja.", "A loja mudou; confira de novo.", "Essa loja é sua.", "Não há tantas unidades.", "O dono da loja não tem mais isso.", "Inventário cheio.", "O inventário do dono está cheio." |
-| Comando desconhecido | "Comando desconhecido: {comando}. Use /g, /convidar, /sair, /recolher, /trocar ou /loja." |
+| Comando desconhecido | "Comando desconhecido: {comando}. Use /g, /convidar, /sair, /recolher, /trocar ou /loja." (desde a #244: "... /loja ou /cacar.", ver `docs/design/2026-12-04-valores-provisorios-macro-de-caca.md`) |
 
 Mesmo tom curto da troca e do loot. O ouro recebido do monstro sai pelo texto do loot (`LootTexts`), sem texto novo. Nenhum desses valores contradiz o decidido.
