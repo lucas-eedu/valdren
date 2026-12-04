@@ -10,7 +10,7 @@ Em `data/classes.json`, campo `description`. Partem do papel e da arma **decidid
 
 | Classe | Texto curto | Motivo |
 | --- | --- | --- |
-| DK | "Guerreiro de armadura que segura a linha de frente. Aguenta o golpe que cairia nos companheiros e responde com a espada." | Tanque e dano corpo a corpo, espada e escudo |
+| DK | "Guerreiro de armadura que segura a linha de frente. Aguenta o golpe que cairia nos companheiros e responde com a espada." | Tanque e dano físico, espada e escudo (papel revisto na #229) |
 | Arqueiro | "Atirador paciente que derruba o inimigo antes que ele chegue perto. Frágil de perto, certeiro de longe." | Dano físico à distância, arco |
 | Mago | "Estudioso das artes arcanas que queima grupos inteiros de inimigos. Pouca vida, muita mana." | Dano mágico em área, cajado; bate com os atributos provisórios (vida 70, mana 80) |
 | Healer | "Mantém o grupo de pé com curas e proteções. No norte sem lei, é quem decide se a expedição volta." | Cura e buffs, cetro e escudo; "norte sem lei" vem da premissa decidida em `2026-12-01-mundo-e-historia.md` |

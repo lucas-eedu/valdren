@@ -135,7 +135,7 @@ public class GameStepTests
     }
 
     /// <summary>Estado do DK nível 1 com vida e mana cheias, pelos dados provisórios.</summary>
-    private static PlayerStatus FullDkLevel1 { get; } = new(1, 0, 120, 120, 30, 30, 12, 2, 10, 6, 1500, 1, 20, 5);
+    private static PlayerStatus FullDkLevel1 { get; } = new(1, 0, 120, 120, 30, 30, 12, 2, 10, 6, 1500, 3, 20, 5);
 
     private PlayerStatus[] StatusSentTo(long id) => _sessions.SentTo(id).OfType<PlayerStatus>().ToArray();
 

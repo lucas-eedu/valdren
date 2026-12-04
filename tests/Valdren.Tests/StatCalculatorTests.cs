@@ -58,7 +58,7 @@ public class StatCalculatorTests
     }
 
     [Theory]
-    [InlineData("dk", 1500, 1)]
+    [InlineData("dk", 1500, 3)]
     [InlineData("arqueiro", 1200, 6)]
     [InlineData("mago", 1600, 5)]
     [InlineData("healer", 1400, 4)]
@@ -92,7 +92,7 @@ public class StatCalculatorTests
 
         var stats = StatCalculator.Compute(Class("dk"), 1, [bonus, other]);
 
-        Assert.Equal(new CharacterStats(131, 36, 16, 3, 13, 8, 1400, 2, 24, 7), stats);
+        Assert.Equal(new CharacterStats(131, 36, 16, 3, 13, 8, 1400, 4, 24, 7), stats);
     }
 
     [Fact]

@@ -36,13 +36,13 @@ O que já é **decidido** e não muda aqui (`docs/design/2026-11-30-base-do-jogo
 
 ## Skills dos níveis 1, 5 e 10
 
-Tarefa 4.2 (issue #58). Status: **proposta provisória, a revisar pelo Lucas** (nomes, descrições e números). Seguem os papéis **decididos** das classes (`docs/design/2026-11-30-base-do-jogo.md`): DK tanque e dano corpo a corpo, Arqueiro dano físico à distância, Mago dano mágico em área, Healer cura e buffs. Recarga em milissegundos; alcance e raio em tiles; "porcentagem" dos efeitos é sobre o atributo base.
+Tarefa 4.2 (issue #58). Status: **proposta provisória, a revisar pelo Lucas** (nomes, descrições e números). Seguem os papéis **decididos** das classes (`docs/design/2026-11-30-base-do-jogo.md`): DK tanque e dano físico (todas as classes atacam à distância desde a #229), Arqueiro dano físico à distância, Mago dano mágico em área, Healer cura e buffs. Recarga em milissegundos; alcance e raio em tiles; "porcentagem" dos efeitos é sobre o atributo base.
 
 | id | Nome | Classe | Nível | Alvo | Alcance | Raio | Mana | Recarga (ms) | Efeitos | Descrição |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `talho-firme` | Talho Firme | DK | 1 | inimigo | 1 | 0 | 6 | 4000 | dano físico: power 8, attackPercent 120 | Um corte pesado de espada no inimigo à frente. |
+| `talho-firme` | Talho Firme | DK | 1 | inimigo | 3 | 0 | 6 | 4000 | dano físico: power 8, attackPercent 120 | Um corte de espada tão firme que o fio corre pelo ar até o inimigo. |
 | `postura-de-muralha` | Postura de Muralha | DK | 5 | próprio | 0 | 0 | 12 | 20000 | buff de defesa física +50 % por 10 s | Fecha a guarda atrás do escudo e aumenta a própria defesa física. |
-| `pancada-de-escudo` | Pancada de Escudo | DK | 10 | inimigo | 1 | 0 | 10 | 8000 | dano físico: power 10, attackPercent 100; lentidão (passo +50 %) por 4 s | Golpeia com o escudo e deixa o inimigo mais lento. |
+| `pancada-de-escudo` | Pancada de Escudo | DK | 10 | inimigo | 3 | 0 | 10 | 8000 | dano físico: power 10, attackPercent 100; lentidão (passo +50 %) por 4 s | Bate o escudo e lança uma onda de impacto que fere o inimigo e o deixa mais lento. |
 | `flecha-certeira` | Flecha Certeira | Arqueiro | 1 | inimigo | 6 | 0 | 6 | 4000 | dano físico: power 6, attackPercent 130 | Um disparo mirado com calma, mais forte que o tiro comum. |
 | `disparo-rasteiro` | Disparo Rasteiro | Arqueiro | 5 | inimigo | 6 | 0 | 10 | 10000 | dano físico: power 4, attackPercent 80; lentidão (passo +60 %) por 5 s | Uma flecha nas pernas que fere e deixa o inimigo mais lento. |
 | `flecha-rompe-guarda` | Flecha Rompe-guarda | Arqueiro | 10 | inimigo | 6 | 0 | 14 | 12000 | dano físico: power 10, attackPercent 110; defesa física −30 % por 6 s | Acerta a junta da armadura e enfraquece a defesa física do alvo. |
@@ -56,7 +56,7 @@ Tarefa 4.2 (issue #58). Status: **proposta provisória, a revisar pelo Lucas** (
 Motivos:
 
 - **Dano de abertura no nível 1 para DK, Arqueiro e Mago**: todos jogam sozinhos desde o começo. O Healer abre com a cura, que é o papel **decidido** da classe, e já mata os monstros do começo com o ataque básico mágico.
-- **DK**: o nível 5 dá a defesa (papel de tanque) e o 10 a lentidão; alcance 1, como o ataque básico corpo a corpo; recarga longa no buff (20 s para 10 s de efeito) para ele não ficar sempre ativo.
+- **DK**: o nível 5 dá a defesa (papel de tanque) e o 10 a lentidão; alcance 3, igual ao ataque básico (era 1, corpo a corpo, até a #229: o golpe agora viaja até o alvo); recarga longa no buff (20 s para 10 s de efeito) para ele não ficar sempre ativo.
 - **Arqueiro**: alcance 6, igual ao ataque básico; controle no 5 (lentidão) e enfraquecimento no 10 (defesa física −30 %); o maior dano em alvo único a partir do nível 10, coerente com "dano físico à distância" (nos níveis 1 e 5 o Mago fica um pouco à frente; ver Pontos para revisar).
 - **Mago**: duas áreas no chão (5 e 10), porque o papel é "dano mágico em área"; raio 1 (3×3) e depois 2 (5×5); mana alta, coerente com a maior mana das classes.
 - **Healer**: cura no 1, dano no 5 e buff no 10. O dano vem antes do buff para a classe ser jogável sozinha; o buff vale no próprio (alvo `aliado` aceita o próprio). Cura com `attackPercent` 150 para crescer com o ataque mágico. Nomes sem termos religiosos, porque o mundo decidido não define fé nem deuses.

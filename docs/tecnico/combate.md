@@ -51,6 +51,8 @@ A cada passo do ciclo, **depois do movimento**, na ordem estável das entidades 
 
 Fora do alcance ou sem visão nada acontece, e o jogador **não anda sozinho** até o alvo. Atacar andando é permitido.
 
+**Todas as classes atacam à distância** (decidido pelo Lucas em 2026-12-03, #229): toda classe tem `AttackRangeTiles` ≥ 2 (DK 3, Healer 4, Mago 5, Arqueiro 6, provisórios) e toda skill de classe com dano tem alcance ≥ 2. A validação é a mesma para todas as classes (Chebyshev e `LineOfSight`), sem regra por classe; um teste de conteúdo garante o mínimo de 2 tiles.
+
 Ao atacar: calcula o dano, tira da vida do alvo, marca o próximo ataque em `agora + AttackIntervalMs`, marca o último combate do atacante e do alvo e envia `EntityDamaged`.
 
 - **Ritmo**: o primeiro ataque sai assim que as condições valem (no mesmo passo em que o alvo é escolhido, se já estiver no alcance). Depois, a cada `AttackIntervalMs` da classe (DK: ataques em 0, 1500 e 3000 ms). Trocar ou limpar o alvo **não** zera o ritmo: escolher de novo não acelera.
@@ -109,6 +111,29 @@ A propriedade de mapa `segura` (`bool` no Tiled; ver `docs/tecnico/formato-de-zo
 - Os monstros de ponto não mudaram o protocolo: usam `EntitySpawned` (com `Kind = Monster` e o nível do ponto), `EntityMoved`, `EntityDespawned`, `EntityDamaged` e `PlayerStatus`.
 - `TargetHpPermille` é a vida do alvo depois do dano em milésimos da vida máxima (0 a 1000), arredondada **para cima** enquanto houver vida: só a vida 0 dá 0, para o cliente nunca mostrar alvo vivo com barra vazia.
 - As tags 0 a 6 e 100 a 109 não mudaram.
+
+## Efeito do golpe no cliente
+
+Desde a #229, cada dano de jogador mostra no cliente um golpe que viaja do atacante até o alvo. É só visual: o protocolo não mudou, o servidor não sabe do projétil e o número de dano e a reação aparecem na hora, sem esperar a chegada. As regras são puras, na biblioteca compartilhada, e cobertas por testes (`ProjectileRulesTests`, `ProjectileSelectorTests`). Valores **provisórios**, decididos por delegação, a revisar: `docs/design/2026-12-04-valores-provisorios-combate-a-distancia.md`.
+
+| Parte | Arquivo |
+| --- | --- |
+| Tipos (`ProjectileKind`: `Slash`, `Pierce`, `Impact`, `Magic`) | `src/Valdren.Shared/Combat/ProjectileKind.cs` |
+| Tipo por arma e por skill, viagem e cores (`ProjectileRules`) | `src/Valdren.Shared/Combat/ProjectileRules.cs` |
+| Escolha do projétil de cada dano (`ProjectileSelector`) | `src/Valdren.Shared/Combat/ProjectileSelector.cs` |
+| Desenho e movimento (`ProjectileEffect`) | `client/ProjectileEffect.cs` |
+
+`ProjectileRules`:
+
+- **Ataque básico, pela arma** (como em `AttackAnimations`, o cliente não sabe a classe dos outros): espada dá corte; lança e arco, perfuração; maça, impacto; cajado ou cetro, magia; sem arma, impacto. Na base: DK corte, Arqueiro perfuração, Mago e Healer magia.
+- **Skill**: se o primeiro efeito de dano é mágico, ou se não há efeito de dano (só debuff), magia; se é físico, o tipo da arma do lançador, com cajado virando impacto; lançador sem arma (monstro), impacto.
+- **Viagem**: `TravelMs(distância em pixels)` a 600 px/s, entre 60 e 350 ms.
+
+`ProjectileSelector`:
+
+- `NoteSkill(lançador, tipo, agora)` no `SkillUsed`; um `EntityDamaged` do mesmo atacante até 250 ms depois usa o tipo da skill (todos os alvos da mesma skill de área), senão o do ataque básico.
+- Todo dano de jogador em outro alvo tem projétil, mesmo encostado; dano de monstro, só a 2 tiles ou mais (perto, fica o avanço do círculo); atacante igual ao alvo, nenhum.
+- A anotação é esquecida quando a entidade sai da vista e na troca de zona.
 
 ## O que fica fora
 

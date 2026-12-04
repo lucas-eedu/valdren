@@ -650,12 +650,30 @@ public class GameDataContentTests
             && s.Effects.Any(e => e.Type == SkillEffectType.Damage));
     }
 
+    /// <summary>
+    /// Decisão do Lucas (2026-12-03, #229): todas as classes atacam à
+    /// distância. Toda classe real tem alcance de pelo menos 2 tiles no ataque
+    /// básico, e toda skill de classe com efeito de dano também.
+    /// </summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(30)]
+    public void Classes_AllAttackFromADistance(int level)
+    {
+        Assert.All(
+            TestGameData.Real.Classes,
+            c => Assert.True(StatCalculator.Compute(c, level).AttackRangeTiles >= 2, c.Id));
+        Assert.All(
+            TestGameData.Real.Skills.Where(s => !s.IsMonsterSkill && s.Effects.Any(e => e.Type == SkillEffectType.Damage)),
+            s => Assert.True(s.RangeTiles >= 2, s.Id));
+    }
+
     [Fact]
-    public void Skills_Dk_HasMeleeDamageAndDefense()
+    public void Skills_Dk_HasRangedPhysicalDamageAndDefense()
     {
         var skills = SkillsOf("dk");
 
-        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Enemy && s.RangeTiles == 1
+        Assert.Contains(skills, s => s.TargetType == SkillTargetType.Enemy && s.RangeTiles > 1
             && s.Effects.Any(e => e.Type == SkillEffectType.Damage && e.AttackType == AttackType.Physical));
         Assert.Contains(skills, s => s.TargetType == SkillTargetType.Self
             && s.Effects.Any(e => e.Type == SkillEffectType.Buff && e.Stat == ModifiedStat.PhysicalDefense));
@@ -708,8 +726,8 @@ public class GameDataContentTests
     public static ClassData[] ExpectedClasses { get; } =
     [
         new ClassData(
-            "dk", "DK", "Tanque e dano corpo a corpo", "Espada e escudo",
-            new CharacterStats(120, 30, 12, 2, 10, 6, 1500, 1, 20, 5),
+            "dk", "DK", "Tanque e dano físico", "Espada e escudo",
+            new CharacterStats(120, 30, 12, 2, 10, 6, 1500, 3, 20, 5),
             new CharacterStats(14, 3, 3, 1, 3, 2, 0, 0, 3, 1),
             AttackType.Physical,
             [

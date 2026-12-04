@@ -18,6 +18,7 @@ Cliente (Godot, conferido à mão):
 - `client/CombatHud.cs`: barras do jogador, quadro do alvo e aviso de subida de nível (camada 4).
 - `client/DeathScreen.cs`: tela de morte (camada 8).
 - `client/FloatingNumber.cs`: número de dano.
+- `client/ProjectileEffect.cs`: golpe que viaja do atacante ao alvo, desenhado em código (desde a #229).
 - `client/PlayerMessages.cs`: textos.
 
 Camadas presas à janela: HUD 4, minimapa 5, janelas de inventário e equipamento 6 (desde a tarefa 5.4, ver `docs/tecnico/telas-de-itens.md`), tela de morte 8, tela de carregamento 10.
@@ -45,6 +46,7 @@ Camadas presas à janela: HUD 4, minimapa 5, janelas de inventário e equipament
 - Monstro com vida 0 que sai da vista (`EntityDespawned`) some esmaecendo; é tirado da lista de bonecos na hora. Jogador morto (`EntityDied`) cai (animação de morte) e fica esmaecido (40 %) até sair da vista ou renascer.
 - Monstros têm cor sólida por tipo (pelo id achado com `TryGetMonsterByName`) e o rótulo "Nome — Nv. N". NPCs têm cor própria. Monstros e NPCs continuam desenhados em código, sem imagem; o nome e os números de dano dos jogadores ficam acima da cabeça do boneco.
 - Desde a tarefa 5.3, a camada dos bonecos (`World/Avatars`) ordena por Y; o número de dano é filho dela com `ZIndex = 10`, que vale antes da ordem por Y, e por isso fica sempre por cima dos bonecos.
+- **Golpe que viaja** (desde a #229, quando todas as classes passaram a atacar à distância): junto da animação de ataque, o `Main` cria um `ProjectileEffect` do centro do atacante ao centro do alvo, desenhado em `_Draw` por tipo: corte, arco de 90° com raio 10 px em aço claro (`#e8eef8`); perfuração, traço de 12 px com ponta, palha (`#f0d890`); impacto, anel de raio 6 px, laranja (`#e09050`); magia, orbe de raio 4 px com halo, azul (`#8fb8ff`). Anda em linha reta em `ProjectileRules.TravelMs` (600 px/s, entre 60 e 350 ms), virado para o alvo, e some ao chegar. Fica na camada dos bonecos com `ZIndex = 5`: acima dos bonecos e abaixo do número de dano. Na zona escura, como o número, tem `LightMask = 0` e `SelfModulate` com a compensação de luz da zona. O tipo vem do `ProjectileSelector` (skill anotada no `SkillUsed` ou básico pela arma; monstro perto não tem projétil): regras em `docs/tecnico/combate.md`. O número de dano não espera o projétil. Formas e cores provisórias, a arte final fica para uma issue de arte.
 - O próprio jogador não tem mais o contorno amarelo em volta do círculo (o boneco em camadas não tem círculo): é reconhecido pelo nome em amarelo, pela câmera centrada nele e pelo marcador do minimapa.
 
 ## Tela de morte
@@ -62,4 +64,4 @@ O `EntitySpawned` não traz a vida: uma entidade que entra na vista já ferida a
 
 - Barra de skills nas teclas 1–5 (tarefa 4.3).
 - Sprites de monstros e NPCs (o boneco em camadas dos jogadores entrou na tarefa 5.3).
-- Som e partículas.
+- Som e partículas (o golpe que viaja da #229 é desenhado em código, sem partículas nem imagem).

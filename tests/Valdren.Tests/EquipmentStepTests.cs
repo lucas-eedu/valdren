@@ -48,7 +48,7 @@ public class EquipmentStepTests
     private static DateTimeOffset Now { get; } = new(2026, 12, 2, 17, 0, 0, TimeSpan.Zero);
 
     /// <summary>DK nível 1 sem nada equipado, cheio.</summary>
-    private static PlayerStatus BareDk { get; } = new(1, 0, 120, 120, 30, 30, 12, 2, 10, 6, 1500, 1, 20, 5);
+    private static PlayerStatus BareDk { get; } = new(1, 0, 120, 120, 30, 30, 12, 2, 10, 6, 1500, 3, 20, 5);
 
     private void Send(long id, IMessage message) => Assert.True(_commands.TryWrite(IncomingCommand.Received(id, message)));
 

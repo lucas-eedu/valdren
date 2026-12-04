@@ -4,7 +4,7 @@
     {
       "id": "dk",
       "name": "DK",
-      "role": "Tanque e dano corpo a corpo",
+      "role": "Tanque e dano físico",
       "weapon": "Espada e escudo",
       "description": "Guerreiro de armadura que segura a linha de frente. Aguenta o golpe que cairia nos companheiros e responde com a espada.",
       "basicAttack": "fisico",
@@ -32,7 +32,7 @@
       "magicDefensePerLevel": 2,
       "attackIntervalMs": 1500,
       "attackIntervalMsPerLevel": 0,
-      "attackRangeTiles": 1,
+      "attackRangeTiles": 3,
       "attackRangeTilesPerLevel": 0,
       "hpRegenTenths": 20,
       "hpRegenTenthsPerLevel": 3,
