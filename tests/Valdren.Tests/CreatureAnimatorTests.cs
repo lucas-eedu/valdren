@@ -111,6 +111,41 @@ public class CreatureAnimatorTests
         Assert.Equal(-45, frame.OffsetY);
     }
 
+    [Theory]
+    [InlineData(SpriteFacing.Down, 32, 64, -16, -62)]
+    [InlineData(SpriteFacing.Up, 32, 64, -16, -60)]
+    [InlineData(SpriteFacing.Right, 64, 32, -32, -31)]
+    [InlineData(SpriteFacing.Left, 64, 32, -32, -31)]
+    public void RealWolf_FeetComeFromTheStripOfTheCurrentFrame(
+        SpriteFacing facing, int width, int height, int offsetX, int offsetY)
+    {
+        Assert.True(CreatureSheets.TryGet("lobo-1", out var wolf));
+
+        var frame = CreatureAnimator.FrameFor(wolf, CreatureAnimation.Walk, facing, 0)!.Value;
+
+        Assert.Equal(width, frame.Width);
+        Assert.Equal(height, frame.Height);
+        Assert.Equal(offsetX, frame.OffsetX);
+        Assert.Equal(offsetY, frame.OffsetY);
+    }
+
+    [Fact]
+    public void Feet_ComeFromTheStripOfEachAnimation()
+    {
+        var strips = new Dictionary<(CreatureAnimation, SpriteFacing), CreatureStrip>
+        {
+            [(CreatureAnimation.Walk, SpriteFacing.Down)] = new("teste.png", 0, 0, 40, 50, 2, false, 10, 40),
+            [(CreatureAnimation.Attack, SpriteFacing.Down)] = new("teste.png", 0, 50, 60, 80, 2, false, 25, 70),
+        };
+        var sheet = new CreatureSheet("pes", strips, 30);
+
+        var walk = CreatureAnimator.FrameFor(sheet, CreatureAnimation.Walk, SpriteFacing.Down, 0)!.Value;
+        var attack = CreatureAnimator.FrameFor(sheet, CreatureAnimation.Attack, SpriteFacing.Down, 0)!.Value;
+
+        Assert.Equal((-10, -40), (walk.OffsetX, walk.OffsetY));
+        Assert.Equal((-25, -70), (attack.OffsetX, attack.OffsetY));
+    }
+
     [Fact]
     public void AnimationWithoutStrip_GivesNull()
     {
