@@ -48,7 +48,7 @@ Células da base com `colide` (id local no tileset):
 | `arvore_pequena` | `lpc-terreno.tsj` | 1019, 1020 |
 | `arbusto_grande_2` | `lpc-terreno.tsj` | 443, 444, 445, 475, 476, 477 |
 | `tronco_cortado` | `lpc-terreno.tsj` | 428, 429 |
-| `barris` | `lpc-construcoes.tsj` | 317, 318, 319 |
+| `barris` | `lpc-construcoes.tsj` | 317, 318 (a coluna 319 fica de fora: a pilha da direita é cortada pela borda da folha) |
 | `tocha` | `lpc-construcoes.tsj` | 765 (a haste; a chama, 733, tem `luz` e não bloqueia) |
 | `parede_pedra` | `lpc-construcoes.tsj` | 419, 420, 421, 451, 452, 453 |
 | `arvore_seca` | `lpc-objetos-diversos.tsj` | 81 |
