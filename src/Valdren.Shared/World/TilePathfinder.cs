@@ -19,7 +19,9 @@ public readonly record struct TileBounds(int MinX, int MinY, int MaxX, int MaxY)
 
 /// <summary>
 /// Busca de caminho A* em 8 direções sobre a grade da zona, usada pela IA
-/// dos monstros. Classe pura, só com inteiros, determinística.
+/// dos monstros (<see cref="FindPath"/>) e pela caminhada automática do
+/// cliente (<see cref="FindPathToAreas"/>). Classe pura, só com inteiros,
+/// determinística.
 /// </summary>
 /// <remarks>
 /// Regras (ver <c>docs/tecnico/monstros.md</c>):
@@ -123,7 +125,146 @@ public static class TilePathfinder
             return null;
         }
 
-        var width = grid.Width;
+        return Search(
+            grid.Width,
+            startX,
+            startY,
+            IsPassable,
+            (x, y) => x == goalX && y == goalY,
+            (x, y) => Heuristic(x, y, goalX, goalY),
+            maxExpandedNodes);
+    }
+
+    /// <summary>
+    /// Acha um caminho de menor custo até o primeiro tile passável dentro de
+    /// qualquer uma das áreas (a borda mais próxima), com as mesmas regras de
+    /// passo, custo, ordem dos vizinhos e desempate de <see cref="FindPath"/>.
+    /// Usado pela caminhada automática do cliente (ver
+    /// <c>docs/tecnico/caminhada-automatica.md</c>).
+    /// </summary>
+    /// <param name="grid">Grade de bloqueio.</param>
+    /// <param name="startX">Coluna de partida (não precisa ser passável).</param>
+    /// <param name="startY">Fileira de partida.</param>
+    /// <param name="goals">Áreas de chegada; o caminho termina na primeira em que entrar.</param>
+    /// <param name="canEnter">Predicado extra de passagem; nulo aceita todo tile livre.</param>
+    /// <param name="maxExpandedNodes">Limite de tiles expandidos (pelo menos 1).</param>
+    /// <returns>
+    /// Os tiles do caminho, sem o de partida e terminando dentro de uma área
+    /// (lista vazia se a partida já está dentro de uma); <c>null</c> se a lista
+    /// de áreas é vazia, nenhuma área tem tile passável, não há caminho ou o
+    /// limite foi atingido.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">Limite menor que 1.</exception>
+    public static List<(int X, int Y)>? FindPathToAreas(
+        ZoneGrid grid,
+        int startX,
+        int startY,
+        IReadOnlyList<TileBounds> goals,
+        Func<int, int, bool>? canEnter = null,
+        int maxExpandedNodes = DefaultMaxExpandedNodes)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(goals);
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxExpandedNodes, 1);
+
+        if (goals.Count == 0)
+        {
+            return null;
+        }
+
+        bool InAnyArea(int x, int y)
+        {
+            foreach (var area in goals)
+            {
+                if (area.Contains(x, y))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        if (InAnyArea(startX, startY))
+        {
+            return [];
+        }
+
+        bool IsPassable(int x, int y) => !grid.IsBlocked(x, y) && (canEnter is null || canEnter(x, y));
+
+        if (!AnyPassable(grid, goals, IsPassable))
+        {
+            return null;
+        }
+
+        return Search(
+            grid.Width,
+            startX,
+            startY,
+            IsPassable,
+            InAnyArea,
+            (x, y) => HeuristicToAreas(x, y, goals),
+            maxExpandedNodes);
+    }
+
+    /// <summary>
+    /// Heurística octil até o retângulo mais próximo (0 dentro dele):
+    /// admissível, porque nenhum caminho chega a um retângulo mais barato que
+    /// o trajeto sem obstáculos até o tile mais próximo dele.
+    /// </summary>
+    public static int HeuristicToAreas(int x, int y, IReadOnlyList<TileBounds> areas)
+    {
+        ArgumentNullException.ThrowIfNull(areas);
+
+        var best = int.MaxValue;
+        foreach (var area in areas)
+        {
+            var nearestX = Math.Clamp(x, area.MinX, area.MaxX);
+            var nearestY = Math.Clamp(y, area.MinY, area.MaxY);
+            best = Math.Min(best, Heuristic(x, y, nearestX, nearestY));
+        }
+
+        return best == int.MaxValue ? 0 : best;
+    }
+
+    /// <summary>Se alguma área tem pelo menos um tile passável (só olha a parte dentro da grade).</summary>
+    private static bool AnyPassable(ZoneGrid grid, IReadOnlyList<TileBounds> areas, Func<int, int, bool> isPassable)
+    {
+        foreach (var area in areas)
+        {
+            var minX = Math.Max(area.MinX, 0);
+            var minY = Math.Max(area.MinY, 0);
+            var maxX = Math.Min(area.MaxX, grid.Width - 1);
+            var maxY = Math.Min(area.MaxY, grid.Height - 1);
+            for (var y = minY; y <= maxY; y++)
+            {
+                for (var x = minX; x <= maxX; x++)
+                {
+                    if (isPassable(x, y))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Miolo do A*, comum a <see cref="FindPath"/> e
+    /// <see cref="FindPathToAreas"/>: o objetivo é conferido quando o tile sai
+    /// da fila aberta, antes de contar como expandido.
+    /// </summary>
+    private static List<(int X, int Y)>? Search(
+        int width,
+        int startX,
+        int startY,
+        Func<int, int, bool> isPassable,
+        Func<int, int, bool> isGoal,
+        Func<int, int, int> heuristic,
+        int maxExpandedNodes)
+    {
         int Key(int x, int y) => (y * width) + x;
 
         var cost = new Dictionary<int, int> { [Key(startX, startY)] = 0 };
@@ -131,7 +272,7 @@ public static class TilePathfinder
         var closed = new HashSet<int>();
         var open = new PriorityQueue<(int X, int Y), (int F, int H, long Order)>();
         long order = 0;
-        var startH = Heuristic(startX, startY, goalX, goalY);
+        var startH = heuristic(startX, startY);
         open.Enqueue((startX, startY), (startH, startH, order++));
         var expanded = 0;
 
@@ -143,7 +284,7 @@ public static class TilePathfinder
                 continue;
             }
 
-            if (current.X == goalX && current.Y == goalY)
+            if (isGoal(current.X, current.Y))
             {
                 return Rebuild(cameFrom, currentKey, Key(startX, startY), width);
             }
@@ -156,7 +297,7 @@ public static class TilePathfinder
             var currentCost = cost[currentKey];
             foreach (var (dx, dy) in Directions)
             {
-                if (!CanStep(IsPassable, current.X, current.Y, dx, dy))
+                if (!CanStep(isPassable, current.X, current.Y, dx, dy))
                 {
                     continue;
                 }
@@ -177,7 +318,7 @@ public static class TilePathfinder
 
                 cost[nextKey] = nextCost;
                 cameFrom[nextKey] = currentKey;
-                var h = Heuristic(nx, ny, goalX, goalY);
+                var h = heuristic(nx, ny);
                 open.Enqueue((nx, ny), (nextCost + h, h, order++));
             }
         }

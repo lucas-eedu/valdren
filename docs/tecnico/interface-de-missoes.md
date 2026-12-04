@@ -6,6 +6,8 @@ Status: tarefa 6.4 (issue #67), fecha o marco 6 no cliente. Usa as regras de mis
 
 O cliente só mostra o que o servidor mandou. Os marcadores "!" (missão disponível) e "?" (pronta para entregar) vêm só do último `NpcQuestMarker` recebido para aquela entidade; nenhum código do cliente calcula marcador ou visibilidade a partir de `data/quests.json` ou das regras do servidor. Os dados de `data/` são usados só para nomes e textos (nome da missão, categoria, `offerText`, nomes de NPC, monstro e item, quantidade pedida de cada objetivo).
 
+O destino da caminhada automática (#228, `QuestDestinations`, ver `docs/tecnico/caminhada-automatica.md`) também respeita esta regra: ele só lê as posições dos pontos dos mapas (`npc`, `monstro`, `coleta`, `local`) e o progresso recebido do servidor para escolher o primeiro objetivo incompleto; não calcula marcador nem visibilidade.
+
 ## Estado (`ClientQuestState`, Shared)
 
 `src/Valdren.Shared/Quests/ClientQuestState.cs`, classe pura sem Godot:
@@ -29,6 +31,8 @@ O cliente só mostra o que o servidor mandou. Os marcadores "!" (missão dispon�
 - **1 a 9** com a janela de diálogo visível: escolhem a opção de mesmo número e têm precedência sobre a barra de skills (sem a opção daquele número, a tecla não faz nada e não usa skill). Com a janela escondida, 1 a 5 continuam na barra.
 - **Uma escolha por vez**: toda escolha (F, número ou clique) passa pelo `DialogReplyGate`; depois de mandar `ChooseDialogOption`, as próximas esperam a resposta (`DialogShown`, `DialogClosed`, `DialogRejected`, `QuestAccepted`, `QuestCompleted`, `QuestRejected`, `SkillLearned` ou `SkillLearnRejected`) ou o prazo de 1000 ms, para duas teclas rápidas não pularem uma fala. Troca de zona, morte, volta ao login e Esc também liberam.
 - **L** (tecla física): abre e fecha o diário.
+- **Duplo clique numa missão** (#228), no rastreador ou no diário: o personagem caminha sozinho até o objetivo atual dela (NPC, área de monstros, coleta ou `local`), inclusive atravessando zonas; ao chegar ao NPC, a conversa abre pelo mesmo `InteractWithEntity` da tecla F. Ver `docs/tecnico/caminhada-automatica.md`.
+- **Clique no chão vazio** (#228): caminha até o tile pelo mesmo A*. Clique em entidade continua como antes (o primeiro escolhe, o segundo interage) e não mexe na caminhada; com a mira de área ligada, o clique continua lançando a skill. Tecla de movimento, novo clique no chão, diálogo aberto (inclusive pela tecla F), dano dado ou recebido e morte cancelam a caminhada.
 - **Esc**, em ordem (mudou na #227): com o diálogo visível, **só** o esconde (no cliente, sem mandar escolha e sem fechar ou abrir outra janela); senão sai da mira; senão fecha o diário; senão fecha as janelas de itens; senão limpa o alvo. Quando chega um `DialogShown` com a mira de área ligada, a mira sai, para Esc e F não disputarem.
 - **Ordem das escolhas** (`data/dialogs.json`, #227): para a primeira opção ser sempre aceitar, entregar ou continuar, em todo nó as escolhas de missão vêm antes das outras, nos nós de conversa "Até logo." vem antes de "Voltar." (o F repetido termina a conversa) e a escolha de fechar continua a última do nó inicial. Ver `docs/design/2026-12-04-valores-provisorios-dialogo-pelo-teclado.md`.
 
@@ -37,8 +41,8 @@ O cliente só mostra o que o servidor mandou. Os marcadores "!" (missão dispon�
 Todas são cenas `.tscn` em `client/Screens/` com controles nativos do Godot; nenhuma conhece a rede (avisam a cena principal por eventos).
 
 - **Diálogo** (`DialogWindow`): nome do NPC, fala, um botão por escolha, numerado ("1. texto"), e um rodapé criado em código com as teclas ("F: primeira opção · 1–9: escolher · Esc: sair"). `TryChooseByNumber(n)` escolhe pelo número e `TryChooseFirst()` pela tecla F; o evento `ChoiceSelected` continua com o índice da lista do `DialogShown`.
-- **Rastreador** (`QuestTracker`, `PanelContainer` com `Label`s): lado direito, logo abaixo do minimapa (no topo quando o minimapa está escondido com M). Cada missão ativa com o nome e uma linha por objetivo; com todos completos, a linha "Pronta: fale com <NPC>.". Sem missão ativa, escondido. Não pega o clique do mundo (`MouseFilter.Ignore`). Fica na camada do minimapa.
-- **Diário** (`QuestJournal`, na camada das janelas): `ItemList` com as ativas; a selecionada mostra nome, categoria, o `offerText` como descrição, os objetivos com o progresso e o botão Abandonar. Abandonar abre um `ConfirmationDialog`; confirmado, a cena principal manda `AbandonQuest(questId)`. A lista só muda com o `QuestAbandoned`. Sem missão, "Nenhuma missão ativa.".
+- **Rastreador** (`QuestTracker`, `PanelContainer` com `Label`s): lado direito, logo abaixo do minimapa (no topo quando o minimapa está escondido com M). Cada missão ativa com o nome e uma linha por objetivo; com todos completos, a linha "Pronta: fale com <NPC>.". Sem missão ativa, escondido. Desde a #228, cada missão é um bloco (`VBoxContainer`, `MouseFilter.Stop`) que pega o duplo clique e dispara o evento `QuestActivated(questId)`; o painel, o conteúdo e os rótulos continuam com `MouseFilter.Ignore`, então o clique fora dos blocos passa para o mundo. Fica na camada do minimapa.
+- **Diário** (`QuestJournal`, na camada das janelas): `ItemList` com as ativas; a selecionada mostra nome, categoria, o `offerText` como descrição, os objetivos com o progresso e o botão Abandonar. Abandonar abre um `ConfirmationDialog`; confirmado, a cena principal manda `AbandonQuest(questId)`. A lista só muda com o `QuestAbandoned`. Sem missão, "Nenhuma missão ativa.". Desde a #228, o `ItemActivated` da lista (duplo clique) dispara o evento `QuestActivated(questId)`, com o id lido do metadado do item; o diário pode ficar aberto durante a caminhada.
 
 Rastreador e diário são refeitos a cada mudança do `ClientQuestState`.
 
@@ -46,6 +50,7 @@ Rastreador e diário são refeitos a cada mudança do `ClientQuestState`.
 
 - **Acima do NPC** (`EntityAvatar.SetQuestMarker`): um `Label` com "!" ou "?" acima do nome, escondido com `None`. A cena principal chama ao receber `NpcQuestMarker` (se o boneco já existe) e ao criar o boneco de um NPC que já tem marcador guardado.
 - **Minimapa** (`Minimap`): além do terreno, das saídas e do jogador, desenha os NPCs da zona (pontos `npc` do mapa, posição fixa), os "!" e "?" dos NPCs com marcador recebido (na posição do boneco do NPC) e os pontos `local` da zona atual escolhidos por `QuestMapPoints`, como quadrado vazado do tamanho do `raio`. Tudo desenhado em código, com a fonte padrão do tema; nenhuma arte nova.
+- **Destino da caminhada automática** (#228): enquanto ela está ativa, o minimapa desenha o tile (ponto de 3 px) ou a área (quadrado vazado) da etapa atual na zona atual, e o mundo desenha o contorno do destino quando ele está na zona atual (`AutoWalkMarker`), na cor provisória `#40e0a0`.
 - **Item de coleta**: o boneco tem cor própria (antes herdava a de outro jogador). Nenhuma zona do jogo tem coleta hoje.
 
 ## Avisos
@@ -65,6 +70,7 @@ Na linha de avisos acima da barra: `QuestAccepted` ("Missão aceita: ..."), `Que
 - `tests/Valdren.Tests/QuestTextsTests.cs`: texto não vazio para cada `QuestRejectReason` e `GatherRejectReason`, as linhas dos cinco tipos com nomes de `data/` e o id como reserva, o valor limitado ao `count` e os textos provisórios.
 - `tests/Valdren.Tests/QuestMapPointsTests.cs`: só os `local` com id ativo, na ordem da zona.
 - `tests/Valdren.Tests/InteractKeyTests.cs`, `NpcInteractionTests.cs`, `DialogReplyGateTests.cs` e `DialogKeyOrderContentTests.cs` (#227): cada ramo da tecla F, o NPC mais próximo e o alcance igual ao do servidor, o portão de resposta com o prazo e a ordem das escolhas no `data/dialogs.json` real.
+- `TilePathfinderAreaTests.cs`, `ZoneRouteFinderTests.cs`, `QuestDestinationsTests.cs`, `AutoWalkerTests.cs`, `AutoWalkArrivalTests.cs` e `AutoWalkContentTests.cs` (#228): o A* até área, a rota entre zonas, o destino por tipo de objetivo, a máquina da caminhada (com travessia de zona), o NPC da chegada e as rotas e destinos com os mapas e as missões reais.
 - As janelas e o desenho não têm teste automático (o Godot não roda na esteira); o roteiro manual vai no PR.
 
 ## O que fica fora
@@ -72,4 +78,4 @@ Na linha de avisos acima da barra: `QuestAccepted` ("Missão aceita: ..."), `Que
 - Esc esconde o diálogo só no cliente. Avisar o servidor exigiria uma mensagem nova (protocolo 16) e não muda o jogo: o servidor fecha o diálogo quando o jogador se afasta, um novo `InteractWithEntity` substitui o aberto e, com a janela escondida, o cliente não manda `ChooseDialogOption`. Fica como sugestão técnica para depois.
 - Dois jogadores pegando a mesma coleta no mesmo passo: regra do servidor, fora desta tarefa de cliente.
 - Mostrar `offerText`, `progressText` e `completionText` dentro da janela de diálogo: o `DialogShown` não diz qual missão a conversa oferece, e mostrar exigiria mudar o protocolo. O `offerText` aparece no diário.
-- Retratos, som, voz e seta de navegação até um `local` de outra zona; marcadores de NPC fora da área de interesse (o servidor só envia marcador de NPC à vista).
+- Retratos, som, voz e seta de navegação até um `local` de outra zona (a caminhada automática da #228 anda até lá, mas o minimapa só mostra o destino da zona atual); marcadores de NPC fora da área de interesse (o servidor só envia marcador de NPC à vista).

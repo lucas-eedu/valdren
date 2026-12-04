@@ -13,10 +13,12 @@ namespace Valdren.Client;
 /// <see cref="MinimapTerrain"/>), as saídas destacadas, os
 /// NPCs da zona (pontos <c>npc</c>), os marcadores de missão recebidos do
 /// servidor ("!" e "?"), os pontos <c>local</c> dos objetivos <c>ir_ate</c>
-/// ativos e incompletos, os outros membros do grupo na mesma zona e a posição
+/// ativos e incompletos, o destino da caminhada automática (tile ou área da
+/// etapa atual), os outros membros do grupo na mesma zona e a posição
 /// do próprio jogador. A imagem tem 1 pixel por tile e é desenhada com filtro
 /// nearest, ampliada por um fator inteiro. Ver
-/// <c>docs/tecnico/interface-de-missoes.md</c> e
+/// <c>docs/tecnico/interface-de-missoes.md</c>,
+/// <c>docs/tecnico/caminhada-automatica.md</c> e
 /// <c>docs/tecnico/interface-de-chat-e-grupo.md</c>.
 /// </summary>
 /// <remarks>
@@ -99,6 +101,13 @@ public partial class Minimap : Control
     /// <summary>Contorno escuro do ponto de membro do grupo. PROVISÓRIO.</summary>
     public static readonly Color PartyOutlineColor = new(0f, 0f, 0f, 0.8f);
 
+    /// <summary>Cor do destino da caminhada automática (<see cref="AutoWalkMarker.DestinationColor"/>). PROVISÓRIO.</summary>
+    public static readonly Color WalkDestinationColor = AutoWalkMarker.DestinationColor;
+
+    /// <summary>Lado do ponto do destino de 1 tile da caminhada, em pixels (ímpar). PROVISÓRIO: 3.</summary>
+    public const int WalkDotSize = 3;
+
+    private readonly List<TileBounds> _walkAreas = new();
     private readonly List<Vector2I> _npcTiles = new();
     private readonly List<Vector2I> _partyPixels = new();
     private readonly List<(Vector2I Tile, QuestMarker Marker)> _questMarkers = new();
@@ -167,6 +176,7 @@ public partial class Minimap : Control
         _questMarkers.Clear();
         _locals.Clear();
         _partyPixels.Clear();
+        _walkAreas.Clear();
 
         var size = _mapSize * PixelsPerTile;
         SetAnchorsPreset(LayoutPreset.TopRight);
@@ -264,7 +274,30 @@ public partial class Minimap : Control
         }
     }
 
-    /// <summary>Tira a zona, os NPCs, os marcadores, os pontos <c>local</c> e os membros do grupo.</summary>
+    /// <summary>
+    /// Troca o destino da caminhada automática a desenhar: o tile ou as áreas
+    /// da etapa atual na zona atual; <c>null</c> ou vazia esconde.
+    /// </summary>
+    public void SetWalkDestination(IReadOnlyList<TileBounds>? areas)
+    {
+        var next = areas ?? [];
+        var same = next.Count == _walkAreas.Count;
+        for (var i = 0; same && i < next.Count; i++)
+        {
+            same = next[i] == _walkAreas[i];
+        }
+
+        if (same)
+        {
+            return;
+        }
+
+        _walkAreas.Clear();
+        _walkAreas.AddRange(next);
+        QueueRedraw();
+    }
+
+    /// <summary>Tira a zona, os NPCs, os marcadores, os pontos <c>local</c>, os membros do grupo e o destino da caminhada.</summary>
     public void Clear()
     {
         _texture = null;
@@ -274,6 +307,7 @@ public partial class Minimap : Control
         _questMarkers.Clear();
         _locals.Clear();
         _partyPixels.Clear();
+        _walkAreas.Clear();
         QueueRedraw();
     }
 
@@ -296,6 +330,28 @@ public partial class Minimap : Control
             var center = new Vector2((local.X + 0.5f) * PixelsPerTile, (local.Y + 0.5f) * PixelsPerTile);
             var half = side / 2f;
             DrawRect(new Rect2(center.X - half + 0.5f, center.Y - half + 0.5f, side - 1, side - 1), LocalColor, filled: false, width: 1f);
+        }
+
+        // Destino da caminhada automática: ponto no tile, quadrado vazado na área.
+        var walkHalf = WalkDotSize / 2;
+        foreach (var area in _walkAreas)
+        {
+            if (area.MinX == area.MaxX && area.MinY == area.MaxY)
+            {
+                var at = new Vector2I(area.MinX, area.MinY) * PixelsPerTile;
+                DrawRect(new Rect2(at.X - walkHalf, at.Y - walkHalf, WalkDotSize, WalkDotSize), WalkDestinationColor);
+                continue;
+            }
+
+            DrawRect(
+                new Rect2(
+                    (area.MinX * PixelsPerTile) + 0.5f,
+                    (area.MinY * PixelsPerTile) + 0.5f,
+                    ((area.MaxX - area.MinX + 1) * PixelsPerTile) - 1,
+                    ((area.MaxY - area.MinY + 1) * PixelsPerTile) - 1),
+                WalkDestinationColor,
+                filled: false,
+                width: 1f);
         }
 
         // NPCs da zona: ponto com contorno escuro.

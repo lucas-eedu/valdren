@@ -12,6 +12,7 @@ using Valdren.Shared.Dialogs;
 using Valdren.Shared.Interface;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Navigation;
 using Valdren.Shared.Parties;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Skills;
@@ -66,7 +67,14 @@ namespace Valdren.Client;
 /// tecla F (<see cref="InteractKey"/>) conversa com o alvo, quando é NPC ou
 /// item de coleta ao alcance, ou senão com o NPC mais próximo ao alcance
 /// (<see cref="NpcInteraction"/>); sem NPC por perto, não faz nada. Com um NPC
-/// ao alcance aparece a dica "F — Falar". A conversa é mostrada na
+/// ao alcance aparece a dica "F — Falar". O duplo clique numa missão (no
+/// <see cref="QuestTracker"/> ou no <see cref="QuestJournal"/>) e o clique
+/// no chão vazio fazem o personagem caminhar sozinho até o objetivo ou o tile
+/// (<see cref="AutoWalker"/>, por passos normais de <see cref="MoveIntent"/>);
+/// ao chegar a um NPC, a conversa abre pelo mesmo pedido da tecla F. Tecla de
+/// movimento, novo clique no chão, diálogo aberto, dano dado ou recebido e
+/// morte cancelam a caminhada (ver <c>docs/tecnico/caminhada-automatica.md</c>).
+/// A conversa é mostrada na
 /// <see cref="DialogWindow"/>, onde F escolhe a primeira opção e as teclas 1 a
 /// 9 escolhem pelo número, com precedência sobre a barra; uma escolha por vez
 /// até a resposta do servidor (<see cref="DialogReplyGate"/>). As missões ativas vêm do
@@ -214,6 +222,15 @@ public partial class Main : Control
 
     // Uma escolha de diálogo por vez, até a resposta do servidor (ou o prazo).
     private readonly DialogReplyGate _replyGate = new();
+
+    // Caminhada automática (#228): criada no primeiro uso, com as saídas de todas as zonas embutidas.
+    private AutoWalker? _autoWalker;
+
+    // Contorno do destino da caminhada no mundo.
+    private AutoWalkMarker _walkMarker = null!;
+
+    // A caminhada atravessou uma saída: espera o próprio boneco na zona nova e o fim do carregamento.
+    private bool _walkAwaitingZone;
     private ChatWindow _chatWindow = null!;
     private PartyFrame _partyFrame = null!;
     private PartyInviteDialog _inviteDialog = null!;
@@ -358,6 +375,10 @@ public partial class Main : Control
         _areaAim = new AreaAimIndicator { Name = "AreaAim", Visible = false, ZIndex = AimZIndex };
         _world.AddChild(_areaAim);
 
+        // O destino da caminhada automática fica na mesma altura da mira.
+        _walkMarker = new AutoWalkMarker { Name = "AutoWalkMarker", Visible = false, ZIndex = AimZIndex };
+        _world.AddChild(_walkMarker);
+
         var deathLayer = new CanvasLayer { Name = "DeathLayer", Layer = 8 };
         AddChild(deathLayer);
         _deathScreen = new DeathScreen { Name = "DeathScreen" };
@@ -385,6 +406,10 @@ public partial class Main : Control
         windowsLayer.AddChild(_questJournal);
         _questJournal.AbandonRequested += RequestAbandonQuest;
         _questJournal.CloseRequested += _questJournal.Close;
+
+        // Duplo clique numa missão (diário ou rastreador): caminhada automática até o objetivo.
+        _questJournal.QuestActivated += StartQuestWalk;
+        _questTracker.QuestActivated += StartQuestWalk;
 
         // O convite de grupo fica na camada das janelas.
         _inviteDialog = GD.Load<PackedScene>("res://Screens/PartyInviteDialog.tscn").Instantiate<PartyInviteDialog>();
@@ -421,10 +446,22 @@ public partial class Main : Control
         if (_inGame && !_loadingScreen.Visible && _connection is not null
             && _movement.TryGetChange(_chatWindow.IsTyping, out var direction))
         {
-            // Só envia quando a direção muda, inclusive None ao soltar as teclas.
-            _connection.Send(new MoveIntent(direction));
+            // Tecla de movimento mudou: a caminhada automática para e vale a
+            // direção das teclas, sem repetir a que a caminhada já mandou.
+            if (_autoWalker is { IsActive: true } walker)
+            {
+                _walkAwaitingZone = false;
+                SendWalkDirection(walker.Stop(direction));
+                RefreshWalkMarkers();
+            }
+            else
+            {
+                // Só envia quando a direção muda, inclusive None ao soltar as teclas.
+                _connection.Send(new MoveIntent(direction));
+            }
         }
 
+        UpdateAutoWalk();
         UpdateMinimapMarker();
         UpdateAboveFade(delta);
         UpdateLighting(delta);
@@ -680,7 +717,8 @@ public partial class Main : Control
     /// Clique esquerdo em jogo: escolhe a entidade sob o ponto (qualquer uma,
     /// menos o próprio boneco). Clique no NPC ou item de coleta que já é o
     /// alvo pede a interação. O ponto vem do mundo, já com a câmera aplicada.
-    /// Clique no chão vazio não faz nada.
+    /// Clique no chão vazio faz o personagem caminhar sozinho até o tile
+    /// (<see cref="WalkToClickedTile"/>); clique em entidade não mexe na caminhada.
     /// </summary>
     private void HandleWorldClick()
     {
@@ -700,6 +738,7 @@ public partial class Main : Control
 
         if (picked is not { } id)
         {
+            WalkToClickedTile(point);
             return;
         }
 
@@ -707,7 +746,7 @@ public partial class Main : Control
         // coleta) já escolhido, abre a conversa (ou pega o item).
         if (id == _targetId && IsInteractable(id))
         {
-            _connection?.Send(new InteractWithEntity(id));
+            RequestInteract(id);
         }
         else
         {
@@ -979,9 +1018,250 @@ public partial class Main : Control
                 _dialogWindow.TryChooseFirst();
                 break;
             case InteractKeyAction.Interact:
-                _connection?.Send(new InteractWithEntity(result.EntityId));
+                RequestInteract(result.EntityId);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Pede a interação com a entidade (<see cref="InteractWithEntity"/>):
+    /// o único caminho da tecla F, do segundo clique no NPC ou item de coleta
+    /// e da chegada da caminhada automática a um NPC.
+    /// </summary>
+    private void RequestInteract(int entityId)
+    {
+        _connection?.Send(new InteractWithEntity(entityId));
+    }
+
+    /// <summary>
+    /// Duplo clique numa missão (rastreador ou diário): caminha até o
+    /// objetivo atual dela (<see cref="QuestDestinations"/>). Sem ponto no
+    /// mapa ou sem caminho, só o aviso.
+    /// </summary>
+    private void StartQuestWalk(string questId)
+    {
+        if (!CanTarget() || ClientGameData.Data is not { } data || !_quests.TryGetProgress(questId, out var progress))
+        {
+            return;
+        }
+
+        if (QuestDestinations.For(questId, progress, data, ZoneCatalog.Zones) is not { } destination)
+        {
+            StopAutoWalk();
+            ShowNotice(AutoWalkTexts.NoDestination);
+            return;
+        }
+
+        BeginAutoWalk(destination, announce: true);
+    }
+
+    /// <summary>
+    /// Clique no chão vazio: caminha até o tile, sem aviso de início (troca a
+    /// caminhada em curso). Tile bloqueado ou sem caminho: o aviso.
+    /// </summary>
+    private void WalkToClickedTile(Vector2 point)
+    {
+        if (_zoneView.Map is not { } map || _zoneView.ZoneId is not { } zoneId)
+        {
+            return;
+        }
+
+        var tileX = EntityPicking.WorldToTile(point.X, ZoneView.TileSize);
+        var tileY = EntityPicking.WorldToTile(point.Y, ZoneView.TileSize);
+        if (map.Grid.IsBlocked(tileX, tileY))
+        {
+            StopAutoWalk();
+            ShowNotice(AutoWalkTexts.NoPath);
+            return;
+        }
+
+        BeginAutoWalk(WalkDestination.ToTile(zoneId, tileX, tileY), announce: false);
+    }
+
+    /// <summary>
+    /// Começa (ou troca) a caminhada automática a partir do tile do próprio
+    /// boneco, só em jogo, vivo, conectado e sem a tela de carregamento.
+    /// </summary>
+    private void BeginAutoWalk(WalkDestination destination, bool announce)
+    {
+        if (!CanTarget() || _zoneView.Map is not { } map || _zoneView.ZoneId is not { } zoneId
+            || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+        {
+            return;
+        }
+
+        // A caminhada anterior para; a intenção de devolver às teclas só sai
+        // se a nova não começar (começando, a primeira direção dela é mandada).
+        _walkAwaitingZone = false;
+        _autoWalker ??= new AutoWalker(ZoneCatalog.Exits);
+        var handBack = _autoWalker.Stop(_movement.LastSent);
+        var start = _autoWalker.Start(
+            destination, zoneId, map.Grid, map.Exits, self.TileX, self.TileY, (long)Time.GetTicksMsec());
+        switch (start.Result)
+        {
+            case AutoWalkStartResult.Started:
+                SendWalkDirection(start.Send);
+                if (announce)
+                {
+                    ShowNotice(AutoWalkTexts.Walking(destination.DisplayName));
+                }
+
+                break;
+            case AutoWalkStartResult.AlreadyThere:
+                SendWalkDirection(handBack);
+                HandleWalkArrival();
+                break;
+            default:
+                SendWalkDirection(handBack);
+                ShowNotice(AutoWalkTexts.NoPath);
+                break;
+        }
+
+        RefreshWalkMarkers();
+    }
+
+    /// <summary>
+    /// Para a caminhada automática, se ativa (dano, morte, diálogo, destino
+    /// inválido), e devolve o controle às teclas: manda a direção delas
+    /// (<see cref="Direction.None"/> sem tecla segurada) se difere da última
+    /// que a caminhada mandou (<see cref="AutoWalker.Stop"/>).
+    /// </summary>
+    private void StopAutoWalk()
+    {
+        _walkAwaitingZone = false;
+        if (_autoWalker is not null)
+        {
+            SendWalkDirection(_autoWalker.Stop(_movement.LastSent));
+        }
+
+        RefreshWalkMarkers();
+    }
+
+    /// <summary>Manda a direção da caminhada, se houver, só em jogo, conectado e sem a tela de carregamento.</summary>
+    private void SendWalkDirection(Direction? direction)
+    {
+        if (direction is { } send && _inGame && !_loadingScreen.Visible && _connection is not null)
+        {
+            _connection.Send(new MoveIntent(send));
+        }
+    }
+
+    /// <summary>Passo (ou reaparição) do próprio boneco: o próximo passo da caminhada.</summary>
+    private void OnSelfTile(int x, int y, int stepDurationMs)
+    {
+        if (_autoWalker is not { IsActive: true } walker || _walkAwaitingZone || _loadingScreen.Visible)
+        {
+            return;
+        }
+
+        ApplyWalkUpdate(walker.OnSelfTile(x, y, (long)Time.GetTicksMsec(), stepDurationMs, _movement.LastSent));
+    }
+
+    /// <summary>
+    /// A cada quadro: depois da troca de zona feita pela caminhada, recomeça
+    /// na zona nova quando o próprio boneco já está nela e o carregamento
+    /// sumiu; senão, o relógio do travamento.
+    /// </summary>
+    private void UpdateAutoWalk()
+    {
+        if (_autoWalker is not { IsActive: true } walker || !_inGame || _loadingScreen.Visible || _connection is null)
+        {
+            return;
+        }
+
+        var now = (long)Time.GetTicksMsec();
+        if (_walkAwaitingZone)
+        {
+            if (_zoneView.Map is not { } map || _zoneView.ZoneId is not { } zoneId
+                || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self))
+            {
+                return;
+            }
+
+            _walkAwaitingZone = false;
+            ApplyWalkUpdate(walker.OnZoneEntered(zoneId, map.Grid, map.Exits, self.TileX, self.TileY, now, _movement.LastSent));
+            return;
+        }
+
+        ApplyWalkUpdate(walker.Tick(now, _movement.LastSent));
+    }
+
+    /// <summary>Manda a direção devolvida pela caminhada e trata a chegada, o travamento e a falta de caminho.</summary>
+    private void ApplyWalkUpdate(AutoWalkUpdate update)
+    {
+        SendWalkDirection(update.Send);
+        switch (update.Event)
+        {
+            case AutoWalkEvent.Arrived:
+                HandleWalkArrival();
+                break;
+            case AutoWalkEvent.Stuck:
+                ShowNotice(AutoWalkTexts.Interrupted);
+                break;
+            case AutoWalkEvent.NoPath:
+                ShowNotice(AutoWalkTexts.NoPath);
+                break;
+        }
+
+        if (update.Send is not null || update.Event != AutoWalkEvent.None)
+        {
+            RefreshWalkMarkers();
+        }
+    }
+
+    /// <summary>
+    /// Chegada da caminhada: num destino de NPC, escolhe o boneco do NPC
+    /// (<see cref="AutoWalkArrival.PickNpc"/>) como alvo e abre a conversa
+    /// pelo mesmo pedido da tecla F (<see cref="RequestInteract"/>), se o
+    /// diálogo não está aberto; sem o NPC à vista ou ao alcance, só o aviso.
+    /// Na área de monstros, de coleta ou no tile clicado, só para.
+    /// </summary>
+    private void HandleWalkArrival()
+    {
+        if (_autoWalker?.ArrivalNpcTile is not { } npcTile || _dialogWindow.Visible)
+        {
+            return;
+        }
+
+        if (_selfId is { } selfId && _avatars.TryGetValue(selfId, out var self))
+        {
+            var candidates = new List<TargetCandidate>();
+            foreach (var avatar in _avatars.Values)
+            {
+                if (avatar.Kind == EntityKind.Npc)
+                {
+                    candidates.Add(new TargetCandidate(avatar.EntityId, avatar.TileX, avatar.TileY));
+                }
+            }
+
+            if (AutoWalkArrival.PickNpc(npcTile.X, npcTile.Y, self.TileX, self.TileY, candidates) is { } npcId)
+            {
+                RequestSelectTarget(npcId);
+                RequestInteract(npcId);
+                return;
+            }
+        }
+
+        ShowNotice(AutoWalkTexts.Arrived);
+    }
+
+    /// <summary>
+    /// Destino da caminhada no mundo (as áreas finais, quando estão na zona
+    /// atual) e no minimapa (as áreas da etapa atual); escondidos sem
+    /// caminhada ativa ou com ela esperando a troca de zona.
+    /// </summary>
+    private void RefreshWalkMarkers()
+    {
+        if (_autoWalker is { IsActive: true } walker && !_walkAwaitingZone
+            && string.Equals(walker.ZoneId, _zoneView.ZoneId, StringComparison.Ordinal))
+        {
+            _walkMarker.SetAreas(walker.FinalAreasHere);
+            _minimap.SetWalkDestination(walker.StageAreas);
+            return;
+        }
+
+        _walkMarker.HideMarker();
+        _minimap.SetWalkDestination(null);
     }
 
     /// <summary>
@@ -1745,6 +2025,11 @@ public partial class Main : Control
             case EntitySpawned spawned:
                 SpawnOrPlace(spawned);
                 FaceNpcOnEntry();
+                if (spawned.EntityId == _selfId)
+                {
+                    OnSelfTile(spawned.X, spawned.Y, 0);
+                }
+
                 break;
             case EntityMoved moved:
                 if (moved.EntityId == _selfId)
@@ -1755,6 +2040,12 @@ public partial class Main : Control
                 if (_avatars.TryGetValue(moved.EntityId, out var mover))
                 {
                     mover.MoveTo(moved.X, moved.Y, moved.StepDurationMs);
+                }
+
+                // O EntityMoved sai no início do passo: já dá a direção do seguinte.
+                if (moved.EntityId == _selfId)
+                {
+                    OnSelfTile(moved.X, moved.Y, moved.StepDurationMs);
                 }
 
                 break;
@@ -1793,6 +2084,14 @@ public partial class Main : Control
                 if (_aimingSkill is not null)
                 {
                     CancelAim();
+                }
+
+                // Diálogo aberto com a caminhada ainda andando (tecla F no
+                // meio do caminho, por exemplo) a cancela; o da chegada não
+                // cancela nada, porque ela já parou.
+                if (_autoWalker is { IsActive: true })
+                {
+                    StopAutoWalk();
                 }
 
                 _dialogWindow.ShowDialog(shown);
@@ -1852,6 +2151,12 @@ public partial class Main : Control
                 RefreshItemWindows();
                 break;
             case EntityDamaged damaged:
+                // Dano dado ou recebido pelo próprio jogador cancela a caminhada automática.
+                if (_selfId is { } walkerId && (damaged.AttackerId == walkerId || damaged.TargetId == walkerId))
+                {
+                    StopAutoWalk();
+                }
+
                 ShowDamage(damaged);
                 break;
             case EntityAppearance appearance:
@@ -2129,6 +2434,7 @@ public partial class Main : Control
 
         if (entityId == _selfId)
         {
+            StopAutoWalk();
             _selfDead = true;
             ClearLocalTarget();
             CancelAim();
@@ -2263,6 +2569,8 @@ public partial class Main : Control
         _zoneLighting.SetZone(_zoneView.AmbientLight, _zoneView.Lights);
         _areaAim.SelfModulate = _zoneLighting.TextCompensation;
         _areaAim.LightMask = 0;
+        _walkMarker.SelfModulate = _zoneLighting.TextCompensation;
+        _walkMarker.LightMask = 0;
     }
 
     /// <summary>
@@ -2350,6 +2658,18 @@ public partial class Main : Control
         _loadingScreen.Visible = true;
         _loadingHideAtMs = Time.GetTicksMsec() + (ulong)(MinLoadingSeconds * 1000);
 
+        // Caminhada automática: o renascimento (jogador morto) a cancela; a
+        // saída atravessada por ela a mantém, e ela recomeça na zona nova
+        // quando o próprio boneco aparece e o carregamento some.
+        if (_selfDead)
+        {
+            StopAutoWalk();
+        }
+        else if (_autoWalker is { IsActive: true })
+        {
+            _walkAwaitingZone = true;
+        }
+
         // Renascimento (ou saída): a tela de morte fecha e o alvo local sai;
         // o servidor já limpa o dele.
         _selfDead = false;
@@ -2379,6 +2699,7 @@ public partial class Main : Control
         _quests.ClearMarkers();
         RebuildMinimap();
         RefreshMinimapQuests();
+        RefreshWalkMarkers();
 
         // O histórico e o grupo ficam; o quadro (zona de cada membro) e o minimapa são refeitos.
         RefreshPartyViews();
@@ -2426,6 +2747,11 @@ public partial class Main : Control
 
     private void ShowLoginScreen(string notice)
     {
+        // Volta ao login (ou queda): a caminhada automática para, sem mandar nada.
+        _autoWalker?.Cancel();
+        _walkAwaitingZone = false;
+        _walkMarker.HideMarker();
+        _walkMarker.SelfModulate = Colors.White;
         ClearLocalTarget();
         _selfDead = false;
         _deathScreen.Close();

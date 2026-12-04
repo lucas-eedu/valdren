@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using Valdren.Shared.Data;
 using Valdren.Shared.Quests;
@@ -9,11 +10,17 @@ namespace Valdren.Client.Screens;
 /// (no topo quando ele está escondido): cada missão ativa com o nome e uma
 /// linha por objetivo, ou a linha "pronta para entregar" quando todos estão
 /// cumpridos. Sem missão ativa, fica escondido. Só desenha o
-/// <see cref="ClientQuestState"/> com os <see cref="QuestTexts"/>; não pega o
-/// clique do mundo. Ver <c>docs/tecnico/interface-de-missoes.md</c>.
+/// <see cref="ClientQuestState"/> com os <see cref="QuestTexts"/>. Só os
+/// blocos de missão pegam o mouse: o duplo clique num deles avisa a cena
+/// principal pelo <see cref="QuestActivated"/> (caminhada automática); o
+/// resto do rastreador deixa o clique passar para o mundo. Ver
+/// <c>docs/tecnico/interface-de-missoes.md</c>.
 /// </summary>
 public partial class QuestTracker : PanelContainer
 {
+    /// <summary>Duplo clique no bloco de uma missão: o id da missão.</summary>
+    public event Action<string>? QuestActivated;
+
     /// <summary>Largura do rastreador, em pixels. PROVISÓRIO.</summary>
     public const int Width = 220;
 
@@ -52,7 +59,8 @@ public partial class QuestTracker : PanelContainer
         HasQuests = state.Count > 0;
         foreach (var entry in state.Active)
         {
-            var title = AddLine(QuestTexts.QuestName(entry.QuestId, data), 0);
+            var block = AddQuestBlock(entry.QuestId);
+            var title = AddLine(block, QuestTexts.QuestName(entry.QuestId, data), 0);
             title.AddThemeColorOverride("font_color", TitleColor);
 
             if (data is null || !data.TryGetQuest(entry.QuestId, out var quest))
@@ -62,17 +70,40 @@ public partial class QuestTracker : PanelContainer
 
             if (ClientQuestState.AllObjectivesDone(quest, entry.Progress))
             {
-                AddLine(QuestTexts.ReadyToDeliver(quest, data), LineFontSize);
+                AddLine(block, QuestTexts.ReadyToDeliver(quest, data), LineFontSize);
                 continue;
             }
 
             foreach (var line in QuestTexts.Objectives(quest, entry.Progress, data))
             {
-                AddLine(line, LineFontSize);
+                AddLine(block, line, LineFontSize);
             }
         }
 
         ResetSize();
+    }
+
+    /// <summary>
+    /// Bloco de uma missão (nome e objetivos): o único pedaço do rastreador
+    /// que pega o mouse, para o duplo clique virar <see cref="QuestActivated"/>.
+    /// </summary>
+    private VBoxContainer AddQuestBlock(string questId)
+    {
+        var block = new VBoxContainer
+        {
+            MouseFilter = MouseFilterEnum.Stop,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        block.GuiInput += input =>
+        {
+            if (input is InputEventMouseButton { Pressed: true, DoubleClick: true, ButtonIndex: MouseButton.Left })
+            {
+                block.AcceptEvent();
+                QuestActivated?.Invoke(questId);
+            }
+        };
+        _content.AddChild(block);
+        return block;
     }
 
     /// <summary>Encosta o rastreador à direita, com o topo na altura dada, em pixels.</summary>
@@ -88,7 +119,7 @@ public partial class QuestTracker : PanelContainer
         ResetSize();
     }
 
-    private Label AddLine(string text, int fontSize)
+    private static Label AddLine(Control parent, string text, int fontSize)
     {
         var label = new Label
         {
@@ -102,7 +133,7 @@ public partial class QuestTracker : PanelContainer
             label.AddThemeFontSizeOverride("font_size", fontSize);
         }
 
-        _content.AddChild(label);
+        parent.AddChild(label);
         return label;
     }
 }
