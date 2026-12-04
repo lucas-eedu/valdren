@@ -48,6 +48,7 @@ Peças só em GPL ou LGPL exigem cuidado num jogo comercial (fornecer a forma ed
 - **Crédito:** cada arquivo de arte entra com autor, licença e endereço de origem num `CREDITS.csv` ao lado, como já acontece com os bonecos.
 - **Compartilhamento pela mesma licença:** CC-BY-SA vale para a arte. Se a gente modificar um desenho LPC (recolorir, editar), a versão modificada também fica em CC-BY-SA. O código do jogo não é afetado. Nos itens com licença dupla, usamos a CC-BY-SA, não a GPL.
 - **Coerência:** misturar autores LPC pede curadoria, com paleta e espessura de contorno parecidas. A peça que destoar fica de fora.
+- **Transição de terreno (decidido pelo Lucas em 2026-12-04, #224):** toda divisa entre terrenos diferentes leva peça de transição. Vale para grama com pedra, terra, areia, cascalho, água e deque, e também para os pisos que vêm dos carimbos e para as saídas da zona. Use bordas recortadas e cantos internos e externos; nunca uma borda reta, como se um piso estivesse colado sobre o outro. Faixas de 1 tile, que não têm peça de borda nos dois lados, ganham a grama vizinha recortando por cima. Antes de fechar um mapa, as divisas são conferidas numa prévia.
 - Nada copiado de outros jogos. As referências (Tibia, Ravendawn, Lineage 2, MU, Albion) servem só como medida de qualidade e densidade.
 
 ## O que muda
