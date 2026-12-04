@@ -1522,7 +1522,10 @@ public partial class Main : Control
 
     /// <summary>
     /// Um pedido do macro, pelos mesmos caminhos das teclas e cliques; só em
-    /// jogo, conectado e sem a tela de carregamento.
+    /// jogo, conectado e sem a tela de carregamento. Com o diálogo aberto o
+    /// envio segue valendo: é por aqui que sai o <c>MoveIntent(None)</c> que
+    /// o macro manda ao entrar na pausa (a troca de zona, que mostra o
+    /// carregamento, já para o macro antes).
     /// </summary>
     private void SendHuntCommand(HuntCommand command)
     {

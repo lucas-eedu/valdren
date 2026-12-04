@@ -22,7 +22,8 @@ namespace Valdren.Shared.Hunting;
 /// quadrado de raio <see cref="HuntSettings.RadiusTiles"/> (Chebyshev) em
 /// volta do ponto de partida.</item>
 /// <item>Decide no máximo a cada <see cref="DecisionIntervalMs"/>; com diálogo
-/// ou carregamento, não manda nada.</item>
+/// ou carregamento, solta o movimento uma vez (<see cref="Direction.None"/>)
+/// e depois não manda nada até a pausa acabar.</item>
 /// <item>Por decisão, no máximo um uso de skill ou item, na prioridade: poção
 /// de vida, poção de mana, cura, buff e as ofensivas em rotação.</item>
 /// <item>O mesmo pedido não sai de novo antes de <see cref="RepeatGuardMs"/>.</item>
@@ -60,6 +61,7 @@ public sealed class HuntMacro
     private Direction? _lastSent;
     private long? _lastDecisionMs;
     private int _rotation;
+    private bool _paused;
     private List<(int X, int Y)> _path = new();
     private (int FromX, int FromY, int GoalX, int GoalY, int Radius)? _pathKey;
 
@@ -169,11 +171,17 @@ public sealed class HuntMacro
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        if (!IsActive || input.Paused)
+        if (!IsActive)
         {
             return HuntUpdate.Nothing;
         }
 
+        if (input.Paused)
+        {
+            return EnterPause();
+        }
+
+        _paused = false;
         if (!input.Alive)
         {
             return StopWith(HuntStopReason.Died, manual);
@@ -225,6 +233,24 @@ public sealed class HuntMacro
         return new HuntUpdate(commands, null);
     }
 
+    /// <summary>
+    /// Com diálogo ou carregamento: na primeira decisão da pausa solta o
+    /// movimento (o servidor guarda a direção) e esquece o caminho; nas
+    /// seguintes, nada. O macro continua ligado e retoma ao sair da pausa.
+    /// </summary>
+    private HuntUpdate EnterPause()
+    {
+        if (_paused)
+        {
+            return HuntUpdate.Nothing;
+        }
+
+        _paused = true;
+        ClearPath();
+        var send = Emit(Direction.None);
+        return send is { } direction ? new HuntUpdate([HuntCommand.Move(direction)], null) : HuntUpdate.Nothing;
+    }
+
     private HuntUpdate StopWith(HuntStopReason reason, Direction manual)
     {
         if (!IsActive)
@@ -252,6 +278,7 @@ public sealed class HuntMacro
         _rotation = 0;
         _path = new List<(int X, int Y)>();
         _pathKey = null;
+        _paused = false;
     }
 
     /// <summary>Esquece quem atacou há mais de <see cref="AttackerMemoryMs"/> e os alvos ignorados vencidos.</summary>

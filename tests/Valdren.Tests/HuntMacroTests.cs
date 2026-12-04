@@ -413,10 +413,34 @@ public class HuntMacroTests
         var macro = Started();
         HuntMonster[] monsters = [new(1, 11, 10)];
 
-        Assert.Empty(macro.Tick(Input(monsters: monsters, paused: true)).Commands);
+        Assert.Equal(new[] { HuntCommand.Move(Direction.None) }, macro.Tick(Input(monsters: monsters, paused: true)).Commands);
+        Assert.Empty(macro.Tick(Input(monsters: monsters, paused: true, now: 200)).Commands);
         Assert.True(macro.IsActive);
         Assert.NotEmpty(macro.Tick(Input(monsters: monsters, now: 0)).Commands);
         Assert.Same(HuntUpdate.Nothing, macro.Tick(Input(monsters: monsters, now: 50)));
+    }
+
+    [Fact]
+    public void Pause_ReleasesTheMovementOnce_AndResumesAfterwards()
+    {
+        var macro = Started(radius: 3, input: Input(x: 5, y: 5, grid: Open(15, 15)));
+
+        var walking = macro.Tick(Input(x: 7, y: 5, grid: Open(15, 15)));
+        Assert.Contains(HuntCommand.Move(Direction.West), walking.Commands);
+        Assert.NotEmpty(macro.RemainingPath);
+
+        var paused = macro.Tick(Input(x: 7, y: 5, grid: Open(15, 15), paused: true, now: 100));
+        Assert.Equal(new[] { HuntCommand.Move(Direction.None) }, paused.Commands);
+        Assert.Null(paused.Stopped);
+        Assert.True(macro.IsActive);
+        Assert.Empty(macro.RemainingPath);
+
+        Assert.Empty(macro.Tick(Input(x: 7, y: 5, grid: Open(15, 15), paused: true, now: 200)).Commands);
+        Assert.Empty(macro.Tick(Input(x: 7, y: 5, grid: Open(15, 15), paused: true, now: 300)).Commands);
+
+        var resumed = macro.Tick(Input(x: 7, y: 5, grid: Open(15, 15), now: 400));
+        Assert.Contains(HuntCommand.Move(Direction.West), resumed.Commands);
+        Assert.True(macro.IsActive);
     }
 
     [Fact]
