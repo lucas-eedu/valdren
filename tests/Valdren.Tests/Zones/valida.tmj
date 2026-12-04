@@ -1,0 +1,168 @@
+{
+  "compressionlevel": -1,
+  "height": 5,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [1, 1, 1, 1, 1, 1,
+               1, 1, 1, 1, 1, 1,
+               1, 1, 1, 1, 1, 1,
+               1, 1, 1, 1, 1, 1,
+               1, 1, 1, 1, 1, 1],
+      "height": 5,
+      "id": 1,
+      "name": "chao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 0, 0, 0, 0, 0,
+               0, 2, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 2, 0,
+               0, 0, 0, 0, 0, 0],
+      "height": 5,
+      "id": 2,
+      "name": "decoracao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [3, 0, 0, 0, 0, 3,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 3, 2147483651, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               3, 0, 0, 0, 0, 0],
+      "height": 5,
+      "id": 3,
+      "name": "colisao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 4,
+      "name": "saidas",
+      "objects": [
+        {
+          "height": 64,
+          "id": 1,
+          "name": "saida_leste",
+          "properties": [
+            { "name": "destino_x", "type": "int", "value": 3 },
+            { "name": "destino_y", "type": "int", "value": 4 },
+            { "name": "destino_zona", "type": "string", "value": "teste_a" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 32,
+          "x": 160,
+          "y": 32
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 5,
+      "name": "pontos",
+      "objects": [
+        {
+          "height": 0,
+          "id": 2,
+          "name": "entrada",
+          "point": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "entrada" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 40,
+          "y": 40
+        },
+        {
+          "height": 0,
+          "id": 3,
+          "name": "renascimento",
+          "point": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "renascimento" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 72.5,
+          "y": 104
+        },
+        {
+          "height": 0,
+          "id": 4,
+          "name": "monstro",
+          "point": true,
+          "properties": [
+            { "name": "id", "type": "string", "value": "monstro_teste" },
+            { "name": "tipo", "type": "string", "value": "monstro" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 136,
+          "y": 72
+        },
+        {
+          "height": 0,
+          "id": 5,
+          "name": "npc",
+          "point": true,
+          "properties": [
+            { "name": "id", "type": "string", "value": "npc_teste" },
+            { "name": "tipo", "type": "string", "value": "npc" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 16,
+          "y": 144
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 6,
+  "nextobjectid": 6,
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "tiledversion": "1.11.0",
+  "tileheight": 32,
+  "tilesets": [],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 6
+}

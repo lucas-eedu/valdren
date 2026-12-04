@@ -61,7 +61,8 @@ import { ler, arquivoEstado } from './missao-state.mjs';
 //   no comando e em toda palavra reavaliada (é o texto que um shell interno expande; `awk '{print $1}'`
 //   bloqueia, falso positivo aceito);
 //   executável ou subcomando do git com `$`, crase, glob ou chaves bloqueia; glob que possa casar nome de
-//   segredo, o estado da missão ou `.claude/state` bloqueia (`cat src/*` bloqueia, `ls src/*.cs` passa).
+//   segredo, o estado da missão ou `.claude/state` bloqueia (`cat src/*` bloqueia, `ls src/*.cs` passa), salvo o
+//   pathspec de `git ls-files`, que só lista nomes (`git ls-files '*bin/*'` passa; `-X`/`--exclude-from` não).
 //   Executores de string: `bash/sh/zsh -c`, `eval`, `env -S`, `xargs`, `find -exec` são analisados; `watch`,
 //   `flock -c`, `setsid`, `nohup`, `timeout`... só pela reavaliação genérica de palavras; `git rebase -x/--exec`,
 //   `git submodule foreach`, `tmux`, `screen` e `ssh` bloqueiam. Não modelados: `=git` do zsh (expansão
@@ -1408,14 +1409,28 @@ function avaliarComando(palavras, estado, nivel) {
   const busca = textoInterno === undefined ? regraBusca(exe, limpas, indice, estado) : null;
   const padroes = busca?.dados ?? new Set();
   const padroesOrigem = new Set([...padroes].map((j) => origem[j]));
+  // `git ls-files` só lista nomes do índice, sem ler conteúdo: pathspec com glob (`'*bin/*'`) fica fora da regra
+  // de glob de segredo. Nome literal de segredo continua barrado, e opções que leem arquivo (`-X`,
+  // `--exclude-from`) e seus valores seguem a regra normal.
+  const listagem = new Set();
+  if (textoInterno === undefined && exe === 'git') {
+    const g = opcoesGlobaisGit(args, estado);
+    if (!g.bloqueio && args[g.i] === 'ls-files') {
+      for (let j = g.i + 1; j < args.length; j++) {
+        const anterior = args[j - 1];
+        if (ehOpcao(args[j]) || anterior === '-X' || anterior === '--exclude-from') continue;
+        listagem.add(origem[indice + 1 + j]);
+      }
+    }
+  }
 
   for (let k = 0; k < palavras.length; k++) {
     if (padroesOrigem.has(k)) continue;
     const p = palavras[k];
     const depoisDoIgual = p.includes('=') ? p.slice(p.indexOf('=') + 1) : null;
-    const comoGlob = GLOB.test(p) || /\{.*\}/.test(p);
+    const comoGlob = !listagem.has(k) && (GLOB.test(p) || /\{.*\}/.test(p));
     if (ehSegredo(p) || (depoisDoIgual && ehSegredo(depoisDoIgual)) || (comoGlob && !/\s/.test(p) && globSuspeito(p))
-      || globPodeCasarSegredo(p, estado)) {
+      || (!listagem.has(k) && globPodeCasarSegredo(p, estado))) {
       return bloqueio(`a missão não lê nem grava arquivos de segredo (${p}).`);
     }
     if (/^GIT_CONFIG(_[A-Za-z0-9_]*)?=/.test(p)) return bloqueio(MOTIVO_GIT_CONFIG);

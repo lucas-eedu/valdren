@@ -7,7 +7,85 @@ public static class Protocol
 {
     /// <summary>
     /// Versão do protocolo. O login vai checar essa versão e recusar
-    /// clientes com versão diferente da do servidor.
+    /// clientes com versão diferente da do servidor. Versão 2: o
+    /// <c>ServerWelcome</c> passou a levar o id textual da zona. Versão 3:
+    /// nova mensagem <c>ZoneChange</c> (tag 105), para a troca de zona pelas
+    /// saídas. Versão 4: contas com usuário e senha; o <c>ClientHello</c> leva
+    /// só a versão, e entram <c>CreateAccountRequest</c> (tag 2),
+    /// <c>LoginRequest</c> (tag 3), <c>AccountResult</c> (tag 106) e os
+    /// motivos de recusa 4 a 7. Versão 5: personagens; o login aceito leva à
+    /// seleção, e entram <c>ListCharactersRequest</c> (tag 4),
+    /// <c>CreateCharacterRequest</c> (tag 5), <c>EnterWorldRequest</c> (tag 6),
+    /// <c>CharacterList</c> (tag 107), <c>CharacterResult</c> (tag 108) e os
+    /// motivos de recusa 8 a 11. Versão 6: atributos, vida e mana; entra
+    /// <c>PlayerStatus</c> (tag 109), enviado ao entrar no mundo e a cada
+    /// mudança de vida ou mana. Versão 7: alvo e ataque básico; o
+    /// <c>EntitySpawned</c> passa a levar o tipo da entidade (jogador, monstro,
+    /// NPC) e o nível, e entram <c>SelectTarget</c> (tag 7), <c>ClearTarget</c>
+    /// (tag 8) e <c>EntityDamaged</c> (tag 110). Versão 8: experiência, nível,
+    /// morte e renascimento; o <c>PlayerStatus</c> passa a levar a experiência
+    /// dentro do nível atual, e entram <c>RespawnRequest</c> (tag 9),
+    /// <c>ExperienceGained</c> (tag 111), <c>EntityLevelUp</c> (tag 112),
+    /// <c>EntityDied</c> (tag 113) e <c>ExperienceLost</c> (tag 114). Versão 9:
+    /// sistema de skills; entram <c>UseSkill</c> (tag 10),
+    /// <c>UseSkillAtPoint</c> (tag 11), <c>SkillRejected</c> (tag 115),
+    /// <c>SkillUsed</c> (tag 116), <c>EntityHealed</c> (tag 117),
+    /// <c>EffectApplied</c> (tag 118) e <c>EffectRemoved</c> (tag 119), e o
+    /// <c>PlayerStatus</c> passa a levar os atributos efetivos (com os efeitos).
+    /// Versão 10: itens e inventário; entram <c>MoveInventoryItem</c> (tag 12),
+    /// <c>InventoryState</c> (tag 120), enviado ao entrar no mundo logo depois
+    /// do <c>PlayerStatus</c>, e <c>InventorySlotChanged</c> (tag 121).
+    /// Versão 11: equipamento; entram <c>EquipItem</c> (tag 13),
+    /// <c>UnequipItem</c> (tag 14), <c>EntityAppearance</c> (tag 122), enviado
+    /// logo depois do <c>EntitySpawned</c> de cada jogador e a cada troca de
+    /// equipamento, e <c>EquipmentRejected</c> (tag 123). Versão 12: NPCs e
+    /// diálogo; entram <c>InteractWithEntity</c> (tag 15),
+    /// <c>ChooseDialogOption</c> (tag 16), <c>DialogShown</c> (tag 124),
+    /// <c>DialogClosed</c> (tag 125) e <c>DialogRejected</c> (tag 126).
+    /// Versão 13: mestres de classe e skills aprendidas; entram
+    /// <c>SkillLearned</c> (tag 127), <c>SkillLearnRejected</c> (tag 128) e
+    /// <c>LearnedSkills</c> (tag 129), enviado ao entrar no mundo logo depois
+    /// do <c>PlayerStatus</c> (o <c>InventoryState</c> vem logo depois dele);
+    /// o <c>UseSkill</c> passa a exigir skill aprendida. Versão 14: missões;
+    /// entram <c>AbandonQuest</c> (tag 17), <c>ActiveQuests</c> (tag 130),
+    /// enviado ao entrar no mundo logo depois do <c>InventoryState</c>,
+    /// <c>QuestAccepted</c> (131), <c>QuestProgress</c> (132),
+    /// <c>QuestCompleted</c> (133), <c>QuestAbandoned</c> (134),
+    /// <c>QuestRejected</c> (135), <c>NpcQuestMarker</c> (136), enviado logo
+    /// depois do <c>EntitySpawned</c> de cada NPC com marcador, e
+    /// <c>GatherRejected</c> (137); <c>EntityKind</c> ganha <c>Gatherable</c> (3).
+    /// Versão 15: recompensas de missão; entra <c>QuestRewarded</c> (tag 138),
+    /// enviado só ao jogador no passo da entrega, e <c>QuestRejectReason</c>
+    /// ganha <c>InventoryFull</c> (11).
+    /// Versão 16: grupo; entram <c>PartyInvite</c> (tag 18),
+    /// <c>PartyInviteResponse</c> (19), <c>PartyLeave</c> (20),
+    /// <c>PartyKick</c> (21), <c>PartyPromote</c> (22),
+    /// <c>PartyInviteReceived</c> (139), <c>PartyInviteAnswered</c> (140),
+    /// <c>PartyRejected</c> (141), <c>PartyState</c> (142), enviado a cada
+    /// membro uma vez por segundo e a cada mudança de membros ou de líder, e
+    /// <c>PartyLeft</c> (143).
+    /// Versão 17: chat; entram <c>SendChatMessage</c> (tag 23),
+    /// <c>ChatMessageReceived</c> (144), entregue no canal local, no de grupo
+    /// e nas mensagens de sistema do grupo, e <c>ChatRejected</c> (145), só a
+    /// quem mandou.
+    /// Versão 18: <c>DialogRejectReason</c> ganha <c>InCombat</c> (5), usado
+    /// pela ação de diálogo <c>curar</c>.
+    /// Versão 19: entra <c>DeleteCharacterRequest</c> (tag 24),
+    /// <c>CharacterOperation</c> ganha <c>Delete</c> (2), <c>RejectReason</c>
+    /// ganha <c>DeleteConfirmationMismatch</c> (12) e <c>CharacterSummary</c>
+    /// passa a levar o equipamento visível.
+    /// Versão 20: entra o <c>CharacterLook</c> na criação
+    /// (<c>CreateCharacterRequest</c>), no <c>CharacterSummary</c> e no
+    /// <c>EntityAppearance</c>, e <c>RejectReason</c> ganha
+    /// <c>InvalidAppearance</c> (13).
+    /// Versão 21: entram <c>StatusRequest</c> (tag 25) e <c>ServerStatusReply</c>
+    /// (146), consulta do launcher.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 21;
+
+    /// <summary>
+    /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),
+    /// sem contar os 4 bytes do prefixo de tamanho.
+    /// </summary>
+    public const int MaxFrameLength = 65536;
 }

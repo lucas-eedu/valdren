@@ -1,0 +1,24 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Screens/DialogWindow.cs" id="1_dialog"]
+
+[node name="DialogWindow" type="PanelContainer"]
+custom_minimum_size = Vector2(480, 0)
+mouse_filter = 0
+script = ExtResource("1_dialog")
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 2
+mouse_filter = 1
+
+[node name="NameLabel" type="Label" parent="Content"]
+layout_mode = 2
+
+[node name="TextLabel" type="Label" parent="Content"]
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Choices" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+mouse_filter = 1

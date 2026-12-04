@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Gerador de zonas v2 (issue #144): terreno base das zonas de 96×96 tiles. Sem pacotes. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Relê o mapa gerado com os mesmos leitores do servidor (TmjZoneReader, ZoneTilesetLoader, ZoneCollision). -->
+    <ProjectReference Include="..\..\src\Valdren.Shared\Valdren.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

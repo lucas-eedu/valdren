@@ -1,0 +1,74 @@
+{
+  "compressionlevel": -1,
+  "height": 3,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [
+        726, 726, 726, 726,
+        726, 726, 726, 726,
+        726, 726, 726, 726
+      ],
+      "height": 3,
+      "id": 1,
+      "name": "chao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [
+        0, 0, 0, 0,
+        1574, 2181, 544, 0,
+        0, 0, 0, 0
+      ],
+      "height": 3,
+      "id": 2,
+      "name": "objetos",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 4,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 3,
+  "nextobjectid": 1,
+  "orientation": "orthogonal",
+  "properties": [
+    {
+      "name": "nota",
+      "type": "string",
+      "value": "Carimbo de teste (issue #202): grama 4x3 e um tile de cada tileset da vila de madeira (cercas 5, decorações 100, casas 543). Os tilesets estão com firstgid diferentes dos da zona e fora de ordem, para testar o remapeamento."
+    }
+  ],
+  "renderorder": "right-down",
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "source": "../../../../data/tilesets/lpc-casas.tsj"
+    },
+    {
+      "firstgid": 545,
+      "source": "../../../../data/tilesets/lpc-terreno.tsj"
+    },
+    {
+      "firstgid": 1569,
+      "source": "../../../../data/tilesets/lpc-vila-cercas.tsj"
+    },
+    {
+      "firstgid": 2081,
+      "source": "../../../../data/tilesets/lpc-vila-decoracoes.tsj"
+    }
+  ],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 4
+}

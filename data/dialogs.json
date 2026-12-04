@@ -1,0 +1,238 @@
+{
+  "provisorio": true,
+  "dialogs": [
+    {
+      "id": "mareth-boas-vindas",
+      "text": "Mais uma leva de Desbravadores. Bom: Tharn precisa de braços, não de heróis. Sou a Capitã Mareth Ivenn e respondo pela Regência neste posto. Dentro da paliçada você está seguro. Lá fora, não.",
+      "choices": [
+        { "text": "O que aconteceu com este lugar?", "next": "mareth-sobre-tharn" },
+        { "text": "Estou pronto para servir.", "next": "mareth-pronto" },
+        { "text": "Cheguei com a leva do sul.", "action": "aceitar_missao", "questId": "chegada-a-tharn" },
+        { "text": "Falei com o templo e com a forja.", "action": "entregar_missao", "questId": "chegada-a-tharn" },
+        { "text": "Há trabalho nos pastos?", "action": "aceitar_missao", "questId": "coelhos-dos-pastos" },
+        { "text": "Os coelhos foram abatidos.", "action": "entregar_missao", "questId": "coelhos-dos-pastos" },
+        { "text": "O que houve com as carroças?", "action": "aceitar_missao", "questId": "a-carroca-roubada" },
+        { "text": "Achei a carroça.", "action": "entregar_missao", "questId": "a-carroca-roubada" },
+        { "text": "O que a carroça levava?", "action": "aceitar_missao", "questId": "ferro-e-pedra" },
+        { "text": "Para onde os saqueadores levam as pedras?", "action": "aceitar_missao", "questId": "olhos-sobre-o-vau" },
+        { "text": "Vi o acampamento do Vau.", "action": "entregar_missao", "questId": "olhos-sobre-o-vau" },
+        { "text": "Como tomamos o acampamento?", "action": "aceitar_missao", "questId": "o-acampamento-do-vau" },
+        { "text": "O acampamento está mais fraco.", "action": "entregar_missao", "questId": "o-acampamento-do-vau" },
+        { "text": "É hora de enfrentar Brask?", "action": "aceitar_missao", "questId": "o-meio-nome" },
+        { "text": "Brask caiu. Ele levava isto.", "action": "entregar_missao", "questId": "o-meio-nome" },
+        { "text": "O que fazemos com a carta?", "action": "aceitar_missao", "questId": "as-marcas-da-carta" },
+        { "text": "O Tobias reconheceu as marcas.", "action": "aceitar_missao", "questId": "o-sinal-nas-colinas" },
+        { "text": "Estive na torre de vigia.", "action": "entregar_missao", "questId": "o-sinal-nas-colinas" },
+        { "text": "O que se ouve das Granjas Queimadas?", "action": "aceitar_missao", "questId": "os-mortos-das-granjas" },
+        { "text": "Os mortos das Granjas não descansam.", "action": "entregar_missao", "questId": "os-mortos-das-granjas" },
+        { "text": "Para onde vai o rastro?", "action": "aceitar_missao", "questId": "o-rastro-ate-a-mata" },
+        { "text": "Achei o santuário na Orla da Mata.", "action": "entregar_missao", "questId": "o-rastro-ate-a-mata" },
+        { "text": "Quem guarda o santuário?", "action": "aceitar_missao", "questId": "o-arauto-cinzento" },
+        { "text": "O Arauto Cinzento caiu. Ele guardava isto.", "action": "entregar_missao", "questId": "o-arauto-cinzento" },
+        { "text": "Quem são os Desbravadores?", "next": "mareth-desbravadores" },
+        { "text": "Do que o posto precisa?", "next": "mareth-suprimentos" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "mareth-sobre-tharn",
+      "text": "A Noite das Cinzas. O reino caiu numa só noite, e o norte ficou para os saqueadores e para o que vive nas ruínas. A Regência quer o norte de volta, e começa por esta vila.",
+      "choices": [
+        { "text": "Voltar.", "next": "mareth-boas-vindas" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "mareth-pronto",
+      "text": "Servir é fazer o que é pedido, quando é pedido. Quando eu tiver trabalho para você, vai saber.",
+      "choices": [
+        { "text": "Voltar.", "next": "mareth-boas-vindas" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "mareth-desbravadores",
+      "text": "A Regência governa do sul o que restou do reino, e abriu o norte a quem quiser trabalhar por ele. Cada palmo retomado vale terra e título. Vocês são os Desbravadores. Eu cuido para que vivam o bastante para receber.",
+      "choices": [
+        { "text": "Voltar.", "next": "mareth-boas-vindas" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "mareth-suprimentos",
+      "text": "Comida e madeira. Chega mais gente do que a vila consegue alimentar, e tudo vem do sul, de carroça, pela estrada dos pastos. Os saqueadores atacam as carroças no caminho. Cada carroça perdida é uma semana de fome aqui dentro.",
+      "choices": [
+        { "text": "Voltar.", "next": "mareth-boas-vindas" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "bram-inicio",
+      "text": "Só ensino a quem luta de espada e escudo. Quem segura a linha volta para casa; quem foge dela, não.",
+      "choices": [
+        { "text": "Aprender Talho Firme (nível 1).", "action": "ensinar-skill", "skillId": "talho-firme", "classId": "dk" },
+        { "text": "Aprender Postura de Muralha (nível 5).", "action": "ensinar-skill", "skillId": "postura-de-muralha", "classId": "dk" },
+        { "text": "Aprender Pancada de Escudo (nível 10).", "action": "ensinar-skill", "skillId": "pancada-de-escudo", "classId": "dk" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "kaela-inicio",
+      "text": "Só ensino a quem vive do arco. Respire, mire, solte. Pressa erra o alvo e acerta o companheiro.",
+      "choices": [
+        { "text": "Aprender Flecha Certeira (nível 1).", "action": "ensinar-skill", "skillId": "flecha-certeira", "classId": "arqueiro" },
+        { "text": "Aprender Disparo Rasteiro (nível 5).", "action": "ensinar-skill", "skillId": "disparo-rasteiro", "classId": "arqueiro" },
+        { "text": "Aprender Flecha Rompe-guarda (nível 10).", "action": "ensinar-skill", "skillId": "flecha-rompe-guarda", "classId": "arqueiro" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "velmor-inicio",
+      "text": "Só ensino a quem estudou a chama e o gelo. Fogo mal contido queima primeiro a mão que o acende.",
+      "choices": [
+        { "text": "Aprender Seta de Brasa (nível 1).", "action": "ensinar-skill", "skillId": "seta-de-brasa", "classId": "mago" },
+        { "text": "Aprender Círculo de Brasas (nível 5).", "action": "ensinar-skill", "skillId": "circulo-de-brasas", "classId": "mago" },
+        { "text": "Aprender Geada Rasteira (nível 10).", "action": "ensinar-skill", "skillId": "geada-rasteira", "classId": "mago" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "ilsa-inicio",
+      "text": "Só ensino a quem carrega o cetro. Curar é segurar a vida dos outros; não é ofício para mãos trêmulas.",
+      "choices": [
+        { "text": "Aprender Toque de Alívio (nível 1).", "action": "ensinar-skill", "skillId": "toque-de-alivio", "classId": "healer" },
+        { "text": "Aprender Lampejo do Cetro (nível 5).", "action": "ensinar-skill", "skillId": "lampejo-do-cetro", "classId": "healer" },
+        { "text": "Aprender Guarda Partilhada (nível 10).", "action": "ensinar-skill", "skillId": "guarda-partilhada", "classId": "healer" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "quadro-tharn-avisos",
+      "text": "Folhas pregadas na madeira, umas sobre as outras, algumas já desbotadas pela chuva. A guarda da paliçada paga a quem faz o serviço.",
+      "choices": [
+        { "text": "Aviso: javalis nas cercas.", "action": "aceitar_missao", "questId": "javalis-nas-cercas" },
+        { "text": "Entregar: javalis nas cercas.", "action": "entregar_missao", "questId": "javalis-nas-cercas" },
+        { "text": "Aviso: juncos do vau.", "action": "aceitar_missao", "questId": "juncos-do-vau" },
+        { "text": "Entregar: juncos do vau.", "action": "entregar_missao", "questId": "juncos-do-vau" },
+        { "text": "Aviso: peles para o inverno.", "action": "aceitar_missao", "questId": "peles-para-o-inverno" },
+        { "text": "Entregar: peles para o inverno.", "action": "entregar_missao", "questId": "peles-para-o-inverno" },
+        { "text": "Aviso: espigas das granjas.", "action": "aceitar_missao", "questId": "espigas-das-granjas" },
+        { "text": "Entregar: espigas das granjas.", "action": "entregar_missao", "questId": "espigas-das-granjas" },
+        { "text": "Aviso: acólitos na trilha.", "action": "aceitar_missao", "questId": "acolitos-na-trilha" },
+        { "text": "Entregar: acólitos na trilha.", "action": "entregar_missao", "questId": "acolitos-na-trilha" },
+        { "text": "Afastar-se.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "doran-inicio",
+      "text": "O templo é pouco mais que um telhado e uma mesa, mas aqui ninguém sangra sozinho. Sou o Irmão Doran. Se estiver ferido, deite ali e me deixe ver.",
+      "choices": [
+        { "text": "Cuide dos meus ferimentos.", "action": "curar" },
+        { "text": "Que templo é este?", "next": "doran-templo" },
+        { "text": "O que acontece com quem cai lá fora?", "next": "doran-renascimento" },
+        { "text": "Posso ajudar com o altar?", "action": "aceitar_missao", "questId": "os-nomes-do-altar" },
+        { "text": "O Tobias me disse os nomes.", "action": "entregar_missao", "questId": "os-nomes-do-altar" },
+        { "text": "Faltam curativos?", "action": "aceitar_missao", "questId": "erva-para-o-templo" },
+        { "text": "Trouxe a erva-de-cicatriz.", "action": "entregar_missao", "questId": "erva-para-o-templo" },
+        { "text": "Quem feriu os Desbravadores?", "action": "aceitar_missao", "questId": "mordidas-de-lobo" },
+        { "text": "Os lobos das colinas foram abatidos.", "action": "entregar_missao", "questId": "mordidas-de-lobo" },
+        { "text": "O que anda nas Granjas?", "action": "aceitar_missao", "questId": "descanso-aos-mortos" },
+        { "text": "Os mortos das Granjas descansam.", "action": "entregar_missao", "questId": "descanso-aos-mortos" },
+        { "text": "O que o culto prega?", "action": "aceitar_missao", "questId": "paginas-do-culto" },
+        { "text": "Trouxe as páginas do culto.", "action": "entregar_missao", "questId": "paginas-do-culto" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "doran-templo",
+      "text": "Era a capela da vila antes de Tharn ficar vazia. O telhado caiu, as paredes ficaram. Levantei o resto com as mãos que a Regência mandou. Não peço que reze. Peço que volte vivo.",
+      "choices": [
+        { "text": "Voltar.", "next": "doran-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "doran-renascimento",
+      "text": "Quem cai nos campos acorda aqui, ao lado do altar, inteiro, mas com parte do que aprendeu lá fora perdida. Eu cuido do corpo. O resto, você recupera com o tempo. Só não volte para o mesmo erro.",
+      "choices": [
+        { "text": "Voltar.", "next": "doran-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "olna-inicio",
+      "text": "Cuidado com a bigorna. Sou Olna. Faço o que dá com o ferro que chega, e chega pouco.",
+      "choices": [
+        { "text": "Por que falta ferro?", "next": "olna-ferro" },
+        { "text": "O que você forja?", "next": "olna-sets" },
+        { "text": "Posso arranjar ferro?", "action": "aceitar_missao", "questId": "ferro-roubado" },
+        { "text": "Trouxe o ferro dos saqueadores.", "action": "entregar_missao", "questId": "ferro-roubado" },
+        { "text": "Pedra que anda?", "action": "aceitar_missao", "questId": "pedra-que-anda" },
+        { "text": "Trouxe os núcleos dos guardiões.", "action": "entregar_missao", "questId": "pedra-que-anda" },
+        { "text": "A Capitã mandou mostrar estas pedras.", "action": "entregar_missao", "questId": "ferro-e-pedra" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "olna-ferro",
+      "text": "Ferro novo vem do sul, nas mesmas carroças da comida. O que havia por aqui ficou nas ruínas, enferrujando desde a Noite das Cinzas. Quando uma carroça não chega, a forja esfria.",
+      "choices": [
+        { "text": "Voltar.", "next": "olna-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "olna-sets",
+      "text": "Armadura não é para quem só passa. Quando alguém ajuda o posto, a Capitã me avisa, e eu preparo um conjunto à medida, conforme o ofício de cada um. Faça o seu trabalho lá fora e volte quando ela mandar.",
+      "choices": [
+        { "text": "Voltar.", "next": "olna-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "tobias-inicio",
+      "text": "Senta, se quiser. Sou Tobias. Nasci nesta vila, quando ainda havia gente de Tharn nela. Dos que nasceram aqui, sou o mais velho que resta.",
+      "choices": [
+        { "text": "Conte sobre a Noite das Cinzas.", "next": "tobias-noite" },
+        { "text": "A porta da sua casa não fecha?", "action": "aceitar_missao", "questId": "a-dobradica-de-tobias" },
+        { "text": "Falei com a Olna sobre a dobradiça.", "action": "entregar_missao", "questId": "a-dobradica-de-tobias" },
+        { "text": "O que houve com o moinho do seu pai?", "action": "aceitar_missao", "questId": "o-moinho-do-pai" },
+        { "text": "Vi o moinho dos Pastos.", "action": "entregar_missao", "questId": "o-moinho-do-pai" },
+        { "text": "E a ponte do Tharn?", "action": "aceitar_missao", "questId": "a-ponte-do-tharn" },
+        { "text": "Vi a ponte do Tharn.", "action": "entregar_missao", "questId": "a-ponte-do-tharn" },
+        { "text": "Quem servia na torre das colinas?", "action": "aceitar_missao", "questId": "a-insignia-do-vigia" },
+        { "text": "Trouxe a insígnia do vigia.", "action": "entregar_missao", "questId": "a-insignia-do-vigia" },
+        { "text": "E a granja do norte?", "action": "aceitar_missao", "questId": "a-casa-da-granja-norte" },
+        { "text": "Trouxe a caixa da granja do norte.", "action": "entregar_missao", "questId": "a-casa-da-granja-norte" },
+        { "text": "A Capitã mandou mostrar esta carta.", "action": "entregar_missao", "questId": "as-marcas-da-carta" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "tobias-noite",
+      "text": "Em Tharn se conta assim: o céu do norte ficou vermelho, para os lados da capital. Depois veio a cinza, fina como farinha, por três dias. Os guardas da torre nas colinas acenderam o alarme, e ninguém respondeu.",
+      "choices": [
+        { "text": "E o rei?", "next": "tobias-rei" },
+        { "text": "E a vila, depois?", "next": "tobias-vila" },
+        { "text": "Voltar.", "next": "tobias-inicio" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "tobias-rei",
+      "text": "Ninguém sabe. Uns dizem que morreu no trono, outros que fugiu. A coroa sumiu com ele. Quem diz que sabe mais está querendo vender alguma coisa.",
+      "choices": [
+        { "text": "Voltar.", "next": "tobias-noite" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    },
+    {
+      "id": "tobias-vila",
+      "text": "As granjas queimaram, e ninguém voltou a elas. Quem tinha para onde ir, foi para o sul. A minha família ficou: os antigos diziam que terra largada não espera ninguém. Depois, a vila foi esvaziando aos poucos, geração após geração. Nasci quando ainda havia fumaça em algumas chaminés, e fiquei até a Regência chegar. Tudo o que sei daquela noite, ouvi deles.",
+      "choices": [
+        { "text": "Voltar.", "next": "tobias-noite" },
+        { "text": "Até logo.", "action": "fechar" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "provisorio": true,
+  "nota": "Parâmetros gerais do gerador de zonas v2 (issues #144 e #145). Todos provisórios; resumo em docs/design/2026-12-03-valores-provisorios-gerador-de-terreno.md e docs/design/2026-12-03-valores-provisorios-gerador-de-caminhos-e-vegetacao.md.",
+  "larguraPadrao": 96,
+  "alturaPadrao": 96,
+  "tileColisao": 121,
+  "escalaGramaBase": 8,
+  "manchas": [
+    { "bloco": "terra", "escala": 10, "cobertura": 0.06 },
+    { "bloco": "cascalho_escuro", "escala": 9, "cobertura": 0.05 },
+    { "bloco": "grama_florida", "escala": 12, "cobertura": 0.1 }
+  ],
+  "blocoAgua": "agua_na_grama",
+  "blocoMargem": "areia",
+  "rio": { "larguraMin": 4, "larguraMax": 8 },
+  "riacho": { "larguraMin": 2, "larguraMax": 3 },
+  "escalaLarguraRio": 16,
+  "irregularidadeMargem": 2,
+  "escalaIrregularidade": 6,
+  "lagoIrregularidade": 0.25,
+  "margemAreia": { "largura": 2, "cobertura": 0.5, "escala": 6 },
+  "larguraTravessia": 4,
+  "blocoPlato": "cascalho_escuro",
+  "blocoRampa": "terra",
+  "larguraRampa": 3,
+  "raioProtecaoPontos": 3,
+  "margemProtecaoSaidas": 3,
+  "larguraPassagem": 3,
+  "caminho": {
+    "bloco": "terra",
+    "larguraMin": 2,
+    "larguraMax": 3,
+    "escalaLargura": 12,
+    "pesoCurva": 4,
+    "escalaCurva": 10,
+    "custoAgua": 40
+  },
+  "vegetacao": {
+    "bordaFloresta": 6,
+    "densidadeFloresta": 0.35,
+    "densidadeCampo": 0.015,
+    "objetosFloresta": [
+      { "objeto": "carvalho", "peso": 2 },
+      { "objeto": "arvore_pequena", "peso": 3 }
+    ],
+    "objetosCampo": [
+      { "objeto": "arvore_pequena", "peso": 3 },
+      { "objeto": "carvalho", "peso": 1 },
+      { "objeto": "arbusto_grande_2", "peso": 3 },
+      { "objeto": "tronco_cortado", "peso": 1 }
+    ]
+  },
+  "pontes": [],
+  "densidade": {
+    "janela": 20,
+    "blocoCorrecao": "grama_florida"
+  }
+}

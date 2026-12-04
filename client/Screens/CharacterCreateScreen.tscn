@@ -1,0 +1,261 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Screens/CharacterCreateScreen.cs" id="1_create"]
+
+[node name="CharacterCreateScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_create")
+
+[node name="Stage" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 368.0
+offset_top = 64.0
+offset_right = -328.0
+offset_bottom = -136.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="RotateButtons" type="HBoxContainer" parent="Stage"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -60.0
+offset_top = -44.0
+offset_right = 60.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_constants/separation = 40
+alignment = 1
+
+[node name="RotateLeftButton" type="Button" parent="Stage/RotateButtons"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+text = "‹"
+
+[node name="RotateRightButton" type="Button" parent="Stage/RotateButtons"]
+custom_minimum_size = Vector2(40, 40)
+layout_mode = 2
+text = "›"
+
+[node name="TitleLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 24.0
+offset_top = 12.0
+offset_right = -24.0
+offset_bottom = 56.0
+grow_horizontal = 2
+theme_type_variation = &"TitleLabel"
+text = "Criar personagem"
+horizontal_alignment = 1
+
+[node name="ClassColumn" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 9
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 64.0
+offset_right = 344.0
+offset_bottom = -104.0
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="ClassColumn"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="ClassButtons" type="GridContainer" parent="ClassColumn/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="Details" type="ScrollContainer" parent="ClassColumn/Content"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Info" type="VBoxContainer" parent="ClassColumn/Content/Details"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="ClassName" type="Label" parent="ClassColumn/Content/Details/Info"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+
+[node name="ClassRole" type="Label" parent="ClassColumn/Content/Details/Info"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="ClassDescription" type="Label" parent="ClassColumn/Content/Details/Info"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="StatsTitle" type="Label" parent="ClassColumn/Content/Details/Info"]
+layout_mode = 2
+text = "Atributos no nível 1"
+
+[node name="StatsGrid" type="GridContainer" parent="ClassColumn/Content/Details/Info"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 0
+columns = 2
+
+[node name="WeaponLabel" type="Label" parent="ClassColumn/Content/Details/Info"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="SkillsTitle" type="Label" parent="ClassColumn/Content/Details/Info"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+text = "Skill inicial (aprendida com o mestre da classe)"
+autowrap_mode = 3
+
+[node name="SkillsLabel" type="Label" parent="ClassColumn/Content/Details/Info"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+autowrap_mode = 3
+
+[node name="LookColumn" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -304.0
+offset_top = 64.0
+offset_right = -24.0
+offset_bottom = 104.0
+grow_horizontal = 0
+
+[node name="Content" type="VBoxContainer" parent="LookColumn"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Rows" type="VBoxContainer" parent="LookColumn/Content"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="RandomButton" type="Button" parent="LookColumn/Content"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Aleatório"
+
+[node name="NoticeLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 368.0
+offset_top = -132.0
+offset_right = -328.0
+offset_bottom = -100.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BottomBar" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -92.0
+offset_right = -24.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="BackButton" type="Button" parent="BottomBar"]
+layout_mode = 1
+anchors_preset = 4
+anchor_top = 0.5
+anchor_bottom = 0.5
+offset_top = -24.0
+offset_right = 160.0
+offset_bottom = 24.0
+grow_vertical = 2
+text = "Voltar"
+
+[node name="NameBox" type="VBoxContainer" parent="BottomBar"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -240.0
+offset_top = -36.0
+offset_right = 240.0
+offset_bottom = 36.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+alignment = 1
+
+[node name="NameRow" type="HBoxContainer" parent="BottomBar/NameBox"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="NameLabel" type="Label" parent="BottomBar/NameBox/NameRow"]
+layout_mode = 2
+text = "Nome"
+
+[node name="NameEdit" type="LineEdit" parent="BottomBar/NameBox/NameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 16
+
+[node name="NameFeedbackLabel" type="Label" parent="BottomBar/NameBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+text_overrun_behavior = 3
+
+[node name="CreateButton" type="Button" parent="BottomBar"]
+layout_mode = 1
+anchors_preset = 6
+anchor_left = 1.0
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_left = -200.0
+offset_top = -24.0
+offset_bottom = 24.0
+grow_horizontal = 0
+grow_vertical = 2
+theme_type_variation = &"PrimaryButton"
+text = "Criar"

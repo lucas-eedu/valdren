@@ -44,7 +44,7 @@ Data: 2026-11-30. Status: **decidido em 2026-11-30: caminho A** (Godot 4 com C# 
 ### A. Godot 4 com C# no cliente + servidor .NET (C#) — **recomendado**
 
 - **Cliente:** Godot 4 com C#. Motor nativo, gratuito (licença MIT), com editor de tilemaps, animação e interface. Exporta para Windows, macOS e Linux.
-- **Servidor:** .NET (C#), processo autoritativo com ciclo fixo, protocolo por TCP ou WebSocket.
+- **Servidor:** .NET (C#), processo autoritativo com ciclo fixo, protocolo por TCP ou WebSocket. Servidor e testes em `net11.0` (.NET 11, decidido em 2026-12-03); a biblioteca compartilhada e o cliente ficam em `net8.0` por causa do Godot.
 - **Código compartilhado:** biblioteca C# usada pelo cliente e pelo servidor: protocolo, dados do jogo (classes, skills, itens) e fórmulas.
 - **Atualizações:** o Godot carrega pacotes de recursos (`.pck`) em tempo de execução, o que facilita patches só com o que mudou.
 
@@ -95,6 +95,8 @@ Se o custo de aprender C# pesar mais, o **caminho B** mantém o servidor em Type
 ## Launcher
 
 Proposta: launcher próprio em **.NET**, com **Avalonia** (interface multiplataforma em C#) e **Velopack** (instalador e atualizador de apps .NET para Windows, macOS e Linux). Ele se atualiza com o Velopack e atualiza o jogo por um manifesto de arquivos com hash. Assim o projeto inteiro fica em C#. Alternativas: Tauri (interface em TypeScript, núcleo em Rust) ou o launcher feito no próprio Godot.
+
+**Decidido em 2026-12-03 (#159):** a interface do launcher é em **Avalonia** 11.3.23, num app .NET `net11.0` separado do cliente (`src/Valdren.Launcher`), com a lógica em `src/Valdren.Launcher.Core`. Detalhes em `docs/tecnico/2026-12-03-launcher-etapa-1.md`. O **Velopack** continua como proposta para a etapa 2 (#162).
 
 ## Infraestrutura inicial (proposta)
 

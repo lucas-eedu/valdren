@@ -1,0 +1,61 @@
+{
+  "provisorio": true,
+  "nota": "Vila de Tharn refeita pelo gerador v2 (issue #146). Posições, semente, rio e contorno da paliçada são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-vila-de-tharn-v2.md.",
+  "semente": 146,
+  "segura": true,
+  "rios": [
+    { "tipo": "rio", "pontos": [[8, -4], [8, 40], [10, 60], [-4, 72]] }
+  ],
+  "saidas": [
+    { "nome": "saida_norte", "x": 46, "y": 0, "largura": 4, "altura": 1, "destino_zona": "pastos-do-moinho", "destino_x": 47, "destino_y": 91 }
+  ],
+  "pontos": [
+    { "nome": "entrada", "tipo": "entrada", "x": 46, "y": 37 },
+    { "nome": "renascimento", "tipo": "renascimento", "x": 31, "y": 23 },
+    { "nome": "mareth", "tipo": "npc", "id": "mareth-ivenn", "x": 56, "y": 21 },
+    { "nome": "bram", "tipo": "npc", "id": "mestre-bram", "x": 29, "y": 50 },
+    { "nome": "kaela", "tipo": "npc", "id": "mestra-kaela", "x": 38, "y": 50 },
+    { "nome": "velmor", "tipo": "npc", "id": "mestre-velmor", "x": 53, "y": 50 },
+    { "nome": "ilsa", "tipo": "npc", "id": "irma-ilsa", "x": 61, "y": 51 },
+    { "nome": "quadro", "tipo": "npc", "id": "quadro-de-avisos-tharn", "x": 46, "y": 31 },
+    { "nome": "doran", "tipo": "npc", "id": "irmao-doran", "x": 31, "y": 21 },
+    { "nome": "olna", "tipo": "npc", "id": "olna-ferreira", "x": 66, "y": 31 },
+    { "nome": "tobias", "tipo": "npc", "id": "velho-tobias", "x": 68, "y": 58 }
+  ],
+  "carimbos": [
+    { "arquivo": "palicada-trecho-horizontal", "x": 21, "y": 12 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 29, "y": 12 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 37, "y": 12 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 51, "y": 12 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 59, "y": 12 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 67, "y": 12 },
+    { "arquivo": "palicada-trecho-vertical", "x": 20, "y": 14 },
+    { "arquivo": "palicada-trecho-vertical", "x": 20, "y": 26 },
+    { "arquivo": "palicada-trecho-vertical", "x": 20, "y": 38 },
+    { "arquivo": "palicada-trecho-vertical", "x": 20, "y": 50 },
+    { "arquivo": "palicada-trecho-vertical", "x": 73, "y": 14 },
+    { "arquivo": "palicada-trecho-vertical", "x": 73, "y": 26 },
+    { "arquivo": "palicada-trecho-vertical", "x": 73, "y": 38 },
+    { "arquivo": "palicada-trecho-vertical", "x": 73, "y": 50 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 21, "y": 62 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 29, "y": 62 },
+    { "arquivo": "palicada-portao", "x": 37, "y": 62 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 51, "y": 62 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 59, "y": 62 },
+    { "arquivo": "palicada-trecho-horizontal", "x": 67, "y": 62 },
+    { "arquivo": "templo-doran", "x": 27, "y": 15 },
+    { "arquivo": "posto-capita", "x": 53, "y": 15 },
+    { "arquivo": "praca", "x": 41, "y": 26 },
+    { "arquivo": "casa-madeira-1", "x": 24, "y": 28 },
+    { "arquivo": "forja-olna", "x": 63, "y": 27 },
+    { "arquivo": "casa-madeira-2", "x": 66, "y": 37 },
+    { "arquivo": "mestre-dk", "x": 26, "y": 48 },
+    { "arquivo": "mestre-arqueiro", "x": 35, "y": 48 },
+    { "arquivo": "mestre-mago", "x": 51, "y": 48 },
+    { "arquivo": "mestre-healer", "x": 59, "y": 48 },
+    { "arquivo": "casa-tobias", "x": 66, "y": 52 },
+    { "arquivo": "tendas-desbravadores", "x": 26, "y": 68 },
+    { "arquivo": "barracas-desbravadores", "x": 52, "y": 68 },
+    { "arquivo": "cais", "x": 2, "y": 70 }
+  ]
+}

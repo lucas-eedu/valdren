@@ -1,0 +1,48 @@
+{
+  "provisorio": true,
+  "nota": "Vau do Tharn refeito pelo gerador v2 (issue #148). Semente, rio, travessias, carimbos e posições são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-vau-do-tharn-v2.md.",
+  "semente": 148,
+  "rios": [
+    {
+      "tipo": "rio",
+      "pontos": [[-4, 56], [30, 58], [52, 56], [58, 62], [58, 76], [64, 82], [100, 84]],
+      "larguraMin": 8,
+      "larguraMax": 11,
+      "travessias": [
+        { "ponto": [22, 58], "largura": 8 },
+        { "ponto": [86, 84], "largura": 3 }
+      ]
+    }
+  ],
+  "saidas": [
+    { "nome": "saida_sul", "x": 60, "y": 94, "largura": 8, "altura": 2, "destino_zona": "pastos-do-moinho", "destino_x": 79, "destino_y": 4 },
+    { "nome": "saida_colinas", "x": 12, "y": 0, "largura": 8, "altura": 2, "destino_zona": "colinas-do-vigia", "destino_x": 87, "destino_y": 91 },
+    { "nome": "saida_granjas", "x": 76, "y": 0, "largura": 8, "altura": 2, "destino_zona": "granjas-queimadas", "destino_x": 40, "destino_y": 91 }
+  ],
+  "pontos": [
+    { "nome": "javalis_vau_sul", "tipo": "monstro", "id": "javali-do-campo", "x": 16, "y": 72, "quantidade": 2, "raio": 3, "nivel": 3 },
+    { "nome": "javalis_ponte_sul", "tipo": "monstro", "id": "javali-do-campo", "x": 12, "y": 84, "quantidade": 2, "raio": 3, "nivel": 3 },
+    { "nome": "javalis_vau_norte", "tipo": "monstro", "id": "javali-do-campo", "x": 24, "y": 42, "quantidade": 2, "raio": 3, "nivel": 4 },
+    { "nome": "javalis_ponte_norte", "tipo": "monstro", "id": "javali-do-campo", "x": 88, "y": 58, "quantidade": 2, "raio": 3, "nivel": 4 },
+    { "nome": "saqueadores_portao", "tipo": "monstro", "id": "saqueador", "x": 72, "y": 56, "quantidade": 3, "raio": 2, "nivel": 4 },
+    { "nome": "arqueiro_portao", "tipo": "monstro", "id": "saqueador-arqueiro", "x": 66, "y": 58, "quantidade": 1, "raio": 1, "nivel": 4 },
+    { "nome": "saqueadores_oeste", "tipo": "monstro", "id": "saqueador", "x": 42, "y": 40, "quantidade": 2, "raio": 2, "nivel": 4 },
+    { "nome": "saqueadores_leste", "tipo": "monstro", "id": "saqueador", "x": 88, "y": 44, "quantidade": 3, "raio": 2, "nivel": 5 },
+    { "nome": "saqueadores_norte", "tipo": "monstro", "id": "saqueador", "x": 40, "y": 20, "quantidade": 2, "raio": 2, "nivel": 5 },
+    { "nome": "arqueiros_norte", "tipo": "monstro", "id": "saqueador-arqueiro", "x": 56, "y": 40, "quantidade": 2, "raio": 2, "nivel": 5 },
+    { "nome": "arqueiros_dentro_oeste", "tipo": "monstro", "id": "saqueador-arqueiro", "x": 66, "y": 45, "quantidade": 2, "raio": 2, "nivel": 5 },
+    { "nome": "arqueiros_dentro_leste", "tipo": "monstro", "id": "saqueador-arqueiro", "x": 77, "y": 45, "quantidade": 2, "raio": 2, "nivel": 5 },
+    { "nome": "saqueadores_dentro", "tipo": "monstro", "id": "saqueador", "x": 72, "y": 47, "quantidade": 3, "raio": 2, "nivel": 5 },
+    { "nome": "brask", "tipo": "monstro", "id": "brask-o-meio-nome", "x": 71, "y": 44, "quantidade": 1, "raio": 0, "nivel": 5 },
+    { "nome": "local_ponte", "tipo": "local", "id": "ponte-do-tharn", "x": 51, "y": 68, "raio": 2 },
+    { "nome": "junco_vau_1", "tipo": "coleta", "id": "junco-do-vau", "x": 19, "y": 53, "reaparecimento": 30 },
+    { "nome": "junco_vau_2", "tipo": "coleta", "id": "junco-do-vau", "x": 25, "y": 53, "reaparecimento": 30 },
+    { "nome": "junco_vau_3", "tipo": "coleta", "id": "junco-do-vau", "x": 19, "y": 62, "reaparecimento": 30 },
+    { "nome": "junco_vau_4", "tipo": "coleta", "id": "junco-do-vau", "x": 25, "y": 62, "reaparecimento": 30 },
+    { "nome": "local_acampamento", "tipo": "local", "id": "acampamento-do-vau", "x": 61, "y": 52, "raio": 3 }
+  ],
+  "carimbos": [
+    { "arquivo": "ponte-quebrada", "x": 54, "y": 66, "sobreAgua": true },
+    { "arquivo": "acampamento-brask", "x": 64, "y": 38 }
+  ]
+}

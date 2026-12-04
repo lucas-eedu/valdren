@@ -1,0 +1,1569 @@
+using System.Text;
+using MemoryPack;
+using Valdren.Shared.Data;
+using Valdren.Shared.Items;
+
+namespace Valdren.Shared.Messages;
+
+/// <summary>
+/// Base de todas as mensagens do protocolo. A união do MemoryPack grava a tag
+/// do tipo antes do conteúdo; as tags são fixas e não podem mudar nem ser
+/// reaproveitadas, senão o formato quebra entre versões.
+/// </summary>
+[MemoryPackable]
+[MemoryPackUnion(0, typeof(ClientHello))]
+[MemoryPackUnion(1, typeof(MoveIntent))]
+[MemoryPackUnion(2, typeof(CreateAccountRequest))]
+[MemoryPackUnion(3, typeof(LoginRequest))]
+[MemoryPackUnion(4, typeof(ListCharactersRequest))]
+[MemoryPackUnion(5, typeof(CreateCharacterRequest))]
+[MemoryPackUnion(6, typeof(EnterWorldRequest))]
+[MemoryPackUnion(7, typeof(SelectTarget))]
+[MemoryPackUnion(8, typeof(ClearTarget))]
+[MemoryPackUnion(9, typeof(RespawnRequest))]
+[MemoryPackUnion(10, typeof(UseSkill))]
+[MemoryPackUnion(11, typeof(UseSkillAtPoint))]
+[MemoryPackUnion(12, typeof(MoveInventoryItem))]
+[MemoryPackUnion(13, typeof(EquipItem))]
+[MemoryPackUnion(14, typeof(UnequipItem))]
+[MemoryPackUnion(15, typeof(InteractWithEntity))]
+[MemoryPackUnion(16, typeof(ChooseDialogOption))]
+[MemoryPackUnion(17, typeof(AbandonQuest))]
+[MemoryPackUnion(18, typeof(PartyInvite))]
+[MemoryPackUnion(19, typeof(PartyInviteResponse))]
+[MemoryPackUnion(20, typeof(PartyLeave))]
+[MemoryPackUnion(21, typeof(PartyKick))]
+[MemoryPackUnion(22, typeof(PartyPromote))]
+[MemoryPackUnion(23, typeof(SendChatMessage))]
+[MemoryPackUnion(24, typeof(DeleteCharacterRequest))]
+[MemoryPackUnion(25, typeof(StatusRequest))]
+[MemoryPackUnion(100, typeof(ServerWelcome))]
+[MemoryPackUnion(101, typeof(ServerReject))]
+[MemoryPackUnion(102, typeof(EntitySpawned))]
+[MemoryPackUnion(103, typeof(EntityMoved))]
+[MemoryPackUnion(104, typeof(EntityDespawned))]
+[MemoryPackUnion(105, typeof(ZoneChange))]
+[MemoryPackUnion(106, typeof(AccountResult))]
+[MemoryPackUnion(107, typeof(CharacterList))]
+[MemoryPackUnion(108, typeof(CharacterResult))]
+[MemoryPackUnion(109, typeof(PlayerStatus))]
+[MemoryPackUnion(110, typeof(EntityDamaged))]
+[MemoryPackUnion(111, typeof(ExperienceGained))]
+[MemoryPackUnion(112, typeof(EntityLevelUp))]
+[MemoryPackUnion(113, typeof(EntityDied))]
+[MemoryPackUnion(114, typeof(ExperienceLost))]
+[MemoryPackUnion(115, typeof(SkillRejected))]
+[MemoryPackUnion(116, typeof(SkillUsed))]
+[MemoryPackUnion(117, typeof(EntityHealed))]
+[MemoryPackUnion(118, typeof(EffectApplied))]
+[MemoryPackUnion(119, typeof(EffectRemoved))]
+[MemoryPackUnion(120, typeof(InventoryState))]
+[MemoryPackUnion(121, typeof(InventorySlotChanged))]
+[MemoryPackUnion(122, typeof(EntityAppearance))]
+[MemoryPackUnion(123, typeof(EquipmentRejected))]
+[MemoryPackUnion(124, typeof(DialogShown))]
+[MemoryPackUnion(125, typeof(DialogClosed))]
+[MemoryPackUnion(126, typeof(DialogRejected))]
+[MemoryPackUnion(127, typeof(SkillLearned))]
+[MemoryPackUnion(128, typeof(SkillLearnRejected))]
+[MemoryPackUnion(129, typeof(LearnedSkills))]
+[MemoryPackUnion(130, typeof(ActiveQuests))]
+[MemoryPackUnion(131, typeof(QuestAccepted))]
+[MemoryPackUnion(132, typeof(QuestProgress))]
+[MemoryPackUnion(133, typeof(QuestCompleted))]
+[MemoryPackUnion(134, typeof(QuestAbandoned))]
+[MemoryPackUnion(135, typeof(QuestRejected))]
+[MemoryPackUnion(136, typeof(NpcQuestMarker))]
+[MemoryPackUnion(137, typeof(GatherRejected))]
+[MemoryPackUnion(138, typeof(QuestRewarded))]
+[MemoryPackUnion(139, typeof(PartyInviteReceived))]
+[MemoryPackUnion(140, typeof(PartyInviteAnswered))]
+[MemoryPackUnion(141, typeof(PartyRejected))]
+[MemoryPackUnion(142, typeof(PartyState))]
+[MemoryPackUnion(143, typeof(PartyLeft))]
+[MemoryPackUnion(144, typeof(ChatMessageReceived))]
+[MemoryPackUnion(145, typeof(ChatRejected))]
+[MemoryPackUnion(146, typeof(ServerStatusReply))]
+public partial interface IMessage
+{
+}
+
+/// <summary>Mensagem enviada do cliente para o servidor.</summary>
+public interface IClientMessage : IMessage
+{
+}
+
+/// <summary>Mensagem enviada do servidor para o cliente.</summary>
+public interface IServerMessage : IMessage
+{
+}
+
+/// <summary>
+/// Primeira mensagem do cliente: só a versão do protocolo. Depois dela vem
+/// <see cref="CreateAccountRequest"/> ou <see cref="LoginRequest"/>.
+/// </summary>
+/// <param name="ProtocolVersion">Versão do protocolo do cliente.</param>
+[MemoryPackable]
+public sealed partial record ClientHello(int ProtocolVersion) : IClientMessage;
+
+/// <summary>
+/// Pedido de criação de conta. Criar a conta não entra no jogo: o cliente
+/// manda o <see cref="LoginRequest"/> em seguida. A senha nunca aparece no
+/// <see cref="object.ToString"/> (impressa como <c>***</c>).
+/// </summary>
+/// <param name="Username">Usuário pedido, como o jogador digitou.</param>
+/// <param name="Password">Senha, em texto puro (a conexão ainda não é cifrada).</param>
+[MemoryPackable]
+public sealed partial record CreateAccountRequest(string Username, string Password) : IClientMessage
+{
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Username = ").Append(Username).Append(", Password = ***");
+        return true;
+    }
+}
+
+/// <summary>
+/// Pedido de entrada com usuário e senha. A senha nunca aparece no
+/// <see cref="object.ToString"/> (impressa como <c>***</c>).
+/// </summary>
+/// <param name="Username">Usuário, como o jogador digitou.</param>
+/// <param name="Password">Senha, em texto puro (a conexão ainda não é cifrada).</param>
+[MemoryPackable]
+public sealed partial record LoginRequest(string Username, string Password) : IClientMessage
+{
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Username = ").Append(Username).Append(", Password = ***");
+        return true;
+    }
+}
+
+/// <summary>
+/// Intenção de movimento do jogador: uma das 8 direções ou parar.
+/// </summary>
+/// <param name="Direction">Direção pedida; <see cref="Messages.Direction.None"/> para parar.</param>
+[MemoryPackable]
+public sealed partial record MoveIntent(Direction Direction) : IClientMessage;
+
+/// <summary>
+/// Resposta do servidor aceitando o cliente.
+/// </summary>
+/// <param name="EntityId">Id da entidade do próprio jogador.</param>
+/// <param name="ZoneId">
+/// Id da zona em que o jogador entrou: o nome do arquivo da zona sem extensão
+/// (por exemplo <c>vila-de-tharn</c> para <c>data/zones/vila-de-tharn.tmj</c>),
+/// a mesma convenção de <c>destino_zona</c>. Quem recebe confere o formato
+/// (<c>^[a-z0-9-]+$</c>) antes de usar.
+/// </param>
+[MemoryPackable]
+public sealed partial record ServerWelcome(int EntityId, string ZoneId) : IServerMessage;
+
+/// <summary>
+/// Código do motivo de uma recusa do servidor. O texto mostrado ao jogador
+/// não é definido aqui.
+/// </summary>
+public enum RejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Versão do protocolo do cliente diferente da do servidor.</summary>
+    VersionMismatch = 1,
+
+    /// <summary>Nome de personagem fora das regras de <c>CharacterNameRules</c>.</summary>
+    InvalidName = 2,
+
+    /// <summary>
+    /// Nome de personagem já em uso por outro personagem do servidor (sem
+    /// diferença de caixa), de qualquer conta.
+    /// </summary>
+    NameInUse = 3,
+
+    /// <summary>Criação de conta com um usuário que já existe (sem diferença de caixa).</summary>
+    UsernameTaken = 4,
+
+    /// <summary>
+    /// Usuário ou senha inválidos: formato fora das regras, usuário inexistente
+    /// ou senha errada, tudo com o mesmo código.
+    /// </summary>
+    InvalidCredentials = 5,
+
+    /// <summary>A conta já está dentro do jogo em outra conexão.</summary>
+    AccountInUse = 6,
+
+    /// <summary>Senhas erradas demais na mesma conexão.</summary>
+    TooManyAttempts = 7,
+
+    /// <summary>A conta já tem o máximo de personagens.</summary>
+    CharacterLimitReached = 8,
+
+    /// <summary>Classe de personagem que não existe.</summary>
+    InvalidClass = 9,
+
+    /// <summary>O personagem já está dentro do jogo em outra sessão.</summary>
+    CharacterInUse = 10,
+
+    /// <summary>Personagem inexistente ou de outra conta.</summary>
+    CharacterNotFound = 11,
+
+    /// <summary>
+    /// Pedido de apagar personagem em que o nome de confirmação não confere
+    /// com o nome do personagem (sem diferença de caixa).
+    /// </summary>
+    DeleteConfirmationMismatch = 12,
+
+    /// <summary>
+    /// Aparência da criação nula, com id nulo ou com id que não existe em
+    /// <c>data/appearance.json</c> na opção certa (comparação exata).
+    /// </summary>
+    InvalidAppearance = 13,
+}
+
+/// <summary>Operação de conta a que um <see cref="AccountResult"/> responde.</summary>
+public enum AccountOperation : byte
+{
+    /// <summary>Criação de conta (<see cref="CreateAccountRequest"/>).</summary>
+    CreateAccount = 0,
+
+    /// <summary>Entrada com usuário e senha (<see cref="LoginRequest"/>).</summary>
+    Login = 1,
+}
+
+/// <summary>
+/// Resposta do servidor a um pedido de conta.
+/// </summary>
+/// <param name="Operation">Operação respondida.</param>
+/// <param name="Success">Se deu certo.</param>
+/// <param name="Reason">
+/// Motivo da falha; <see cref="RejectReason.Unknown"/> no sucesso ou em erro
+/// interno do servidor.
+/// </param>
+[MemoryPackable]
+public sealed partial record AccountResult(AccountOperation Operation, bool Success, RejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Pedido da lista de personagens da conta, depois do login aceito. A resposta
+/// é um <see cref="CharacterList"/>.
+/// </summary>
+[MemoryPackable]
+public sealed partial record ListCharactersRequest : IClientMessage;
+
+/// <summary>
+/// Pedido de criação de personagem na conta. A resposta é um
+/// <see cref="CharacterResult"/> de <see cref="CharacterOperation.Create"/>;
+/// criar não entra no mundo.
+/// </summary>
+/// <param name="Name">Nome pedido (regras de <c>CharacterNameRules</c>).</param>
+/// <param name="ClassId">Id da classe (de <c>data/classes.json</c>).</param>
+/// <param name="Look">Aparência escolhida (ids de <c>data/appearance.json</c>); fixa depois da criação.</param>
+[MemoryPackable]
+public sealed partial record CreateCharacterRequest(string Name, string ClassId, CharacterLook Look) : IClientMessage;
+
+/// <summary>
+/// Aparência de um personagem, escolhida na criação e fixa depois dela: os
+/// ids de <c>data/appearance.json</c> de cada opção. Não é uma mensagem: não
+/// entra na união.
+/// </summary>
+/// <param name="GenderId">Id do gênero (opção <c>genero</c>).</param>
+/// <param name="SkinToneId">Id do tom de pele (opção <c>pele</c>).</param>
+/// <param name="HairstyleId">Id do penteado (opção <c>penteado</c>).</param>
+/// <param name="HairColorId">Id da cor do cabelo (opção <c>cor-do-cabelo</c>).</param>
+[MemoryPackable]
+public sealed partial record CharacterLook(string GenderId, string SkinToneId, string HairstyleId, string HairColorId);
+
+/// <summary>
+/// Pedido de entrada no mundo com um personagem da conta. A resposta é um
+/// <see cref="CharacterResult"/> de <see cref="CharacterOperation.Enter"/> e,
+/// se aceito, o <see cref="ServerWelcome"/> e os <see cref="EntitySpawned"/>.
+/// </summary>
+/// <param name="Name">Nome do personagem (sem diferença de caixa).</param>
+[MemoryPackable]
+public sealed partial record EnterWorldRequest(string Name) : IClientMessage;
+
+/// <summary>
+/// Pedido de apagar um personagem da conta, na seleção de personagem. A
+/// resposta é um <see cref="CharacterResult"/> de
+/// <see cref="CharacterOperation.Delete"/> e, se aceito, o
+/// <see cref="CharacterList"/> atualizado. Apagar não tem volta.
+/// </summary>
+/// <param name="Name">Nome do personagem (sem diferença de caixa).</param>
+/// <param name="ConfirmName">
+/// Nome digitado de novo pelo jogador para confirmar; precisa conferir com
+/// <paramref name="Name"/> (sem diferença de caixa).
+/// </param>
+[MemoryPackable]
+public sealed partial record DeleteCharacterRequest(string Name, string ConfirmName) : IClientMessage;
+
+/// <summary>
+/// Resumo de um personagem na <see cref="CharacterList"/>. Não é uma
+/// mensagem: não entra na união.
+/// </summary>
+/// <param name="Name">Nome do personagem, como foi criado.</param>
+/// <param name="ClassId">Id da classe.</param>
+/// <param name="Level">Nível.</param>
+/// <param name="ZoneId">Id da zona em que o personagem está salvo.</param>
+/// <param name="VisibleEquipment">
+/// 8 ids de item, na ordem de <see cref="EquipmentSlot"/>, com o equipamento
+/// visível no boneco; <c>""</c> no espaço vazio, com item inexistente ou com
+/// item sem <c>visual</c>.
+/// </param>
+/// <param name="Look">Aparência do personagem, escolhida na criação.</param>
+[MemoryPackable]
+public sealed partial record CharacterSummary(
+    string Name, string ClassId, int Level, string ZoneId, string[] VisibleEquipment, CharacterLook Look)
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o do equipamento visível (em ordem) e o da aparência.</summary>
+    public bool Equals(CharacterSummary? other) =>
+        other is not null
+        && string.Equals(Name, other.Name, StringComparison.Ordinal)
+        && string.Equals(ClassId, other.ClassId, StringComparison.Ordinal)
+        && Level == other.Level
+        && string.Equals(ZoneId, other.ZoneId, StringComparison.Ordinal)
+        && (VisibleEquipment ?? []).SequenceEqual(other.VisibleEquipment ?? [], StringComparer.Ordinal)
+        && Equals(Look, other.Look);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Name, StringComparer.Ordinal);
+        hash.Add(ClassId, StringComparer.Ordinal);
+        hash.Add(Level);
+        hash.Add(ZoneId, StringComparer.Ordinal);
+        foreach (var id in VisibleEquipment ?? [])
+        {
+            hash.Add(id, StringComparer.Ordinal);
+        }
+
+        hash.Add(Look);
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Name = ").Append(Name)
+            .Append(", ClassId = ").Append(ClassId)
+            .Append(", Level = ").Append(Level)
+            .Append(", ZoneId = ").Append(ZoneId)
+            .Append(", VisibleEquipment = [").AppendJoin(", ", VisibleEquipment ?? []).Append(']')
+            .Append(", Look = ").Append(Look);
+        return true;
+    }
+}
+
+/// <summary>
+/// Personagens da conta, na ordem de criação, em resposta ao
+/// <see cref="ListCharactersRequest"/>.
+/// </summary>
+/// <param name="Characters">Resumos; vazio se a conta não tem personagem.</param>
+[MemoryPackable]
+public sealed partial record CharacterList(CharacterSummary[] Characters) : IServerMessage
+{
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Characters = [").AppendJoin<CharacterSummary>(", ", Characters ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>Operação de personagem a que um <see cref="CharacterResult"/> responde.</summary>
+public enum CharacterOperation : byte
+{
+    /// <summary>Criação de personagem (<see cref="CreateCharacterRequest"/>).</summary>
+    Create = 0,
+
+    /// <summary>Entrada no mundo (<see cref="EnterWorldRequest"/>).</summary>
+    Enter = 1,
+
+    /// <summary>Apagar personagem (<see cref="DeleteCharacterRequest"/>).</summary>
+    Delete = 2,
+}
+
+/// <summary>Resposta do servidor a um pedido de personagem.</summary>
+/// <param name="Operation">Operação respondida.</param>
+/// <param name="Success">Se deu certo.</param>
+/// <param name="Reason">
+/// Motivo da falha; <see cref="RejectReason.Unknown"/> no sucesso ou em erro
+/// interno do servidor.
+/// </param>
+[MemoryPackable]
+public sealed partial record CharacterResult(CharacterOperation Operation, bool Success, RejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Resposta do servidor recusando o cliente.
+/// </summary>
+/// <param name="Reason">Código do motivo da recusa.</param>
+/// <param name="Detail">Texto opcional com detalhes técnicos.</param>
+[MemoryPackable]
+public sealed partial record ServerReject(RejectReason Reason, string? Detail = null) : IServerMessage;
+
+/// <summary>Tipo de uma entidade da zona.</summary>
+public enum EntityKind : byte
+{
+    /// <summary>Personagem de um jogador.</summary>
+    Player = 0,
+
+    /// <summary>Monstro: pode ser atacado.</summary>
+    Monster = 1,
+
+    /// <summary>Personagem não jogador: pode ser escolhido como alvo, não atacado.</summary>
+    Npc = 2,
+
+    /// <summary>
+    /// Item de coleta de missão (ponto <c>coleta</c> do mapa): parado, sem
+    /// combate; pego com <see cref="InteractWithEntity"/>.
+    /// </summary>
+    Gatherable = 3,
+}
+
+/// <summary>
+/// Uma entidade apareceu na área do jogador.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="Name">Nome exibido da entidade.</param>
+/// <param name="X">Coluna do tile.</param>
+/// <param name="Y">Linha do tile.</param>
+/// <param name="Kind">Tipo da entidade; padrão jogador.</param>
+/// <param name="Level">Nível da entidade; padrão 1.</param>
+[MemoryPackable]
+public sealed partial record EntitySpawned(
+    int EntityId,
+    string Name,
+    int X,
+    int Y,
+    EntityKind Kind = EntityKind.Player,
+    int Level = 1) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para escolher uma entidade como alvo. Se o alvo for um
+/// monstro vivo, o ataque básico acontece sozinho enquanto estiver no alcance
+/// e à vista. O servidor ignora alvo inválido (inexistente, fora da área de
+/// interesse, de outra zona ou o próprio jogador) sem responder.
+/// </summary>
+/// <param name="EntityId">Id da entidade escolhida.</param>
+[MemoryPackable]
+public sealed partial record SelectTarget(int EntityId) : IClientMessage;
+
+/// <summary>Pedido do jogador para não ter mais alvo (o ataque básico para).</summary>
+[MemoryPackable]
+public sealed partial record ClearTarget : IClientMessage;
+
+/// <summary>
+/// Uma entidade recebeu dano. Enviado a todas as sessões que veem o tile do
+/// alvo, inclusive a do atacante.
+/// </summary>
+/// <param name="AttackerId">Id da entidade que atacou.</param>
+/// <param name="TargetId">Id da entidade atingida.</param>
+/// <param name="Damage">Dano aplicado (pelo menos 1).</param>
+/// <param name="TargetHpPermille">
+/// Vida do alvo depois do dano, em milésimos da vida máxima (0 a 1000),
+/// arredondada para cima enquanto houver vida: só a vida 0 dá 0.
+/// </param>
+[MemoryPackable]
+public sealed partial record EntityDamaged(int AttackerId, int TargetId, int Damage, int TargetHpPermille) : IServerMessage;
+
+/// <summary>
+/// Uma entidade começou um passo para o tile indicado.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="X">Coluna do tile de destino.</param>
+/// <param name="Y">Linha do tile de destino.</param>
+/// <param name="StepDurationMs">Duração do passo, em milissegundos.</param>
+[MemoryPackable]
+public sealed partial record EntityMoved(int EntityId, int X, int Y, int StepDurationMs) : IServerMessage;
+
+/// <summary>
+/// Uma entidade saiu da área do jogador.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+[MemoryPackable]
+public sealed partial record EntityDespawned(int EntityId) : IServerMessage;
+
+/// <summary>
+/// O jogador trocou de zona por uma saída. O id da entidade não muda (é o do
+/// <see cref="ServerWelcome"/>); depois desta mensagem vêm os
+/// <see cref="EntitySpawned"/> de cada entidade da nova zona, incluindo a dele.
+/// </summary>
+/// <param name="ZoneId">
+/// Id da zona de destino, na mesma convenção do <see cref="ServerWelcome"/>
+/// (<c>^[a-z0-9-]+$</c>); quem recebe confere o formato antes de usar.
+/// </param>
+/// <param name="X">Coluna do tile de chegada.</param>
+/// <param name="Y">Linha do tile de chegada.</param>
+[MemoryPackable]
+public sealed partial record ZoneChange(string ZoneId, int X, int Y) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador morto para renascer no ponto de renascimento da cidade
+/// da região, com vida e mana cheias. A resposta é a troca de zona
+/// (<see cref="ZoneChange"/> e os <see cref="EntitySpawned"/>) seguida do
+/// <see cref="PlayerStatus"/>. Jogador vivo: o servidor ignora sem responder.
+/// </summary>
+[MemoryPackable]
+public sealed partial record RespawnRequest : IClientMessage;
+
+/// <summary>
+/// O próprio jogador ganhou experiência por um abate. Só ele recebe; o
+/// <see cref="PlayerStatus"/> com a experiência nova sai no fim do mesmo passo.
+/// </summary>
+/// <param name="Amount">Experiência ganha, já com a redução por diferença de nível.</param>
+/// <param name="SourceEntityId">Id da entidade do monstro abatido.</param>
+[MemoryPackable]
+public sealed partial record ExperienceGained(long Amount, int SourceEntityId) : IServerMessage;
+
+/// <summary>
+/// Uma entidade subiu de nível. Enviado a todas as sessões que veem o tile
+/// dela, inclusive a própria.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="Level">Nível novo.</param>
+[MemoryPackable]
+public sealed partial record EntityLevelUp(int EntityId, int Level) : IServerMessage;
+
+/// <summary>
+/// Uma entidade de jogador morreu (vida 0): para de agir até renascer.
+/// Enviado a todas as sessões que veem o tile dela, inclusive a própria; quem
+/// passa a ver um jogador morto depois recebe o <see cref="EntitySpawned"/>
+/// dele seguido desta mensagem.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+[MemoryPackable]
+public sealed partial record EntityDied(int EntityId) : IServerMessage;
+
+/// <summary>
+/// O próprio jogador perdeu experiência ao morrer. Só ele recebe, mesmo com
+/// perda 0; o <see cref="PlayerStatus"/> sai no fim do mesmo passo.
+/// </summary>
+/// <param name="Amount">Experiência perdida (0 ou mais).</param>
+[MemoryPackable]
+public sealed partial record ExperienceLost(long Amount) : IServerMessage;
+
+/// <summary>
+/// Pedido de uso de skill com alvo (tipos <c>proprio</c>, <c>aliado</c> e
+/// <c>inimigo</c>). O servidor valida tudo (ver <c>docs/tecnico/skills.md</c>);
+/// recusa volta como <see cref="SkillRejected"/>, uso aceito como
+/// <see cref="SkillUsed"/>. Pedido de jogador morto é ignorado sem resposta.
+/// </summary>
+/// <param name="SkillId">Id da skill em <c>data/skills.json</c>.</param>
+/// <param name="TargetEntityId">Id da entidade alvo; ignorado em skill <c>proprio</c>.</param>
+[MemoryPackable]
+public sealed partial record UseSkill(string SkillId, int TargetEntityId) : IClientMessage;
+
+/// <summary>
+/// Pedido de uso de skill de área (tipo <c>area_no_chao</c>) num tile do chão.
+/// Mesma validação e respostas de <see cref="UseSkill"/>.
+/// </summary>
+/// <param name="SkillId">Id da skill em <c>data/skills.json</c>.</param>
+/// <param name="X">Coluna do tile central.</param>
+/// <param name="Y">Fileira do tile central.</param>
+[MemoryPackable]
+public sealed partial record UseSkillAtPoint(string SkillId, int X, int Y) : IClientMessage;
+
+/// <summary>
+/// Motivo da recusa de uma skill (<see cref="SkillRejected"/>). Separado do
+/// <see cref="RejectReason"/>, que é do handshake.
+/// </summary>
+public enum SkillRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Skill inexistente, de outra classe, acima do nível do personagem ou não aprendida.</summary>
+    UnknownSkill = 1,
+
+    /// <summary>Alvo, tile ou forma do pedido que não servem para a skill.</summary>
+    InvalidTarget = 2,
+
+    /// <summary>Skill ofensiva numa zona segura.</summary>
+    SafeZone = 3,
+
+    /// <summary>A recarga da skill ainda não venceu.</summary>
+    OnCooldown = 4,
+
+    /// <summary>Mana atual menor que o custo.</summary>
+    NotEnoughMana = 5,
+
+    /// <summary>Alvo ou ponto além do alcance (Chebyshev).</summary>
+    OutOfRange = 6,
+
+    /// <summary>Sem linha de visão até o alvo ou o ponto.</summary>
+    NoLineOfSight = 7,
+}
+
+/// <summary>
+/// O pedido de skill foi recusado. Só quem pediu recebe; nada foi gasto (nem
+/// mana, nem recarga).
+/// </summary>
+/// <param name="SkillId">Id da skill pedida, como veio no pedido.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record SkillRejected(string SkillId, SkillRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Uma entidade usou uma skill (uso aceito: mana gasta e recarga iniciada).
+/// Enviado a quem vê quem usou e sempre a ele, antes das mensagens dos efeitos.
+/// </summary>
+/// <param name="CasterId">Id de quem usou.</param>
+/// <param name="SkillId">Id da skill.</param>
+/// <param name="TargetId">Id do alvo; 0 em skill de área.</param>
+/// <param name="X">Coluna do alvo ou do tile central.</param>
+/// <param name="Y">Fileira do alvo ou do tile central.</param>
+[MemoryPackable]
+public sealed partial record SkillUsed(int CasterId, string SkillId, int TargetId, int X, int Y) : IServerMessage;
+
+/// <summary>
+/// Uma entidade foi curada. Enviado a quem vê o alvo e sempre a quem curou e ao alvo.
+/// </summary>
+/// <param name="HealerId">Id de quem curou.</param>
+/// <param name="TargetId">Id de quem foi curado.</param>
+/// <param name="Amount">Vida recuperada de fato (até a máxima).</param>
+/// <param name="TargetHpPermille">
+/// Vida do alvo depois da cura, em milésimos da máxima (mesma regra do
+/// <see cref="EntityDamaged.TargetHpPermille"/>).
+/// </param>
+[MemoryPackable]
+public sealed partial record EntityHealed(int HealerId, int TargetId, int Amount, int TargetHpPermille) : IServerMessage;
+
+/// <summary>
+/// Um efeito com duração (<c>buff</c> ou <c>debuff</c>) passou a valer na
+/// entidade, ou foi renovado. Enviado a quem vê a entidade e sempre a ela;
+/// quem passa a ver a entidade depois recebe um por efeito ativo, logo depois
+/// do <see cref="EntitySpawned"/>.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="SkillId">Id da skill que aplicou o efeito.</param>
+/// <param name="EffectIndex">Posição do efeito na lista <c>effects</c> da skill.</param>
+/// <param name="IsDebuff">Se é <c>debuff</c> (senão, <c>buff</c>).</param>
+/// <param name="RemainingMs">Tempo restante, em milissegundos.</param>
+[MemoryPackable]
+public sealed partial record EffectApplied(int EntityId, string SkillId, int EffectIndex, bool IsDebuff, int RemainingMs) : IServerMessage;
+
+/// <summary>
+/// Um efeito com duração saiu da entidade (venceu ou ela morreu). Enviado a
+/// quem vê a entidade e sempre a ela.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+/// <param name="SkillId">Id da skill que aplicou o efeito.</param>
+/// <param name="EffectIndex">Posição do efeito na lista <c>effects</c> da skill.</param>
+[MemoryPackable]
+public sealed partial record EffectRemoved(int EntityId, string SkillId, int EffectIndex) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para mover o conteúdo de um espaço do inventário para
+/// outro (ver <c>docs/tecnico/inventario.md</c>). Destino vazio: passa para
+/// lá; mesmo item empilhável: junta até a pilha máxima; outro item: troca.
+/// Cada espaço mudado volta como <see cref="InventorySlotChanged"/>. Pedido
+/// inválido (espaço fora do intervalo, origem vazia, origem igual ao
+/// destino) é ignorado sem resposta.
+/// </summary>
+/// <param name="FromSlot">Espaço de origem (0 a 29).</param>
+/// <param name="ToSlot">Espaço de destino (0 a 29).</param>
+[MemoryPackable]
+public sealed partial record MoveInventoryItem(int FromSlot, int ToSlot) : IClientMessage;
+
+/// <summary>
+/// Um espaço ocupado do inventário no <see cref="InventoryState"/>. Não é uma
+/// mensagem: não entra na união.
+/// </summary>
+/// <param name="Slot">Espaço (0 a 29).</param>
+/// <param name="ItemId">Id do item em <c>data/items.json</c>.</param>
+/// <param name="Quantity">Quantidade (1 até a pilha máxima do item).</param>
+[MemoryPackable]
+public sealed partial record InventorySlotState(int Slot, string ItemId, int Quantity);
+
+/// <summary>
+/// Inventário inteiro do próprio personagem, enviado ao entrar no mundo logo
+/// depois do <see cref="LearnedSkills"/> (que vem logo depois do <see cref="PlayerStatus"/>).
+/// </summary>
+/// <param name="SlotCount">Quantidade de espaços do inventário.</param>
+/// <param name="Slots">Só os espaços ocupados, em ordem de espaço; vazio se não há item.</param>
+[MemoryPackable]
+public sealed partial record InventoryState(int SlotCount, InventorySlotState[] Slots) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos espaços (em ordem).</summary>
+    public bool Equals(InventoryState? other) =>
+        other is not null
+        && SlotCount == other.SlotCount
+        && (Slots ?? []).SequenceEqual(other.Slots ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(SlotCount);
+        foreach (var slot in Slots ?? [])
+        {
+            hash.Add(slot);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("SlotCount = ").Append(SlotCount)
+            .Append(", Slots = [").AppendJoin<InventorySlotState>(", ", Slots ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// Um espaço do inventário do próprio personagem mudou. Espaço vazio:
+/// <paramref name="ItemId"/> vazio (<c>""</c>) e <paramref name="Quantity"/> 0.
+/// </summary>
+/// <param name="Slot">Espaço (0 a 29).</param>
+/// <param name="ItemId">Id do item; vazio se o espaço ficou vazio.</param>
+/// <param name="Quantity">Quantidade; 0 se o espaço ficou vazio.</param>
+[MemoryPackable]
+public sealed partial record InventorySlotChanged(int Slot, string ItemId, int Quantity) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para equipar o item de um espaço do inventário (ver
+/// <c>docs/tecnico/equipamento.md</c>). Sucesso: um
+/// <see cref="InventorySlotChanged"/> por espaço do inventário mudado, o
+/// <see cref="EntityAppearance"/> novo a quem vê o jogador (inclusive ele) e o
+/// <see cref="PlayerStatus"/> no fim do passo. Recusa: <see cref="EquipmentRejected"/>.
+/// </summary>
+/// <param name="InventorySlot">Espaço do inventário com o item (0 a 29).</param>
+/// <param name="Slot">Espaço de equipamento pedido (o <c>slot</c> do item).</param>
+[MemoryPackable]
+public sealed partial record EquipItem(int InventorySlot, EquipmentSlot Slot) : IClientMessage;
+
+/// <summary>
+/// Pedido do jogador para tirar o item de um espaço de equipamento; o item vai
+/// para o primeiro espaço vazio do inventário. Mesmas respostas de <see cref="EquipItem"/>.
+/// </summary>
+/// <param name="Slot">Espaço de equipamento.</param>
+[MemoryPackable]
+public sealed partial record UnequipItem(EquipmentSlot Slot) : IClientMessage;
+
+/// <summary>
+/// Aparência de um jogador: o id do item de cada espaço de equipamento e a
+/// aparência escolhida na criação (<see cref="CharacterLook"/>).
+/// Enviado logo depois do <see cref="EntitySpawned"/> de cada jogador (nunca
+/// de criatura) e, a cada troca de equipamento, a quem vê o tile dele,
+/// inclusive o próprio jogador, que o usa como estado do seu equipamento.
+/// </summary>
+/// <param name="EntityId">Id da entidade do jogador.</param>
+/// <param name="Slots">8 ids, na ordem de <see cref="EquipmentSlot"/>; <c>""</c> no espaço vazio.</param>
+/// <param name="Look">Aparência do personagem (gênero, pele, penteado e cor do cabelo).</param>
+[MemoryPackable]
+public sealed partial record EntityAppearance(int EntityId, string[] Slots, CharacterLook Look) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos espaços (em ordem) e o da aparência.</summary>
+    public bool Equals(EntityAppearance? other) =>
+        other is not null
+        && EntityId == other.EntityId
+        && (Slots ?? []).SequenceEqual(other.Slots ?? [], StringComparer.Ordinal)
+        && Equals(Look, other.Look);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(EntityId);
+        foreach (var slot in Slots ?? [])
+        {
+            hash.Add(slot, StringComparer.Ordinal);
+        }
+
+        hash.Add(Look);
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("EntityId = ").Append(EntityId)
+            .Append(", Slots = [").AppendJoin(", ", Slots ?? []).Append(']')
+            .Append(", Look = ").Append(Look);
+        return true;
+    }
+}
+
+/// <summary>
+/// O pedido de equipar ou desequipar foi recusado. Só quem pediu recebe; nada
+/// mudou (nem inventário, nem equipamento).
+/// </summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record EquipmentRejected(EquipmentRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para falar com uma entidade (hoje só NPC; ver
+/// <c>docs/tecnico/npcs-e-dialogos.md</c>). Aceito: <see cref="DialogShown"/>
+/// com o nó inicial do NPC. Recusa: <see cref="DialogRejected"/>.
+/// </summary>
+/// <param name="EntityId">Id da entidade.</param>
+[MemoryPackable]
+public sealed partial record InteractWithEntity(int EntityId) : IClientMessage;
+
+/// <summary>
+/// Escolha do jogador no diálogo aberto. Com <c>next</c>, o servidor responde
+/// <see cref="DialogShown"/> com o nó seguinte; com a ação <c>fechar</c>,
+/// <see cref="DialogClosed"/>. Recusa: <see cref="DialogRejected"/>.
+/// </summary>
+/// <param name="ChoiceIndex">Índice na lista <see cref="DialogShown.Choices"/> do último <see cref="DialogShown"/>.</param>
+[MemoryPackable]
+public sealed partial record ChooseDialogOption(int ChoiceIndex) : IClientMessage;
+
+/// <summary>
+/// Um nó de diálogo aberto para o jogador: a fala do NPC e as escolhas
+/// visíveis para ele (nível e classe). Só o próprio jogador recebe.
+/// </summary>
+/// <param name="NpcEntityId">Id da entidade do NPC.</param>
+/// <param name="NpcName">Nome de exibição do NPC.</param>
+/// <param name="Text">Fala do NPC.</param>
+/// <param name="Choices">Textos das escolhas visíveis, na ordem; o índice é o de <see cref="ChooseDialogOption"/>.</param>
+[MemoryPackable]
+public sealed partial record DialogShown(int NpcEntityId, string NpcName, string Text, string[] Choices) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o das escolhas (em ordem).</summary>
+    public bool Equals(DialogShown? other) =>
+        other is not null
+        && NpcEntityId == other.NpcEntityId
+        && string.Equals(NpcName, other.NpcName, StringComparison.Ordinal)
+        && string.Equals(Text, other.Text, StringComparison.Ordinal)
+        && (Choices ?? []).SequenceEqual(other.Choices ?? [], StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(NpcEntityId);
+        hash.Add(NpcName, StringComparer.Ordinal);
+        hash.Add(Text, StringComparer.Ordinal);
+        foreach (var choice in Choices ?? [])
+        {
+            hash.Add(choice, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("NpcEntityId = ").Append(NpcEntityId)
+            .Append(", NpcName = ").Append(NpcName)
+            .Append(", Text = ").Append(Text)
+            .Append(", Choices = [").AppendJoin(", ", Choices ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// O diálogo com o NPC fechou: ação <c>fechar</c>, o jogador se afastou
+/// demais ou morreu. Só o próprio jogador recebe.
+/// </summary>
+/// <param name="NpcEntityId">Id da entidade do NPC.</param>
+[MemoryPackable]
+public sealed partial record DialogClosed(int NpcEntityId) : IServerMessage;
+
+/// <summary>Motivo da recusa de <see cref="InteractWithEntity"/> ou <see cref="ChooseDialogOption"/>.</summary>
+public enum DialogRejectReason : byte
+{
+    /// <summary>Motivo desconhecido (valor padrão, nunca enviado de propósito).</summary>
+    Unknown = 0,
+
+    /// <summary>Entidade inexistente, fora da área de interesse, o próprio jogador ou que não é NPC.</summary>
+    InvalidTarget = 1,
+
+    /// <summary>NPC longe demais para conversar.</summary>
+    OutOfRange = 2,
+
+    /// <summary>Escolha sem diálogo aberto.</summary>
+    NoDialogOpen = 3,
+
+    /// <summary>Índice fora da lista de escolhas visíveis; o diálogo continua aberto.</summary>
+    InvalidChoice = 4,
+
+    /// <summary>Ação recusada porque o jogador está em combate; o diálogo continua aberto.</summary>
+    InCombat = 5,
+}
+
+/// <summary>
+/// O pedido de diálogo foi recusado. Só quem pediu recebe; nada mudou.
+/// </summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record DialogRejected(DialogRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Motivo da recusa de aprender uma skill com o mestre (<see cref="SkillLearnRejected"/>).
+/// </summary>
+public enum SkillLearnRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Skill inexistente em <c>data/skills.json</c>.</summary>
+    UnknownSkill = 1,
+
+    /// <summary>Mestre longe demais (mesmo alcance da conversa).</summary>
+    OutOfRange = 2,
+
+    /// <summary>Skill de outra classe.</summary>
+    WrongClass = 3,
+
+    /// <summary>Nível do personagem abaixo do exigido pela skill.</summary>
+    LevelTooLow = 4,
+
+    /// <summary>O personagem já conhece a skill.</summary>
+    AlreadyKnown = 5,
+}
+
+/// <summary>
+/// O próprio jogador aprendeu uma skill com o mestre. Só ele recebe; o
+/// diálogo fecha em seguida (<see cref="DialogClosed"/>).
+/// </summary>
+/// <param name="SkillId">Id da skill em <c>data/skills.json</c>.</param>
+[MemoryPackable]
+public sealed partial record SkillLearned(string SkillId) : IServerMessage;
+
+/// <summary>
+/// O pedido de aprender a skill foi recusado. Só quem pediu recebe; nada
+/// mudou e o diálogo continua aberto no mesmo nó.
+/// </summary>
+/// <param name="SkillId">Id da skill pedida.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record SkillLearnRejected(string SkillId, SkillLearnRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Skills aprendidas do próprio personagem, enviadas ao entrar no mundo logo
+/// depois do primeiro <see cref="PlayerStatus"/>.
+/// </summary>
+/// <param name="SkillIds">Ids das skills aprendidas, em ordem ordinal; vazio se nenhuma.</param>
+[MemoryPackable]
+public sealed partial record LearnedSkills(string[] SkillIds) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo (em ordem).</summary>
+    public bool Equals(LearnedSkills? other) =>
+        other is not null && (SkillIds ?? []).SequenceEqual(other.SkillIds ?? [], StringComparer.Ordinal);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var id in SkillIds ?? [])
+        {
+            hash.Add(id, StringComparer.Ordinal);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("SkillIds = [").AppendJoin(", ", SkillIds ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// Pedido do jogador para abandonar uma missão ativa (ver
+/// <c>docs/tecnico/missoes.md</c>). Aceito: <see cref="QuestAbandoned"/>;
+/// missão não ativa: <see cref="QuestRejected"/> com
+/// <see cref="QuestRejectReason.NotActive"/>. Jogador morto: ignorado.
+/// </summary>
+/// <param name="QuestId">Id da missão em <c>data/quests.json</c>.</param>
+[MemoryPackable]
+public sealed partial record AbandonQuest(string QuestId) : IClientMessage;
+
+/// <summary>
+/// Progresso de uma missão ativa no <see cref="ActiveQuests"/>. Não é uma
+/// mensagem: não entra na união.
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+/// <param name="Progress">Valor de cada objetivo, na ordem de <c>objectives</c>.</param>
+[MemoryPackable]
+public sealed partial record QuestProgressState(string QuestId, int[] Progress)
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o do progresso (em ordem).</summary>
+    public bool Equals(QuestProgressState? other) =>
+        other is not null
+        && string.Equals(QuestId, other.QuestId, StringComparison.Ordinal)
+        && (Progress ?? []).SequenceEqual(other.Progress ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(QuestId, StringComparer.Ordinal);
+        foreach (var value in Progress ?? [])
+        {
+            hash.Add(value);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("QuestId = ").Append(QuestId)
+            .Append(", Progress = [").AppendJoin(", ", Progress ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// Missões ativas do próprio personagem, enviadas ao entrar no mundo logo
+/// depois do <see cref="InventoryState"/> (sempre, vazia sem missão).
+/// </summary>
+/// <param name="Quests">Missões ativas com o progresso, em ordem ordinal de id.</param>
+[MemoryPackable]
+public sealed partial record ActiveQuests(QuestProgressState[] Quests) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo (em ordem).</summary>
+    public bool Equals(ActiveQuests? other) =>
+        other is not null && (Quests ?? []).SequenceEqual(other.Quests ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var quest in Quests ?? [])
+        {
+            hash.Add(quest);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Quests = [").AppendJoin<QuestProgressState>(", ", Quests ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// O próprio jogador aceitou uma missão. Só ele recebe; o diálogo fecha em
+/// seguida (<see cref="DialogClosed"/>).
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+/// <param name="Progress">Progresso inicial de cada objetivo (o de <c>coletar</c> vem do inventário).</param>
+[MemoryPackable]
+public sealed partial record QuestAccepted(string QuestId, int[] Progress) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o do progresso (em ordem).</summary>
+    public bool Equals(QuestAccepted? other) =>
+        other is not null
+        && string.Equals(QuestId, other.QuestId, StringComparison.Ordinal)
+        && (Progress ?? []).SequenceEqual(other.Progress ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(QuestId, StringComparer.Ordinal);
+        foreach (var value in Progress ?? [])
+        {
+            hash.Add(value);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("QuestId = ").Append(QuestId)
+            .Append(", Progress = [").AppendJoin(", ", Progress ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// O valor de um objetivo de uma missão ativa do próprio jogador mudou. Só ele recebe.
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+/// <param name="ObjectiveIndex">Posição do objetivo em <c>objectives</c>.</param>
+/// <param name="Value">Valor novo (0 até a quantidade pedida).</param>
+[MemoryPackable]
+public sealed partial record QuestProgress(string QuestId, int ObjectiveIndex, int Value) : IServerMessage;
+
+/// <summary>
+/// O próprio jogador entregou a missão: ela saiu das ativas e entrou nas
+/// concluídas. Só ele recebe; o diálogo fecha em seguida.
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+[MemoryPackable]
+public sealed partial record QuestCompleted(string QuestId) : IServerMessage;
+
+/// <summary>O próprio jogador abandonou a missão (o progresso some). Só ele recebe.</summary>
+/// <param name="QuestId">Id da missão.</param>
+[MemoryPackable]
+public sealed partial record QuestAbandoned(string QuestId) : IServerMessage;
+
+/// <summary>
+/// Um item de recompensa no <see cref="QuestRewarded"/>. Não é uma mensagem:
+/// não entra na união.
+/// </summary>
+/// <param name="ItemId">Id do item em <c>data/items.json</c>.</param>
+/// <param name="Quantity">Quantidade entregue.</param>
+[MemoryPackable]
+public sealed partial record QuestRewardItemState(string ItemId, int Quantity);
+
+/// <summary>
+/// Recompensa da missão entregue pelo próprio jogador, enviada no mesmo passo
+/// do <see cref="QuestCompleted"/>. Só ele recebe. Os itens já chegaram ao
+/// inventário pelos <see cref="InventorySlotChanged"/>; a experiência já está
+/// somada (o <see cref="PlayerStatus"/> do fim do passo traz o total).
+/// </summary>
+/// <param name="QuestId">Id da missão.</param>
+/// <param name="Experience">Experiência efetivamente ganha (0 no nível 30).</param>
+/// <param name="Items">Itens da recompensa, na ordem do arquivo; vazia sem itens.</param>
+[MemoryPackable]
+public sealed partial record QuestRewarded(string QuestId, long Experience, QuestRewardItemState[] Items) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos itens (em ordem).</summary>
+    public bool Equals(QuestRewarded? other) =>
+        other is not null
+        && string.Equals(QuestId, other.QuestId, StringComparison.Ordinal)
+        && Experience == other.Experience
+        && (Items ?? []).SequenceEqual(other.Items ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(QuestId, StringComparer.Ordinal);
+        hash.Add(Experience);
+        foreach (var item in Items ?? [])
+        {
+            hash.Add(item);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("QuestId = ").Append(QuestId)
+            .Append(", Experience = ").Append(Experience)
+            .Append(", Items = [").AppendJoin<QuestRewardItemState>(", ", Items ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>Motivo da recusa de aceitar, entregar ou abandonar uma missão.</summary>
+public enum QuestRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Missão inexistente em <c>data/quests.json</c>.</summary>
+    UnknownQuest = 1,
+
+    /// <summary>NPC longe demais (mesmo alcance da conversa).</summary>
+    OutOfRange = 2,
+
+    /// <summary>O NPC não dá (ou não recebe) esta missão.</summary>
+    WrongNpc = 3,
+
+    /// <summary>A missão já está ativa.</summary>
+    AlreadyActive = 4,
+
+    /// <summary>A missão já foi entregue e não é repetível.</summary>
+    AlreadyCompleted = 5,
+
+    /// <summary>Nível do personagem abaixo do mínimo da missão.</summary>
+    LevelTooLow = 6,
+
+    /// <summary>Alguma missão exigida ainda não foi entregue.</summary>
+    MissingPrerequisite = 7,
+
+    /// <summary>O personagem já tem o máximo de missões ativas.</summary>
+    TooManyActive = 8,
+
+    /// <summary>A missão não está ativa.</summary>
+    NotActive = 9,
+
+    /// <summary>Algum objetivo da missão ainda não foi cumprido.</summary>
+    ObjectivesIncomplete = 10,
+
+    /// <summary>
+    /// O inventário não comporta o resultado da entrega (itens de
+    /// <c>coletar</c> saindo e itens de recompensa entrando).
+    /// </summary>
+    InventoryFull = 11,
+}
+
+/// <summary>
+/// O pedido de missão foi recusado. Só quem pediu recebe; nada mudou e, se
+/// veio de um diálogo, ele continua aberto no mesmo nó.
+/// </summary>
+/// <param name="QuestId">Id da missão pedida.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record QuestRejected(string QuestId, QuestRejectReason Reason) : IServerMessage;
+
+/// <summary>Marcador de missão de um NPC, para o próprio jogador.</summary>
+public enum QuestMarker : byte
+{
+    /// <summary>Nada a mostrar.</summary>
+    None = 0,
+
+    /// <summary>O NPC tem missão que o jogador pode aceitar.</summary>
+    Available = 1,
+
+    /// <summary>O NPC recebe missão do jogador com todos os objetivos cumpridos (vence o <see cref="Available"/>).</summary>
+    Deliverable = 2,
+}
+
+/// <summary>
+/// Marcador de missão de um NPC à vista do próprio jogador. Enviado logo
+/// depois do <see cref="EntitySpawned"/> do NPC quando não é
+/// <see cref="QuestMarker.None"/>, e a cada mudança (inclusive para
+/// <see cref="QuestMarker.None"/>). Só o próprio jogador recebe.
+/// </summary>
+/// <param name="NpcEntityId">Id da entidade do NPC.</param>
+/// <param name="Marker">Marcador.</param>
+[MemoryPackable]
+public sealed partial record NpcQuestMarker(int NpcEntityId, QuestMarker Marker) : IServerMessage;
+
+/// <summary>Motivo da recusa de pegar um item de coleta.</summary>
+public enum GatherRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Item longe demais (mesmo alcance da conversa com NPC).</summary>
+    OutOfRange = 1,
+
+    /// <summary>Nenhuma missão ativa precisa do item.</summary>
+    NotNeeded = 2,
+
+    /// <summary>O item não cabe no inventário; o ponto não some.</summary>
+    InventoryFull = 3,
+}
+
+/// <summary>O pedido de pegar o item de coleta foi recusado. Só quem pediu recebe; nada mudou.</summary>
+/// <param name="EntityId">Id da entidade do item de coleta.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record GatherRejected(int EntityId, GatherRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Estado do próprio personagem: nível, experiência, vida e mana e os demais
+/// atributos (efetivos, com os efeitos de skill). Enviado logo depois do
+/// <see cref="ServerWelcome"/>, na entrada, e no fim de cada passo em que algo
+/// mudou: regeneração, dano de monstro, ganho de experiência, subida de nível,
+/// morte, renascimento, mana gasta, cura e efeitos de skill. A troca de zona
+/// por saída não reenvia.
+/// </summary>
+/// <param name="Level">Nível.</param>
+/// <param name="Experience">
+/// Experiência dentro do nível atual, de 0 até a experiência para o próximo
+/// nível menos 1; 0 no nível 30 (teto).
+/// </param>
+/// <param name="CurrentHp">Vida atual.</param>
+/// <param name="MaxHp">Vida máxima.</param>
+/// <param name="CurrentMp">Mana atual.</param>
+/// <param name="MaxMp">Mana máxima.</param>
+/// <param name="PhysicalAttack">Ataque físico.</param>
+/// <param name="MagicAttack">Ataque mágico.</param>
+/// <param name="PhysicalDefense">Defesa física.</param>
+/// <param name="MagicDefense">Defesa mágica.</param>
+/// <param name="AttackIntervalMs">Intervalo do ataque básico, em milissegundos.</param>
+/// <param name="AttackRangeTiles">Alcance do ataque básico, em tiles.</param>
+/// <param name="HpRegenTenths">Regeneração de vida, em décimos de ponto por segundo.</param>
+/// <param name="MpRegenTenths">Regeneração de mana, em décimos de ponto por segundo.</param>
+[MemoryPackable]
+public sealed partial record PlayerStatus(
+    int Level,
+    long Experience,
+    int CurrentHp,
+    int MaxHp,
+    int CurrentMp,
+    int MaxMp,
+    int PhysicalAttack,
+    int MagicAttack,
+    int PhysicalDefense,
+    int MagicDefense,
+    int AttackIntervalMs,
+    int AttackRangeTiles,
+    int HpRegenTenths,
+    int MpRegenTenths) : IServerMessage;
+
+/// <summary>
+/// Pedido de convidar um jogador para o grupo (ver <c>docs/tecnico/grupo.md</c>).
+/// Com <paramref name="EntityId"/> maior que 0, vale o jogador com esse id de
+/// entidade na mesma zona de quem convida; senão, o personagem em jogo com o
+/// nome (sem diferença de caixa), em qualquer zona. Aceito: o convidado recebe
+/// <see cref="PartyInviteReceived"/>; recusado: <see cref="PartyRejected"/> só
+/// a quem convidou.
+/// </summary>
+/// <param name="EntityId">Id da entidade do convidado; 0 para usar o nome.</param>
+/// <param name="Name">Nome do personagem convidado; usado só com <paramref name="EntityId"/> 0.</param>
+[MemoryPackable]
+public sealed partial record PartyInvite(int EntityId, string? Name) : IClientMessage;
+
+/// <summary>
+/// Resposta ao convite pendente do próprio jogador (só há um por vez). Sem
+/// convite: <see cref="PartyRejected"/> com <see cref="PartyRejectReason.NoInvite"/>.
+/// </summary>
+/// <param name="Accept"><c>true</c> aceita; <c>false</c> recusa.</param>
+[MemoryPackable]
+public sealed partial record PartyInviteResponse(bool Accept) : IClientMessage;
+
+/// <summary>
+/// Pedido de sair do grupo. Aceito: <see cref="PartyLeft"/> com
+/// <see cref="PartyLeftReason.Left"/>; fora de grupo: <see cref="PartyRejected"/>
+/// com <see cref="PartyRejectReason.NotInParty"/>.
+/// </summary>
+[MemoryPackable]
+public sealed partial record PartyLeave : IClientMessage;
+
+/// <summary>Pedido do líder para expulsar um membro do grupo.</summary>
+/// <param name="MemberEntityId">Id da entidade do membro.</param>
+[MemoryPackable]
+public sealed partial record PartyKick(int MemberEntityId) : IClientMessage;
+
+/// <summary>Pedido do líder para passar a liderança a outro membro.</summary>
+/// <param name="MemberEntityId">Id da entidade do membro.</param>
+[MemoryPackable]
+public sealed partial record PartyPromote(int MemberEntityId) : IClientMessage;
+
+/// <summary>O próprio jogador recebeu um convite para o grupo. Só o convidado recebe.</summary>
+/// <param name="InviterEntityId">Id da entidade de quem convidou.</param>
+/// <param name="InviterName">Nome de quem convidou.</param>
+/// <param name="ExpiresInSeconds">Segundos até o convite expirar.</param>
+[MemoryPackable]
+public sealed partial record PartyInviteReceived(int InviterEntityId, string InviterName, int ExpiresInSeconds) : IServerMessage;
+
+/// <summary>Como um convite terminou sem virar grupo.</summary>
+public enum PartyInviteOutcome : byte
+{
+    /// <summary>Desfecho não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>O convidado recusou.</summary>
+    Declined = 1,
+
+    /// <summary>O convite expirou sem resposta.</summary>
+    Expired = 2,
+}
+
+/// <summary>
+/// Um convite do próprio jogador (enviado ou recebido) terminou: recusa (só
+/// quem convidou recebe) ou expiração (os dois recebem).
+/// </summary>
+/// <param name="Name">Nome do outro lado do convite.</param>
+/// <param name="Outcome">Desfecho.</param>
+[MemoryPackable]
+public sealed partial record PartyInviteAnswered(string Name, PartyInviteOutcome Outcome) : IServerMessage;
+
+/// <summary>Motivo da recusa de um pedido de grupo.</summary>
+public enum PartyRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Convidado inexistente, fora do jogo, em outra zona (por entidade) ou que não é jogador.</summary>
+    TargetNotFound = 1,
+
+    /// <summary>O jogador tentou convidar a si mesmo.</summary>
+    CannotInviteSelf = 2,
+
+    /// <summary>O pedido é só do líder.</summary>
+    NotLeader = 3,
+
+    /// <summary>O convidado já está num grupo.</summary>
+    TargetInParty = 4,
+
+    /// <summary>O convidado já tem um convite pendente.</summary>
+    TargetHasInvite = 5,
+
+    /// <summary>O grupo já tem o máximo de membros.</summary>
+    PartyFull = 6,
+
+    /// <summary>Não há convite pendente para responder.</summary>
+    NoInvite = 7,
+
+    /// <summary>Quem convidou saiu do jogo ou entrou num grupo como membro comum.</summary>
+    InviterUnavailable = 8,
+
+    /// <summary>O jogador não está num grupo.</summary>
+    NotInParty = 9,
+
+    /// <summary>O alvo não é outro membro do grupo.</summary>
+    NotMember = 10,
+}
+
+/// <summary>O pedido de grupo foi recusado. Só quem pediu recebe; nada mudou.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record PartyRejected(PartyRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Um membro no <see cref="PartyState"/>. Não é uma mensagem: não entra na união.
+/// </summary>
+/// <param name="EntityId">Id da entidade do membro.</param>
+/// <param name="Name">Nome.</param>
+/// <param name="ClassId">Id da classe.</param>
+/// <param name="Level">Nível.</param>
+/// <param name="HpPermille">Vida em milésimos da máxima (0 a 1000).</param>
+/// <param name="MpPermille">Mana em milésimos da máxima (0 a 1000).</param>
+/// <param name="ZoneId">Id da zona em que o membro está.</param>
+/// <param name="X">Coluna do tile.</param>
+/// <param name="Y">Fileira do tile.</param>
+[MemoryPackable]
+public sealed partial record PartyMemberState(
+    int EntityId,
+    string Name,
+    string ClassId,
+    int Level,
+    int HpPermille,
+    int MpPermille,
+    string ZoneId,
+    int X,
+    int Y);
+
+/// <summary>
+/// Estado do grupo do próprio jogador, enviado a cada membro uma vez por
+/// segundo e na hora a cada mudança de membros ou de líder, fora da área de
+/// interesse (membros em outras zonas também aparecem).
+/// </summary>
+/// <param name="LeaderEntityId">Id da entidade do líder.</param>
+/// <param name="Members">Membros em ordem de entrada (o próprio jogador incluído).</param>
+[MemoryPackable]
+public sealed partial record PartyState(int LeaderEntityId, PartyMemberState[] Members) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o dos membros (em ordem).</summary>
+    public bool Equals(PartyState? other) =>
+        other is not null
+        && LeaderEntityId == other.LeaderEntityId
+        && (Members ?? []).SequenceEqual(other.Members ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(LeaderEntityId);
+        foreach (var member in Members ?? [])
+        {
+            hash.Add(member);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("LeaderEntityId = ").Append(LeaderEntityId)
+            .Append(", Members = [").AppendJoin<PartyMemberState>(", ", Members ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>Por que o próprio jogador deixou o grupo.</summary>
+public enum PartyLeftReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Saiu por pedido próprio.</summary>
+    Left = 1,
+
+    /// <summary>Foi expulso pelo líder.</summary>
+    Kicked = 2,
+
+    /// <summary>O grupo se desfez (sobrou só ele).</summary>
+    Disbanded = 3,
+}
+
+/// <summary>O próprio jogador deixou o grupo. Só ele recebe.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record PartyLeft(PartyLeftReason Reason) : IServerMessage;
+
+/// <summary>Canal de uma mensagem de chat (ver <c>docs/tecnico/chat.md</c>).</summary>
+public enum ChatChannel : byte
+{
+    /// <summary>Canal não especificado (recusado).</summary>
+    Unknown = 0,
+
+    /// <summary>Chat local: mesma zona, até o alcance em tiles de quem falou.</summary>
+    Local = 1,
+
+    /// <summary>Chat de grupo: todos os membros do grupo, em qualquer zona.</summary>
+    Party = 2,
+}
+
+/// <summary>Motivo da recusa de uma mensagem de chat.</summary>
+public enum ChatRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Canal desconhecido ou fora do enum.</summary>
+    InvalidChannel = 1,
+
+    /// <summary>Texto, depois da limpeza, maior que o tamanho máximo.</summary>
+    TooLong = 2,
+
+    /// <summary>Mensagens demais na janela do limite.</summary>
+    RateLimited = 3,
+
+    /// <summary>Chat de grupo sem estar num grupo.</summary>
+    NotInParty = 4,
+}
+
+/// <summary>
+/// Pedido de mandar uma mensagem de chat. Não leva nome: o servidor carimba
+/// o nome e o id de entidade de quem falou. O texto é limpo no servidor
+/// (caracteres de controle removidos, pontas aparadas); vazio é ignorado sem
+/// resposta. Recusa: <see cref="ChatRejected"/> só a quem mandou.
+/// </summary>
+/// <param name="Channel">Canal.</param>
+/// <param name="Text">Texto.</param>
+[MemoryPackable]
+public sealed partial record SendChatMessage(ChatChannel Channel, string? Text) : IClientMessage;
+
+/// <summary>
+/// Uma mensagem de chat chegou: de um jogador (com nome e id de entidade
+/// carimbados pelo servidor) ou do sistema (por exemplo, alguém entrou no
+/// grupo), com <paramref name="IsSystem"/> verdadeiro, id 0 e nome vazio.
+/// </summary>
+/// <param name="Channel">Canal.</param>
+/// <param name="IsSystem">Mensagem do sistema, não de um jogador.</param>
+/// <param name="SenderEntityId">Id da entidade de quem falou; 0 no sistema.</param>
+/// <param name="SenderName">Nome de quem falou; vazio no sistema.</param>
+/// <param name="Text">Texto já limpo.</param>
+[MemoryPackable]
+public sealed partial record ChatMessageReceived(
+    ChatChannel Channel,
+    bool IsSystem,
+    int SenderEntityId,
+    string SenderName,
+    string Text) : IServerMessage;
+
+/// <summary>A mensagem de chat foi recusada. Só quem mandou recebe; nada foi entregue.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record ChatRejected(ChatRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Consulta leve do launcher: mandada como primeira e única mensagem de uma
+/// conexão nova, sem <see cref="ClientHello"/> e sem login. A resposta é um
+/// <see cref="ServerStatusReply"/>, e o servidor encerra a sessão em seguida.
+/// </summary>
+/// <remarks>
+/// CONGELADA: a tag (25) e os campos (nenhum) nunca mudam, porque um launcher
+/// de uma versão precisa consultar um servidor de outra.
+/// </remarks>
+[MemoryPackable]
+public sealed partial record StatusRequest : IClientMessage;
+
+/// <summary>
+/// Resposta ao <see cref="StatusRequest"/>: o servidor está no ar e fala a
+/// versão de protocolo indicada.
+/// </summary>
+/// <remarks>
+/// CONGELADA: a tag (146) e os campos nunca mudam, porque um launcher de uma
+/// versão precisa ler a resposta de um servidor de outra.
+/// </remarks>
+/// <param name="ProtocolVersion">Versão do protocolo do servidor.</param>
+[MemoryPackable]
+public sealed partial record ServerStatusReply(int ProtocolVersion) : IServerMessage;

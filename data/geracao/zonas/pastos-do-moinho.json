@@ -1,0 +1,90 @@
+{
+  "provisorio": true,
+  "nota": "Pastos do Moinho refeitos pelo gerador v2 (issue #147). Semente, manchas, riacho, pontes, vegetação, bosquetes, clareiras, carimbos e posições são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-pastos-do-moinho-v2.md.",
+  "semente": 147,
+  "manchas": [
+    { "bloco": "terra", "escala": 8, "cobertura": 0.12 },
+    { "bloco": "grama_florida", "escala": 12, "cobertura": 0.12 },
+    { "bloco": "cascalho_escuro", "escala": 9, "cobertura": 0.02 }
+  ],
+  "rios": [
+    { "tipo": "riacho", "pontos": [[100, 60], [72, 60], [62, 62], [30, 62], [12, 62]], "larguraMin": 4, "larguraMax": 4 }
+  ],
+  "pontes": [
+    { "arquivo": "ponte-madeira-vertical", "orientacao": "vertical", "vao": 6 },
+    { "arquivo": "ponte-madeira-horizontal", "orientacao": "horizontal", "vao": 6 }
+  ],
+  "vegetacao": {
+    "bordaFloresta": 6,
+    "densidadeFloresta": 0.3,
+    "densidadeCampo": 0.02,
+    "objetosFloresta": [
+      { "objeto": "carvalho", "peso": 2 },
+      { "objeto": "arvore_pequena", "peso": 3 },
+      { "objeto": "arbusto_grande_2", "peso": 2 }
+    ],
+    "objetosCampo": [
+      { "objeto": "arbusto_grande_2", "peso": 4 },
+      { "objeto": "arvore_pequena", "peso": 2 },
+      { "objeto": "carvalho", "peso": 1 },
+      { "objeto": "tronco_cortado", "peso": 1 }
+    ]
+  },
+  "florestas": [
+    { "centro": [30, 84], "raios": [5, 4] },
+    { "centro": [52, 20], "raios": [5, 4] },
+    { "centro": [36, 10], "raios": [4, 3] },
+    { "centro": [20, 40], "raios": [4, 3] }
+  ],
+  "saidas": [
+    { "nome": "saida_sul", "x": 46, "y": 95, "largura": 4, "altura": 1, "destino_zona": "vila-de-tharn", "destino_x": 47, "destino_y": 3 },
+    { "nome": "saida_norte", "x": 78, "y": 0, "largura": 4, "altura": 1, "destino_zona": "vau-do-tharn", "destino_x": 63, "destino_y": 91 }
+  ],
+  "pontos": [
+    { "nome": "coelhos_leste", "tipo": "monstro", "id": "coelho-de-chifre", "x": 70, "y": 80, "quantidade": 3, "raio": 3, "nivel": 1 },
+    { "nome": "coelhos_oeste", "tipo": "monstro", "id": "coelho-de-chifre", "x": 9, "y": 80, "quantidade": 3, "raio": 3, "nivel": 1 },
+    { "nome": "coelhos_cerca", "tipo": "monstro", "id": "coelho-de-chifre", "x": 84, "y": 88, "quantidade": 3, "raio": 3, "nivel": 2 },
+    { "nome": "coelhos_noroeste", "tipo": "monstro", "id": "coelho-de-chifre", "x": 86, "y": 72, "quantidade": 2, "raio": 3, "nivel": 2 },
+    { "nome": "javalis_oeste", "tipo": "monstro", "id": "javali-do-campo", "x": 12, "y": 50, "quantidade": 2, "raio": 3, "nivel": 2 },
+    { "nome": "javalis_trilha", "tipo": "monstro", "id": "javali-do-campo", "x": 70, "y": 50, "quantidade": 2, "raio": 3, "nivel": 2 },
+    { "nome": "javalis_moinho", "tipo": "monstro", "id": "javali-do-campo", "x": 30, "y": 46, "quantidade": 2, "raio": 3, "nivel": 3 },
+    { "nome": "javalis_leste", "tipo": "monstro", "id": "javali-do-campo", "x": 86, "y": 46, "quantidade": 2, "raio": 3, "nivel": 3 },
+    { "nome": "saqueadores_oeste", "tipo": "monstro", "id": "saqueador", "x": 10, "y": 34, "quantidade": 2, "raio": 2, "nivel": 2 },
+    { "nome": "saqueadores_cerca", "tipo": "monstro", "id": "saqueador", "x": 24, "y": 18, "quantidade": 3, "raio": 2, "nivel": 2 },
+    { "nome": "saqueadores_vau", "tipo": "monstro", "id": "saqueador", "x": 62, "y": 38, "quantidade": 2, "raio": 2, "nivel": 3 },
+    { "nome": "saqueadores_moinho", "tipo": "monstro", "id": "saqueador", "x": 36, "y": 30, "quantidade": 3, "raio": 2, "nivel": 3 },
+    { "nome": "erva_moinho_1", "tipo": "coleta", "id": "erva-de-cicatriz", "x": 40, "y": 40, "reaparecimento": 45 },
+    { "nome": "erva_moinho_2", "tipo": "coleta", "id": "erva-de-cicatriz", "x": 55, "y": 40, "reaparecimento": 45 },
+    { "nome": "erva_moinho_3", "tipo": "coleta", "id": "erva-de-cicatriz", "x": 40, "y": 53, "reaparecimento": 45 },
+    { "nome": "erva_moinho_4", "tipo": "coleta", "id": "erva-de-cicatriz", "x": 55, "y": 53, "reaparecimento": 45 },
+    { "nome": "local_moinho", "tipo": "local", "id": "moinho-abandonado", "x": 48, "y": 54, "raio": 3 },
+    { "nome": "local_carroca", "tipo": "local", "id": "carroca-roubada", "x": 70, "y": 33, "raio": 3 },
+    { "nome": "pedra_carroca_1", "tipo": "coleta", "id": "pedra-trabalhada", "x": 68, "y": 28, "reaparecimento": 30 },
+    { "nome": "pedra_carroca_2", "tipo": "coleta", "id": "pedra-trabalhada", "x": 73, "y": 28, "reaparecimento": 30 },
+    { "nome": "pedra_carroca_3", "tipo": "coleta", "id": "pedra-trabalhada", "x": 68, "y": 30, "reaparecimento": 30 },
+    { "nome": "pedra_carroca_4", "tipo": "coleta", "id": "pedra-trabalhada", "x": 73, "y": 31, "reaparecimento": 30 }
+  ],
+  "carimbos": [
+    { "arquivo": "moinho-abandonado", "x": 44, "y": 42 },
+    { "arquivo": "carroca-roubada", "x": 68, "y": 28 },
+    { "arquivo": "cerca-caida", "x": 44, "y": 36 },
+    { "arquivo": "cerca-caida", "x": 14, "y": 24 },
+    { "arquivo": "cerca-caida", "x": 20, "y": 70 },
+    { "arquivo": "cerca-caida", "x": 62, "y": 89 }
+  ],
+  "clareiras": [
+    { "retangulo": { "x": 63, "y": 73, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 2, "y": 73, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 77, "y": 81, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 79, "y": 65, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 5, "y": 43, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 63, "y": 43, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 23, "y": 39, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 79, "y": 39, "largura": 15, "altura": 15 } },
+    { "retangulo": { "x": 4, "y": 28, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 18, "y": 12, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 56, "y": 32, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 30, "y": 24, "largura": 13, "altura": 13 } },
+    { "retangulo": { "x": 40, "y": 38, "largura": 16, "altura": 17 } }
+  ]
+}

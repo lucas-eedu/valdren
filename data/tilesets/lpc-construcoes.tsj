@@ -1,0 +1,149 @@
+{
+  "columns": 32,
+  "image": "lpc-construcoes.png",
+  "imageheight": 1024,
+  "imagewidth": 1024,
+  "margin": 0,
+  "name": "lpc-construcoes",
+  "properties": [
+    {
+      "name": "origem",
+      "type": "string",
+      "value": "LPC Tile Atlas2 (build_atlas.png), OpenGameArt"
+    },
+    {
+      "name": "licenca",
+      "type": "string",
+      "value": "CC-BY-SA 3.0 / GPL 3.0; ver data/tilesets/CREDITS.csv"
+    }
+  ],
+  "spacing": 0,
+  "tilecount": 1024,
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tiles": [
+    {
+      "id": 317,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 318,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 319,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 419,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 420,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 421,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 451,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 452,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 453,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 733,
+      "properties": [
+        {
+          "name": "luz",
+          "type": "color",
+          "value": "#ffffb45a"
+        },
+        {
+          "name": "luz_raio",
+          "type": "int",
+          "value": 3
+        },
+        {
+          "name": "nota",
+          "type": "string",
+          "value": "PROVISÓRIO: chama da tocha; luz e luz_raio em docs/design/2026-12-03-valores-provisorios-iluminacao.md"
+        }
+      ]
+    },
+    {
+      "id": 765,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    }
+  ],
+  "tilewidth": 32,
+  "type": "tileset",
+  "version": "1.10"
+}

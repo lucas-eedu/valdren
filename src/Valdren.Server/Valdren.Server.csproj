@@ -2,8 +2,29 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Zonas do jogo, lidas do Tiled (.tmj) ao lado do executável. -->
+    <None Include="..\..\data\zones\*.tmj" Link="data\zones\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Tilesets das zonas (.tsj), lidos para a colisão pela propriedade 'colide'; as imagens não são necessárias. -->
+    <None Include="..\..\data\tilesets\*.tsj" Link="data\tilesets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Dados do jogo (classes, monstros), validados ao subir. -->
+    <None Include="..\..\data\*.json" Link="data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Banco: EF Core com o provedor Npgsql; o Design só serve ao dotnet-ef. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0" PrivateAssets="all" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Hash das senhas com Argon2id (licença MIT). -->
+    <PackageReference Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Valdren.Shared\Valdren.Shared.csproj" />

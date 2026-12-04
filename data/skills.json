@@ -1,0 +1,247 @@
+{
+  "provisorio": true,
+  "skills": [
+    {
+      "id": "talho-firme",
+      "name": "Talho Firme",
+      "description": "Um corte pesado de espada no inimigo à frente.",
+      "classId": "dk",
+      "requiredLevel": 1,
+      "manaCost": 6,
+      "cooldownMs": 4000,
+      "rangeTiles": 1,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "fisico", "power": 8, "attackPercent": 120 }
+      ]
+    },
+    {
+      "id": "postura-de-muralha",
+      "name": "Postura de Muralha",
+      "description": "Fecha a guarda atrás do escudo e aumenta a própria defesa física.",
+      "classId": "dk",
+      "requiredLevel": 5,
+      "manaCost": 12,
+      "cooldownMs": 20000,
+      "rangeTiles": 0,
+      "targetType": "proprio",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "buff", "stat": "physicalDefense", "mode": "porcentagem", "value": 50, "durationMs": 10000 }
+      ]
+    },
+    {
+      "id": "pancada-de-escudo",
+      "name": "Pancada de Escudo",
+      "description": "Golpeia com o escudo e deixa o inimigo mais lento.",
+      "classId": "dk",
+      "requiredLevel": 10,
+      "manaCost": 10,
+      "cooldownMs": 8000,
+      "rangeTiles": 1,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "fisico", "power": 10, "attackPercent": 100 },
+        { "type": "debuff", "stat": "stepDurationMs", "mode": "porcentagem", "value": 50, "durationMs": 4000 }
+      ]
+    },
+    {
+      "id": "flecha-certeira",
+      "name": "Flecha Certeira",
+      "description": "Um disparo mirado com calma, mais forte que o tiro comum.",
+      "classId": "arqueiro",
+      "requiredLevel": 1,
+      "manaCost": 6,
+      "cooldownMs": 4000,
+      "rangeTiles": 6,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "fisico", "power": 6, "attackPercent": 130 }
+      ]
+    },
+    {
+      "id": "disparo-rasteiro",
+      "name": "Disparo Rasteiro",
+      "description": "Uma flecha nas pernas que fere e deixa o inimigo mais lento.",
+      "classId": "arqueiro",
+      "requiredLevel": 5,
+      "manaCost": 10,
+      "cooldownMs": 10000,
+      "rangeTiles": 6,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "fisico", "power": 4, "attackPercent": 80 },
+        { "type": "debuff", "stat": "stepDurationMs", "mode": "porcentagem", "value": 60, "durationMs": 5000 }
+      ]
+    },
+    {
+      "id": "flecha-rompe-guarda",
+      "name": "Flecha Rompe-guarda",
+      "description": "Acerta a junta da armadura e enfraquece a defesa física do alvo.",
+      "classId": "arqueiro",
+      "requiredLevel": 10,
+      "manaCost": 14,
+      "cooldownMs": 12000,
+      "rangeTiles": 6,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "fisico", "power": 10, "attackPercent": 110 },
+        { "type": "debuff", "stat": "physicalDefense", "mode": "porcentagem", "value": -30, "durationMs": 6000 }
+      ]
+    },
+    {
+      "id": "seta-de-brasa",
+      "name": "Seta de Brasa",
+      "description": "Lança uma seta de fogo num inimigo.",
+      "classId": "mago",
+      "requiredLevel": 1,
+      "manaCost": 8,
+      "cooldownMs": 3000,
+      "rangeTiles": 5,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 8, "attackPercent": 120 }
+      ]
+    },
+    {
+      "id": "circulo-de-brasas",
+      "name": "Círculo de Brasas",
+      "description": "Acende o chão num ponto e queima quem estiver em volta.",
+      "classId": "mago",
+      "requiredLevel": 5,
+      "manaCost": 20,
+      "cooldownMs": 8000,
+      "rangeTiles": 5,
+      "targetType": "area_no_chao",
+      "areaRadiusTiles": 1,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 6, "attackPercent": 90 }
+      ]
+    },
+    {
+      "id": "geada-rasteira",
+      "name": "Geada Rasteira",
+      "description": "Cobre o chão de gelo, fere e deixa lentos os inimigos da área.",
+      "classId": "mago",
+      "requiredLevel": 10,
+      "manaCost": 30,
+      "cooldownMs": 14000,
+      "rangeTiles": 5,
+      "targetType": "area_no_chao",
+      "areaRadiusTiles": 2,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 8, "attackPercent": 70 },
+        { "type": "debuff", "stat": "stepDurationMs", "mode": "porcentagem", "value": 50, "durationMs": 4000 }
+      ]
+    },
+    {
+      "id": "toque-de-alivio",
+      "name": "Toque de Alívio",
+      "description": "Fecha feridas de um aliado ou de si mesmo.",
+      "classId": "healer",
+      "requiredLevel": 1,
+      "manaCost": 10,
+      "cooldownMs": 3000,
+      "rangeTiles": 5,
+      "targetType": "aliado",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "cura", "power": 15, "attackPercent": 150 }
+      ]
+    },
+    {
+      "id": "lampejo-do-cetro",
+      "name": "Lampejo do Cetro",
+      "description": "Uma descarga de luz pelo cetro que fere um inimigo.",
+      "classId": "healer",
+      "requiredLevel": 5,
+      "manaCost": 8,
+      "cooldownMs": 4000,
+      "rangeTiles": 5,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 6, "attackPercent": 110 }
+      ]
+    },
+    {
+      "id": "guarda-partilhada",
+      "name": "Guarda Partilhada",
+      "description": "Estende a proteção a um aliado e aumenta as defesas dele.",
+      "classId": "healer",
+      "requiredLevel": 10,
+      "manaCost": 15,
+      "cooldownMs": 15000,
+      "rangeTiles": 5,
+      "targetType": "aliado",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "buff", "stat": "physicalDefense", "mode": "porcentagem", "value": 30, "durationMs": 30000 },
+        { "type": "buff", "stat": "magicDefense", "mode": "porcentagem", "value": 30, "durationMs": 30000 }
+      ]
+    },
+    {
+      "id": "marca-da-fraqueza",
+      "name": "Marca da fraqueza",
+      "description": "O acólito traça no alvo a marca do culto, e a força dele míngua por alguns segundos.",
+      "requiredLevel": 1,
+      "manaCost": 0,
+      "cooldownMs": 16000,
+      "rangeTiles": 4,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "debuff", "stat": "physicalAttack", "mode": "porcentagem", "value": -20, "durationMs": 8000 },
+        { "type": "debuff", "stat": "magicAttack", "mode": "porcentagem", "value": -20, "durationMs": 8000 }
+      ]
+    },
+    {
+      "id": "lanca-de-cinza",
+      "name": "Lança de cinza",
+      "description": "Um dardo de cinza quente, arremessado pela mão do acólito.",
+      "requiredLevel": 1,
+      "manaCost": 0,
+      "cooldownMs": 8000,
+      "rangeTiles": 4,
+      "targetType": "inimigo",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 6, "attackPercent": 120 }
+      ]
+    },
+    {
+      "id": "furia-do-meio-nome",
+      "name": "Fúria do Meio-Nome",
+      "description": "Brask grita pelos seus e passa a golpear mais depressa por alguns segundos.",
+      "requiredLevel": 1,
+      "manaCost": 0,
+      "cooldownMs": 0,
+      "rangeTiles": 0,
+      "targetType": "proprio",
+      "areaRadiusTiles": 0,
+      "effects": [
+        { "type": "buff", "stat": "attackIntervalMs", "mode": "porcentagem", "value": -35, "durationMs": 8000 }
+      ]
+    },
+    {
+      "id": "chuva-de-cinzas",
+      "name": "Chuva de Cinzas",
+      "description": "O Arauto ergue a mão e faz cair cinza em brasa sobre um ponto do chão.",
+      "requiredLevel": 1,
+      "manaCost": 0,
+      "cooldownMs": 8000,
+      "rangeTiles": 6,
+      "targetType": "area_no_chao",
+      "areaRadiusTiles": 1,
+      "effects": [
+        { "type": "dano", "attackType": "magico", "power": 6, "attackPercent": 80 }
+      ]
+    }
+  ]
+}

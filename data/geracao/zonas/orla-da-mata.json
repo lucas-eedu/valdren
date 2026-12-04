@@ -1,0 +1,75 @@
+{
+  "provisorio": true,
+  "nota": "Orla da Mata refeita pelo gerador v2 (issue #151). Semente, luz ambiente, manchas, vegetação, florestas, clareiras, carimbo e posições são provisórios; resumo em docs/design/2026-12-03-valores-provisorios-orla-da-mata-v2.md.",
+  "semente": 151,
+  "luzAmbiente": "#ff5a6478",
+  "manchas": [
+    { "bloco": "mata_escura", "escala": 14, "cobertura": 0.45 },
+    { "bloco": "terra", "escala": 10, "cobertura": 0.04 },
+    { "bloco": "grama_florida", "escala": 12, "cobertura": 0.03 }
+  ],
+  "vegetacao": {
+    "bordaFloresta": 6,
+    "densidadeFloresta": 0.5,
+    "densidadeCampo": 0.05,
+    "objetosFloresta": [
+      { "objeto": "carvalho", "peso": 3 },
+      { "objeto": "arvore_pequena", "peso": 3 },
+      { "objeto": "arbusto_grande_2", "peso": 2 },
+      { "objeto": "tronco_cortado", "peso": 1 }
+    ],
+    "objetosCampo": [
+      { "objeto": "arvore_pequena", "peso": 3 },
+      { "objeto": "arbusto_grande_2", "peso": 3 },
+      { "objeto": "carvalho", "peso": 1 },
+      { "objeto": "tronco_cortado", "peso": 2 }
+    ]
+  },
+  "florestas": [
+    { "retangulo": { "x": 0, "y": 0, "largura": 96, "altura": 32 } },
+    { "centro": [10, 44], "raios": [10, 8] },
+    { "centro": [48, 52], "raios": [12, 8] },
+    { "centro": [86, 40], "raios": [10, 8] }
+  ],
+  "saidas": [
+    { "nome": "saida_colinas", "x": 12, "y": 94, "largura": 8, "altura": 2, "destino_zona": "colinas-do-vigia", "destino_x": 87, "destino_y": 4 },
+    { "nome": "saida_granjas", "x": 76, "y": 94, "largura": 8, "altura": 2, "destino_zona": "granjas-queimadas", "destino_x": 40, "destino_y": 4 },
+    { "nome": "saida_bosque", "x": 76, "y": 0, "largura": 8, "altura": 2, "destino_zona": "bosque-de-ysmer", "destino_x": 47, "destino_y": 91, "reservada": true }
+  ],
+  "pontos": [
+    { "nome": "acolitos_trilha_oeste", "tipo": "monstro", "id": "acolito-do-culto", "x": 20, "y": 56, "quantidade": 2, "raio": 1, "nivel": 8 },
+    { "nome": "acolitos_trilha_leste", "tipo": "monstro", "id": "acolito-do-culto", "x": 76, "y": 56, "quantidade": 2, "raio": 1, "nivel": 8 },
+    { "nome": "acolitos_travessa_sul", "tipo": "monstro", "id": "acolito-do-culto", "x": 40, "y": 76, "quantidade": 2, "raio": 1, "nivel": 8 },
+    { "nome": "acolitos_travessa_oeste", "tipo": "monstro", "id": "acolito-do-culto", "x": 34, "y": 42, "quantidade": 2, "raio": 1, "nivel": 9 },
+    { "nome": "acolitos_travessa_leste", "tipo": "monstro", "id": "acolito-do-culto", "x": 62, "y": 40, "quantidade": 2, "raio": 1, "nivel": 9 },
+    { "nome": "acolitos_trilha_norte", "tipo": "monstro", "id": "acolito-do-culto", "x": 40, "y": 20, "quantidade": 2, "raio": 1, "nivel": 10 },
+    { "nome": "guardiao_entrada_oeste", "tipo": "monstro", "id": "guardiao-de-pedra", "x": 13, "y": 25, "quantidade": 1, "raio": 0, "nivel": 10 },
+    { "nome": "guardiao_entrada_leste", "tipo": "monstro", "id": "guardiao-de-pedra", "x": 22, "y": 25, "quantidade": 1, "raio": 0, "nivel": 10 },
+    { "nome": "guardiao_anel_oeste", "tipo": "monstro", "id": "guardiao-de-pedra", "x": 7, "y": 15, "quantidade": 1, "raio": 0, "nivel": 9 },
+    { "nome": "guardiao_anel_leste", "tipo": "monstro", "id": "guardiao-de-pedra", "x": 29, "y": 15, "quantidade": 1, "raio": 0, "nivel": 9 },
+    { "nome": "guardiao_anel_sudoeste", "tipo": "monstro", "id": "guardiao-de-pedra", "x": 8, "y": 28, "quantidade": 1, "raio": 0, "nivel": 8 },
+    { "nome": "guardiao_anel_sudeste", "tipo": "monstro", "id": "guardiao-de-pedra", "x": 28, "y": 28, "quantidade": 1, "raio": 0, "nivel": 8 },
+    { "nome": "arauto_cinzento", "tipo": "monstro", "id": "arauto-cinzento", "x": 18, "y": 16, "quantidade": 1, "raio": 0, "nivel": 10 },
+    { "nome": "local_santuario", "tipo": "local", "id": "santuario-da-orla", "x": 17, "y": 24, "raio": 2 }
+  ],
+  "carimbos": [
+    { "arquivo": "santuario-arauto", "x": 12, "y": 10 }
+  ],
+  "clareiras": [
+    { "retangulo": { "x": 15, "y": 51, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 71, "y": 51, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 35, "y": 71, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 29, "y": 37, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 57, "y": 35, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 35, "y": 15, "largura": 11, "altura": 11 } },
+    { "retangulo": { "x": 9, "y": 21, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 18, "y": 21, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 3, "y": 11, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 25, "y": 11, "largura": 9, "altura": 9 } },
+    { "retangulo": { "x": 4, "y": 24, "largura": 9, "altura": 8 } },
+    { "retangulo": { "x": 24, "y": 24, "largura": 9, "altura": 8 } },
+    { "retangulo": { "x": 12, "y": 88, "largura": 8, "altura": 6 } },
+    { "retangulo": { "x": 76, "y": 88, "largura": 8, "altura": 6 } },
+    { "retangulo": { "x": 76, "y": 2, "largura": 8, "altura": 6 } }
+  ]
+}

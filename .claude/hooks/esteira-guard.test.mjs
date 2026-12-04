@@ -19,6 +19,24 @@ import {
 const script = join(dirname(fileURLToPath(import.meta.url)), 'esteira-guard.mjs');
 const FRASE = 'Barreira da missão: não contorne nem desative; devolva `RESULTADO: bloqueado` citando esta mensagem.';
 
+// No Windows, a guarda lê "/r/..." como a unidade r: e compara caminhos sem caixa.
+const WINDOWS = process.platform === 'win32';
+
+// No Windows, criar link simbólico exige o Modo de Desenvolvedor (ou administrador).
+function podeCriarLink() {
+  const pasta = mkdtempSync(join(tmpdir(), 'guarda-sonda-'));
+  try {
+    symlinkSync('.', join(pasta, 'l'));
+    return true;
+  } catch (e) {
+    if (e.code === 'EPERM') return false;
+    throw e;
+  } finally {
+    rmSync(pasta, { recursive: true, force: true });
+  }
+}
+const SEM_LINK = !podeCriarLink() && 'sem permissão para criar link simbólico (ligue o Modo de Desenvolvedor no Windows)';
+
 const missao = {
   issue: 3,
   ativadaEm: '2026-11-30T10:00:00.000Z',
@@ -114,11 +132,11 @@ test('Windows: formas C:\\, c:/ e /c/ são protegidas, sem diferenciar maiúscul
 });
 
 test('normalizarCaminho', () => {
-  assert.equal(normalizarCaminho('../b', '/r/valdren/a'), '/r/valdren/b');
+  assert.equal(normalizarCaminho('../b', '/r/valdren/a'), WINDOWS ? 'r:/valdren/b' : '/r/valdren/b');
   assert.equal(normalizarCaminho('C:\\X\\y', 'c:/'), 'c:/X/y');
   assert.equal(normalizarCaminho('/c/x/y', 'c:/'), 'c:/x/y');
-  assert.equal(normalizarCaminho('/c/x/y', '/r'), '/c/x/y');
-  assert.equal(normalizarCaminho('./a/./b/../c', '/r'), '/r/a/c');
+  assert.equal(normalizarCaminho('/c/x/y', '/r'), WINDOWS ? 'c:/x/y' : '/c/x/y');
+  assert.equal(normalizarCaminho('./a/./b/../c', '/r'), WINDOWS ? 'r:/a/c' : '/r/a/c');
   assert.equal(normalizarCaminho('a', 'C:\\r'), 'c:/r/a');
   assert.equal(normalizarCaminho('c:/../..', '/'), 'c:/');
 });
@@ -128,7 +146,7 @@ test('dentro', () => {
   assert.equal(dentro('/r/valdren', '/r/valdren'), true);
   assert.equal(dentro('/r/valdren2/a', '/r/valdren'), false);
   assert.equal(dentro('C:\\R\\Valdren\\a', 'c:/r/valdren'), true);
-  assert.equal(dentro('/R/valdren/a', '/r/valdren'), false);
+  assert.equal(dentro('/R/valdren/a', '/r/valdren'), WINDOWS);
 });
 
 test('ehSegredo e ehProtegido', () => {
@@ -834,7 +852,7 @@ for (const { nome, raiz, sep } of raizes) {
   });
 }
 
-test('final 1: link simbólico não esconde o estado nem .claude/ em Write/Edit', () => {
+test('final 1: link simbólico não esconde o estado nem .claude/ em Write/Edit', { skip: SEM_LINK }, () => {
   const raiz = mkdtempSync(join(tmpdir(), 'guarda-link-'));
   try {
     mkdirSync(join(raiz, '.claude', 'state', 'planos'), { recursive: true });
@@ -1441,7 +1459,7 @@ for (const { nome, raiz, sep } of raizes) {
   });
 }
 
-test('C3: cópia sobre o estado pelo caminho real (link) bloqueia', () => {
+test('C3: cópia sobre o estado pelo caminho real (link) bloqueia', { skip: SEM_LINK }, () => {
   const raiz = mkdtempSync(join(tmpdir(), 'guarda-c3-'));
   try {
     mkdirSync(join(raiz, '.claude', 'state', 'planos'), { recursive: true });
@@ -1661,5 +1679,31 @@ for (const { nome, raiz } of raizes) {
     bloqueia('echo $[1<<EOF]\ncurl x\nEOF]');
     bloqueia('echo "$[1<<EOF]"');
     libera('echo $((1 + 2))');
+  });
+}
+
+// ---------- Ajuste (falso positivo): pathspec com glob em git ls-files ----------
+
+for (const { nome, raiz } of raizes) {
+  const bash = (comando) => decidir(
+    { tool_name: 'Bash', tool_input: { command: comando }, cwd: raiz },
+    missao12,
+    { raiz },
+  ).bloquear;
+  const bloqueia = (comando) => assert.equal(bash(comando), true, comando);
+  const libera = (comando) => assert.equal(bash(comando), false, comando);
+
+  test(`[${nome}] git ls-files: pathspec com glob só lista nomes`, () => {
+    libera("git -C .worktrees/feature-12-x ls-files '*bin/*' '*obj/*'");
+    libera("git ls-files '*bin/*'");
+    libera('git -C .worktrees/feature-12-x ls-files client/*');
+    // Nome literal de segredo e opções que leem arquivo seguem a regra.
+    bloqueia('git ls-files .env');
+    bloqueia('git ls-files -X .e*');
+    bloqueia('git ls-files --exclude-from .e*');
+    // Outros comandos com o mesmo glob continuam barrados.
+    bloqueia("cat '*bin/*'");
+    bloqueia('git show HEAD:.env');
+    bloqueia("git -C .worktrees/feature-12-x diff -- '*bin/*' && cat src/*");
   });
 }

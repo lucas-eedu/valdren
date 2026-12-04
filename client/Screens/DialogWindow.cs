@@ -1,0 +1,116 @@
+using System;
+using Godot;
+using Valdren.Shared.Messages;
+
+namespace Valdren.Client.Screens;
+
+/// <summary>
+/// Janela de diálogo com NPC: o nome do NPC, a fala e um botão numerado por
+/// escolha visível ("1. texto", "2. texto"...), no centro inferior da tela,
+/// acima da barra de skills. Com a janela visível, as teclas 1 a 9 escolhem
+/// pela cena principal (<see cref="TryChooseByNumber"/>). Não conhece a rede:
+/// o clique numa escolha avisa a cena principal pelo
+/// <see cref="ChoiceSelected"/> com o índice da lista do
+/// <see cref="DialogShown"/>, e a janela só muda com <see cref="ShowDialog"/>
+/// e <see cref="Close"/>. Ver <c>docs/tecnico/interface-de-missoes.md</c>;
+/// valores provisórios em
+/// <c>docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md</c>
+/// e <c>docs/design/2026-12-02-valores-provisorios-interface-de-missoes.md</c>.
+/// </summary>
+public partial class DialogWindow : PanelContainer
+{
+    /// <summary>
+    /// Distância da borda de baixo, em pixels: a margem do HUD, a barra de
+    /// skills e a linha dos avisos curtos (que fica entre as duas). PROVISÓRIO.
+    /// </summary>
+    public const int BottomOffset = CombatHud.Margin + SkillBar.SlotPixels + 40;
+
+    /// <summary>Maior número de escolha que uma tecla alcança (teclas 1 a 9). PROVISÓRIO.</summary>
+    public const int MaxNumberedChoice = 9;
+
+    private Label _nameLabel = null!;
+    private Label _textLabel = null!;
+    private VBoxContainer _choices = null!;
+    private int _choiceCount;
+
+    /// <summary>Clique (ou tecla) numa escolha: o índice na lista do último <see cref="DialogShown"/>.</summary>
+    public event Action<int>? ChoiceSelected;
+
+    /// <summary>Id da entidade do NPC do diálogo aberto; <c>null</c> com a janela fechada.</summary>
+    public int? NpcEntityId { get; private set; }
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Stop;
+        _nameLabel = GetNode<Label>("Content/NameLabel");
+        _textLabel = GetNode<Label>("Content/TextLabel");
+        _choices = GetNode<VBoxContainer>("Content/Choices");
+        Visible = false;
+    }
+
+    /// <summary>Mostra o nó: nome do NPC, fala e um botão numerado por escolha, na ordem.</summary>
+    public void ShowDialog(DialogShown shown)
+    {
+        ArgumentNullException.ThrowIfNull(shown);
+
+        NpcEntityId = shown.NpcEntityId;
+        _nameLabel.Text = shown.NpcName ?? string.Empty;
+        _textLabel.Text = shown.Text ?? string.Empty;
+
+        foreach (var child in _choices.GetChildren())
+        {
+            _choices.RemoveChild(child);
+            child.QueueFree();
+        }
+
+        var texts = shown.Choices ?? [];
+        _choiceCount = texts.Length;
+        for (var i = 0; i < texts.Length; i++)
+        {
+            var index = i;
+            var button = new Button
+            {
+                Name = $"Choice{i}",
+                Text = $"{i + 1}. {texts[i] ?? string.Empty}",
+                Alignment = HorizontalAlignment.Left,
+            };
+            button.Pressed += () => ChoiceSelected?.Invoke(index);
+            _choices.AddChild(button);
+        }
+
+        Place();
+        Visible = true;
+    }
+
+    /// <summary>
+    /// Tecla numérica com a janela visível: escolhe a escolha de mesmo número
+    /// (1 é a primeira), se existir.
+    /// </summary>
+    /// <returns><c>false</c> com a janela escondida ou sem escolha com esse número.</returns>
+    public bool TryChooseByNumber(int number)
+    {
+        if (!Visible || number < 1 || number > MaxNumberedChoice || number > _choiceCount)
+        {
+            return false;
+        }
+
+        ChoiceSelected?.Invoke(number - 1);
+        return true;
+    }
+
+    /// <summary>Esconde a janela (só no cliente; o servidor fecha o dele por conta própria).</summary>
+    public void Close()
+    {
+        Visible = false;
+        NpcEntityId = null;
+    }
+
+    /// <summary>Centro inferior da tela, acima da barra de skills. PROVISÓRIO.</summary>
+    private void Place()
+    {
+        ResetSize();
+        SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, BottomOffset);
+        GrowHorizontal = GrowDirection.Both;
+        GrowVertical = GrowDirection.Begin;
+    }
+}

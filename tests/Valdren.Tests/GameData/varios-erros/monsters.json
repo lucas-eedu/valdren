@@ -1,0 +1,32 @@
+{
+  "provisorio": true,
+  "monsters": [
+    {
+      "id": "saqueador", "name": "Saqueador", "minLevel": 2, "maxLevel": 7, "behavior": "bravo",
+      "basicAttack": "fisico",
+      "maxHp": 45, "maxHpPerLevel": 8, "physicalAttack": 11, "physicalAttackPerLevel": 3,
+      "magicAttack": 0, "magicAttackPerLevel": 0, "physicalDefense": 4, "physicalDefensePerLevel": 1,
+      "magicDefense": 3, "magicDefensePerLevel": 1, "attackIntervalMs": 1600, "attackRangeTiles": 1,
+      "stepDurationMs": 300, "perceptionRadiusTiles": 5, "chaseRadiusTiles": 12, "respawnMs": 45000,
+      "experience": 20, "experiencePerLevel": 5
+    },
+    {
+      "id": "javali-do-campo", "name": "", "minLevel": 4, "maxLevel": 2, "behavior": "defensivo",
+      "basicAttack": "fisico",
+      "maxHp": 50, "maxHpPerLevel": 10, "physicalAttack": 10, "physicalAttackPerLevel": 3,
+      "magicAttack": 0, "magicAttackPerLevel": 0, "physicalDefense": 3, "physicalDefensePerLevel": 1,
+      "magicDefense": 2, "magicDefensePerLevel": 1, "attackIntervalMs": 1800, "attackRangeTiles": 1,
+      "stepDurationMs": 350, "perceptionRadiusTiles": 0, "chaseRadiusTiles": 10, "respawnMs": 30000,
+      "experience": 15, "experiencePerLevel": 4
+    },
+    {
+      "id": "coelho-de-chifre", "name": "Coelho", "minLevel": 0, "maxLevel": 1.5, "behavior": "passivo",
+      "basicAttack": "fisico",
+      "maxHp": 30, "maxHpPerLevel": 6, "physicalAttack": 2, "physicalAttackPerLevel": 1,
+      "magicAttack": 0, "magicAttackPerLevel": 0, "physicalDefense": 2, "physicalDefensePerLevel": 1,
+      "magicDefense": 1, "magicDefensePerLevel": 1, "attackIntervalMs": 2000, "attackRangeTiles": 1,
+      "stepDurationMs": 300, "perceptionRadiusTiles": 0, "chaseRadiusTiles": 10, "respawnMs": 20000,
+      "experience": 6, "experiencePerLevel": 2
+    }
+  ]
+}

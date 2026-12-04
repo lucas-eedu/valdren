@@ -1,0 +1,153 @@
+name: Publicar
+
+# Publica uma versão do Valdren (#195): exporta o cliente Godot, gera o
+# manifesto com tools/Valdren.Publish, empacota o launcher com o vpk e sobe
+# tudo numa release do repositório público lucas-eedu/valdren-dist.
+#
+# Gatilho: tag v<maior>.<menor>.<correção> (por exemplo v0.1.0) num commit que
+# já está em main. A promoção para main e a tag são do dono.
+#
+# Segredo: DIST_TOKEN, token fine-grained só com Contents (leitura e escrita)
+# no valdren-dist. Nenhum segredo fica no repositório.
+#
+# Por ora só Windows. O macOS fica para depois: precisa de runner macOS para o
+# vpk e de assinatura e notarização da Apple.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+  DIST_REPO: lucas-eedu/valdren-dist
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  windows:
+    name: Publicar (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Conferir tag e versão
+        id: versao
+        run: |
+          git fetch origin main --quiet
+          git merge-base --is-ancestor $env:GITHUB_SHA origin/main
+          if ($LASTEXITCODE -ne 0) { throw "A tag $env:GITHUB_REF_NAME não está em main." }
+          $versao = $env:GITHUB_REF_NAME.Substring(1)
+          if ($versao -notmatch '^\d+\.\d+\.\d+$') { throw "Tag fora do formato v<maior>.<menor>.<correção>: $env:GITHUB_REF_NAME" }
+          $protocolo = (Select-String -Path src/Valdren.Shared/Protocol.cs -Pattern 'public const int Version = (\d+);').Matches[0].Groups[1].Value
+          if (-not $protocolo) { throw 'Versão do protocolo não encontrada em Protocol.cs.' }
+          "versao=$versao" >> $env:GITHUB_OUTPUT
+          "protocolo=$protocolo" >> $env:GITHUB_OUTPUT
+          Write-Host "Versão $versao, protocolo $protocolo"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            11.0.x
+
+      - name: Cache do Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ env.GODOT_VERSION }}-mono-win64-v1
+
+      - name: Baixar o Godot e os templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          $ProgressPreference = 'SilentlyContinue'
+          $dir = Join-Path $env:RUNNER_TEMP 'godot'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $base = "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION-stable"
+          $editor = "Godot_v$env:GODOT_VERSION-stable_mono_win64.zip"
+          $templates = "Godot_v$env:GODOT_VERSION-stable_mono_export_templates.tpz"
+          Invoke-WebRequest "$base/SHA512-SUMS.txt" -OutFile "$dir/SHA512-SUMS.txt"
+          Invoke-WebRequest "$base/$editor" -OutFile "$dir/$editor"
+          Invoke-WebRequest "$base/$templates" -OutFile "$dir/$templates"
+          foreach ($f in @($editor, $templates)) {
+            $linha = Get-Content "$dir/SHA512-SUMS.txt" | Where-Object { $_ -match "\s\*?$([regex]::Escape($f))$" } | Select-Object -First 1
+            if (-not $linha) { throw "SHA-512 de $f não encontrado." }
+            $esperado = ($linha -split '\s+')[0].ToLowerInvariant()
+            $obtido = (Get-FileHash "$dir/$f" -Algorithm SHA512).Hash.ToLowerInvariant()
+            if ($esperado -ne $obtido) { throw "SHA-512 diferente em $f" }
+          }
+          Expand-Archive "$dir/$editor" -DestinationPath $dir
+          Push-Location $dir
+          tar -xf $templates templates/windows_release_x86_64.exe templates/version.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao extrair os templates.' }
+          Pop-Location
+          Remove-Item "$dir/$editor", "$dir/$templates"
+
+      - name: Instalar os templates
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'godot'
+          $destino = Join-Path $env:APPDATA "Godot/export_templates/$env:GODOT_VERSION.stable.mono"
+          New-Item -ItemType Directory -Force $destino | Out-Null
+          Copy-Item "$dir/templates/*" $destino
+          $exe = Get-ChildItem $dir -Recurse -Filter "Godot_v$env:GODOT_VERSION-stable_mono_win64_console.exe" | Select-Object -First 1
+          if (-not $exe) { throw 'Editor do Godot não encontrado.' }
+          "GODOT=$($exe.FullName)" >> $env:GITHUB_ENV
+
+      - name: Exportar o cliente
+        run: |
+          $saida = Join-Path $env:GITHUB_WORKSPACE 'publicar/cliente'
+          New-Item -ItemType Directory -Force $saida | Out-Null
+          & $env:GODOT --headless --path client --import
+          & $env:GODOT --headless --path client --export-release "Windows Desktop" "$saida/Valdren.exe"
+          if (-not (Test-Path "$saida/Valdren.exe")) { throw 'A exportação não gerou o Valdren.exe.' }
+          Get-ChildItem $saida
+
+      - name: Gerar o manifesto
+        run: |
+          dotnet run --project tools/Valdren.Publish -c Release -- manifesto publicar/cliente ${{ steps.versao.outputs.versao }} ${{ steps.versao.outputs.protocolo }}
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar o manifesto.' }
+
+      - name: Empacotar o launcher
+        run: |
+          dotnet publish src/Valdren.Launcher -c Release -r win-x64 --self-contained -p:Version=${{ steps.versao.outputs.versao }} -o publicar/launcher
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar o launcher.' }
+          # As URLs de atualização só entram na cópia publicada; no repositório
+          # ficam vazias, para o launcher de desenvolvimento não se atualizar.
+          $arquivo = 'publicar/launcher/launcher-config.json'
+          $config = Get-Content $arquivo -Raw | ConvertFrom-Json
+          $config.atualizacaoUrl = "https://github.com/$env:DIST_REPO/releases/latest/download/"
+          $config.launcherAtualizacaoUrl = "https://github.com/$env:DIST_REPO"
+          $config | ConvertTo-Json -Depth 10 | Set-Content $arquivo -Encoding utf8NoBOM
+          Get-Content $arquivo
+          dotnet tool restore
+          dotnet vpk pack --packId Valdren.Launcher --packVersion ${{ steps.versao.outputs.versao }} --packDir publicar/launcher --mainExe Valdren.Launcher.exe --packTitle Valdren --outputDir publicar/releases
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no vpk pack.' }
+          Get-ChildItem publicar/releases
+
+      - name: Publicar no valdren-dist
+        env:
+          GH_TOKEN: ${{ secrets.DIST_TOKEN }}
+        run: |
+          if (-not $env:GH_TOKEN) { throw 'Segredo DIST_TOKEN não configurado.' }
+          $versao = '${{ steps.versao.outputs.versao }}'
+          $tag = "v$versao"
+          # Rascunho primeiro: a release só vira a "latest" com o launcher e o cliente completos.
+          dotnet vpk upload github --repoUrl "https://github.com/$env:DIST_REPO" --token $env:GH_TOKEN --outputDir publicar/releases --tag $tag --releaseName "Valdren $versao"
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no vpk upload.' }
+          gh release upload $tag (Get-ChildItem publicar/cliente -File).FullName --repo $env:DIST_REPO --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao subir o cliente.' }
+          gh release edit $tag --repo $env:DIST_REPO --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Falha ao publicar a release.' }

@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://psl74340dqmg"
+
+[deps]
+
+files=["res://assets/provisorio/lpc/CREDITS.notes.translation", "res://assets/provisorio/lpc/CREDITS.authors.translation", "res://assets/provisorio/lpc/CREDITS.licenses.translation", "res://assets/provisorio/lpc/CREDITS.urls.translation"]
+
+source_file="res://assets/provisorio/lpc/CREDITS.csv"
+dest_files=["res://assets/provisorio/lpc/CREDITS.notes.translation", "res://assets/provisorio/lpc/CREDITS.authors.translation", "res://assets/provisorio/lpc/CREDITS.licenses.translation", "res://assets/provisorio/lpc/CREDITS.urls.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

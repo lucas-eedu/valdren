@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Lógica do launcher, sem interface e sem pacotes: testável sem o Avalonia. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Notícias de exemplo, usadas quando não há rede nem cópia salva. -->
+    <EmbeddedResource Include="..\..\data\launcher\noticias-padrao.json" Link="noticias-padrao.json" LogicalName="Valdren.Launcher.Core.noticias-padrao.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Valdren.Shared\Valdren.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

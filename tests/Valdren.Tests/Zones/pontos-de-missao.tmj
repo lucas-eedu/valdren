@@ -1,0 +1,154 @@
+{
+  "compressionlevel": -1,
+  "height": 5,
+  "infinite": false,
+  "layers": [
+    {
+      "data": [1, 1, 1, 1, 1, 1,
+               1, 1, 1, 1, 1, 1,
+               1, 1, 1, 1, 1, 1,
+               1, 1, 1, 1, 1, 1,
+               1, 1, 1, 1, 1, 1],
+      "height": 5,
+      "id": 1,
+      "name": "chao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0],
+      "height": 5,
+      "id": 2,
+      "name": "decoracao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "data": [0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0],
+      "height": 5,
+      "id": 3,
+      "name": "colisao",
+      "opacity": 1,
+      "type": "tilelayer",
+      "visible": true,
+      "width": 6,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 4,
+      "name": "saidas",
+      "objects": [],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "draworder": "topdown",
+      "id": 5,
+      "name": "pontos",
+      "objects": [
+        {
+          "height": 0,
+          "id": 1,
+          "name": "entrada",
+          "point": true,
+          "properties": [
+            { "name": "tipo", "type": "string", "value": "entrada" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 40,
+          "y": 40
+        },
+        {
+          "height": 0,
+          "id": 2,
+          "name": "marco",
+          "point": true,
+          "properties": [
+            { "name": "id", "type": "string", "value": "marco-de-teste" },
+            { "name": "raio", "type": "int", "value": 1 },
+            { "name": "tipo", "type": "string", "value": "local" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 144,
+          "y": 48
+        },
+        {
+          "height": 0,
+          "id": 3,
+          "name": "poco",
+          "point": true,
+          "properties": [
+            { "name": "id", "type": "string", "value": "poco-de-teste" },
+            { "name": "tipo", "type": "string", "value": "local" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 16,
+          "y": 144
+        },
+        {
+          "height": 0,
+          "id": 4,
+          "name": "carta",
+          "point": true,
+          "properties": [
+            { "name": "id", "type": "string", "value": "carta-do-comprador" },
+            { "name": "reaparecimento", "type": "int", "value": 30 },
+            { "name": "tipo", "type": "string", "value": "coleta" }
+          ],
+          "rotation": 0,
+          "type": "",
+          "visible": true,
+          "width": 0,
+          "x": 144,
+          "y": 112
+        }
+      ],
+      "opacity": 1,
+      "type": "objectgroup",
+      "visible": true,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "nextlayerid": 6,
+  "nextobjectid": 5,
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "tiledversion": "1.11.0",
+  "tileheight": 32,
+  "tilesets": [],
+  "tilewidth": 32,
+  "type": "map",
+  "version": "1.10",
+  "width": 6
+}

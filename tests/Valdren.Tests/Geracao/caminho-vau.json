@@ -1,0 +1,22 @@
+{
+  "nota": "Riacho vertical entre a entrada e a saída, com a única travessia longe: o caminho cruza a água e, sem carimbo de ponte, vira vau de areia com aviso (issue #145).",
+  "semente": 11,
+  "largura": 40,
+  "altura": 128,
+  "rios": [
+    {
+      "tipo": "riacho",
+      "pontos": [[20, -2], [21, 64], [20, 130]],
+      "larguraMin": 3,
+      "larguraMax": 3,
+      "travessias": [{ "ponto": [20, 8], "largura": 4 }]
+    }
+  ],
+  "saidas": [
+    { "nome": "saida_leste", "x": 38, "y": 106, "largura": 2, "altura": 6, "destino_zona": "vau-do-tharn", "destino_x": 2, "destino_y": 40 }
+  ],
+  "pontos": [
+    { "nome": "entrada", "tipo": "entrada", "x": 6, "y": 110 },
+    { "nome": "bram", "tipo": "npc", "id": "mestre-bram", "x": 31, "y": 90 }
+  ]
+}

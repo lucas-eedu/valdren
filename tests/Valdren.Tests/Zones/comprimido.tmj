@@ -1,0 +1,64 @@
+{
+  "height": 5,
+  "infinite": false,
+  "layers": [
+    {
+      "compression": "zlib",
+      "data": "eJxjZGBgYBzFo3gUj+JRPIpHMUkYAJ1SAB8=",
+      "encoding": "base64",
+      "height": 5, "id": 1, "name": "chao", "opacity": 1, "type": "tilelayer",
+      "visible": true, "width": 6, "x": 0, "y": 0
+    },
+    {
+      "data": [0, 0, 0, 0, 0, 0,
+               0, 2, 0, 0, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 0, 0, 2, 0,
+               0, 0, 0, 0, 0, 0],
+      "height": 5, "id": 2, "name": "decoracao", "opacity": 1, "type": "tilelayer",
+      "visible": true, "width": 6, "x": 0, "y": 0
+    },
+    {
+      "data": [3, 0, 0, 0, 0, 3,
+               0, 0, 0, 0, 0, 0,
+               0, 0, 3, 3, 0, 0,
+               0, 0, 0, 0, 0, 0,
+               3, 0, 0, 0, 0, 0],
+      "height": 5, "id": 3, "name": "colisao", "opacity": 1, "type": "tilelayer",
+      "visible": true, "width": 6, "x": 0, "y": 0
+    },
+    {
+      "draworder": "topdown", "id": 4, "name": "saidas", "opacity": 1, "type": "objectgroup",
+      "visible": true, "x": 0, "y": 0,
+      "objects": [
+        {
+          "height": 64, "id": 1, "name": "saida_leste", "rotation": 0, "type": "",
+          "visible": true, "width": 32, "x": 160, "y": 32,
+          "properties": [
+            { "name": "destino_x", "type": "int", "value": 3 },
+            { "name": "destino_y", "type": "int", "value": 4 },
+            { "name": "destino_zona", "type": "string", "value": "teste_a" }
+          ]
+        }
+      ]
+    },
+    {
+      "draworder": "topdown", "id": 5, "name": "pontos", "opacity": 1, "type": "objectgroup",
+      "visible": true, "x": 0, "y": 0,
+      "objects": [
+        {
+          "height": 0, "id": 2, "name": "entrada", "point": true, "rotation": 0, "type": "",
+          "visible": true, "width": 0, "x": 40, "y": 40,
+          "properties": [ { "name": "tipo", "type": "string", "value": "entrada" } ]
+        }
+      ]
+    }
+  ],
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "tileheight": 32,
+  "tilesets": [],
+  "tilewidth": 32,
+  "type": "map",
+  "width": 6
+}

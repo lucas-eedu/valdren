@@ -8,18 +8,26 @@ config_version=5
 config/name="Valdren"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#")
+; PROVISÓRIO: primeira versão do cliente; o launcher (#159, #162) pode virar a fonte.
+config/version="0.1.0"
 
 [display]
 
-; A resolução base de pixel art ainda não foi decidida: depende do tamanho
-; do tile, que continua em aberto (questão 5 de docs/proximos-passos.md).
-; Por isso fica o tamanho de viewport padrão do Godot.
+; O tile tem 32 px (decidido). A resolução base continua a padrão do Godot;
+; escolher outra não faz parte da tarefa 1.5. A escala é inteira para a pixel
+; art não borrar (junto com o filtro nearest e o snap de [rendering]).
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
+window/stretch/scale_mode="integer"
 
 [dotnet]
 
 project/assembly_name="Valdren.Client"
+
+[gui]
+
+; Tema do Valdren (#152): vale por padrão em todo Control do projeto.
+theme/custom="res://Interface/ValdrenTheme.tres"
 
 [rendering]
 

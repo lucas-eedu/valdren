@@ -22,8 +22,10 @@ A base **não tem crafting** nem sistemas diferenciados ainda. Ela existe para p
 ## Mundo
 
 - Um mapa do mundo (visão geral) e regiões jogáveis em tiles.
+- Cada região é um conjunto de zonas interligadas por saídas nas bordas (decidido em 2026-12-01). Detalhes na região 1–10: `docs/design/2026-12-01-regiao-campos-de-tharn.md`.
 - Três regiões na base: **níveis 1–10**, **10–20** e **20–30**.
 - Cada região tem uma cidade ou ponto seguro (renascimento, NPCs de missão).
+- Premissa, continente e tom (decidido em 2026-12-01): "A Coroa Partida", no continente de Valdren, com tom sério. Regiões e cidades: Campos de Tharn (Vila de Tharn, 1–10), Bosque de Ysmer (Posto Ardun, 10–20) e Ruínas de Caldris (Forte Kessra, 20–30). Detalhes em `docs/design/2026-12-01-mundo-e-historia.md`.
 
 ## Classes
 
@@ -42,6 +44,10 @@ Planejadas para o jogo:
 **Na base (proposta aceita):** DK, Arqueiro, Mago e Healer — fecham um grupo completo. SK, Assassino e Mago das sombras entram depois.
 
 Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
+
+## Aparência do personagem
+
+**Decidido em 2026-12-02 (#135):** na criação, o jogador escolhe nome, classe, **gênero**, **tom de pele** (4), **penteado** (6) e **cor do cabelo** (6), todos com arte LPC. A aparência fica fixa depois da criação; mudar fica para a loja de cosméticos. Não há raças jogáveis nem trilha de evolução de classe na criação. Implementação: #155 (servidor), #157 (tela de criação) e #158 (bonecos no mundo).
 
 ## Skills
 

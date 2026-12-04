@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Launcher (#159, #162): app separado do cliente Godot, em Avalonia, atualizado pelo Velopack. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Version>0.1.0</Version>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Interface (licença MIT), versões registradas em docs/tecnico/dependencias.md. -->
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+    <!-- Atualização do próprio launcher (#162), licença MIT, registrada em docs/tecnico/dependencias.md. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Arte e fontes do cliente, usadas por Link, sem duplicar arquivos. -->
+    <AvaloniaResource Include="..\..\client\assets\interface\fundo-entrada.png" Link="Assets\fundo-entrada.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\logo.png" Link="Assets\logo.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\buttonLong_brown.png" Link="Assets\kenney-rpg\buttonLong_brown.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\buttonLong_brown_pressed.png" Link="Assets\kenney-rpg\buttonLong_brown_pressed.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\buttonLong_beige.png" Link="Assets\kenney-rpg\buttonLong_beige.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\buttonLong_beige_pressed.png" Link="Assets\kenney-rpg\buttonLong_beige_pressed.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\buttonLong_blue.png" Link="Assets\kenney-rpg\buttonLong_blue.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\buttonLong_blue_pressed.png" Link="Assets\kenney-rpg\buttonLong_blue_pressed.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\buttonLong_grey.png" Link="Assets\kenney-rpg\buttonLong_grey.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\panel_brown.png" Link="Assets\kenney-rpg\panel_brown.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\panelInset_beige.png" Link="Assets\kenney-rpg\panelInset_beige.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\barBack_horizontalLeft.png" Link="Assets\kenney-rpg\barBack_horizontalLeft.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\barBack_horizontalMid.png" Link="Assets\kenney-rpg\barBack_horizontalMid.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\barBack_horizontalRight.png" Link="Assets\kenney-rpg\barBack_horizontalRight.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\barGreen_horizontalLeft.png" Link="Assets\kenney-rpg\barGreen_horizontalLeft.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\barGreen_horizontalMid.png" Link="Assets\kenney-rpg\barGreen_horizontalMid.png" />
+    <AvaloniaResource Include="..\..\client\assets\interface\kenney-rpg\barGreen_horizontalRight.png" Link="Assets\kenney-rpg\barGreen_horizontalRight.png" />
+    <AvaloniaResource Include="..\..\client\assets\fontes\Cinzel.ttf" Link="Assets\Fontes\Cinzel.ttf" />
+    <AvaloniaResource Include="..\..\client\assets\fontes\PixelifySans.ttf" Link="Assets\Fontes\PixelifySans.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Configuração provisória do app, lida ao lado do executável. -->
+    <None Update="launcher-config.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Valdren.Launcher.Core\Valdren.Launcher.Core.csproj" />
+  </ItemGroup>
+
+</Project>

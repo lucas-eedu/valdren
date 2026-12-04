@@ -1,0 +1,119 @@
+{
+  "columns": 32,
+  "image": "lpc-objetos-diversos.png",
+  "imageheight": 1024,
+  "imagewidth": 1024,
+  "margin": 0,
+  "name": "lpc-objetos-diversos",
+  "properties": [
+    {
+      "name": "origem",
+      "type": "string",
+      "value": "LPC Tile Atlas2 (obj_misk_atlas.png), OpenGameArt"
+    },
+    {
+      "name": "licenca",
+      "type": "string",
+      "value": "CC-BY-SA 3.0 / GPL 3.0; ver data/tilesets/CREDITS.csv"
+    }
+  ],
+  "spacing": 0,
+  "tilecount": 1024,
+  "tiledversion": "1.10.2",
+  "tileheight": 32,
+  "tiles": [
+    {
+      "id": 81,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 852,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 853,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 854,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 855,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 884,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 885,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 886,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": 887,
+      "properties": [
+        {
+          "name": "colide",
+          "type": "bool",
+          "value": true
+        }
+      ]
+    }
+  ],
+  "tilewidth": 32,
+  "type": "tileset",
+  "version": "1.10"
+}
