@@ -7,6 +7,6 @@ public class ProtocolTests
     [Fact]
     public void Version_IsTwentyThree()
     {
-        Assert.Equal(23, Protocol.Version);
+        Assert.Equal(24, Protocol.Version);
     }
 }

@@ -36,4 +36,4 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores, textos e escolh
 | Texto: desligado | "{item} caiu no chão." | Aviso de onde está o item. |
 | Texto: estado | "Recolher automático ligado." / "Recolher automático desligado." | Resposta ao `/recolher`. |
 | Texto: recusa do dono | "Este item não é seu." | Novo motivo `GatherRejectReason.NotYours`. |
-| Texto: comando desconhecido | "Comando desconhecido: {comando}. Use /g, /convidar, /sair ou /recolher." | Inclui o comando novo. |
+| Texto: comando desconhecido | "Comando desconhecido: {comando}. Use /g, /convidar, /sair ou /recolher." | Inclui o comando novo. Desde a #236, a lista termina em "/recolher ou /trocar." |

@@ -142,26 +142,12 @@ public sealed class FakeCharacterRepository : ICharacterRepository
             {
                 ThrowIfFailing();
                 Saved.Add(snapshot);
-                if (!_byId.TryGetValue(snapshot.CharacterId, out var character))
+                if (!_byId.ContainsKey(snapshot.CharacterId))
                 {
                     return false;
                 }
 
-                character.ZoneId = snapshot.ZoneId;
-                character.X = snapshot.X;
-                character.Y = snapshot.Y;
-                character.Level = snapshot.Level;
-                character.Experience = snapshot.Experience;
-                character.CurrentHp = snapshot.CurrentHp;
-                character.CurrentMp = snapshot.CurrentMp;
-                character.LastSeenAt = snapshot.TakenAt;
-                _inventories[snapshot.CharacterId] = snapshot.Inventory.ToArray();
-                _equipment[snapshot.CharacterId] = snapshot.Equipment.ToArray();
-                _skills[snapshot.CharacterId] = snapshot.LearnedSkillsOrEmpty.ToArray();
-                _quests[snapshot.CharacterId] = new SavedQuests(
-                    snapshot.ActiveQuestsOrEmpty.Select(q => new QuestProgressEntry(q.QuestId, q.Progress.ToArray())).ToArray(),
-                    snapshot.CompletedQuestsOrEmpty.ToArray());
-                _actionBars[snapshot.CharacterId] = snapshot.ActionBarOrEmpty.ToArray();
+                Apply(snapshot);
                 return true;
             }
         }
@@ -172,6 +158,87 @@ public sealed class FakeCharacterRepository : ICharacterRepository
                 _savesRunning--;
             }
         }
+    }
+
+    /// <summary>Grupos gravados pela gravação conjunta, em ordem (as cópias também entram em <see cref="Saved"/>).</summary>
+    public List<IReadOnlyList<CharacterSnapshot>> SavedTogether { get; } = [];
+
+    /// <summary>Quantas chamadas de gravação conjunta chegaram (inclusive as que falharam).</summary>
+    public int SaveTogetherCalls { get; private set; }
+
+    /// <summary>
+    /// Gravação conjunta: uma gravação lógica. O <see cref="BeforeSave"/> é
+    /// chamado uma vez por cópia do grupo, em ordem de id; a chamada conta uma
+    /// vez em <see cref="MaxConcurrentSaves"/>; o <see cref="FailWith"/>
+    /// derruba o grupo inteiro sem gravar nada; personagem inexistente devolve
+    /// <c>false</c> sem gravar nenhum.
+    /// </summary>
+    public async Task<bool> SaveSnapshotsAsync(IReadOnlyList<CharacterSnapshot> snapshots, CancellationToken cancellationToken)
+    {
+        var ordered = snapshots.OrderBy(s => s.CharacterId).ToArray();
+        lock (_lock)
+        {
+            SaveTogetherCalls++;
+            _savesRunning++;
+            MaxConcurrentSaves = Math.Max(MaxConcurrentSaves, _savesRunning);
+        }
+
+        try
+        {
+            if (BeforeSave is { } wait)
+            {
+                foreach (var snapshot in ordered)
+                {
+                    await wait(snapshot);
+                }
+            }
+
+            lock (_lock)
+            {
+                ThrowIfFailing();
+                if (ordered.Any(s => !_byId.ContainsKey(s.CharacterId)))
+                {
+                    return false;
+                }
+
+                foreach (var snapshot in ordered)
+                {
+                    Apply(snapshot);
+                }
+
+                Saved.AddRange(ordered);
+                SavedTogether.Add(ordered);
+                return true;
+            }
+        }
+        finally
+        {
+            lock (_lock)
+            {
+                _savesRunning--;
+            }
+        }
+    }
+
+    /// <summary>Aplica a cópia às tabelas em memória. Chamar com a trava.</summary>
+    private void Apply(CharacterSnapshot snapshot)
+    {
+        var character = _byId[snapshot.CharacterId];
+        character.ZoneId = snapshot.ZoneId;
+        character.X = snapshot.X;
+        character.Y = snapshot.Y;
+        character.Level = snapshot.Level;
+        character.Experience = snapshot.Experience;
+        character.CurrentHp = snapshot.CurrentHp;
+        character.CurrentMp = snapshot.CurrentMp;
+        character.LastSeenAt = snapshot.TakenAt;
+        _inventories[snapshot.CharacterId] = snapshot.Inventory.ToArray();
+        _equipment[snapshot.CharacterId] = snapshot.Equipment.ToArray();
+        _skills[snapshot.CharacterId] = snapshot.LearnedSkillsOrEmpty.ToArray();
+        _quests[snapshot.CharacterId] = new SavedQuests(
+            snapshot.ActiveQuestsOrEmpty.Select(q => new QuestProgressEntry(q.QuestId, q.Progress.ToArray())).ToArray(),
+            snapshot.CompletedQuestsOrEmpty.ToArray());
+        _actionBars[snapshot.CharacterId] = snapshot.ActionBarOrEmpty.ToArray();
     }
 
     public Task<IReadOnlyList<InventoryEntry>> LoadInventoryAsync(long characterId, CancellationToken cancellationToken)

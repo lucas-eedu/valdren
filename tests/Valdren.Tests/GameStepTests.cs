@@ -685,9 +685,19 @@ public class GameStepTests
 /// <summary>Recebe as cópias do ciclo e só as guarda, em ordem.</summary>
 public sealed class RecordingSnapshotSink : ICharacterSnapshotSink
 {
-    /// <summary>Cópias recebidas, em ordem.</summary>
+    /// <summary>Cópias recebidas, em ordem (as dos grupos também, na ordem do grupo).</summary>
     public List<CharacterSnapshot> Submitted { get; } = [];
+
+    /// <summary>Grupos da gravação conjunta, em ordem.</summary>
+    public List<IReadOnlyList<CharacterSnapshot>> SubmittedTogether { get; } = [];
 
     /// <inheritdoc />
     public void Submit(CharacterSnapshot snapshot) => Submitted.Add(snapshot);
+
+    /// <inheritdoc />
+    public void SubmitTogether(IReadOnlyList<CharacterSnapshot> snapshots)
+    {
+        SubmittedTogether.Add(snapshots.ToArray());
+        Submitted.AddRange(snapshots);
+    }
 }

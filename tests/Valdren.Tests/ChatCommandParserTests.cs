@@ -129,6 +129,33 @@ public class ChatCommandParserTests
     }
 
     [Theory]
+    [InlineData("/trocar Aria", "Aria")]
+    [InlineData("/TROCAR Aria", "Aria")]
+    [InlineData("/Trocar Aria", "Aria")]
+    [InlineData("   /trocar Aria", "Aria")]
+    [InlineData("/trocar  Aria  resto da linha", "Aria")]
+    public void TradeCommand_UsesTheFirstWord(string line, string name)
+    {
+        Assert.Equal(new ChatCommand(ChatCommandKind.Trade, name), ChatCommandParser.Parse(line));
+    }
+
+    [Theory]
+    [InlineData("/trocar")]
+    [InlineData("/trocar    ")]
+    [InlineData("/TROCAR")]
+    public void TradeCommand_WithoutName_IsMissingArgument(string line)
+    {
+        Assert.Equal(new ChatCommand(ChatCommandKind.MissingArgument, "/trocar"), ChatCommandParser.Parse(line));
+    }
+
+    [Fact]
+    public void TradeCommand_IsTrocar()
+    {
+        Assert.Equal("/trocar", ChatCommandParser.TradeCommand);
+        Assert.Equal(ChatCommandKind.Unknown, ChatCommandParser.Parse("/trocarja Aria").Kind);
+    }
+
+    [Theory]
     [InlineData("/xyz", "/xyz")]
     [InlineData("/xyz algo", "/xyz")]
     [InlineData("/", "/")]

@@ -92,5 +92,5 @@ O teste `ItemIconsTests` confere que todo item de `data/items.json` tem chave e 
 
 ## O que fica fora
 
-- Largar item no chão e comércio. Consumíveis e a barra de ação foram feitos na #233 (`docs/tecnico/barra-de-acao.md`).
+- Largar item no chão, loja e leilão. Consumíveis e a barra de ação foram feitos na #233 (`docs/tecnico/barra-de-acao.md`); a troca direta entre jogadores, que aceita item arrastado do inventário para a própria oferta, na #236 (`docs/tecnico/2026-12-04-troca-entre-jogadores.md`).
 - Arte final dos ícones.

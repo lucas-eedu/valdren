@@ -42,6 +42,11 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(27, typeof(SetActionBarSlot))]
 [MemoryPackUnion(28, typeof(MoveActionBarSlot))]
 [MemoryPackUnion(29, typeof(UseItem))]
+[MemoryPackUnion(30, typeof(TradeRequest))]
+[MemoryPackUnion(31, typeof(TradeRequestResponse))]
+[MemoryPackUnion(32, typeof(TradeSetOffer))]
+[MemoryPackUnion(33, typeof(TradeConfirm))]
+[MemoryPackUnion(34, typeof(TradeCancel))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -95,6 +100,11 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(150, typeof(ActionBarSlotChanged))]
 [MemoryPackUnion(151, typeof(ItemUsed))]
 [MemoryPackUnion(152, typeof(ItemUseRejected))]
+[MemoryPackUnion(153, typeof(TradeRequestReceived))]
+[MemoryPackUnion(154, typeof(TradeOpened))]
+[MemoryPackUnion(155, typeof(TradeState))]
+[MemoryPackUnion(156, typeof(TradeClosed))]
+[MemoryPackUnion(157, typeof(TradeRejected))]
 public partial interface IMessage
 {
 }
@@ -1717,3 +1727,265 @@ public sealed partial record ItemUsed(string ItemId, int CooldownMs) : IServerMe
 /// <param name="Reason">Motivo.</param>
 [MemoryPackable]
 public sealed partial record ItemUseRejected(string ItemId, ItemUseRejectReason Reason) : IServerMessage;
+
+/// <summary>
+/// Um item numa oferta de troca (<see cref="TradeSetOffer"/> e
+/// <see cref="TradeState"/>). Não é uma mensagem: não entra na união.
+/// </summary>
+/// <param name="ItemId">Id do item em <c>data/items.json</c>.</param>
+/// <param name="Quantity">Quantidade oferecida (1 ou mais).</param>
+[MemoryPackable]
+public sealed partial record TradeOfferItem(string ItemId, int Quantity);
+
+/// <summary>
+/// Pedido de troca direta com outro jogador (ver
+/// <c>docs/tecnico/2026-12-04-troca-entre-jogadores.md</c>). Com
+/// <paramref name="EntityId"/> maior que 0, vale o jogador com esse id de
+/// entidade na mesma zona; senão, o personagem em jogo com o nome (sem
+/// diferença de caixa). Aceito: o alvo recebe <see cref="TradeRequestReceived"/>;
+/// recusado: <see cref="TradeRejected"/> só a quem pediu.
+/// </summary>
+/// <param name="EntityId">Id da entidade do alvo; 0 para usar o nome.</param>
+/// <param name="Name">Nome do personagem alvo; usado só com <paramref name="EntityId"/> 0.</param>
+[MemoryPackable]
+public sealed partial record TradeRequest(int EntityId, string? Name) : IClientMessage;
+
+/// <summary>
+/// Resposta ao pedido de troca pendente do próprio jogador. Sem pedido:
+/// <see cref="TradeRejected"/> com <see cref="TradeRejectReason.NoRequest"/>.
+/// </summary>
+/// <param name="Accept"><c>true</c> aceita; <c>false</c> recusa.</param>
+[MemoryPackable]
+public sealed partial record TradeRequestResponse(bool Accept) : IClientMessage;
+
+/// <summary>
+/// Troca a oferta inteira do próprio jogador na troca aberta. Aceita: a
+/// revisão sobe, as duas confirmações caem e os dois recebem o
+/// <see cref="TradeState"/>. Recusada: <see cref="TradeRejected"/>, e a
+/// oferta anterior fica.
+/// </summary>
+/// <param name="Items">Itens oferecidos (só do inventário).</param>
+[MemoryPackable]
+public sealed partial record TradeSetOffer(TradeOfferItem[] Items) : IClientMessage
+{
+    /// <summary>Igualdade pelo conteúdo (em ordem).</summary>
+    public bool Equals(TradeSetOffer? other) =>
+        other is not null && (Items ?? []).SequenceEqual(other.Items ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var item in Items ?? [])
+        {
+            hash.Add(item);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Items = [").AppendJoin<TradeOfferItem>(", ", Items ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// Confirmação do próprio jogador para a troca na revisão vista. Revisão
+/// diferente da atual: <see cref="TradeRejected"/> com
+/// <see cref="TradeRejectReason.StaleRevision"/>.
+/// </summary>
+/// <param name="Revision">Revisão do último <see cref="TradeState"/> visto.</param>
+[MemoryPackable]
+public sealed partial record TradeConfirm(int Revision) : IClientMessage;
+
+/// <summary>
+/// Cancela a troca aberta do próprio jogador (botão "Cancelar" ou Esc), ou
+/// o pedido que ele fez. Os dois recebem <see cref="TradeClosed"/>.
+/// </summary>
+[MemoryPackable]
+public sealed partial record TradeCancel : IClientMessage;
+
+/// <summary>O próprio jogador recebeu um pedido de troca. Só o alvo recebe.</summary>
+/// <param name="RequesterEntityId">Id da entidade de quem pediu.</param>
+/// <param name="RequesterName">Nome de quem pediu.</param>
+/// <param name="ExpiresInSeconds">Segundos até o pedido expirar.</param>
+[MemoryPackable]
+public sealed partial record TradeRequestReceived(int RequesterEntityId, string RequesterName, int ExpiresInSeconds) : IServerMessage;
+
+/// <summary>A troca abriu. Os dois recebem, cada um com o outro como parceiro.</summary>
+/// <param name="PartnerEntityId">Id da entidade do parceiro.</param>
+/// <param name="PartnerName">Nome do parceiro.</param>
+[MemoryPackable]
+public sealed partial record TradeOpened(int PartnerEntityId, string PartnerName) : IServerMessage;
+
+/// <summary>
+/// Estado da troca aberta, na visão de quem recebe. Enviado aos dois na
+/// abertura (revisão 1, ofertas vazias) e a cada oferta ou confirmação aceita.
+/// </summary>
+/// <param name="Revision">Revisão atual das ofertas (sobe a cada oferta aceita).</param>
+/// <param name="MyOffer">Oferta de quem recebe, em ordem ordinal de id.</param>
+/// <param name="PartnerOffer">Oferta do parceiro, em ordem ordinal de id.</param>
+/// <param name="MyConfirmed">Se quem recebe confirmou esta revisão.</param>
+/// <param name="PartnerConfirmed">Se o parceiro confirmou esta revisão.</param>
+[MemoryPackable]
+public sealed partial record TradeState(
+    int Revision,
+    TradeOfferItem[] MyOffer,
+    TradeOfferItem[] PartnerOffer,
+    bool MyConfirmed,
+    bool PartnerConfirmed) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo, inclusive o das ofertas (em ordem).</summary>
+    public bool Equals(TradeState? other) =>
+        other is not null
+        && Revision == other.Revision
+        && (MyOffer ?? []).SequenceEqual(other.MyOffer ?? [])
+        && (PartnerOffer ?? []).SequenceEqual(other.PartnerOffer ?? [])
+        && MyConfirmed == other.MyConfirmed
+        && PartnerConfirmed == other.PartnerConfirmed;
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Revision);
+        foreach (var item in MyOffer ?? [])
+        {
+            hash.Add(item);
+        }
+
+        hash.Add(-1);
+        foreach (var item in PartnerOffer ?? [])
+        {
+            hash.Add(item);
+        }
+
+        hash.Add(MyConfirmed);
+        hash.Add(PartnerConfirmed);
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Revision = ").Append(Revision)
+            .Append(", MyOffer = [").AppendJoin<TradeOfferItem>(", ", MyOffer ?? []).Append(']')
+            .Append(", PartnerOffer = [").AppendJoin<TradeOfferItem>(", ", PartnerOffer ?? []).Append(']')
+            .Append(", MyConfirmed = ").Append(MyConfirmed)
+            .Append(", PartnerConfirmed = ").Append(PartnerConfirmed);
+        return true;
+    }
+}
+
+/// <summary>Por que uma troca (ou um pedido de troca) terminou.</summary>
+public enum TradeCloseReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>A troca foi feita.</summary>
+    Completed = 1,
+
+    /// <summary>O próprio jogador cancelou.</summary>
+    Cancelled = 2,
+
+    /// <summary>O parceiro cancelou.</summary>
+    PartnerCancelled = 3,
+
+    /// <summary>O alvo recusou o pedido.</summary>
+    Declined = 4,
+
+    /// <summary>O pedido expirou sem resposta.</summary>
+    Expired = 5,
+
+    /// <summary>Os dois ficaram longe demais ou em zonas diferentes.</summary>
+    TooFar = 6,
+
+    /// <summary>Um dos dois morreu.</summary>
+    Died = 7,
+
+    /// <summary>Um dos dois entrou em combate.</summary>
+    InCombat = 8,
+
+    /// <summary>O parceiro saiu do jogo.</summary>
+    Disconnected = 9,
+
+    /// <summary>A troca não coube no inventário de um dos dois; nada mudou.</summary>
+    InventoryFull = 10,
+
+    /// <summary>Um item oferecido não estava mais no inventário; nada mudou.</summary>
+    OfferUnavailable = 11,
+}
+
+/// <summary>
+/// A troca (ou o pedido) do próprio jogador terminou. Na troca aberta, os
+/// dois recebem, cada um com o seu motivo.
+/// </summary>
+/// <param name="PartnerName">Nome do outro lado.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record TradeClosed(string PartnerName, TradeCloseReason Reason) : IServerMessage;
+
+/// <summary>Motivo da recusa de um pedido de troca.</summary>
+public enum TradeRejectReason : byte
+{
+    /// <summary>Motivo não especificado.</summary>
+    Unknown = 0,
+
+    /// <summary>Alvo inexistente, fora do jogo ou que não é jogador.</summary>
+    TargetNotFound = 1,
+
+    /// <summary>O jogador tentou trocar consigo mesmo.</summary>
+    CannotTradeSelf = 2,
+
+    /// <summary>Alvo em outra zona ou longe demais.</summary>
+    TooFar = 3,
+
+    /// <summary>O alvo já está numa troca.</summary>
+    TargetBusy = 4,
+
+    /// <summary>O próprio jogador já está numa troca ou tem um pedido pendente.</summary>
+    AlreadyTrading = 5,
+
+    /// <summary>O próprio jogador está em combate.</summary>
+    InCombat = 6,
+
+    /// <summary>O próprio jogador está morto.</summary>
+    Dead = 7,
+
+    /// <summary>O alvo já tem um pedido de troca pendente.</summary>
+    TargetHasRequest = 8,
+
+    /// <summary>Não há pedido pendente para responder.</summary>
+    NoRequest = 9,
+
+    /// <summary>O jogador não está numa troca.</summary>
+    NotTrading = 10,
+
+    /// <summary>Item inexistente ou que não pode ser trocado (de missão).</summary>
+    ItemNotTradable = 11,
+
+    /// <summary>O inventário não tem a quantidade oferecida.</summary>
+    NotEnough = 12,
+
+    /// <summary>Entradas distintas demais na oferta.</summary>
+    OfferTooLarge = 13,
+
+    /// <summary>Quantidade menor que 1.</summary>
+    InvalidQuantity = 14,
+
+    /// <summary>A confirmação veio com uma revisão que não é a atual.</summary>
+    StaleRevision = 15,
+
+    /// <summary>O alvo está em combate.</summary>
+    TargetInCombat = 16,
+
+    /// <summary>O alvo está morto.</summary>
+    TargetDead = 17,
+}
+
+/// <summary>O pedido de troca foi recusado. Só quem pediu recebe; nada mudou.</summary>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record TradeRejected(TradeRejectReason Reason) : IServerMessage;

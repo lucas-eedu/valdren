@@ -18,7 +18,7 @@ public enum ChatCommandKind
     /// <summary><c>/sair</c>: sair do grupo.</summary>
     Leave,
 
-    /// <summary><c>/g</c> ou <c>/convidar</c> sem argumento.</summary>
+    /// <summary><c>/g</c>, <c>/convidar</c> ou <c>/trocar</c> sem argumento.</summary>
     MissingArgument,
 
     /// <summary>Outra palavra começando com <c>/</c>.</summary>
@@ -32,6 +32,9 @@ public enum ChatCommandKind
 
     /// <summary><c>/cacar</c> ou <c>/caçar</c>: liga ou desliga o macro de caça (o resto da linha é ignorado).</summary>
     ToggleHunt,
+
+    /// <summary><c>/trocar &lt;nome&gt;</c>: pedido de troca pelo nome.</summary>
+    Trade,
 }
 
 /// <summary>
@@ -40,9 +43,10 @@ public enum ChatCommandKind
 /// <param name="Kind">Tipo.</param>
 /// <param name="Argument">
 /// <see cref="ChatCommandKind.Say"/> e <see cref="ChatCommandKind.Party"/>: o
-/// texto já limpo; <see cref="ChatCommandKind.Invite"/>: o nome;
+/// texto já limpo; <see cref="ChatCommandKind.Invite"/> e
+/// <see cref="ChatCommandKind.Trade"/>: o nome;
 /// <see cref="ChatCommandKind.MissingArgument"/>: o comando reconhecido, em
-/// minúsculas (<c>/g</c> ou <c>/convidar</c>); <see cref="ChatCommandKind.Unknown"/>:
+/// minúsculas (<c>/g</c>, <c>/convidar</c> ou <c>/trocar</c>); <see cref="ChatCommandKind.Unknown"/>:
 /// o comando como foi digitado; <see cref="ChatCommandKind.TooLong"/>: o texto
 /// limpo; nos demais, vazio.
 /// </param>
@@ -83,6 +87,12 @@ public static class ChatCommandParser
 
     /// <summary>O mesmo comando de <see cref="HuntCommand"/>, com cedilha. PROVISÓRIO.</summary>
     public const string HuntCommandAccented = "/caçar";
+
+    /// <summary>
+    /// Comando de pedir troca pelo nome. PROVISÓRIO: ver
+    /// <c>docs/design/2026-12-04-valores-provisorios-troca.md</c>.
+    /// </summary>
+    public const string TradeCommand = "/trocar";
 
     /// <summary>Interpreta a linha.</summary>
     public static ChatCommand Parse(string? line)
@@ -136,6 +146,14 @@ public static class ChatCommandParser
             || string.Equals(command, HuntCommandAccented, StringComparison.OrdinalIgnoreCase))
         {
             return new ChatCommand(ChatCommandKind.ToggleHunt, string.Empty);
+        }
+
+        if (string.Equals(command, TradeCommand, StringComparison.OrdinalIgnoreCase))
+        {
+            var name = FirstWord(rest);
+            return name.Length == 0
+                ? new ChatCommand(ChatCommandKind.MissingArgument, TradeCommand)
+                : new ChatCommand(ChatCommandKind.Trade, name);
         }
 
         return new ChatCommand(ChatCommandKind.Unknown, command);

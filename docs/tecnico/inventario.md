@@ -4,9 +4,11 @@ Data: 2026-12-02
 
 Status: tarefa 5.1 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`. Aplica os itens 7 (banco fora do ciclo, EF Core) e 9 (dados em `data/`) do plano técnico, **decididos**. O tamanho do inventário e os itens de exemplo são **proposta provisória** (ver `docs/design/2026-12-02-valores-provisorios-itens.md`).
 
-Fica fora desta tarefa: telas (5.4), largar item no chão, comércio, drops e consumíveis. Equipar e desequipar estão em `docs/tecnico/equipamento.md` (tarefa 5.2).
+Fica fora desta tarefa: telas (5.4), largar item no chão, comércio, drops e consumíveis (a troca direta entre jogadores entrou depois, na #236; ver abaixo). Equipar e desequipar estão em `docs/tecnico/equipamento.md` (tarefa 5.2).
 
 Consumíveis (#233): o tipo `consumivel` (`ItemType.Consumable`) restaura vida e mana. O pedido `UseItem(itemId)`, do clique duplo no inventário ou da barra de ação, tira **uma** unidade pelo `Inventory.TryRemove` (da primeira pilha encontrada), manda os `InventorySlotChanged` dos espaços mudados e o `ItemUsed`; a recusa (`ItemUseRejected`) não gasta nada. O consumível pode ser arrastado do inventário para a barra (só ele: equipamento e item de missão não entram). Regras em `docs/tecnico/barra-de-acao.md`. Continuam fora: largar item no chão, comércio, loja e drop de consumível pelos monstros.
+
+Troca entre jogadores (#236): a troca direta usa o `TradeExchange` (`src/Valdren.Shared/Trade/`), que faz a conta primeiro em cópias dos dois inventários (`TryFromEntries(ToEntries())`) e só então aplica o mesmo `TryExchange` (retiradas = a própria oferta, adições = a oferta do outro) às instâncias reais: os dois mudam juntos ou nenhum muda (`InventoryFull` ou `OfferUnavailable`). Só itens do inventário entram (o equipamento vestido não), e item de missão fica fora. Ver `docs/tecnico/2026-12-04-troca-entre-jogadores.md`. Continuam fora: largar item no chão, loja de NPC, leilão e moeda.
 
 Recolhimento automático (#231): o loot de monstro (hoje as quedas de item de missão) vai sozinho ao inventário pelo `TryAdd`; o que não cabe, ou tudo com o auto-loot desligado (`/recolher`), cai no chão como item só do dono, que o pega depois. O jogador continua sem poder largar item no chão. Ver `docs/tecnico/2026-12-04-auto-loot.md`.
 

@@ -59,6 +59,15 @@ public interface ICharacterRepository
     /// <returns><c>false</c> se o personagem não existe (nada é gravado).</returns>
     Task<bool> SaveSnapshotAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Gravação conjunta (troca entre jogadores): grava todas as cópias numa
+    /// única transação, em ordem crescente de <see cref="CharacterSnapshot.CharacterId"/>,
+    /// com as mesmas tabelas de <see cref="SaveSnapshotAsync"/>. Qualquer erro
+    /// desfaz tudo e sobe para quem chamou.
+    /// </summary>
+    /// <returns><c>false</c> se algum personagem não existe (nada é gravado de nenhum).</returns>
+    Task<bool> SaveSnapshotsAsync(IReadOnlyList<CharacterSnapshot> snapshots, CancellationToken cancellationToken);
+
     /// <summary>Ids das skills aprendidas do personagem, em ordem ordinal.</summary>
     Task<IReadOnlyList<string>> LoadSkillsAsync(long characterId, CancellationToken cancellationToken);
 

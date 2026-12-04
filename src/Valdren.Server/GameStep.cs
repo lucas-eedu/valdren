@@ -3,6 +3,7 @@ using Valdren.Server.Characters;
 using Valdren.Server.Chat;
 using Valdren.Server.Network;
 using Valdren.Server.Parties;
+using Valdren.Server.Trades;
 using Valdren.Server.World;
 using Valdren.Shared.ActionBar;
 using Valdren.Shared.Data;
@@ -34,16 +35,21 @@ namespace Valdren.Server;
 /// <see cref="PartyKick"/> e <see cref="PartyPromote"/>, entregues ao
 /// <see cref="PartyManager"/>, ver <c>docs/tecnico/grupo.md</c>), as mensagens
 /// de chat (<see cref="SendChatMessage"/>, entregues ao <see cref="ChatManager"/>,
-/// ver <c>docs/tecnico/chat.md</c>) e, no fim, avança o mundo (todas as zonas
-/// e as trocas de zona).
+/// ver <c>docs/tecnico/chat.md</c>), os comandos de troca entre jogadores
+/// (<see cref="TradeRequest"/>, <see cref="TradeRequestResponse"/>,
+/// <see cref="TradeSetOffer"/>, <see cref="TradeConfirm"/> e
+/// <see cref="TradeCancel"/>, entregues ao <see cref="TradeManager"/>, ver
+/// <c>docs/tecnico/2026-12-04-troca-entre-jogadores.md</c>) e, no fim, avança
+/// o mundo (todas as zonas e as trocas de zona).
 /// </summary>
 /// <remarks>
 /// Único consumidor da fila de comandos e uso exclusivo da thread do ciclo:
 /// a rede só enfileira, e todo efeito no jogo acontece aqui. O banco nunca é
 /// chamado aqui: o passo só monta cópias imutáveis (<see cref="CharacterSnapshot"/>)
 /// e as entrega ao <see cref="ICharacterSnapshotSink"/>, ao desconectar, ao
-/// trocar de zona, na subida de nível, na morte, no renascimento e a cada
-/// <see cref="CharacterSaveInterval"/>.
+/// trocar de zona, na subida de nível, na morte, no renascimento, na troca
+/// concluída entre jogadores (as duas cópias juntas, pela gravação conjunta)
+/// e a cada <see cref="CharacterSaveInterval"/>.
 /// <para>
 /// Ordem depois de avançar o mundo (ver <c>docs/tecnico/progressao.md</c>):
 /// dano de monstro, mudanças por skill (atributos efetivos copiados da
@@ -81,6 +87,7 @@ public sealed class GameStep
     private readonly OnlineCharacters _online = new();
     private readonly PartyManager _parties;
     private readonly ChatManager _chat;
+    private readonly TradeManager _trades;
     private TimeSpan _nextSaveAt;
     private TimeSpan _nextRegenAt;
     private TimeSpan _nextPartyStateAt;
@@ -95,6 +102,7 @@ public sealed class GameStep
     /// <param name="sessions">Rede: envio do <see cref="PlayerStatus"/>.</param>
     /// <param name="saveInterval">Intervalo do salvamento periódico; padrão <see cref="CharacterSaveInterval"/>.</param>
     /// <param name="utcNow">Relógio de parede das cópias; padrão <see cref="DateTimeOffset.UtcNow"/>.</param>
+    /// <param name="log">Log do servidor (a linha de cada troca concluída); padrão nenhum.</param>
     public GameStep(
         CommandQueue commands,
         HandshakeGate gate,
@@ -104,7 +112,8 @@ public sealed class GameStep
         GameData gameData,
         ISessionControl sessions,
         TimeSpan? saveInterval = null,
-        Func<DateTimeOffset>? utcNow = null)
+        Func<DateTimeOffset>? utcNow = null,
+        TextWriter? log = null)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(gate);
@@ -136,6 +145,16 @@ public sealed class GameStep
 
         // O chat usa o mesmo relógio, a mesma rede e os grupos.
         _chat = new ChatManager(clock, sessions, new ChatDirectory(_online, world), _parties);
+
+        // A troca usa o mesmo relógio, a mesma rede e o mesmo gravador; as
+        // cópias da troca são as mesmas do SaveSession.
+        _trades = new TradeManager(
+            clock,
+            sessions,
+            new TradeDirectory(_online, world, () => _utcNow()),
+            gameData,
+            saver,
+            log ?? TextWriter.Null);
     }
 
     /// <summary>Mensagens de jogo recebidas de sessões dentro do jogo.</summary>
@@ -150,6 +169,9 @@ public sealed class GameStep
     /// <summary>Chat local e de grupo (ver <c>docs/tecnico/chat.md</c>).</summary>
     public ChatManager Chat => _chat;
 
+    /// <summary>Troca direta entre jogadores (ver <c>docs/tecnico/2026-12-04-troca-entre-jogadores.md</c>).</summary>
+    public TradeManager Trades => _trades;
+
     /// <summary>Executa um passo. Chamado pelo <see cref="FixedTickLoop"/>.</summary>
     public void Run()
     {
@@ -160,6 +182,11 @@ public sealed class GameStep
             switch (command.Kind)
             {
                 case IncomingCommandKind.Disconnected:
+                    // A troca e os pedidos da sessão caem antes do salvamento (o
+                    // outro lado recebe TradeClosed com Disconnected); nada muda
+                    // nos inventários.
+                    _trades.Remove(command.SessionId);
+
                     // A cópia sai antes de tirar a sessão da zona, com a posição final.
                     SaveSession(command.SessionId);
 
@@ -296,6 +323,28 @@ public sealed class GameStep
                         case SendChatMessage chat:
                             _chat.Send(command.SessionId, chat.Channel, chat.Text);
                             break;
+
+                        // Troca: sessão fora do jogo é ignorada sem resposta (o gerenciador confere).
+                        // A troca confirmada pelos dois executa aqui, com a gravação conjunta.
+                        case TradeRequest request:
+                            _trades.Request(command.SessionId, request.EntityId, request.Name);
+                            break;
+
+                        case TradeRequestResponse response:
+                            _trades.Respond(command.SessionId, response.Accept);
+                            break;
+
+                        case TradeSetOffer offer:
+                            _trades.SetOffer(command.SessionId, offer.Items);
+                            break;
+
+                        case TradeConfirm confirm:
+                            _trades.Confirm(command.SessionId, confirm.Revision);
+                            break;
+
+                        case TradeCancel:
+                            _trades.Cancel(command.SessionId);
+                            break;
                     }
 
                     break;
@@ -367,6 +416,11 @@ public sealed class GameStep
         {
             SaveSession(sessionId);
         }
+
+        // Trocas: depois das mortes e das trocas de zona, os pedidos vencidos
+        // expiram e as trocas abertas com morte, distância, outra zona ou
+        // combate são canceladas.
+        _trades.Check();
 
         if (_clock.Elapsed >= _nextRegenAt)
         {
@@ -992,6 +1046,47 @@ public sealed class GameStep
             state = null;
             return false;
         }
+    }
+
+    /// <summary>
+    /// O que o <see cref="TradeManager"/> lê dos jogadores em jogo: o
+    /// personagem em jogo (<see cref="OnlineCharacters"/>, com o inventário,
+    /// a vida e as cópias do <see cref="SaveSession"/>) e a entidade na zona
+    /// (<see cref="GameWorld"/>: zona, tile e combate). Só vale quem tem os dois.
+    /// </summary>
+    private sealed class TradeDirectory(OnlineCharacters online, GameWorld world, Func<DateTimeOffset> utcNow)
+        : ITradeDirectory
+    {
+        public bool TryGetTrader(long sessionId, [NotNullWhen(true)] out TraderInfo? info)
+        {
+            if (online.TryGet(sessionId, out var character)
+                && world.TryGetZoneOf(sessionId, out var zone)
+                && zone.TryGetEntity(sessionId, out var entity))
+            {
+                info = new TraderInfo(
+                    character.Name,
+                    entity.EntityId,
+                    character.CharacterId,
+                    character.Inventory,
+                    zone.ZoneId,
+                    entity.X,
+                    entity.Y,
+                    character.Vitals.IsDead,
+                    entity.InCombat);
+                return true;
+            }
+
+            info = null;
+            return false;
+        }
+
+        public bool TryFindByEntity(long askingSessionId, int entityId, out long sessionId) =>
+            world.TryFindPlayerInZoneOf(askingSessionId, entityId, out sessionId) && online.TryGet(sessionId, out _);
+
+        public bool TryFindByName(string name, out long sessionId) =>
+            online.TryGetByName(name, out sessionId, out _) && world.HasSession(sessionId);
+
+        public CharacterSnapshot? Snapshot(long sessionId) => online.Snapshot(sessionId, world, utcNow());
     }
 
     /// <summary>
