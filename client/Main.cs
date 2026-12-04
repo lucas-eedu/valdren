@@ -447,15 +447,18 @@ public partial class Main : Control
             && _movement.TryGetChange(_chatWindow.IsTyping, out var direction))
         {
             // Tecla de movimento mudou: a caminhada automática para e vale a
-            // direção das teclas (que já sai logo abaixo).
-            if (_autoWalker?.Cancel() == true)
+            // direção das teclas, sem repetir a que a caminhada já mandou.
+            if (_autoWalker is { IsActive: true } walker)
             {
                 _walkAwaitingZone = false;
+                SendWalkDirection(walker.Stop(direction));
                 RefreshWalkMarkers();
             }
-
-            // Só envia quando a direção muda, inclusive None ao soltar as teclas.
-            _connection.Send(new MoveIntent(direction));
+            else
+            {
+                // Só envia quando a direção muda, inclusive None ao soltar as teclas.
+                _connection.Send(new MoveIntent(direction));
+            }
         }
 
         UpdateAutoWalk();
@@ -1087,8 +1090,11 @@ public partial class Main : Control
             return;
         }
 
-        StopAutoWalk();
+        // A caminhada anterior para; a intenção de devolver às teclas só sai
+        // se a nova não começar (começando, a primeira direção dela é mandada).
+        _walkAwaitingZone = false;
         _autoWalker ??= new AutoWalker(ZoneCatalog.Exits);
+        var handBack = _autoWalker.Stop(_movement.LastSent);
         var start = _autoWalker.Start(
             destination, zoneId, map.Grid, map.Exits, self.TileX, self.TileY, (long)Time.GetTicksMsec());
         switch (start.Result)
@@ -1102,9 +1108,11 @@ public partial class Main : Control
 
                 break;
             case AutoWalkStartResult.AlreadyThere:
+                SendWalkDirection(handBack);
                 HandleWalkArrival();
                 break;
             default:
+                SendWalkDirection(handBack);
                 ShowNotice(AutoWalkTexts.NoPath);
                 break;
         }
@@ -1113,15 +1121,17 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Para a caminhada automática, se ativa; parado o boneco (sem tecla
-    /// segurada), manda <see cref="Direction.None"/>.
+    /// Para a caminhada automática, se ativa (dano, morte, diálogo, destino
+    /// inválido), e devolve o controle às teclas: manda a direção delas
+    /// (<see cref="Direction.None"/> sem tecla segurada) se difere da última
+    /// que a caminhada mandou (<see cref="AutoWalker.Stop"/>).
     /// </summary>
     private void StopAutoWalk()
     {
         _walkAwaitingZone = false;
-        if (_autoWalker?.Cancel() == true && _movement.LastSent == Direction.None)
+        if (_autoWalker is not null)
         {
-            _connection?.Send(new MoveIntent(Direction.None));
+            SendWalkDirection(_autoWalker.Stop(_movement.LastSent));
         }
 
         RefreshWalkMarkers();
@@ -1144,7 +1154,7 @@ public partial class Main : Control
             return;
         }
 
-        ApplyWalkUpdate(walker.OnSelfTile(x, y, (long)Time.GetTicksMsec(), stepDurationMs));
+        ApplyWalkUpdate(walker.OnSelfTile(x, y, (long)Time.GetTicksMsec(), stepDurationMs, _movement.LastSent));
     }
 
     /// <summary>
@@ -1169,11 +1179,11 @@ public partial class Main : Control
             }
 
             _walkAwaitingZone = false;
-            ApplyWalkUpdate(walker.OnZoneEntered(zoneId, map.Grid, map.Exits, self.TileX, self.TileY, now));
+            ApplyWalkUpdate(walker.OnZoneEntered(zoneId, map.Grid, map.Exits, self.TileX, self.TileY, now, _movement.LastSent));
             return;
         }
 
-        ApplyWalkUpdate(walker.Tick(now));
+        ApplyWalkUpdate(walker.Tick(now, _movement.LastSent));
     }
 
     /// <summary>Manda a direção devolvida pela caminhada e trata a chegada, o travamento e a falta de caminho.</summary>

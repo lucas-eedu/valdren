@@ -83,6 +83,10 @@ public readonly record struct AutoWalkStart(AutoWalkStartResult Result, Directio
 /// <item>Travamento: sem tile novo por mais que o prazo
 /// (<see cref="StuckTimeoutMs"/>), recalcula; depois de
 /// <see cref="MaxRecalculations"/> recálculos seguidos sem avanço, desiste.</item>
+/// <item>Ao terminar (chegada, travamento, sem caminho ou <see cref="Stop"/>),
+/// a intenção devolvida é a direção das teclas recebida por parâmetro (pode
+/// ser <see cref="Direction.None"/>), e só se difere da última mandada: com
+/// uma tecla segurada, o servidor não segue na direção da caminhada.</item>
 /// </list>
 /// </remarks>
 public sealed class AutoWalker
@@ -199,7 +203,8 @@ public sealed class AutoWalker
     /// <param name="y">Linha do jogador.</param>
     /// <param name="nowMs">Relógio, em ms.</param>
     /// <param name="stepDurationMs">Duração do passo recebido (0 quando não há).</param>
-    public AutoWalkUpdate OnSelfTile(int x, int y, long nowMs, int stepDurationMs = 0)
+    /// <param name="manual">Direção das teclas, mandada na chegada ou se a caminhada fica sem caminho.</param>
+    public AutoWalkUpdate OnSelfTile(int x, int y, long nowMs, int stepDurationMs = 0, Direction manual = Direction.None)
     {
         if (State != AutoWalkState.Walking)
         {
@@ -225,7 +230,7 @@ public sealed class AutoWalker
 
         if (InStage(x, y))
         {
-            return ReachStage();
+            return ReachStage(manual);
         }
 
         var index = _path.IndexOf((x, y));
@@ -243,7 +248,7 @@ public sealed class AutoWalker
         }
 
         // Fora do caminho (um passo a mais por latência): recalcula do tile atual.
-        return Replan(force: false);
+        return Replan(force: false, manual);
     }
 
     /// <summary>
@@ -256,7 +261,8 @@ public sealed class AutoWalker
         IReadOnlyList<ZoneExit> exits,
         int x,
         int y,
-        long nowMs)
+        long nowMs,
+        Direction manual = Direction.None)
     {
         ArgumentNullException.ThrowIfNull(zoneId);
         ArgumentNullException.ThrowIfNull(grid);
@@ -271,7 +277,7 @@ public sealed class AutoWalker
 
         // O servidor zera o movimento na troca: a próxima direção sempre sai.
         _lastSent = null;
-        return Replan(force: true);
+        return Replan(force: true, manual);
     }
 
     /// <summary>
@@ -279,7 +285,9 @@ public sealed class AutoWalker
     /// recalcula; depois de <see cref="MaxRecalculations"/> recálculos seguidos
     /// sem avanço, desiste (<see cref="AutoWalkEvent.Stuck"/>).
     /// </summary>
-    public AutoWalkUpdate Tick(long nowMs)
+    /// <param name="nowMs">Relógio, em ms.</param>
+    /// <param name="manual">Direção das teclas, mandada se a caminhada desiste.</param>
+    public AutoWalkUpdate Tick(long nowMs, Direction manual = Direction.None)
     {
         if (State != AutoWalkState.Walking || nowMs - _lastProgressMs <= StuckTimeoutMs)
         {
@@ -289,22 +297,43 @@ public sealed class AutoWalker
         _lastProgressMs = nowMs;
         if (_recalculations >= MaxRecalculations)
         {
-            var stop = Emit(Direction.None, force: true);
+            var stop = Emit(manual);
             Reset();
             return new AutoWalkUpdate(stop, AutoWalkEvent.Stuck);
         }
 
         _recalculations++;
-        return Replan(force: true);
+        return Replan(force: true, manual);
     }
 
-    /// <summary>Para a caminhada e esquece o destino.</summary>
-    /// <returns>Se ela estava andando (o cliente então manda a direção das teclas).</returns>
+    /// <summary>Para a caminhada e esquece o destino, sem dizer o que mandar.</summary>
+    /// <returns>Se ela estava andando.</returns>
     public bool Cancel()
     {
         var wasActive = IsActive;
         Reset();
         return wasActive;
+    }
+
+    /// <summary>
+    /// Para a caminhada (dano, morte, diálogo, tecla, novo destino) e devolve
+    /// a intenção que devolve o controle às teclas: <paramref name="manual"/>,
+    /// a direção das teclas (pode ser <see cref="Direction.None"/>), se ela é
+    /// diferente da última que a caminhada mandou; <c>null</c> se já está em
+    /// dia ou se a caminhada não estava andando.
+    /// </summary>
+    /// <param name="manual">Direção atual das teclas (a última enviada por elas).</param>
+    public Direction? Stop(Direction manual)
+    {
+        if (!IsActive)
+        {
+            Reset();
+            return null;
+        }
+
+        var send = Emit(manual);
+        Reset();
+        return send;
     }
 
     private void Reset()
@@ -339,16 +368,16 @@ public sealed class AutoWalker
     }
 
     /// <summary>Recalcula a etapa a partir do tile atual e devolve o que mandar.</summary>
-    private AutoWalkUpdate Replan(bool force)
+    private AutoWalkUpdate Replan(bool force, Direction manual)
     {
         switch (PlanStage())
         {
             case AutoWalkStartResult.Started:
                 return new AutoWalkUpdate(Emit(NextDirection(), force), AutoWalkEvent.None);
             case AutoWalkStartResult.AlreadyThere:
-                return ReachStage();
+                return ReachStage(manual);
             default:
-                var stop = Emit(Direction.None, force: true);
+                var stop = Emit(manual);
                 Reset();
                 return new AutoWalkUpdate(stop, AutoWalkEvent.NoPath);
         }
@@ -486,12 +515,13 @@ public sealed class AutoWalker
         return fallback;
     }
 
-    private AutoWalkUpdate ReachStage()
+    private AutoWalkUpdate ReachStage(Direction manual)
     {
         _path = new List<(int X, int Y)>();
         if (IsFinalStage)
         {
-            var stop = Emit(Direction.None);
+            // Chegou: o controle volta às teclas (None sem tecla segurada).
+            var stop = Emit(manual);
             MarkArrived();
             return new AutoWalkUpdate(stop, AutoWalkEvent.Arrived);
         }

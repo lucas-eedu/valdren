@@ -256,6 +256,99 @@ public class AutoWalkerTests
     }
 
     [Fact]
+    public void Stop_HandsBackTheKeyDirection()
+    {
+        var walker = Walker((A, []));
+        walker.Start(WalkDestination.ToTile(A, 4, 1), A, Open(6, 3), [], 1, 1, 0);
+
+        // Tecla segurada (norte) durante a caminhada (leste): volta o norte.
+        Assert.Equal(Direction.North, walker.Stop(Direction.North));
+        Assert.False(walker.IsActive);
+        Assert.Null(walker.Destination);
+
+        // Parada já não manda nada.
+        Assert.Null(walker.Stop(Direction.North));
+    }
+
+    [Fact]
+    public void Stop_WithoutKeys_SendsNone()
+    {
+        var walker = Walker((A, []));
+        walker.Start(WalkDestination.ToTile(A, 4, 1), A, Open(6, 3), [], 1, 1, 0);
+
+        Assert.Equal(Direction.None, walker.Stop(Direction.None));
+    }
+
+    [Fact]
+    public void Stop_SameDirectionAsTheWalk_SendsNothing()
+    {
+        var walker = Walker((A, []));
+        walker.Start(WalkDestination.ToTile(A, 4, 1), A, Open(6, 3), [], 1, 1, 0);
+
+        // A caminhada já mandou leste: o servidor está em dia.
+        Assert.Null(walker.Stop(Direction.East));
+    }
+
+    [Fact]
+    public void Stop_WhileWaitingInTheExit_HandsBackTheKeys()
+    {
+        ZoneExit[] exitsA = [new(3, 1, 1, 1, B, 1, 1)];
+        var walker = Walker((A, exitsA), (B, []));
+        walker.Start(WalkDestination.ToTile(B, 2, 1), A, Open(5, 3), exitsA, 1, 1, 0);
+        walker.OnSelfTile(2, 1, 300);
+        walker.OnSelfTile(3, 1, 600);
+
+        // Na saída já mandou None: sem tecla, nada; com tecla, a dela.
+        Assert.Null(walker.Stop(Direction.None));
+
+        walker.Start(WalkDestination.ToTile(B, 2, 1), A, Open(5, 3), exitsA, 1, 1, 0);
+        walker.OnSelfTile(2, 1, 300);
+        walker.OnSelfTile(3, 1, 600);
+        Assert.Equal(Direction.South, walker.Stop(Direction.South));
+    }
+
+    [Fact]
+    public void Arrival_HandsBackTheKeyDirection()
+    {
+        var walker = Walker((A, []));
+        walker.Start(WalkDestination.ToTile(A, 3, 1), A, Open(6, 3), [], 1, 1, 0);
+        walker.OnSelfTile(2, 1, 300, 300, Direction.North);
+
+        var arrived = walker.OnSelfTile(3, 1, 600, 300, Direction.North);
+
+        Assert.Equal(new AutoWalkUpdate(Direction.North, AutoWalkEvent.Arrived), arrived);
+    }
+
+    [Fact]
+    public void Arrival_KeyHeldInTheWalkDirection_SendsNothing()
+    {
+        var walker = Walker((A, []));
+        walker.Start(WalkDestination.ToTile(A, 3, 1), A, Open(6, 3), [], 1, 1, 0);
+
+        var arrived = walker.OnSelfTile(3, 1, 600, 300, Direction.East);
+
+        Assert.Equal(new AutoWalkUpdate(null, AutoWalkEvent.Arrived), arrived);
+    }
+
+    [Fact]
+    public void GivingUp_HandsBackTheKeyDirection()
+    {
+        var walker = Walker((A, []));
+        walker.Start(WalkDestination.ToTile(A, 4, 1), A, Open(6, 3), [], 1, 1, 0);
+
+        long now = 0;
+        for (var i = 0; i < AutoWalker.MaxRecalculations; i++)
+        {
+            now += AutoWalker.MinStuckTimeoutMs + 1;
+            walker.Tick(now, Direction.West);
+        }
+
+        now += AutoWalker.MinStuckTimeoutMs + 1;
+
+        Assert.Equal(new AutoWalkUpdate(Direction.West, AutoWalkEvent.Stuck), walker.Tick(now, Direction.West));
+    }
+
+    [Fact]
     public void WithoutProgress_RecalculatesThenGivesUp()
     {
         var walker = Walker((A, []));
