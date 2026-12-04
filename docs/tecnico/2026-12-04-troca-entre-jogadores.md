@@ -85,6 +85,7 @@ Os dois lados recebem `TradeClosed`; quem fechou com `Cancelled` e o outro com o
 
 - `TradeCancel` (botão "Cancelar" ou Esc): `Cancelled` para quem fechou e `PartnerCancelled` para o outro. Com um pedido feito por ela ainda pendente, retira o pedido com as mesmas mensagens; sem nenhum dos dois → `NotTrading`.
 - A cada passo, depois das mortes e das trocas de zona (`TradeManager.Check`): troca aberta com um dos dois morto → `Died`; em outra zona (inclusive a troca de zona) ou a mais de 5 tiles → `TooFar`; em combate → `InCombat`.
+- PvP (#238, ver `docs/tecnico/pvp.md`): um golpe de jogador em jogador põe os dois em combate, e a troca aberta de qualquer um deles cai com `InCombat` no mesmo passo, sem mudança no `TradeManager`. Ter karma não impede pedir nem aceitar troca.
 - Desconexão → `Disconnected` só para o outro, no mesmo passo, **antes do salvamento** de quem saiu. Os pedidos pendentes da sessão somem; o outro lado de cada um recebe `TradeClosed(Disconnected)`.
 
 ## Atomicidade

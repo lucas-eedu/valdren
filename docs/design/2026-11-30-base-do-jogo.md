@@ -14,7 +14,7 @@ Referências de sensação e de sistemas: **MU Online, Lineage 2, Perfect World,
 | --- | --- | --- |
 | Nível 1–20 | Uma cadeia única de missões principais, cada uma levando à seguinte (só a linha principal: decidido pelo Lucas em 2026-12-03, #222), com um pouco de experiência de monstros. Hoje a cadeia chega ao 10, nos Campos de Tharn; do 10 ao 20 ela continua quando o Bosque de Ysmer existir, e até lá a subida é por caça (decidido por delegação, 2026-12-03, #222, a revisar) | **Base — primeiro alvo** |
 | Nível 20–30 | Grind em pontos de caça (#232) (decidido por delegação, 2026-12-03, #222, a revisar) | **Base — primeiro alvo** |
-| Nível 30–50 | Fim das missões, evolução por grinding; PvP liberado no 30 | Depois da base |
+| Nível 30–50 | Fim das missões, evolução por grinding; PvP liberado no 30 (nota: o PvP com marcação e karma entrou na #238 a partir do nível 20, decidido por delegação, a revisar; ver `docs/tecnico/pvp.md`) | Depois da base |
 
 A base **não tem crafting** nem sistemas diferenciados ainda. Ela existe para provar que o jogo é divertido do nível 1 ao 30.
 
@@ -90,6 +90,8 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 Crafting, refino e encantamento, drops, comércio entre jogadores, PvP, guildas e guerra de guildas, níveis 30–50 e grinding, as classes SK, Assassino e Mago das sombras, casas e mobile.
 
 Nota (2026-12-04, #236): a **troca direta** entre dois jogadores próximos (só itens, com dupla confirmação) entrou na base pela #236, **decidido por delegação, a revisar** pelo dono; ver `docs/tecnico/2026-12-04-troca-entre-jogadores.md` e `docs/design/2026-12-04-valores-provisorios-troca.md`. Loja de NPC, leilão e moeda continuam fora.
+
+Nota (2026-12-04, #238): o **PvP** com marcação (nome roxo) e karma (nome vermelho), no estilo do Lineage 2, entrou pela #238 **a partir do nível 20**, fora das zonas seguras, **decidido por delegação, a revisar** pelo dono; com karma, a morte perde o dobro da experiência e pode derrubar um item, a única exceção a "a morte não perde itens". Ver `docs/tecnico/pvp.md` e `docs/design/2026-12-04-valores-provisorios-pvp.md`. Guildas e guerra de guildas continuam fora.
 
 Nota (2026-12-04, #237): a **loja de jogador** (venda ou compra, parado em zona segura, com título sobre a cabeça, negócio atômico e taxa) e o **ouro** (o item `ouro`, tipo `moeda`, que os monstros dão a quem recebe o abate) entraram na base pela #237, **decididos por delegação, a revisar** pelo dono; ver `docs/tecnico/2026-12-04-lojas-de-jogador.md` e `docs/design/2026-12-04-valores-provisorios-lojas.md`. Loja de NPC e leilão continuam fora.
 

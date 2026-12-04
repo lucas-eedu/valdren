@@ -33,6 +33,7 @@ public sealed class GameWorld
     private readonly List<long> _questSaves = [];
     private readonly List<MonsterKill> _kills = [];
     private readonly List<long> _deaths = [];
+    private readonly List<long> _karmaChanged = [];
     private readonly Zone _startZone;
 
     /// <summary>Cria o mundo e valida as saídas.</summary>
@@ -123,11 +124,19 @@ public sealed class GameWorld
     public IReadOnlyList<MonsterKill> Kills => _kills;
 
     /// <summary>
-    /// Sessões cujo jogador morreu por dano de monstro no último
+    /// Sessões cujo jogador morreu por dano de monstro ou de jogador no último
     /// <see cref="Step"/>, juntadas das zonas (<see cref="Zone.Deaths"/>) na
     /// ordem delas; a lista é refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> Deaths => _deaths;
+
+    /// <summary>
+    /// Sessões cujo karma subiu no último <see cref="Step"/> (matador de
+    /// jogador sem marcação e sem karma), juntadas das zonas
+    /// (<see cref="Zone.KarmaChangedSessions"/>) na ordem delas; a lista é
+    /// refeita a cada passo.
+    /// </summary>
+    public IReadOnlyList<long> KarmaChangedSessions => _karmaChanged;
 
     /// <summary>
     /// Ponto de renascimento do mundo: na zona inicial (a cidade da única
@@ -277,6 +286,31 @@ public sealed class GameWorld
             zone.SetTarget(sessionId, entityId);
         }
     }
+
+    /// <summary>Entrega o ataque forçado à zona em que a sessão está (ver <see cref="Zone.ForceAttack"/>).</summary>
+    public void ForceAttack(long sessionId, int entityId)
+    {
+        if (_sessionZone.TryGetValue(sessionId, out var zone))
+        {
+            zone.ForceAttack(sessionId, entityId);
+        }
+    }
+
+    /// <summary>
+    /// Recalcula o status de PvP da sessão na zona em que ela está e o envia a
+    /// quem a vê, se mudou (ver <see cref="Zone.RefreshPvpStatus"/>).
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona.</returns>
+    public bool RefreshPvpStatus(long sessionId) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) && zone.RefreshPvpStatus(sessionId);
+
+    /// <summary>
+    /// Põe o item no chão, sem dono, no tile da sessão, na zona em que ela
+    /// está (ver <see cref="Zone.DropFreeLoot"/>).
+    /// </summary>
+    /// <returns><c>false</c> se a sessão não está em nenhuma zona ou a quantidade não é positiva.</returns>
+    public bool DropFreeLoot(long sessionId, string itemId, int quantity) =>
+        _sessionZone.TryGetValue(sessionId, out var zone) && zone.DropFreeLoot(sessionId, itemId, quantity);
 
     /// <summary>Tira o alvo da sessão na zona em que ela está.</summary>
     public void ClearTarget(long sessionId)
@@ -508,9 +542,11 @@ public sealed class GameWorld
         _statusChanged.Clear();
         _learned.Clear();
         _questSaves.Clear();
+        _karmaChanged.Clear();
         foreach (var zone in _order)
         {
             zone.Step();
+            _karmaChanged.AddRange(zone.KarmaChangedSessions);
             _damaged.AddRange(zone.DamagedSessions);
             _statusChanged.AddRange(zone.StatusChangedSessions);
             _learned.AddRange(zone.LearnedSkills);

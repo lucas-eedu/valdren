@@ -473,7 +473,8 @@ public sealed class CharacterService
                 completedQuests,
                 look,
                 actionBar.Entries,
-                actionBar.HasSaved));
+                actionBar.HasSaved,
+                fresh.Karma));
         }
         catch (Exception ex) when (IsDatabaseFailure(ex))
         {

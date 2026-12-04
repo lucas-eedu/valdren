@@ -7,11 +7,13 @@ using Valdren.Server.Shops;
 using Valdren.Server.Trades;
 using Valdren.Server.World;
 using Valdren.Shared.ActionBar;
+using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Parties;
 using Valdren.Shared.Progression;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Shops;
 using Valdren.Shared.Stats;
@@ -23,7 +25,8 @@ namespace Valdren.Server;
 /// cada item pelo handshake, põe no mundo as sessões cuja entrada com
 /// personagem foi aceita (item <see cref="IncomingCommandKind.CharacterCompleted"/>),
 /// as tira da zona em que estão, entrega as intenções de movimento e as
-/// escolhas de alvo (<see cref="SelectTarget"/> e <see cref="ClearTarget"/>), os
+/// escolhas de alvo (<see cref="SelectTarget"/>, <see cref="ClearTarget"/> e o
+/// ataque forçado <see cref="ForceAttack"/>, ver <c>docs/tecnico/pvp.md</c>), os
 /// pedidos de renascimento (<see cref="RespawnRequest"/>), os pedidos de skill
 /// (<see cref="UseSkill"/> e <see cref="UseSkillAtPoint"/>, com o id resolvido
 /// em <see cref="GameData"/>), os de mover item no inventário
@@ -61,8 +64,9 @@ namespace Valdren.Server;
 /// Ordem depois de avançar o mundo (ver <c>docs/tecnico/progressao.md</c>):
 /// dano de monstro, mudanças por skill (atributos efetivos copiados da
 /// zona), skills aprendidas com os mestres (copiadas para o personagem em
-/// jogo), abates (experiência e subida), mortes (perda e
-/// salvamento), trocas de zona, regeneração, salvamento periódico e o
+/// jogo), abates (queda do karma, experiência e subida), mortes (perda, a
+/// queda de item com karma e salvamento), karma dos matadores de jogador
+/// (aviso e salvamento), trocas de zona, trocas entre jogadores e lojas, regeneração, salvamento periódico e o
 /// <see cref="PlayerStatus"/> de quem mudou.
 /// </para>
 /// </remarks>
@@ -96,6 +100,7 @@ public sealed class GameStep
     private readonly ChatManager _chat;
     private readonly TradeManager _trades;
     private readonly PlayerShopManager _shops;
+    private readonly ICombatRandom _random;
     private TimeSpan _nextSaveAt;
     private TimeSpan _nextRegenAt;
     private TimeSpan _nextPartyStateAt;
@@ -111,6 +116,10 @@ public sealed class GameStep
     /// <param name="saveInterval">Intervalo do salvamento periódico; padrão <see cref="CharacterSaveInterval"/>.</param>
     /// <param name="utcNow">Relógio de parede das cópias; padrão <see cref="DateTimeOffset.UtcNow"/>.</param>
     /// <param name="log">Log do servidor (a linha de cada troca concluída); padrão nenhum.</param>
+    /// <param name="random">
+    /// Sorteio da queda de item na morte com karma (ver <c>docs/tecnico/pvp.md</c>);
+    /// padrão <see cref="SystemCombatRandom"/>. Os testes passam um fixo.
+    /// </param>
     public GameStep(
         CommandQueue commands,
         HandshakeGate gate,
@@ -121,7 +130,8 @@ public sealed class GameStep
         ISessionControl sessions,
         TimeSpan? saveInterval = null,
         Func<DateTimeOffset>? utcNow = null,
-        TextWriter? log = null)
+        TextWriter? log = null,
+        ICombatRandom? random = null)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(gate);
@@ -143,6 +153,7 @@ public sealed class GameStep
         _sessions = sessions;
         _saveInterval = interval;
         _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        _random = random ?? new SystemCombatRandom();
         _nextSaveAt = clock.Elapsed + interval;
         _nextRegenAt = clock.Elapsed + RegenInterval;
         _nextPartyStateAt = clock.Elapsed + PartyRules.StateInterval;
@@ -260,6 +271,10 @@ public sealed class GameStep
 
                         case ClearTarget:
                             _world.ClearTarget(command.SessionId);
+                            break;
+
+                        case ForceAttack force:
+                            _world.ForceAttack(command.SessionId, force.EntityId);
                             break;
 
                         case InteractWithEntity interact:
@@ -467,6 +482,17 @@ public sealed class GameStep
             ApplyDeath(sessionId);
         }
 
+        // Karma do matador de jogador sem marcação e sem karma: já subiu no
+        // estado compartilhado; aqui o aviso e o salvamento (docs/tecnico/pvp.md).
+        foreach (var sessionId in _world.KarmaChangedSessions)
+        {
+            if (_online.TryGet(sessionId, out var killer))
+            {
+                _sessions.TrySend(sessionId, new KarmaChanged(killer.Pvp.Karma));
+                SaveSession(sessionId);
+            }
+        }
+
         // Troca de zona: salva já com a zona e o tile de chegada.
         foreach (var sessionId in _world.Transfers)
         {
@@ -526,8 +552,8 @@ public sealed class GameStep
     /// atributos (classe, nível e bônus do equipamento), monta a vida e a mana
     /// (cheias se nulas, cortadas no máximo), passa a aparência e as skills
     /// aprendidas à zona e envia o <see cref="PlayerStatus"/> logo depois do
-    /// <see cref="ServerWelcome"/>, o <see cref="LearnedSkills"/> logo depois
-    /// dele, então o <see cref="InventoryState"/>, o <see cref="ActionBarState"/>
+    /// <see cref="ServerWelcome"/>, o <see cref="KarmaChanged"/> com o karma
+    /// salvo logo depois dele, o <see cref="LearnedSkills"/> em seguida, então o <see cref="InventoryState"/>, o <see cref="ActionBarState"/>
     /// e, por fim, o <see cref="ActiveQuests"/> (sempre, vazio sem missão); as missões e o
     /// inventário passam à zona como as mesmas instâncias. Personagem salvo com
     /// vida 0 (desconectou morto) entra direto no ponto de renascimento, com
@@ -561,6 +587,9 @@ public sealed class GameStep
         var vitals = Vitals.FromStats(stats, character.CurrentHp, character.CurrentMp);
         var learned = (character.LearnedSkills ?? []).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
         var quests = new QuestLog(character.ActiveQuests, character.CompletedQuests);
+
+        // Karma do banco; a marcação começa vazia (só em memória).
+        var pvp = new PvpState(character.Karma);
         var online = new OnlineCharacter(
             character.Id,
             character.Name,
@@ -572,7 +601,8 @@ public sealed class GameStep
             inventory,
             equipment,
             learned,
-            quests);
+            quests,
+            pvp);
 
         // A zona recebe a mesma instância de vida e mana, das missões e do
         // inventário do personagem em jogo. As preferências de loot são da
@@ -588,7 +618,8 @@ public sealed class GameStep
             quests,
             inventory,
             character.Look,
-            new LootPreferences());
+            new LootPreferences(),
+            pvp);
         if (vitals.IsDead)
         {
             vitals.RestoreFull();
@@ -609,6 +640,7 @@ public sealed class GameStep
 
         _online.Add(sessionId, online);
         _sessions.TrySend(sessionId, online.ToStatus());
+        _sessions.TrySend(sessionId, new KarmaChanged(pvp.Karma));
         _sessions.TrySend(sessionId, new LearnedSkills(learned));
         _sessions.TrySend(
             sessionId,
@@ -869,7 +901,8 @@ public sealed class GameStep
     /// de um ou vários níveis (atributos recalculados, vida e mana cheias com
     /// as máximas novas, <see cref="EntityLevelUp"/> na área de interesse e
     /// salvamento) e o <see cref="PlayerStatus"/> no fim do passo. No teto ou
-    /// com a curva vazia, nada muda e nada é enviado.
+    /// com a curva vazia, nada muda e nada é enviado. Antes, com karma, o
+    /// karma cai (ver <see cref="ReduceKarma"/>).
     /// </summary>
     private void ApplyKill(MonsterKill kill)
     {
@@ -877,6 +910,9 @@ public sealed class GameStep
         {
             return;
         }
+
+        // O karma cai caçando (docs/tecnico/pvp.md); o ouro do abate já veio pela zona.
+        ReduceKarma(kill.SessionId, character);
 
         var amount = ExperienceRules.KillExperience(kill.BaseExperience, character.Level, kill.MonsterLevel);
         var gain = ExperienceRules.ApplyGain(_gameData, character.Level, character.Experience, amount);
@@ -975,10 +1011,37 @@ public sealed class GameStep
     }
 
     /// <summary>
-    /// Morte do jogador por dano de monstro: perde a porcentagem da
-    /// experiência do nível (sem ficar negativa nem cair de nível), recebe o
+    /// Queda do karma por um abate de monstro que deu um <see cref="MonsterKill"/>
+    /// ao jogador (ver <see cref="PvpRules.ReduceByMonsterKill"/>). Se mudou:
+    /// o jogador recebe o <see cref="KarmaChanged"/> e quem o vê recebe o
+    /// <see cref="EntityPvpStatus"/> se o status mudou. Não salva na hora: a
+    /// cópia sai nos gatilhos de sempre.
+    /// </summary>
+    private void ReduceKarma(long sessionId, OnlineCharacter character)
+    {
+        var before = character.Pvp.Karma;
+        if (before <= 0)
+        {
+            return;
+        }
+
+        character.Pvp.Karma = PvpRules.ReduceByMonsterKill(before);
+        if (character.Pvp.Karma == before)
+        {
+            return;
+        }
+
+        _sessions.TrySend(sessionId, new KarmaChanged(character.Pvp.Karma));
+        _world.RefreshPvpStatus(sessionId);
+    }
+
+    /// <summary>
+    /// Morte do jogador (por monstro ou por jogador): perde a porcentagem da
+    /// experiência do nível (sem ficar negativa nem cair de nível), o dobro
+    /// com karma (<see cref="PvpRules.DeathLossMultiplierPercent"/>), recebe o
     /// <see cref="ExperienceLost"/> (mesmo com 0), o <see cref="PlayerStatus"/>
-    /// no fim do passo, e a cópia é salva.
+    /// no fim do passo e, com karma, o sorteio da queda de um item (ver
+    /// <see cref="DropOnDeath"/>); por fim a cópia é salva, já sem o item.
     /// </summary>
     private void ApplyDeath(long sessionId)
     {
@@ -987,11 +1050,101 @@ public sealed class GameStep
             return;
         }
 
-        var loss = ExperienceRules.DeathLoss(_gameData, character.Level, character.Experience);
+        var karma = character.Pvp.Karma;
+        var loss = ExperienceRules.DeathLoss(
+            _gameData, character.Level, character.Experience, PvpRules.DeathLossMultiplierPercent(karma));
         character.SetProgress(character.Level, character.Experience - loss, character.Stats);
         character.StatusChanged = true;
         _sessions.TrySend(sessionId, new ExperienceLost(loss));
+        if (karma > 0)
+        {
+            DropOnDeath(sessionId, character);
+        }
+
         SaveSession(sessionId);
+    }
+
+    /// <summary>
+    /// Queda de um item na morte com karma (ver <c>docs/tecnico/pvp.md</c>):
+    /// <see cref="PvpRules.ShouldDrop"/> decide se cai e
+    /// <see cref="PvpRules.PickDrop"/> escolhe entre os espaços não vazios do
+    /// inventário e os ocupados do equipamento (nessa ordem), sem item de
+    /// missão nem moeda. Item do inventário: sai a pilha inteira do espaço,
+    /// com o <see cref="InventorySlotChanged"/>. Item equipado: sai do espaço
+    /// e os atributos são recalculados como na troca de equipamento (a zona
+    /// envia o <see cref="EntityAppearance"/> a quem vê). O item vai ao chão,
+    /// no tile da morte, sem dono, e o jogador recebe o <see cref="ItemDroppedOnDeath"/>.
+    /// </summary>
+    private void DropOnDeath(long sessionId, OnlineCharacter character)
+    {
+        if (!PvpRules.ShouldDrop(character.Pvp.Karma, _random))
+        {
+            return;
+        }
+
+        var candidates = new List<(int InventorySlot, EquipmentSlot? Equipped)>();
+        for (var slot = 0; slot < Inventory.SlotCount; slot++)
+        {
+            var content = character.Inventory[slot];
+            if (!content.IsEmpty && _gameData.TryGetItem(content.ItemId, out var item) && PvpRules.CanDropOnDeath(item))
+            {
+                candidates.Add((slot, null));
+            }
+        }
+
+        for (var i = 0; i < Equipment.SlotCount; i++)
+        {
+            var equipped = (EquipmentSlot)i;
+            if (character.Equipment[equipped] is { } itemId
+                && _gameData.TryGetItem(itemId, out var item)
+                && PvpRules.CanDropOnDeath(item))
+            {
+                candidates.Add((-1, equipped));
+            }
+        }
+
+        var index = PvpRules.PickDrop(candidates.Count, _random);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var pick = candidates[index];
+        string droppedId;
+        int quantity;
+        if (pick.Equipped is { } equipmentSlot)
+        {
+            if (!character.Equipment.TryTake(equipmentSlot, out var takenId))
+            {
+                return;
+            }
+
+            droppedId = takenId;
+            quantity = 1;
+
+            // Os atributos acompanham, como no ChangeEquipment, sem curar.
+            var baseStats = _gameData.TryGetClass(character.ClassId, out var cls)
+                ? StatCalculator.Compute(cls, character.Level, [character.Equipment.TotalBonuses()])
+                : character.Stats;
+            _world.SetPlayerEquipment(sessionId, baseStats, character.Equipment.AppearanceIds(), out var effective);
+            character.SetStats(effective);
+            character.Vitals.SetMax(effective.MaxHp, effective.MaxMp);
+            character.StatusChanged = true;
+        }
+        else
+        {
+            if (!character.Inventory.TryTakeSlot(pick.InventorySlot, out var taken) || taken.IsEmpty)
+            {
+                return;
+            }
+
+            droppedId = taken.ItemId;
+            quantity = taken.Quantity;
+            _sessions.TrySend(sessionId, new InventorySlotChanged(pick.InventorySlot, string.Empty, 0));
+        }
+
+        _world.DropFreeLoot(sessionId, droppedId, quantity);
+        _sessions.TrySend(sessionId, new ItemDroppedOnDeath(droppedId, quantity));
     }
 
     /// <summary>

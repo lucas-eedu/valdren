@@ -413,7 +413,8 @@ public sealed partial class Zone
             default:
                 if (!_byId.TryGetValue(request.TargetEntityId, out var found)
                     || !(ReferenceEquals(found, caster) || Sees(caster, found.X, found.Y))
-                    || !IsValidTarget(skill.TargetType, found))
+                    || !(IsValidTarget(skill.TargetType, found)
+                        || (skill.TargetType == SkillTargetType.Enemy && CanHitPlayer(caster, found, now))))
                 {
                     return SkillRejectReason.InvalidTarget;
                 }
@@ -473,6 +474,8 @@ public sealed partial class Zone
     /// <summary>
     /// <c>inimigo</c>: monstro vivo, com perfil, que não está voltando ao
     /// ponto. <c>aliado</c>: jogador vivo com perfil (o próprio ou outro).
+    /// Jogador como alvo <c>inimigo</c> é conferido à parte, pelas regras de
+    /// PvP (<see cref="CanHitPlayer"/>, ver <c>docs/tecnico/pvp.md</c>).
     /// </summary>
     private static bool IsValidTarget(SkillTargetType type, Entity entity) => type switch
     {
@@ -529,7 +532,7 @@ public sealed partial class Zone
     /// Alvos da área, a no máximo o raio (Chebyshev) do tile central e com
     /// linha de visão a partir dele, na ordem das entidades. Lançada por
     /// jogador: monstros vivos que não estão voltando ao ponto (jogadores e
-    /// NPCs nunca entram). Lançada por monstro (chefe): jogadores vivos com
+    /// NPCs nunca entram, nem com PvP; ver <c>docs/tecnico/pvp.md</c>). Lançada por monstro (chefe): jogadores vivos com
     /// perfil (monstros e NPCs nunca entram).
     /// </summary>
     private Entity[] AreaTargets(SkillData skill, Entity caster, int x, int y)
@@ -563,6 +566,12 @@ public sealed partial class Zone
                     Provoke(target, caster, now);
                 }
 
+                // Debuff de jogador em jogador conta como golpe de PvP (marca quem lançou).
+                if (caster.HasSession && target.HasSession && !ReferenceEquals(caster, target))
+                {
+                    OnPlayerHitPlayer(caster, target, now);
+                }
+
                 break;
 
             default:
@@ -575,8 +584,10 @@ public sealed partial class Zone
     /// Dano de skill: tira vida, soma na tabela de dano do monstro de ponto
     /// (limitado à vida que ele tinha), envia o <see cref="EntityDamaged"/>
     /// como o ataque básico e provoca o monstro que sobreviveu. Jogador
-    /// atingido (só por skill de monstro) entra em <see cref="DamagedSessions"/>
-    /// e, com vida 0, morre como no ataque básico (ver <see cref="KillPlayer"/>).
+    /// atingido (por skill de monstro, ou de jogador pelas regras de PvP)
+    /// entra em <see cref="DamagedSessions"/> e, com vida 0, morre como no
+    /// ataque básico (ver <see cref="KillPlayer"/>); vindo de jogador, o golpe
+    /// aplica a marcação e quem lançou é o matador.
     /// </summary>
     private void ApplyDamage(SkillEffectData effect, Entity caster, Entity target, TimeSpan now)
     {
@@ -605,9 +616,15 @@ public sealed partial class Zone
                 _damagedSessions.Add(target.SessionId);
             }
 
+            var byPlayer = caster.HasSession && !ReferenceEquals(caster, target);
+            if (byPlayer)
+            {
+                OnPlayerHitPlayer(caster, target, now);
+            }
+
             if (targetVitals.IsDead)
             {
-                KillPlayer(target);
+                KillPlayer(target, byPlayer ? caster : null);
             }
         }
     }

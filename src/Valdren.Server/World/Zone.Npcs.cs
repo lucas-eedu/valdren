@@ -79,7 +79,9 @@ public sealed partial class Zone
     /// <see cref="DialogRejected"/> com <see cref="DialogRejectReason.InvalidTarget"/>.
     /// NPC a mais de <see cref="ZoneOptions.NpcInteractRangeTiles"/>
     /// (Chebyshev, sem linha de visão): <see cref="DialogRejectReason.OutOfRange"/>.
-    /// Aceito: avança os objetivos <c>falar</c> do NPC, abre o diálogo no nó
+    /// Jogador com karma: <see cref="DialogRejectReason.Karma"/>, sem abrir o
+    /// diálogo (item de coleta e item no chão continuam liberados; ver
+    /// <c>docs/tecnico/pvp.md</c>). Aceito: avança os objetivos <c>falar</c> do NPC, abre o diálogo no nó
     /// inicial do NPC (substituindo o que estava aberto) e envia
     /// <see cref="DialogShown"/> só ao jogador, com as escolhas de missão que
     /// cabem. Vale em zona segura e fora dela.
@@ -125,6 +127,13 @@ public sealed partial class Zone
         if (!IsInNpcRange(player, npcEntity))
         {
             Send(player, new DialogRejected(DialogRejectReason.OutOfRange));
+            return;
+        }
+
+        // Com karma, os NPCs não atendem (docs/tecnico/pvp.md).
+        if (player.Pvp.Karma > 0)
+        {
+            Send(player, new DialogRejected(DialogRejectReason.Karma));
             return;
         }
 

@@ -52,6 +52,7 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(36, typeof(ShopClose))]
 [MemoryPackUnion(37, typeof(ShopView))]
 [MemoryPackUnion(38, typeof(ShopDeal))]
+[MemoryPackUnion(39, typeof(ForceAttack))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -115,6 +116,9 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(160, typeof(ShopClosed))]
 [MemoryPackUnion(161, typeof(ShopRejected))]
 [MemoryPackUnion(162, typeof(ShopDealCompleted))]
+[MemoryPackUnion(163, typeof(EntityPvpStatus))]
+[MemoryPackUnion(164, typeof(KarmaChanged))]
+[MemoryPackUnion(165, typeof(ItemDroppedOnDeath))]
 public partial interface IMessage
 {
 }
@@ -910,6 +914,12 @@ public enum DialogRejectReason : byte
 
     /// <summary>Ação recusada porque o jogador está em combate; o diálogo continua aberto.</summary>
     InCombat = 5,
+
+    /// <summary>
+    /// O jogador tem karma: os NPCs não o atendem e o diálogo não abre (ver
+    /// <c>docs/tecnico/pvp.md</c>).
+    /// </summary>
+    Karma = 6,
 }
 
 /// <summary>
@@ -2277,3 +2287,40 @@ public sealed partial record ShopDealCompleted(
     int Tax,
     string OtherName,
     bool IsOwner) : IServerMessage;
+
+/// <summary>
+/// Pedido de atacar um jogador de propósito (o item "Atacar" do menu do
+/// botão direito; ver <c>docs/tecnico/pvp.md</c>). Escolhe o alvo como o
+/// <see cref="SelectTarget"/> e o marca como forçado: o ataque básico e as
+/// skills de alvo único passam a valer contra ele mesmo sem marcação nem
+/// karma, enquanto o alvo não mudar. Vale só para jogador visível na zona;
+/// alvo inválido é ignorado sem resposta.
+/// </summary>
+/// <param name="EntityId">Id da entidade do jogador.</param>
+[MemoryPackable]
+public sealed partial record ForceAttack(int EntityId) : IClientMessage;
+
+/// <summary>
+/// Status de PvP de um jogador (cor do nome), a quem vê o tile, inclusive o
+/// próprio. Sai quando o status muda e, para quem passa a ver um jogador
+/// marcado ou com karma, logo depois do <see cref="EntityAppearance"/> e do
+/// <see cref="ShopSign"/> dele.
+/// </summary>
+/// <param name="EntityId">Id da entidade do jogador.</param>
+/// <param name="Status">Status novo.</param>
+[MemoryPackable]
+public sealed partial record EntityPvpStatus(int EntityId, Valdren.Shared.Pvp.PvpStatus Status) : IServerMessage;
+
+/// <summary>O karma do jogador, só a ele: na entrada no jogo e a cada mudança.</summary>
+/// <param name="Karma">Karma atual (0 é sem karma).</param>
+[MemoryPackable]
+public sealed partial record KarmaChanged(int Karma) : IServerMessage;
+
+/// <summary>
+/// O jogador com karma derrubou um item ao morrer; o item ficou no chão, no
+/// tile da morte, sem dono. Só o próprio recebe.
+/// </summary>
+/// <param name="ItemId">Id do item (de <c>data/items.json</c>).</param>
+/// <param name="Quantity">Quantidade (a pilha inteira do espaço).</param>
+[MemoryPackable]
+public sealed partial record ItemDroppedOnDeath(string ItemId, int Quantity) : IServerMessage;

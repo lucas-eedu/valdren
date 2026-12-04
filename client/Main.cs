@@ -16,6 +16,7 @@ using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Navigation;
 using Valdren.Shared.Parties;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Shops;
 using Valdren.Shared.Skills;
@@ -169,6 +170,11 @@ public partial class Main : Control
     private const int InviteMenuId = 1;
     private const int TradeMenuId = 2;
     private const int ShopMenuId = 3;
+    private const int AttackMenuId = 4;
+
+    // Último karma recebido do servidor (KarmaChanged); nulo antes do primeiro,
+    // para a entrada sem karma não virar linha no chat. Limpo na volta ao login.
+    private int? _selfKarma;
 
     // Troca aberta do próprio jogador, como o servidor a enviou.
     private readonly ClientTradeState _trade = new();
@@ -426,6 +432,7 @@ public partial class Main : Control
         _playerMenu.AddItem(ChatClientTexts.InviteToParty, InviteMenuId);
         _playerMenu.AddItem(TradeTexts.ProposeTrade, TradeMenuId);
         _playerMenu.AddItem(ShopTexts.ViewShop, ShopMenuId);
+        _playerMenu.AddItem(PvpTexts.AttackMenu, AttackMenuId);
         _playerMenu.IdPressed += HandlePlayerMenu;
         AddChild(_playerMenu);
 
@@ -923,7 +930,9 @@ public partial class Main : Control
 
     /// <summary>
     /// Botão direito em jogo: sobre outro jogador, abre o menu "Convidar para
-    /// o grupo", "Propor troca" e "Ver loja" (ativo só com placa de loja); em monstro, NPC, item de coleta, no próprio boneco ou no
+    /// o grupo", "Propor troca", "Ver loja" (ativo só com placa de loja) e
+    /// "Atacar" (sempre ativo; o servidor ignora o pedido inválido, ver
+    /// <c>docs/tecnico/pvp.md</c>); em monstro, NPC, item de coleta, no próprio boneco ou no
     /// chão, nada.
     /// </summary>
     private void OpenPlayerMenu()
@@ -953,7 +962,8 @@ public partial class Main : Control
 
     /// <summary>
     /// Item do menu do jogador: manda o convite de grupo ou o pedido de troca
-    /// pelo id da entidade e avisa no chat.
+    /// pelo id da entidade e avisa no chat, pede a loja ou, em "Atacar", manda
+    /// o <see cref="ForceAttack"/> e marca o alvo local.
     /// </summary>
     private void HandlePlayerMenu(long id)
     {
@@ -975,6 +985,14 @@ public partial class Main : Control
                 break;
             case ShopMenuId:
                 SendPartyRequest(new ShopView(_playerMenuTargetId));
+                break;
+            case AttackMenuId:
+                if (_connection is not null)
+                {
+                    SetLocalTarget(_playerMenuTargetId);
+                    _connection.Send(new ForceAttack(_playerMenuTargetId));
+                }
+
                 break;
         }
     }
@@ -1172,6 +1190,21 @@ public partial class Main : Control
         ItemData? item = null;
         ClientGameData.Data?.TryGetItem(deal.ItemId, out item);
         AddChatLine(ChatLine.Notice(ShopTexts.DealCompleted(kind, deal, item?.Name ?? deal.ItemId)));
+    }
+
+    /// <summary>
+    /// Karma do próprio personagem (ver <c>docs/tecnico/pvp.md</c>): vira linha
+    /// no chat quando muda. O primeiro da sessão (na entrada) só aparece com
+    /// karma maior que 0.
+    /// </summary>
+    private void HandleKarmaChanged(int karma)
+    {
+        var previous = _selfKarma;
+        _selfKarma = karma;
+        if (previous is null ? karma > 0 : previous != karma)
+        {
+            AddChatLine(ChatLine.Notice(PvpTexts.KarmaNow(karma)));
+        }
     }
 
     /// <summary>Esquece as lojas e esconde as janelas, sem mandar nada.</summary>
@@ -3060,6 +3093,26 @@ public partial class Main : Control
             case ShopDealCompleted shopDeal:
                 HandleShopDealCompleted(shopDeal);
                 break;
+            case EntityPvpStatus pvpStatus:
+                // Cor do nome: branco, roxo (marcado) ou vermelho (karma); ver docs/tecnico/pvp.md.
+                if (_avatars.TryGetValue(pvpStatus.EntityId, out var pvpAvatar))
+                {
+                    pvpAvatar.SetPvpStatus(pvpStatus.Status);
+                }
+
+                break;
+            case KarmaChanged karmaChanged:
+                HandleKarmaChanged(karmaChanged.Karma);
+                break;
+            case ItemDroppedOnDeath dropped:
+            {
+                var droppedName = ClientGameData.Data is { } droppedData && droppedData.TryGetItem(dropped.ItemId, out var droppedItem)
+                    ? droppedItem.Name
+                    : dropped.ItemId ?? string.Empty;
+                AddChatLine(ChatLine.Notice(PvpTexts.ItemDropped(droppedName, dropped.Quantity)));
+                break;
+            }
+
             case AccountResult result:
                 HandleAccountResult(result);
                 break;
@@ -3600,6 +3653,9 @@ public partial class Main : Control
         // A direção segurada volta a ser enviada depois da troca.
         _movement.Reset();
 
+        // Segurança da zona que fica para trás, para o aviso de zona segura.
+        var previousSafe = _zoneView.Map?.IsSafe;
+
         // O TryLoad confere o id antes de virar nome de recurso.
         if (!_zoneView.TryLoad(change.ZoneId, out var zoneError))
         {
@@ -3609,6 +3665,12 @@ public partial class Main : Control
         }
 
         ApplyZoneLighting();
+
+        // Entrou numa zona segura ou saiu dela (docs/tecnico/pvp.md); sem mudança, nada.
+        if (PvpTexts.SafeZoneNotice(previousSafe, _zoneView.Map?.IsSafe ?? false) is { } notice)
+        {
+            AddChatLine(ChatLine.Notice(notice));
+        }
 
         // Os marcadores eram dos NPCs da zona antiga; as missões ficam (o
         // servidor não reenvia o ActiveQuests na troca).
@@ -3732,6 +3794,9 @@ public partial class Main : Control
 
         // E as lojas.
         CloseShopViews();
+
+        // E o estado de PvP (as cores dos nomes saem com os bonecos).
+        _selfKarma = null;
 
         // A escolha da tecla M vale só para a sessão; a próxima começa com o minimapa ligado.
         _minimapEnabled = true;

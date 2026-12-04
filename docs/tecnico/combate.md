@@ -2,7 +2,7 @@
 
 Data: 2026-12-02
 
-Status: regras técnicas da tarefa 3.3 (issue #53). Aplica o que está **decidido**: combate por alvo selecionado, com o servidor validando alcance e linha de visão (`docs/design/2026-11-30-base-do-jogo.md`); Vila de Tharn como zona segura (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); sem PvP na base; servidor decide tudo e as regras ficam testáveis sem rede (plano técnico). Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-combate.md`.
+Status: regras técnicas da tarefa 3.3 (issue #53). Aplica o que está **decidido**: combate por alvo selecionado, com o servidor validando alcance e linha de visão (`docs/design/2026-11-30-base-do-jogo.md`); Vila de Tharn como zona segura (`docs/design/2026-12-01-regiao-campos-de-tharn.md`); sem PvP na base (desde a #238, PvP a partir do nível 20 fora da zona segura, decidido por delegação, a revisar: `docs/tecnico/pvp.md`); servidor decide tudo e as regras ficam testáveis sem rede (plano técnico). Os números são **provisórios**: ver `docs/design/2026-12-02-valores-provisorios-combate.md`.
 
 Os monstros de ponto (surgimento, IA, ataque contra jogadores, morte e reaparecimento) entraram com a tarefa 3.4: as regras deles estão em `docs/tecnico/monstros.md`, e aqui ficam só os pontos em que mudam o combate. A experiência do abate e a morte do jogador entraram com a 3.5 (`docs/tecnico/progressao.md`). A forma de pôr na zona uma criatura parada, sem IA (`Zone.AddCreature`), continua igual, para os testes e, depois, para os NPCs.
 
@@ -35,7 +35,7 @@ Toda entidade da zona tem tipo (`EntityKind`: `Player`, `Monster`, `Npc`) e nív
 
 - O cliente envia `SelectTarget(entityId)` (tag 7) e `ClearTarget` (tag 8); o `GameStep` repassa ao mundo e o mundo à zona da sessão.
 - Escolher só vale para entidade **da mesma zona**, **visível** à sessão (setor do jogador e os 8 vizinhos, a mesma área de interesse das mensagens) e **diferente da própria**. O resto (id inexistente, de outra zona, fora da área de interesse, o próprio jogador) é ignorado sem exceção e sem mudar o alvo atual.
-- Jogador e NPC podem ser escolhidos, mas **nunca recebem dano**. Só monstro é atacado.
+- NPC pode ser escolhido, mas **nunca recebe dano**. Jogador pode ser escolhido e só apanha pelas regras de PvP de `docs/tecnico/pvp.md` (#238): fora da zona segura, a partir do nível 20, fora do mesmo grupo, e só se estiver marcado ou com karma, ou se foi escolhido de propósito pelo `ForceAttack` (o item "Atacar" do menu). O `SelectTarget` tira o forçado.
 - Quando a entidade escolhida sai da zona (desconexão ou troca de zona), o alvo de quem a tinha é limpo. O alvo do próprio jogador também se perde ao trocar de zona.
 
 ## Ataque básico
@@ -44,7 +44,7 @@ A cada passo do ciclo, **depois do movimento**, na ordem estável das entidades 
 
 1. a zona não é segura;
 2. o atacante está vivo;
-3. o alvo é um monstro vivo e, se for monstro de ponto, não está voltando ao ponto (voltando, ele ignora ataques: nenhum dano e nenhuma mensagem);
+3. o alvo é um monstro vivo e, se for monstro de ponto, não está voltando ao ponto (voltando, ele ignora ataques: nenhum dano e nenhuma mensagem), **ou** um jogador que pode ser batido pelas regras de PvP (`docs/tecnico/pvp.md`; o golpe aplica a marcação e, com a vida em 0, o atacante é o matador);
 4. o intervalo passou (`agora ≥ próximo ataque`);
 5. o alvo está no alcance: distância de Chebyshev (`max(|dx|, |dy|)`) ≤ `AttackRangeTiles` da classe;
 6. há linha de visão entre os tiles do atacante e do alvo.
@@ -137,7 +137,7 @@ Desde a #229, cada dano de jogador mostra no cliente um golpe que viaja do ataca
 
 ## O que fica fora
 
-- Dano de jogador em jogador (sem PvP na base). Nada do combate é gravado no banco: a vida do jogador já é salva desde a 3.2.
+- Nada do combate é gravado no banco: a vida do jogador já é salva desde a 3.2 (o karma do PvP é gravado, ver `docs/tecnico/pvp.md`).
 - Saque do monstro (itens). A experiência e a morte do jogador estão em `docs/tecnico/progressao.md`.
 - A parte do cliente (alvo, barras de vida e números de dano) está em `docs/tecnico/interface-de-combate.md`.
 - Crítico.

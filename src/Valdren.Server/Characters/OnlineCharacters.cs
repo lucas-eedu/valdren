@@ -4,6 +4,7 @@ using Valdren.Shared;
 using Valdren.Shared.ActionBar;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 
@@ -29,6 +30,7 @@ public sealed class OnlineCharacter
     /// <param name="equipment">Equipamento do personagem.</param>
     /// <param name="learnedSkills">Ids das skills aprendidas; nulo é nenhuma.</param>
     /// <param name="quests">Missões do personagem; nulo é nenhuma (um estado vazio novo).</param>
+    /// <param name="pvp">Estado de PvP, com o karma vindo do banco; nulo é sem karma (um estado novo).</param>
     public OnlineCharacter(
         long characterId,
         string name,
@@ -40,7 +42,8 @@ public sealed class OnlineCharacter
         Inventory inventory,
         Equipment equipment,
         IEnumerable<string>? learnedSkills = null,
-        QuestLog? quests = null)
+        QuestLog? quests = null,
+        PvpState? pvp = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(classId);
@@ -59,6 +62,7 @@ public sealed class OnlineCharacter
         Inventory = inventory;
         Equipment = equipment;
         Quests = quests ?? new QuestLog();
+        Pvp = pvp ?? new PvpState();
         foreach (var skillId in learnedSkills ?? [])
         {
             _learnedSkills.Add(skillId);
@@ -70,6 +74,13 @@ public sealed class OnlineCharacter
     /// na thread do ciclo).
     /// </summary>
     public QuestLog Quests { get; }
+
+    /// <summary>
+    /// Estado de PvP (karma e marcação; ver <c>docs/tecnico/pvp.md</c>): a
+    /// mesma instância que a zona usa (mutável, só na thread do ciclo). O
+    /// karma vem do banco e vai na cópia; a marcação começa vazia e não é gravada.
+    /// </summary>
+    public PvpState Pvp { get; }
 
     private readonly HashSet<string> _learnedSkills = new(StringComparer.Ordinal);
 
@@ -309,7 +320,8 @@ public sealed class OnlineCharacters
             character.LearnedSkills.Order(StringComparer.Ordinal).ToArray(),
             character.Quests.ActiveEntries(),
             character.Quests.CompletedIds,
-            character.ActionBar.ToEntries());
+            character.ActionBar.ToEntries(),
+            character.Pvp.Karma);
     }
 
     /// <summary>Monta a cópia de todos os personagens dentro do jogo.</summary>

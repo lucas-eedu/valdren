@@ -199,6 +199,27 @@ public sealed class Equipment
     }
 
     /// <summary>
+    /// Tira o item do espaço sem devolvê-lo ao inventário (a queda do item
+    /// equipado na morte com karma, ver <c>docs/tecnico/pvp.md</c>). Espaço
+    /// inexistente ou vazio: nada muda.
+    /// </summary>
+    /// <param name="slot">Espaço de equipamento.</param>
+    /// <param name="itemId">Id do item tirado, no sucesso.</param>
+    /// <returns><c>false</c> se o espaço não existe ou está vazio.</returns>
+    public bool TryTake(EquipmentSlot slot, [NotNullWhen(true)] out string? itemId)
+    {
+        if (!IsValidSlot(slot) || _slots[(int)slot] is not { } found)
+        {
+            itemId = null;
+            return false;
+        }
+
+        _slots[(int)slot] = null;
+        itemId = found;
+        return true;
+    }
+
+    /// <summary>
     /// Soma dos bônus dos itens equipados, como modificador para o
     /// <see cref="StatCalculator.Compute"/>: só os 6 atributos de
     /// <see cref="ItemBonuses"/>; intervalo, alcance e regenerações em 0.

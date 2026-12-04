@@ -29,7 +29,8 @@ A zona guarda por jogador o diálogo aberto: a entidade do NPC, o nó atual e o 
 2. Item de coleta (`EntityKind.Gatherable`, tarefa 6.2) visível: é o pedido de pegar o item, com as respostas `GatherRejected` e sem abrir nem fechar diálogo (`docs/tecnico/missoes.md`). O item no chão do auto-loot (#231) também chega como `Gatherable` e é conferido antes: só o dono pega (`GatherRejected(NotYours)` para os outros; ver `docs/tecnico/2026-12-04-auto-loot.md`).
 3. Entidade inexistente, de outra zona, fora da área de interesse, o próprio jogador ou que não é NPC, item no chão nem item de coleta: `DialogRejected(InvalidTarget)`.
 4. NPC a mais de `ZoneOptions.NpcInteractRangeTiles` (3, **provisório**) pela distância de Chebyshev: `DialogRejected(OutOfRange)`. Não exige linha de visão (**provisório**).
-5. Aceito: avança os objetivos `falar` do NPC nas missões ativas (`QuestProgress`), abre o diálogo no nó inicial do NPC (substitui o que estava aberto, com o mesmo NPC ou outro) e envia `DialogShown` com o nome do NPC, o texto do nó e os textos das escolhas visíveis. O `falar` vem antes das escolhas, para a entrega já aparecer na mesma conversa.
+5. Jogador com karma maior que 0 (#238, decidido por delegação, a revisar): `DialogRejected(Karma)`, sem abrir o diálogo e sem avançar `falar`; os NPCs não atendem quem carrega karma (ver `docs/tecnico/pvp.md`). Item de coleta, item no chão, troca e loja de jogador continuam liberados.
+6. Aceito: avança os objetivos `falar` do NPC nas missões ativas (`QuestProgress`), abre o diálogo no nó inicial do NPC (substitui o que estava aberto, com o mesmo NPC ou outro) e envia `DialogShown` com o nome do NPC, o texto do nó e os textos das escolhas visíveis. O `falar` vem antes das escolhas, para a entrega já aparecer na mesma conversa.
 
 Vale em zona segura e fora dela.
 
@@ -71,7 +72,7 @@ A versão 13 acrescenta as mensagens do aprendizado (`SkillLearned`, `SkillLearn
 | `DialogClosed` | 125 | servidor → só o jogador | `NpcEntityId` |
 | `DialogRejected` | 126 | servidor → só o jogador | `Reason` (`DialogRejectReason`) |
 
-`DialogRejectReason : byte`: `Unknown = 0`, `InvalidTarget = 1`, `OutOfRange = 2`, `NoDialogOpen = 3`, `InvalidChoice = 4`, `InCombat = 5` (versão 18: ação recusada porque o jogador está em combate; o diálogo continua aberto; texto no cliente: "Você está em combate. Volte quando a luta acabar."). Nenhuma tag antiga mudou.
+`DialogRejectReason : byte`: `Unknown = 0`, `InvalidTarget = 1`, `OutOfRange = 2`, `NoDialogOpen = 3`, `InvalidChoice = 4`, `InCombat = 5` (versão 18: ação recusada porque o jogador está em combate; o diálogo continua aberto; texto no cliente: "Você está em combate. Volte quando a luta acabar."), `Karma = 6` (versão 26, #238: o jogador tem karma e o NPC não atende; texto no cliente: "Ninguém aqui fala com quem carrega sangue inocente."). Nenhuma tag antiga mudou.
 
 O `GameStep` repassa os dois pedidos ao `GameWorld`, que entrega à zona da sessão (como o `SelectTarget`).
 

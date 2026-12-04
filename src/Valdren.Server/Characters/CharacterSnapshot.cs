@@ -40,6 +40,7 @@ namespace Valdren.Server.Characters;
 /// ciclo (<see cref="Valdren.Shared.ActionBar.ActionBar.ToEntries"/>); nulo é
 /// nenhum (a gravação troca as linhas por nenhuma).
 /// </param>
+/// <param name="Karma">Karma do personagem (0 é sem karma; ver <c>docs/tecnico/pvp.md</c>).</param>
 public sealed record CharacterSnapshot(
     long CharacterId,
     string ZoneId,
@@ -55,7 +56,8 @@ public sealed record CharacterSnapshot(
     IReadOnlyList<string>? LearnedSkills = null,
     IReadOnlyList<QuestProgressEntry>? ActiveQuests = null,
     IReadOnlyList<string>? CompletedQuests = null,
-    IReadOnlyList<ActionBarEntry>? ActionBar = null)
+    IReadOnlyList<ActionBarEntry>? ActionBar = null,
+    int Karma = 0)
 {
     /// <summary>A barra de ação; vazia quando <see cref="ActionBar"/> é nulo.</summary>
     public IReadOnlyList<ActionBarEntry> ActionBarOrEmpty => ActionBar ?? [];
@@ -89,7 +91,8 @@ public sealed record CharacterSnapshot(
         && LearnedSkillsOrEmpty.SequenceEqual(other.LearnedSkillsOrEmpty, StringComparer.Ordinal)
         && ActiveQuestsOrEmpty.SequenceEqual(other.ActiveQuestsOrEmpty)
         && CompletedQuestsOrEmpty.SequenceEqual(other.CompletedQuestsOrEmpty, StringComparer.Ordinal)
-        && ActionBarOrEmpty.SequenceEqual(other.ActionBarOrEmpty);
+        && ActionBarOrEmpty.SequenceEqual(other.ActionBarOrEmpty)
+        && Karma == other.Karma;
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -134,6 +137,7 @@ public sealed record CharacterSnapshot(
             hash.Add(entry);
         }
 
+        hash.Add(Karma);
         return hash.ToHashCode();
     }
 
@@ -153,7 +157,8 @@ public sealed record CharacterSnapshot(
             .Append(", LearnedSkills = [").AppendJoin(", ", LearnedSkillsOrEmpty).Append(']')
             .Append(", ActiveQuests = [").AppendJoin(", ", ActiveQuestsOrEmpty).Append(']')
             .Append(", CompletedQuests = [").AppendJoin(", ", CompletedQuestsOrEmpty).Append(']')
-            .Append(", ActionBar = [").AppendJoin(", ", ActionBarOrEmpty).Append(']');
+            .Append(", ActionBar = [").AppendJoin(", ", ActionBarOrEmpty).Append(']')
+            .Append(", Karma = ").Append(Karma);
         return true;
     }
 }

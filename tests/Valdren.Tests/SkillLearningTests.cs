@@ -351,7 +351,8 @@ public class SkillLearningTests
 
         var sent = _sessions.SentTo(1);
         var status = Array.FindIndex(sent, m => m is PlayerStatus);
-        Assert.Equal(new LearnedSkills([]), sent[status + 1]);
+        Assert.Equal(new KarmaChanged(0), sent[status + 1]);
+        Assert.Equal(new LearnedSkills([]), sent[status + 2]);
 
         Send(new InteractWithEntity(Bram(zone)));
         Send(new ChooseDialogOption(0));

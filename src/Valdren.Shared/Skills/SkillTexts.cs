@@ -62,6 +62,7 @@ public static class SkillTexts
     {
         DialogRejectReason.OutOfRange => "Chegue mais perto para conversar.",
         DialogRejectReason.InCombat => "Você está em combate. Volte quando a luta acabar.",
+        DialogRejectReason.Karma => Pvp.PvpTexts.NpcRefusal,
         _ => "Não foi possível conversar.",
     };
 }
