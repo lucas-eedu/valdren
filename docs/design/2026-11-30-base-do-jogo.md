@@ -52,9 +52,9 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 
 ## Skills
 
-- 5 skills por classe.
+- ~~5 skills por classe.~~ Substituído: **muitas skills por classe**, numa barra de ação grande (decidido pelo Lucas em 2026-12-03, #233).
 - Liberadas nos níveis **1, 5, 10, 15 e 20**; cada uma tem níveis de melhoria até o 30. *(proposta)*
-- Teclas 1–5; ataque básico automático no alvo.
+- ~~Teclas 1–5~~ Substituído pela barra de ação de 24 espaços, com skills, buffs e consumíveis, teclas configuráveis e uso automático marcado com o clique direito (decidido pelo Lucas em 2026-12-03, #233; tamanho, teclas padrão e layout decididos por delegação, a revisar: `docs/design/2026-12-04-valores-provisorios-barra-de-acao.md`). Ataque básico automático no alvo.
 
 **Skill inicial** (decidido pelo Lucas em 2026-12-03, #230): todo personagem novo nasce com a skill inicial da classe já aprendida, no espaço 1 da barra e pronta para usar contra os mobs iniciais; o personagem antigo que não a tem a recebe ao entrar. Decidido por delegação, a revisar: a skill inicial do Healer é o Lampejo do Cetro, que desce para o nível 1 (a do nível 1 dele era a cura); os mestres de classe não oferecem mais a skill inicial, só as seguintes; custo e recarga das quatro skills iniciais baixaram. Ver `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`.
 

@@ -299,6 +299,19 @@ public sealed class GameData
             .ToArray();
     }
 
+    /// <summary>
+    /// Todas as skills da classe (aprendidas ou não), em ordem de
+    /// <see cref="SkillData.RequiredLevel"/>, com empate pela ordem do
+    /// arquivo; vazia para classe nula ou sem skills. Usada no livro de skills.
+    /// </summary>
+    public IReadOnlyList<SkillData> ClassSkills(string? classId) =>
+        classId is null
+            ? []
+            : Skills
+                .Where(s => string.Equals(s.ClassId, classId, StringComparison.Ordinal))
+                .OrderBy(s => s.RequiredLevel)
+                .ToArray();
+
     /// <summary>Classes, na ordem de <c>data/classes.json</c>.</summary>
     public IReadOnlyList<ClassData> Classes { get; }
 

@@ -16,6 +16,18 @@ public static class ItemTooltip
     /// <summary>PROVISÓRIO: tipo de item de missão.</summary>
     public const string QuestType = "Item de missão";
 
+    /// <summary>PROVISÓRIO: tipo de consumível.</summary>
+    public const string ConsumableType = "Consumível";
+
+    /// <summary>PROVISÓRIO: vida restaurada por um consumível.</summary>
+    public static string RestoresHp(int amount) => $"Restaura {Number(amount)} de vida";
+
+    /// <summary>PROVISÓRIO: mana restaurada por um consumível.</summary>
+    public static string RestoresMp(int amount) => $"Restaura {Number(amount)} de mana";
+
+    /// <summary>PROVISÓRIO: recarga de um consumível, em segundos arredondados para cima.</summary>
+    public static string Cooldown(int cooldownMs) => $"Recarga: {Number((Math.Max(0, cooldownMs) + 999) / 1000)} s";
+
     /// <summary>PROVISÓRIO: aviso de classe que não pode usar o item.</summary>
     public const string WrongClassWarning = "Sua classe não pode usar este item.";
 
@@ -59,6 +71,21 @@ public static class ItemTooltip
             {
                 lines.Add(Bonus(name, value));
             }
+        }
+        else if (item.Type == ItemType.Consumable && item.Consumable is { } consumable)
+        {
+            lines.Add(ConsumableType);
+            if (consumable.RestoreHp > 0)
+            {
+                lines.Add(RestoresHp(consumable.RestoreHp));
+            }
+
+            if (consumable.RestoreMp > 0)
+            {
+                lines.Add(RestoresMp(consumable.RestoreMp));
+            }
+
+            lines.Add(Cooldown(consumable.CooldownMs));
         }
         else
         {

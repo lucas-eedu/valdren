@@ -4,6 +4,7 @@ using Valdren.Server.Chat;
 using Valdren.Server.Network;
 using Valdren.Server.Parties;
 using Valdren.Server.World;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
@@ -222,6 +223,18 @@ public sealed class GameStep
                             HandleSetAutoLoot(command.SessionId, autoLoot.Enabled);
                             break;
 
+                        case SetActionBarSlot setSlot:
+                            HandleSetActionBarSlot(command.SessionId, setSlot);
+                            break;
+
+                        case MoveActionBarSlot moveSlot:
+                            HandleMoveActionBarSlot(command.SessionId, moveSlot.FromSlot, moveSlot.ToSlot);
+                            break;
+
+                        case UseItem useItem:
+                            HandleUseItem(command.SessionId, useItem.ItemId);
+                            break;
+
                         case RespawnRequest:
                             Respawn(command.SessionId);
                             break;
@@ -319,12 +332,17 @@ public sealed class GameStep
         }
 
         // Skills aprendidas com o mestre: passam ao personagem em jogo e vão
-        // na próxima cópia (sem salvar na hora).
+        // na próxima cópia (sem salvar na hora). A que ainda não está na barra
+        // vai ao primeiro espaço vazio (com a barra cheia, não entra).
         foreach (var learned in _world.LearnedSkills)
         {
             if (_online.TryGet(learned.SessionId, out var learner))
             {
                 learner.Learn(learned.SkillId);
+                if (learner.ActionBar.PlaceInFirstEmpty(ActionBarSlotKind.Skill, learned.SkillId, out var placed))
+                {
+                    SendActionBarSlot(learned.SessionId, learner, placed);
+                }
             }
         }
 
@@ -395,8 +413,8 @@ public sealed class GameStep
     /// (cheias se nulas, cortadas no máximo), passa a aparência e as skills
     /// aprendidas à zona e envia o <see cref="PlayerStatus"/> logo depois do
     /// <see cref="ServerWelcome"/>, o <see cref="LearnedSkills"/> logo depois
-    /// dele, então o <see cref="InventoryState"/> e, por fim, o
-    /// <see cref="ActiveQuests"/> (sempre, vazio sem missão); as missões e o
+    /// dele, então o <see cref="InventoryState"/>, o <see cref="ActionBarState"/>
+    /// e, por fim, o <see cref="ActiveQuests"/> (sempre, vazio sem missão); as missões e o
     /// inventário passam à zona como as mesmas instâncias. Personagem salvo com
     /// vida 0 (desconectou morto) entra direto no ponto de renascimento, com
     /// vida e mana cheias, sem nova perda. Classe, nível, inventário ou
@@ -468,6 +486,13 @@ public sealed class GameStep
             _world.JoinAt(sessionId, character.Name, character.ZoneId, character.X, character.Y, combat);
         }
 
+        // Barra de ação: a carregada (já saneada pelo serviço, saneada de novo
+        // aqui contra as aprendidas) ou, sem nenhuma linha salva, a padrão.
+        var learnedSet = new HashSet<string>(learned, StringComparer.Ordinal);
+        online.ActionBar = character.ActionBar is null && !character.HasSavedActionBar
+            ? ActionBar.DefaultFor(_gameData, cls.Id, learned)
+            : ActionBar.FromEntries(character.ActionBar ?? [], _gameData, cls.Id, learnedSet.Contains, out _);
+
         _online.Add(sessionId, online);
         _sessions.TrySend(sessionId, online.ToStatus());
         _sessions.TrySend(sessionId, new LearnedSkills(learned));
@@ -476,6 +501,7 @@ public sealed class GameStep
             new InventoryState(
                 Inventory.SlotCount,
                 inventory.ToEntries().Select(e => new InventorySlotState(e.Slot, e.ItemId, e.Quantity)).ToArray()));
+        _sessions.TrySend(sessionId, new ActionBarState(online.ActionBar.ToEntries()));
         _sessions.TrySend(
             sessionId,
             new ActiveQuests(quests.ActiveEntries().Select(q => new QuestProgressState(q.QuestId, q.Progress.ToArray())).ToArray()));
@@ -508,6 +534,135 @@ public sealed class GameStep
         {
             _world.SetAutoLoot(sessionId, enabled);
         }
+    }
+
+    /// <summary>
+    /// Pedido de trocar um espaço da barra de ação (ver
+    /// <c>docs/tecnico/barra-de-acao.md</c>). Sessão fora do jogo ou espaço
+    /// fora de 0 a 23: ignorado sem resposta. Aceito: um
+    /// <see cref="ActionBarSlotChanged"/> por espaço mudado. Recusado: o
+    /// <see cref="ActionBarSlotChanged"/> com o valor atual do espaço pedido.
+    /// As skills aprendidas que a zona ainda não copiou também contam. Não
+    /// salva na hora.
+    /// </summary>
+    private void HandleSetActionBarSlot(long sessionId, SetActionBarSlot request)
+    {
+        if (!_online.TryGet(sessionId, out var character) || !ActionBar.IsValidSlot(request.Slot))
+        {
+            return;
+        }
+
+        bool IsLearned(string skillId) =>
+            character.LearnedSkills.Contains(skillId) || _world.IsSkillLearnedInZone(sessionId, skillId);
+
+        if (!character.ActionBar.TrySet(
+                request.Slot,
+                request.Kind,
+                request.RefId ?? string.Empty,
+                request.AutoUse,
+                _gameData,
+                character.ClassId,
+                IsLearned,
+                out var changed))
+        {
+            SendActionBarSlot(sessionId, character, request.Slot);
+            return;
+        }
+
+        foreach (var slot in changed)
+        {
+            SendActionBarSlot(sessionId, character, slot);
+        }
+    }
+
+    /// <summary>
+    /// Pedido de trocar dois espaços da barra de ação: com os dois válidos e
+    /// diferentes, troca os conteúdos (com a marca de automático) e manda os
+    /// dois <see cref="ActionBarSlotChanged"/>; senão, ignora sem resposta.
+    /// </summary>
+    private void HandleMoveActionBarSlot(long sessionId, int fromSlot, int toSlot)
+    {
+        if (!_online.TryGet(sessionId, out var character)
+            || !character.ActionBar.TryMove(fromSlot, toSlot, out var changed))
+        {
+            return;
+        }
+
+        foreach (var slot in changed)
+        {
+            SendActionBarSlot(sessionId, character, slot);
+        }
+    }
+
+    /// <summary>Manda o valor atual de um espaço da barra.</summary>
+    private void SendActionBarSlot(long sessionId, OnlineCharacter character, int slot)
+    {
+        var entry = character.ActionBar.SlotAt(slot);
+        _sessions.TrySend(sessionId, new ActionBarSlotChanged(slot, entry.Kind, entry.RefId, entry.AutoUse));
+    }
+
+    /// <summary>
+    /// Pedido de usar um consumível (ver <see cref="ConsumableRules"/>).
+    /// Sessão fora do jogo ou jogador morto: ignorado sem resposta. Recusa:
+    /// <see cref="ItemUseRejected"/>, sem gastar nada. Aceito: tira uma
+    /// unidade, restaura vida e mana até o máximo pela zona, manda os
+    /// <see cref="InventorySlotChanged"/> dos espaços mudados e o
+    /// <see cref="ItemUsed"/>; o <see cref="PlayerStatus"/> sai no fim do
+    /// passo. Vale em combate e em zona segura. A recarga é por item, fica no
+    /// personagem em jogo e não é gravada.
+    /// </summary>
+    private void HandleUseItem(long sessionId, string? itemId)
+    {
+        if (!_online.TryGet(sessionId, out var character)
+            || character.Vitals.IsDead
+            || !_world.HasSession(sessionId))
+        {
+            return;
+        }
+
+        var id = itemId ?? string.Empty;
+        var now = _clock.Elapsed;
+        var cooldownEnd = character.ItemCooldownEnd(id);
+        var vitals = character.Vitals;
+        var reason = ConsumableRules.Check(
+            _gameData,
+            id,
+            id.Length == 0 ? 0 : character.Inventory.CountOf(id),
+            cooldownEnd is { } end ? (long)end.TotalMilliseconds : null,
+            (long)now.TotalMilliseconds,
+            vitals.CurrentHp,
+            vitals.MaxHp,
+            vitals.CurrentMp,
+            vitals.MaxMp,
+            out var consumable);
+        if (reason is { } rejected)
+        {
+            _sessions.TrySend(sessionId, new ItemUseRejected(id, rejected));
+            return;
+        }
+
+        var change = character.Inventory.TryRemove(id, 1);
+        if (!change.Success)
+        {
+            _sessions.TrySend(sessionId, new ItemUseRejected(id, ItemUseRejectReason.NotInInventory));
+            return;
+        }
+
+        _world.RestorePlayer(sessionId, consumable!.RestoreHp, consumable.RestoreMp);
+        character.SetItemCooldownEnd(id, now + TimeSpan.FromMilliseconds(consumable.CooldownMs));
+        character.StatusChanged = true;
+
+        foreach (var slot in change.ChangedSlots)
+        {
+            var content = character.Inventory[slot];
+            _sessions.TrySend(
+                sessionId,
+                content.IsEmpty
+                    ? new InventorySlotChanged(slot, string.Empty, 0)
+                    : new InventorySlotChanged(slot, content.ItemId, content.Quantity));
+        }
+
+        _sessions.TrySend(sessionId, new ItemUsed(id, consumable.CooldownMs));
     }
 
     /// <summary>

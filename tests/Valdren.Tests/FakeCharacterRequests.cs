@@ -1,6 +1,7 @@
 using Valdren.Server.Characters;
 using Valdren.Server.Network;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
@@ -51,6 +52,7 @@ public sealed class FakeCharacterRequests : ICharacterRequests
     /// <summary>
     /// Cria o personagem direto, sem pedido; devolve o id. Padrão: DK nível 1,
     /// vida e mana nulas (cheias), inventário vazio, nada equipado, nenhuma skill aprendida e nenhuma missão.
+    /// Barra de ação nula = sem nenhuma linha salva (a entrada monta a padrão).
     /// </summary>
     public long Seed(
         long accountId,
@@ -67,7 +69,8 @@ public sealed class FakeCharacterRequests : ICharacterRequests
         IReadOnlyList<string>? learnedSkills = null,
         IReadOnlyList<QuestProgressEntry>? activeQuests = null,
         IReadOnlyList<string>? completedQuests = null,
-        CharacterLook? look = null)
+        CharacterLook? look = null,
+        IReadOnlyList<ActionBarEntry>? actionBar = null)
     {
         // Contador próprio: depois de apagar, a contagem repetiria um id.
         var id = ++_lastId;
@@ -89,7 +92,9 @@ public sealed class FakeCharacterRequests : ICharacterRequests
                 learnedSkills,
                 activeQuests,
                 completedQuests,
-                look ?? CharacterLookDefaults.Look)));
+                look ?? CharacterLookDefaults.Look,
+                actionBar,
+                HasSavedActionBar: actionBar is not null)));
         return id;
     }
 

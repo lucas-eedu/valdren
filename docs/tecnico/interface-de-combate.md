@@ -15,7 +15,7 @@ Cliente (Godot, conferido à mão):
 
 - `client/Main.cs`: entrada (clique, Tab, Esc), mensagens novas e o alvo local.
 - `client/EntityAvatar.cs` (nome novo do boneco provisório desde a tarefa 5.3): rótulo com nível, marcador de alvo, passo e esmaecer; nos monstros e NPCs, o círculo com cor por tipo, o piscar e o avanço; nos jogadores, o boneco em camadas (`client/LayeredCharacter.cs`, ver `docs/tecnico/boneco-em-camadas.md`).
-- `client/CombatHud.cs`: barras do jogador, quadro do alvo e aviso de subida de nível (camada 4).
+- `client/CombatHud.cs`: nível e barra de experiência do jogador, quadro do alvo e aviso de subida de nível (camada 4). Desde a #233, a vida e a mana ficam no `client/ActionBarHud.cs`, acima da barra de ação (ver `docs/tecnico/barra-de-acao.md`).
 - `client/DeathScreen.cs`: tela de morte (camada 8).
 - `client/FloatingNumber.cs`: número de dano.
 - `client/ProjectileEffect.cs`: golpe que viaja do atacante ao alvo, desenhado em código (desde a #229).
@@ -33,7 +33,7 @@ Camadas presas à janela: HUD 4, minimapa 5, janelas de inventário e equipament
 
 ## Barras e quadro do alvo
 
-- A cada `PlayerStatus`: vida e mana (`HudFractions.Fraction`, texto `atual / máximo`), experiência do nível (`HudFractions.Experience` com a curva de `ClientGameData`) e o nível. No nível 30 a barra fica cheia e o texto é "Experiência máxima". Sem dados do jogo, a barra de experiência fica vazia.
+- A cada `PlayerStatus`: vida e mana (`HudFractions.Fraction`, texto `atual / máximo`; desde a #233 saíram do canto inferior esquerdo e ficam acima da barra de ação, a vida sobre o bloco esquerdo e a mana sobre o direito), experiência do nível (`HudFractions.Experience` com a curva de `ClientGameData`) e o nível. No nível 30 a barra fica cheia e o texto é "Experiência máxima". Sem dados do jogo, a barra de experiência fica vazia.
 - Quadro do alvo: nome, nível e a vida em milésimos (`HudFractions.FromPermille`) do último `EntityDamaged`; 1000 até o primeiro dano.
 - `EntityLevelUp` troca o nível do boneco (e do quadro, se for o alvo); do próprio jogador, mostra o aviso de subida por 3 s.
 - Desde a #220, a raiz do `CombatHud` e a da `DeathScreen` usam `SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect)`: com `SetAnchorsPreset` o nó, já na árvore com tamanho 0, continuava com tamanho 0, e o quadro do alvo saía cortado no canto superior esquerdo. Ver [resolução e tela cheia](2026-12-03-resolucao-e-tela-cheia.md).

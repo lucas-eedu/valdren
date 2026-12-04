@@ -240,7 +240,7 @@ public static class GameDataLoader
     private const string SkillClassField = "classId";
 
     /// <summary>Valores de <c>type</c> dos itens no JSON, na ordem de <see cref="ItemType"/>.</summary>
-    public static IReadOnlyList<string> ItemTypeNames { get; } = ["equipamento", "missao"];
+    public static IReadOnlyList<string> ItemTypeNames { get; } = ["equipamento", "missao", "consumivel"];
 
     /// <summary>Valores de <c>slot</c> dos itens no JSON, na ordem de <see cref="EquipmentSlot"/>.</summary>
     public static IReadOnlyList<string> EquipmentSlotNames { get; } =
@@ -267,6 +267,8 @@ public static class GameDataLoader
     /// diferentes de 0. Opcional, só em <c>equipamento</c>: <c>visual</c>, a
     /// peça do boneco (<c>piece</c>, do catálogo <see cref="LpcPieces"/> e do
     /// tipo do espaço) e a cor (<c>modulate</c>, <c>#RRGGBB</c>, opcional).
+    /// Só em <c>consumivel</c> (obrigatórios nele): <c>restoreHp</c> e
+    /// <c>restoreMp</c> (≥ 0, soma ≥ 1) e <c>cooldownMs</c> (≥ 0).
     /// </summary>
     public static DataFileSpec ItemsSpec { get; } = new(
         "items",
@@ -282,7 +284,14 @@ public static class GameDataLoader
             new DataFieldSpec("twoHanded", DataFieldKind.Boolean, Required: false),
             new DataFieldSpec("bonuses", DataFieldKind.Object, Required: false),
             new DataFieldSpec(VisualField, DataFieldKind.Object, Required: false),
+            new DataFieldSpec(RestoreHpField, DataFieldKind.Integer, Required: false, MinValue: 0),
+            new DataFieldSpec(RestoreMpField, DataFieldKind.Integer, Required: false, MinValue: 0),
+            new DataFieldSpec(CooldownMsField, DataFieldKind.Integer, Required: false, MinValue: 0),
         ]);
+
+    private const string RestoreHpField = "restoreHp";
+    private const string RestoreMpField = "restoreMp";
+    private const string CooldownMsField = "cooldownMs";
 
     /// <summary>
     /// Especificação de <c>data/dialogs.json</c>: um elemento por nó, com o
@@ -1910,6 +1919,21 @@ public static class GameDataLoader
                 }
             }
 
+            if (type == ItemType.Consumable)
+            {
+                ValidateConsumable(file, item, errors);
+            }
+            else if (type is not null)
+            {
+                foreach (var (field, problem) in ConsumableFields)
+                {
+                    if (item.Values.ContainsKey(field))
+                    {
+                        errors.Add(new DataError(file, item.Id, field, problem));
+                    }
+                }
+            }
+
             if (hasStackable && TryInteger(item, "maxStack", out var maxStack) && maxStack >= 1)
             {
                 if (!stackable && maxStack != 1)
@@ -1958,6 +1982,40 @@ public static class GameDataLoader
                     : null;
                 ValidateVisual(file, item.Id, visual, slot, errors);
             }
+        }
+    }
+
+    /// <summary>Campos que só existem em <c>consumivel</c>, com o texto do problema quando aparecem em outro tipo.</summary>
+    private static readonly (string Field, string OnlyConsumable)[] ConsumableFields =
+    [
+        (RestoreHpField, "só consumível restaura vida"),
+        (RestoreMpField, "só consumível restaura mana"),
+        (CooldownMsField, "só consumível tem recarga"),
+    ];
+
+    /// <summary>
+    /// Confere um consumível: os três campos obrigatórios e a soma de
+    /// <c>restoreHp</c> e <c>restoreMp</c> pelo menos 1 (quando os dois são
+    /// inteiros válidos).
+    /// </summary>
+    private static void ValidateConsumable(string file, ParsedItem item, List<DataError> errors)
+    {
+        foreach (var (field, _) in ConsumableFields)
+        {
+            if (!item.Values.ContainsKey(field))
+            {
+                errors.Add(new DataError(file, item.Id, field, "campo obrigatório ausente em consumível"));
+            }
+        }
+
+        if (TryInteger(item, RestoreHpField, out var hp)
+            && TryInteger(item, RestoreMpField, out var mp)
+            && hp >= 0
+            && mp >= 0
+            && hp + mp < 1)
+        {
+            errors.Add(new DataError(
+                file, item.Id, RestoreHpField, $"{RestoreHpField} + {RestoreMpField} precisa ser pelo menos 1, veio {hp + mp}"));
         }
     }
 
@@ -2340,13 +2398,21 @@ public static class GameDataLoader
                     : null);
         }
 
+        var consumable = type == ItemType.Consumable
+            ? new ConsumableData(
+                item.Integer(RestoreHpField),
+                item.Integer(RestoreMpField),
+                item.Integer(CooldownMsField))
+            : null;
+
         return new ItemData(
             item.Id,
             item.Text("name"),
             type,
             item.Values["stackable"].GetBoolean(),
             item.Integer("maxStack"),
-            equipment);
+            equipment,
+            consumable);
     }
 
     private const string EffectTypeField = "type";

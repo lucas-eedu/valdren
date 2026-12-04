@@ -85,8 +85,14 @@ public static class Protocol
     /// só ao dono do loot, com o enum <c>LootDestination</c>; o
     /// <c>GatherRejectReason</c> ganha <c>NotYours</c> (4), para o item no
     /// chão de outro jogador.
+    /// Versão 23: barra de ação e consumíveis; entram <c>SetActionBarSlot</c>
+    /// (tag 27), <c>MoveActionBarSlot</c> (28), <c>UseItem</c> (29),
+    /// <c>ActionBarState</c> (149), enviado ao entrar no mundo logo depois do
+    /// <c>InventoryState</c>, <c>ActionBarSlotChanged</c> (150),
+    /// <c>ItemUsed</c> (151) e <c>ItemUseRejected</c> (152), com os enums
+    /// <c>ActionBarSlotKind</c> e <c>ItemUseRejectReason</c>.
     /// </summary>
-    public const int Version = 22;
+    public const int Version = 23;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

@@ -1222,6 +1222,26 @@
       "type": "missao",
       "stackable": false,
       "maxStack": 1
+    },
+    {
+      "id": "tonico-de-cicatriz",
+      "name": "Tônico de cicatriz",
+      "type": "consumivel",
+      "stackable": true,
+      "maxStack": 50,
+      "restoreHp": 60,
+      "restoreMp": 0,
+      "cooldownMs": 10000
+    },
+    {
+      "id": "infusao-de-vigilia",
+      "name": "Infusão de vigília",
+      "type": "consumivel",
+      "stackable": true,
+      "maxStack": 50,
+      "restoreHp": 0,
+      "restoreMp": 40,
+      "cooldownMs": 10000
     }
   ]
 }

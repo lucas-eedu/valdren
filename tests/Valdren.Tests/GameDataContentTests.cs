@@ -327,10 +327,10 @@ public class GameDataContentTests
             Assert.Single(quest.Objectives));
 
         // Recompensa provisória da 6.3 (120), revista na cadeia única da #222:
-        // 150 de experiência, sem itens.
+        // 150 de experiência; desde a #233, também 5 tônicos de cicatriz.
         Assert.NotNull(quest.Rewards);
         Assert.Equal(150, quest.RewardsOrNone.Experience);
-        Assert.Empty(quest.RewardsOrNone.Items);
+        Assert.Equal([new QuestRewardItemData("tonico-de-cicatriz", 5)], quest.RewardsOrNone.Items);
         Assert.True(TestGameData.Real.TryGetQuest("coelhos-dos-pastos", out _));
         Assert.False(TestGameData.Real.TryGetQuest("Coelhos-dos-pastos", out _));
     }

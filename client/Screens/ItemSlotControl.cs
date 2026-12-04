@@ -37,6 +37,7 @@ public partial class ItemSlotControl : Panel
     // Chaves do dicionário de arrastar.
     private const string AreaKey = "area";
     private const string IndexKey = "index";
+    private const string ItemIdKey = "itemId";
 
     private readonly StyleBoxFlat _style = new()
     {
@@ -51,6 +52,7 @@ public partial class ItemSlotControl : Panel
     private TextureRect _icon = null!;
     private Label _quantity = null!;
     private bool _hasItem;
+    private string _itemId = string.Empty;
 
     /// <summary>Onde este espaço fica (área e índice).</summary>
     public ItemSlotRef SlotRef { get; set; }
@@ -99,6 +101,7 @@ public partial class ItemSlotControl : Panel
     public void ShowEmpty()
     {
         _hasItem = false;
+        _itemId = string.Empty;
         _icon.Texture = null;
         _icon.Modulate = Colors.White;
         _quantity.Text = string.Empty;
@@ -125,6 +128,7 @@ public partial class ItemSlotControl : Panel
         }
 
         _hasItem = true;
+        _itemId = itemId;
         _quantity.Text = quantity > 1 ? quantity.ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
 
         if (data is not null && data.TryGetItem(itemId, out var item))
@@ -177,7 +181,30 @@ public partial class ItemSlotControl : Panel
         {
             [AreaKey] = (int)SlotRef.Area,
             [IndexKey] = SlotRef.Index,
+            [ItemIdKey] = _itemId,
         };
+    }
+
+    /// <summary>
+    /// Lê o id do item de um arrastar começado num <see cref="ItemSlotControl"/>,
+    /// para a barra de ação reconhecer o item (ela só aceita consumível).
+    /// </summary>
+    public static bool TryReadDraggedItemId(Variant data, out string itemId)
+    {
+        itemId = string.Empty;
+        if (data.VariantType != Variant.Type.Dictionary)
+        {
+            return false;
+        }
+
+        var dictionary = data.AsGodotDictionary();
+        if (!dictionary.TryGetValue(ItemIdKey, out var id) || id.VariantType != Variant.Type.String)
+        {
+            return false;
+        }
+
+        itemId = id.AsString();
+        return itemId.Length > 0;
     }
 
     public override bool _CanDropData(Vector2 atPosition, Variant data) => TryReadDrag(data, out _);

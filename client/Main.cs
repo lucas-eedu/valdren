@@ -5,6 +5,7 @@ using Valdren.Client.Interface;
 using Valdren.Client.Network;
 using Valdren.Client.Screens;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Chat;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
@@ -17,7 +18,6 @@ using Valdren.Shared.Parties;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Skills;
 using Valdren.Shared.World;
-using SharedSkillBar = Valdren.Shared.Skills.SkillBar;
 
 namespace Valdren.Client;
 
@@ -59,9 +59,15 @@ namespace Valdren.Client;
 /// janelas de inventário e equipamento, espelhos do estado enviado pelo
 /// servidor; todo gesto nelas vira pedido (<see cref="ItemActions"/>) e Esc
 /// as fecha antes de limpar o alvo (ver <c>docs/tecnico/telas-de-itens.md</c>).
-/// As teclas 1 a 5 usam as skills da barra (<see cref="SkillBar"/>), com a
-/// mira de área (<see cref="AreaAimIndicator"/>) para as skills de chão (ver
-/// <c>docs/tecnico/mestres-e-barra-de-skills.md</c>). O primeiro clique num
+/// As teclas do mapa (<see cref="ActionBarKeymap"/>, salvo pelo
+/// <see cref="KeymapPreferences"/>) e o clique esquerdo usam os 24 espaços da
+/// barra de ação (<see cref="ActionBarHud"/>, com o estado no
+/// <see cref="ClientActionBar"/>): skill com a mira de área
+/// (<see cref="AreaAimIndicator"/>) para as de chão, consumível com
+/// <see cref="UseItem"/>. A tecla K abre o livro de skills
+/// (<see cref="SkillBookWindow"/>), de onde as skills aprendidas são
+/// arrastadas para a barra; os consumíveis vêm do inventário (ver
+/// <c>docs/tecnico/barra-de-acao.md</c>). O primeiro clique num
 /// NPC só o escolhe como alvo; o segundo clique nele abre a conversa
 /// (<see cref="InteractWithEntity"/>, que também pega o item de coleta). A
 /// tecla F (<see cref="InteractKey"/>) conversa com o alvo, quando é NPC ou
@@ -85,8 +91,9 @@ namespace Valdren.Client;
 /// os NPCs e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos (ver
 /// <c>docs/tecnico/interface-de-missoes.md</c>). Esc esconde o diálogo (e só
 /// isso, quando ele está aberto), senão sai da mira, depois fecha o diário,
-/// depois as janelas de itens e por último limpa o alvo. Recusas, o aprendizado e os avisos de missão aparecem
-/// como aviso curto acima da barra. O chat (<see cref="ChatWindow"/>, com o
+/// depois o livro de skills, depois as janelas de itens e por último limpa o
+/// alvo. Recusas, o aprendizado e os avisos de missão aparecem
+/// como aviso curto acima da fileira de buffs. O chat (<see cref="ChatWindow"/>, com o
 /// histórico em <see cref="ChatLog"/>) abre com Enter: enquanto digita, Enter
 /// envia, Esc cancela, WASD não move e nenhum atalho age; a linha passa pelo
 /// <see cref="ChatCommandParser"/> (texto local, <c>/g</c>, <c>/convidar</c>,
@@ -142,9 +149,6 @@ public partial class Main : Control
     /// (<see cref="EntityAvatar.NameZIndex"/>). PROVISÓRIO.
     /// </summary>
     private const int AimZIndex = 6;
-
-    // Teclas físicas da barra de skills, na ordem dos espaços.
-    private static readonly Key[] SkillKeys = [Key.Key1, Key.Key2, Key.Key3, Key.Key4, Key.Key5];
 
     // Teclas físicas das escolhas do diálogo (1 a 9), com precedência sobre a barra
     // enquanto a janela está visível. PROVISÓRIO.
@@ -215,7 +219,8 @@ public partial class Main : Control
     private DialogWindow _dialogWindow = null!;
     private QuestTracker _questTracker = null!;
     private QuestJournal _questJournal = null!;
-    private SkillBar _skillBar = null!;
+    private ActionBarHud _actionBarHud = null!;
+    private SkillBookWindow _skillBook = null!;
     private AreaAimIndicator _areaAim = null!;
     private Label _noticeLabel = null!;
     private ulong _noticeHideAtMs;
@@ -243,8 +248,14 @@ public partial class Main : Control
     private int _playerMenuTargetId;
     private string _playerMenuTargetName = string.Empty;
 
-    // Estado da barra de skills do personagem em jogo; nulo fora do jogo ou sem dados.
-    private SharedSkillBar? _skills;
+    // Estado da barra de ação do personagem em jogo; nulo fora do jogo ou sem dados.
+    private ClientActionBar? _skills;
+
+    // Buffs e debuffs da própria entidade, para a fileira acima da barra.
+    private readonly ActiveEffectsView _effects = new();
+
+    // Teclas da barra, lidas das preferências da máquina.
+    private ActionBarKeymap _keymap = new();
 
     // Skill de área em mira; nula fora da mira.
     private SkillData? _aimingSkill;
@@ -353,9 +364,17 @@ public partial class Main : Control
         _hud = new CombatHud { Name = "CombatHud", Visible = false };
         hudLayer.AddChild(_hud);
 
-        // A barra de skills e a linha dos avisos curtos ficam na camada do HUD.
-        _skillBar = new SkillBar { Name = "SkillBar", Visible = false };
-        hudLayer.AddChild(_skillBar);
+        // A barra de ação e a linha dos avisos curtos ficam na camada do HUD.
+        _keymap = KeymapPreferences.Load();
+        _actionBarHud = new ActionBarHud { Name = "ActionBarHud", Visible = false };
+        hudLayer.AddChild(_actionBarHud);
+        _actionBarHud.Keymap = _keymap;
+        _actionBarHud.Items = _items;
+        _actionBarHud.Effects = _effects;
+        _actionBarHud.SlotPressed += PressSlot;
+        _actionBarHud.AutoUseToggled += ToggleAutoUse;
+        _actionBarHud.SlotDropped += HandleActionBarDrop;
+        _actionBarHud.SlotDraggedOut += slot => SendActionBar(new SetActionBarSlot(slot, ActionBarSlotKind.Empty, string.Empty, false));
         _noticeLabel = CreateNoticeLabel();
         hudLayer.AddChild(_noticeLabel);
         _talkHintLabel = CreateTalkHintLabel();
@@ -413,6 +432,15 @@ public partial class Main : Control
         windowsLayer.AddChild(_questJournal);
         _questJournal.AbandonRequested += RequestAbandonQuest;
         _questJournal.CloseRequested += _questJournal.Close;
+
+        // Livro de skills (tecla K), na camada das janelas.
+        _skillBook = new SkillBookWindow { Name = "SkillBook" };
+        windowsLayer.AddChild(_skillBook);
+        _skillBook.KeymapChanged += keymap =>
+        {
+            _keymap = keymap;
+            _actionBarHud.Keymap = keymap;
+        };
 
         // Duplo clique numa missão (diário ou rastreador): caminhada automática até o objetivo.
         _questJournal.QuestActivated += StartQuestWalk;
@@ -579,11 +607,14 @@ public partial class Main : Control
             case Key.L:
                 ToggleJournal();
                 break;
+            case Key.K:
+                ToggleSkillBook();
+                break;
             case Key.Escape:
                 // Esc: com o diálogo visível, só o esconde (sem escolha e sem
                 // mexer em outra janela); senão sai da mira; senão fecha o
-                // diário; senão fecha as janelas de itens; sem nada disso,
-                // limpa o alvo.
+                // diário; senão fecha o livro de skills; senão fecha as
+                // janelas de itens; sem nada disso, limpa o alvo.
                 if (_dialogWindow.Visible)
                 {
                     CloseDialog();
@@ -596,6 +627,10 @@ public partial class Main : Control
                 {
                     _questJournal.Close();
                 }
+                else if (_skillBook.Visible)
+                {
+                    _skillBook.Close();
+                }
                 else if (!CloseItemWindows())
                 {
                     RequestClearTarget();
@@ -603,13 +638,19 @@ public partial class Main : Control
 
                 break;
             default:
-                var slot = Array.IndexOf(SkillKeys, key.PhysicalKeycode);
+                // Teclas da barra: sem modificador, pela tecla física do mapa.
+                if (key.CtrlPressed || key.AltPressed || key.MetaPressed)
+                {
+                    return;
+                }
+
+                var slot = _keymap.SlotForKey(ActionBarHud.KeyName(key.PhysicalKeycode));
                 if (slot < 0)
                 {
                     return;
                 }
 
-                PressSkill(slot);
+                PressSlot(slot);
                 break;
         }
 
@@ -1442,12 +1483,13 @@ public partial class Main : Control
     }
 
     /// <summary>
-    /// Tecla de um espaço da barra (<see cref="SharedSkillBar.Press"/>): pede
-    /// a skill com alvo, entra na mira de área ou mostra a recusa local. Com a
-    /// mira ligada, apertar a tecla da mesma skill cancela a mira e a de
-    /// outra troca. Espaço vazio não faz nada.
+    /// Tecla (ou clique esquerdo) de um espaço da barra
+    /// (<see cref="ClientActionBar.Press"/>): pede a skill com alvo, entra na
+    /// mira de área, pede o consumível ou mostra a recusa local. Com a mira
+    /// ligada, apertar a tecla da mesma skill cancela a mira e a de outra
+    /// troca. Espaço vazio não faz nada.
     /// </summary>
-    private void PressSkill(int slot)
+    private void PressSlot(int slot)
     {
         if (!CanTarget() || _skills is null || _selfId is not { } selfId)
         {
@@ -1468,19 +1510,85 @@ public partial class Main : Control
         EntityKind? targetKind = _targetId is { } targetId && _avatars.TryGetValue(targetId, out var target)
             ? target.Kind
             : null;
-        var action = _skills.Press(slot, selfId, _targetId, targetKind);
+        var itemCount = _skills.ItemAt(slot) is { } item ? _items.CountOf(item.Id) : 0;
+        var action = _skills.Press(slot, selfId, _targetId, targetKind, itemCount);
         switch (action.Kind)
         {
-            case SkillBarActionKind.UseOnEntity:
+            case ActionBarActionKind.UseOnEntity:
                 _connection?.Send(new UseSkill(action.Skill!.Id, action.TargetEntityId));
                 break;
-            case SkillBarActionKind.StartAreaAim:
+            case ActionBarActionKind.StartAreaAim:
                 BeginAim(action.Skill!);
                 break;
-            case SkillBarActionKind.RejectNoTarget:
+            case ActionBarActionKind.RejectNoTarget:
                 ShowNotice(SkillTexts.NoTarget);
                 break;
+            case ActionBarActionKind.UseItem:
+                _connection?.Send(new UseItem(action.ItemId!));
+                break;
+            case ActionBarActionKind.RejectNoItem:
+                ShowNotice(ActionBarTexts.NoItem);
+                break;
         }
+    }
+
+    /// <summary>
+    /// Clique direito num espaço ocupado: pede o mesmo conteúdo com o uso
+    /// automático invertido. A marca só muda com a resposta do servidor.
+    /// </summary>
+    private void ToggleAutoUse(int slot)
+    {
+        if (_skills?.SlotAt(slot) is not { IsEmpty: false } entry)
+        {
+            return;
+        }
+
+        SendActionBar(new SetActionBarSlot(slot, entry.Kind, entry.RefId, !entry.AutoUse));
+    }
+
+    /// <summary>
+    /// Algo solto num espaço da barra: de outro espaço vira
+    /// <see cref="MoveActionBarSlot"/>; skill do livro ou consumível do
+    /// inventário vira <see cref="SetActionBarSlot"/> (sem uso automático).
+    /// </summary>
+    private void HandleActionBarDrop(int toSlot, ActionBarDropSource source, int fromSlot, string refId)
+    {
+        IClientMessage message = source switch
+        {
+            ActionBarDropSource.Slot => new MoveActionBarSlot(fromSlot, toSlot),
+            ActionBarDropSource.Skill => new SetActionBarSlot(toSlot, ActionBarSlotKind.Skill, refId, false),
+            _ => new SetActionBarSlot(toSlot, ActionBarSlotKind.Item, refId, false),
+        };
+        SendActionBar(message);
+    }
+
+    /// <summary>Envia um pedido da barra, só em jogo, conectado e sem a tela de carregamento.</summary>
+    private void SendActionBar(IClientMessage message)
+    {
+        if (!_inGame || _loadingScreen.Visible || _connection is null)
+        {
+            return;
+        }
+
+        _connection.Send(message);
+    }
+
+    /// <summary>Refaz o livro de skills com as aprendidas atuais (aberto ou não).</summary>
+    private void RefreshSkillBook()
+    {
+        _skillBook.Refresh(ClientGameData.Data, _selfClassId, _skills, _keymap);
+    }
+
+    /// <summary>K: abre ou fecha o livro de skills (nada com a tela de carregamento visível).</summary>
+    private void ToggleSkillBook()
+    {
+        if (_loadingScreen.Visible)
+        {
+            return;
+        }
+
+        _skillBook.Refresh(ClientGameData.Data, _selfClassId, _skills, _keymap);
+        _skillBook.Toggle();
     }
 
     /// <summary>Liga a mira de área da skill e mostra a dica.</summary>
@@ -1548,28 +1656,28 @@ public partial class Main : Control
         _noticeHideAtMs = Time.GetTicksMsec() + (ulong)(NoticeSeconds * 1000);
     }
 
-    /// <summary>Linha dos avisos curtos, no centro inferior, logo acima da barra de skills. PROVISÓRIO.</summary>
+    /// <summary>
+    /// Linha dos avisos curtos, acima da fileira de buffs e fora do chat
+    /// (x 400..712, y 384..406 em 960×540; ver <see cref="ActionBarLayout.Notice1"/>). PROVISÓRIO.
+    /// </summary>
     private static Label CreateNoticeLabel()
     {
         var label = new Label
         {
             Name = "NoticeLabel",
             HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        label.SetAnchorsPreset(LayoutPreset.CenterBottom);
-        label.GrowHorizontal = GrowDirection.Both;
-        label.GrowVertical = GrowDirection.Begin;
-        label.OffsetLeft = -300;
-        label.OffsetRight = 300;
-        label.OffsetBottom = -(CombatHud.Margin + SkillBar.SlotPixels + 8);
-        label.OffsetTop = label.OffsetBottom - 24;
+        ActionBarHud.AnchorToCenterBottom(
+            label, ActionBarLayout.For(ActionBarHud.BaseWidth, ActionBarHud.BaseHeight).Notice1);
         return label;
     }
 
     /// <summary>
-    /// Dica "F — Falar", no centro inferior, uma linha (24 px) acima da linha
-    /// dos avisos curtos. Começa escondida. PROVISÓRIO.
+    /// Dica "F — Falar", na segunda linha dos avisos, logo acima da linha dos
+    /// avisos curtos (y 360..382 em 960×540; ver <see cref="ActionBarLayout.Notice2"/>).
+    /// Começa escondida. PROVISÓRIO.
     /// </summary>
     private static Label CreateTalkHintLabel()
     {
@@ -1579,15 +1687,11 @@ public partial class Main : Control
             Text = DialogKeyTexts.TalkHint,
             HorizontalAlignment = HorizontalAlignment.Center,
             MouseFilter = MouseFilterEnum.Ignore,
+            VerticalAlignment = VerticalAlignment.Center,
             Visible = false,
         };
-        label.SetAnchorsPreset(LayoutPreset.CenterBottom);
-        label.GrowHorizontal = GrowDirection.Both;
-        label.GrowVertical = GrowDirection.Begin;
-        label.OffsetLeft = -300;
-        label.OffsetRight = 300;
-        label.OffsetBottom = -(CombatHud.Margin + SkillBar.SlotPixels + 8 + 24);
-        label.OffsetTop = label.OffsetBottom - 24;
+        ActionBarHud.AnchorToCenterBottom(
+            label, ActionBarLayout.For(ActionBarHud.BaseWidth, ActionBarHud.BaseHeight).Notice2);
         return label;
     }
 
@@ -2064,21 +2168,53 @@ public partial class Main : Control
                 Despawn(despawned.EntityId);
                 break;
             case PlayerStatus status:
-                _hud.SetPlayerStatus(
-                    status.Level, status.Experience, status.CurrentHp, status.MaxHp,
-                    status.CurrentMp, status.MaxMp, ClientGameData.Data);
+                _hud.SetPlayerStatus(status.Level, status.Experience, ClientGameData.Data);
+                _actionBarHud.SetStatus(status);
                 _lastStatus = status;
                 _selfLevel = status.Level;
-                _skillBar.CurrentMp = status.CurrentMp;
                 RefreshItemWindows();
                 break;
             case LearnedSkills learned:
                 _skills?.SetLearned(learned.SkillIds ?? []);
+                RefreshSkillBook();
                 break;
             case SkillLearned skillLearned:
                 _replyGate.Release();
                 _skills?.AddLearned(skillLearned.SkillId ?? string.Empty);
                 ShowNotice(SkillTexts.Learned(SkillName(skillLearned.SkillId)));
+                RefreshSkillBook();
+                break;
+            case ActionBarState barState:
+                _skills?.Apply(barState);
+                _actionBarHud.RefreshSlots();
+                break;
+            case ActionBarSlotChanged barSlot:
+                _skills?.Apply(barSlot);
+                _actionBarHud.RefreshSlots();
+                break;
+            case ItemUsed itemUsed:
+                _skills?.OnItemUsed(itemUsed, (long)Time.GetTicksMsec());
+                break;
+            case ItemUseRejected itemRejected:
+                ShowNotice(ActionBarTexts.ItemUseRejected(
+                    itemRejected.Reason,
+                    ClientGameData.Data is { } itemData && itemData.TryGetItem(itemRejected.ItemId, out var rejectedItem)
+                        ? rejectedItem
+                        : null));
+                break;
+            case EffectApplied effectApplied:
+                if (_selfId is { } effectOwner)
+                {
+                    _effects.Apply(effectApplied, effectOwner, (long)Time.GetTicksMsec());
+                }
+
+                break;
+            case EffectRemoved effectRemoved:
+                if (_selfId is { } removedOwner)
+                {
+                    _effects.Apply(effectRemoved, removedOwner);
+                }
+
                 break;
             case SkillLearnRejected learnRejected:
                 _replyGate.Release();
@@ -2681,10 +2817,13 @@ public partial class Main : Control
         _world.Visible = true;
         _hud.Visible = true;
 
-        // Barra vazia até o LearnedSkills, que chega logo depois do primeiro PlayerStatus.
-        _skills = ClientGameData.Data is { } data ? new SharedSkillBar(data) : null;
-        _skillBar.Model = _skills;
-        _skillBar.Visible = true;
+        // Barra vazia até o ActionBarState, que chega logo depois do InventoryState.
+        _skills = ClientGameData.Data is { } data ? new ClientActionBar(data) : null;
+        _effects.Clear();
+        _actionBarHud.Data = ClientGameData.Data;
+        _actionBarHud.Model = _skills;
+        _actionBarHud.Clear();
+        _actionBarHud.Visible = true;
 
         // O chat aparece em jogo; o quadro do grupo, com o primeiro PartyState.
         _chatWindow.Refresh(_chatLog);
@@ -2744,6 +2883,9 @@ public partial class Main : Control
         // O servidor descarta o diálogo na troca de zona, sem mensagem; a mira também sai.
         CloseDialog();
         CancelAim();
+
+        // Os buffs voltam com os EffectApplied da chegada.
+        _effects.Clear();
 
         // A direção segurada volta a ser enviada depois da troca.
         _movement.Reset();
@@ -2851,9 +2993,11 @@ public partial class Main : Control
         _questTracker.Refresh(_quests, ClientGameData.Data);
         _questTracker.Visible = false;
         _skills = null;
-        _skillBar.Model = null;
-        _skillBar.CurrentMp = 0;
-        _skillBar.Visible = false;
+        _effects.Clear();
+        _actionBarHud.Model = null;
+        _actionBarHud.Clear();
+        _actionBarHud.Visible = false;
+        _skillBook.Close();
         _noticeLabel.Text = string.Empty;
 
         // Chat, grupo e convite também recomeçam do zero.

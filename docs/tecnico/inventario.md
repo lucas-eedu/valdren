@@ -6,6 +6,8 @@ Status: tarefa 5.1 de `docs/tecnico/2026-12-01-plano-primeiro-entregavel.md`. Ap
 
 Fica fora desta tarefa: telas (5.4), largar item no chão, comércio, drops e consumíveis. Equipar e desequipar estão em `docs/tecnico/equipamento.md` (tarefa 5.2).
 
+Consumíveis (#233): o tipo `consumivel` (`ItemType.Consumable`) restaura vida e mana. O pedido `UseItem(itemId)`, do clique duplo no inventário ou da barra de ação, tira **uma** unidade pelo `Inventory.TryRemove` (da primeira pilha encontrada), manda os `InventorySlotChanged` dos espaços mudados e o `ItemUsed`; a recusa (`ItemUseRejected`) não gasta nada. O consumível pode ser arrastado do inventário para a barra (só ele: equipamento e item de missão não entram). Regras em `docs/tecnico/barra-de-acao.md`. Continuam fora: largar item no chão, comércio, loja e drop de consumível pelos monstros.
+
 Recolhimento automático (#231): o loot de monstro (hoje as quedas de item de missão) vai sozinho ao inventário pelo `TryAdd`; o que não cabe, ou tudo com o auto-loot desligado (`/recolher`), cai no chão como item só do dono, que o pega depois. O jogador continua sem poder largar item no chão. Ver `docs/tecnico/2026-12-04-auto-loot.md`.
 
 ## Itens

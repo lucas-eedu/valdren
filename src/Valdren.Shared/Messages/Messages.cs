@@ -1,5 +1,6 @@
 using System.Text;
 using MemoryPack;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 
@@ -38,6 +39,9 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(24, typeof(DeleteCharacterRequest))]
 [MemoryPackUnion(25, typeof(StatusRequest))]
 [MemoryPackUnion(26, typeof(SetAutoLoot))]
+[MemoryPackUnion(27, typeof(SetActionBarSlot))]
+[MemoryPackUnion(28, typeof(MoveActionBarSlot))]
+[MemoryPackUnion(29, typeof(UseItem))]
 [MemoryPackUnion(100, typeof(ServerWelcome))]
 [MemoryPackUnion(101, typeof(ServerReject))]
 [MemoryPackUnion(102, typeof(EntitySpawned))]
@@ -87,6 +91,10 @@ namespace Valdren.Shared.Messages;
 [MemoryPackUnion(146, typeof(ServerStatusReply))]
 [MemoryPackUnion(147, typeof(AutoLootState))]
 [MemoryPackUnion(148, typeof(ItemLooted))]
+[MemoryPackUnion(149, typeof(ActionBarState))]
+[MemoryPackUnion(150, typeof(ActionBarSlotChanged))]
+[MemoryPackUnion(151, typeof(ItemUsed))]
+[MemoryPackUnion(152, typeof(ItemUseRejected))]
 public partial interface IMessage
 {
 }
@@ -1617,3 +1625,95 @@ public enum LootDestination : byte
 /// <param name="Destination">Para onde foi.</param>
 [MemoryPackable]
 public sealed partial record ItemLooted(string ItemId, int Quantity, LootDestination Destination) : IServerMessage;
+
+/// <summary>
+/// Pedido do jogador para trocar o conteúdo de um espaço da barra de ação
+/// (ver <c>docs/tecnico/barra-de-acao.md</c>). Espaço fora de 0 a 23:
+/// ignorado sem resposta. Aceito: um <see cref="ActionBarSlotChanged"/> por
+/// espaço mudado (a mesma skill ou o mesmo item em outro espaço sai de lá).
+/// Recusado: o <see cref="ActionBarSlotChanged"/> com o valor atual do espaço.
+/// </summary>
+/// <param name="Slot">Espaço da barra (0 a 23).</param>
+/// <param name="Kind">Tipo do conteúdo; <see cref="ActionBarSlotKind.Empty"/> esvazia.</param>
+/// <param name="RefId">Id da skill ou do item; <c>""</c> no vazio.</param>
+/// <param name="AutoUse">Marca de uso automático.</param>
+[MemoryPackable]
+public sealed partial record SetActionBarSlot(int Slot, ActionBarSlotKind Kind, string RefId, bool AutoUse) : IClientMessage;
+
+/// <summary>
+/// Pedido do jogador para trocar o conteúdo de dois espaços da barra (com a
+/// marca de uso automático). Com os dois espaços válidos e diferentes, saem
+/// os dois <see cref="ActionBarSlotChanged"/>; em qualquer outro caso, nada.
+/// </summary>
+/// <param name="FromSlot">Espaço de origem (0 a 23).</param>
+/// <param name="ToSlot">Espaço de destino (0 a 23).</param>
+[MemoryPackable]
+public sealed partial record MoveActionBarSlot(int FromSlot, int ToSlot) : IClientMessage;
+
+/// <summary>
+/// Pedido do jogador para usar um consumível do inventário (pelo clique
+/// duplo ou pela barra). Aceito: os <see cref="InventorySlotChanged"/>, o
+/// <see cref="PlayerStatus"/> e o <see cref="ItemUsed"/>. Recusado:
+/// <see cref="ItemUseRejected"/>. Jogador morto: ignorado sem resposta.
+/// </summary>
+/// <param name="ItemId">Id do item em <c>data/items.json</c>.</param>
+[MemoryPackable]
+public sealed partial record UseItem(string ItemId) : IClientMessage;
+
+/// <summary>
+/// Barra de ação inteira do próprio personagem, enviada ao entrar no mundo
+/// logo depois do <see cref="InventoryState"/>.
+/// </summary>
+/// <param name="Slots">Só os espaços ocupados, em ordem de espaço; vazio se a barra está vazia.</param>
+[MemoryPackable]
+public sealed partial record ActionBarState(ActionBarEntry[] Slots) : IServerMessage
+{
+    /// <summary>Igualdade pelo conteúdo (em ordem).</summary>
+    public bool Equals(ActionBarState? other) =>
+        other is not null && (Slots ?? []).SequenceEqual(other.Slots ?? []);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        foreach (var slot in Slots ?? [])
+        {
+            hash.Add(slot);
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Slots = [").AppendJoin<ActionBarEntry>(", ", Slots ?? []).Append(']');
+        return true;
+    }
+}
+
+/// <summary>
+/// Um espaço da barra de ação do próprio personagem mudou (ou foi confirmado
+/// depois de uma recusa). Espaço vazio: <see cref="ActionBarSlotKind.Empty"/>,
+/// <c>""</c> e sem uso automático.
+/// </summary>
+/// <param name="Slot">Espaço (0 a 23).</param>
+/// <param name="Kind">Tipo do conteúdo.</param>
+/// <param name="RefId">Id da skill ou do item; <c>""</c> no vazio.</param>
+/// <param name="AutoUse">Marca de uso automático.</param>
+[MemoryPackable]
+public sealed partial record ActionBarSlotChanged(int Slot, ActionBarSlotKind Kind, string RefId, bool AutoUse) : IServerMessage;
+
+/// <summary>
+/// O próprio jogador usou um consumível (uso aceito: uma unidade gasta). Só
+/// ele recebe; a recarga do item começa agora.
+/// </summary>
+/// <param name="ItemId">Id do item.</param>
+/// <param name="CooldownMs">Recarga do item, em milissegundos.</param>
+[MemoryPackable]
+public sealed partial record ItemUsed(string ItemId, int CooldownMs) : IServerMessage;
+
+/// <summary>O pedido de usar um item foi recusado. Só quem pediu recebe; nada foi gasto.</summary>
+/// <param name="ItemId">Id do item pedido, como veio no pedido.</param>
+/// <param name="Reason">Motivo.</param>
+[MemoryPackable]
+public sealed partial record ItemUseRejected(string ItemId, ItemUseRejectReason Reason) : IServerMessage;

@@ -4,6 +4,7 @@ using Valdren.Server.Network;
 using Valdren.Server.Persistence;
 using Valdren.Server.World;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Messages;
@@ -101,12 +102,13 @@ public class StartingSkillTests
 
         foreach (var learned in new[] { new[] { starting.Id }, others.Reverse().Append(starting.Id).ToArray() })
         {
-            var bar = new SkillBar(TestGameData.Real);
+            var bar = new ClientActionBar(TestGameData.Real);
             bar.SetLearned(learned);
+            bar.Apply(new ActionBarState(ActionBar.DefaultFor(TestGameData.Real, classId, learned).ToEntries()));
 
             Assert.Equal(starting, bar.SkillAt(0));
             Assert.Equal(
-                new SkillBarAction(SkillBarActionKind.UseOnEntity, starting, 42),
+                new ActionBarAction(ActionBarActionKind.UseOnEntity, starting, 42),
                 bar.Press(0, 7, 42, EntityKind.Monster));
         }
     }
@@ -114,11 +116,10 @@ public class StartingSkillTests
     [Fact]
     public void Bar_Healer_TheStartingSkillComesBeforeTheHealOfTheSameLevel()
     {
-        var bar = new SkillBar(TestGameData.Real);
-        bar.SetLearned(["toque-de-alivio", "lampejo-do-cetro"]);
+        var bar = ActionBar.DefaultFor(TestGameData.Real, "healer", ["toque-de-alivio", "lampejo-do-cetro"]);
 
-        Assert.Equal("lampejo-do-cetro", bar.SkillAt(0)!.Id);
-        Assert.Equal("toque-de-alivio", bar.SkillAt(1)!.Id);
+        Assert.Equal("lampejo-do-cetro", bar.SlotAt(0).RefId);
+        Assert.Equal("toque-de-alivio", bar.SlotAt(1).RefId);
     }
 
     // Combate

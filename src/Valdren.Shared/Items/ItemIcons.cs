@@ -15,13 +15,21 @@ public static class ItemIcons
     /// <summary>Chave do ícone de item de missão.</summary>
     public const string QuestKey = "missao";
 
-    /// <summary>Todas as chaves: os 8 espaços, na ordem de <see cref="EquipmentSlot"/>, e a de missão.</summary>
-    public static IReadOnlyList<string> AllKeys { get; } = [.. GameDataLoader.EquipmentSlotNames, QuestKey];
+    /// <summary>Chave do ícone de consumível.</summary>
+    public const string ConsumableKey = "consumivel";
+
+    /// <summary>Todas as chaves: os 8 espaços, na ordem de <see cref="EquipmentSlot"/>, a de missão e a de consumível.</summary>
+    public static IReadOnlyList<string> AllKeys { get; } = [.. GameDataLoader.EquipmentSlotNames, QuestKey, ConsumableKey];
 
     /// <summary>Chave do ícone do item.</summary>
     public static string KeyFor(ItemData item)
     {
         ArgumentNullException.ThrowIfNull(item);
+        if (item.Type == ItemType.Consumable)
+        {
+            return ConsumableKey;
+        }
+
         return item.Type == ItemType.Equipment
             && item.Equipment is { } equipment
             && Equipment.IsValidSlot(equipment.Slot)

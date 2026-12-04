@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Valdren.Server.World;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
 using Valdren.Shared.Quests;
@@ -81,6 +82,30 @@ public sealed class OnlineCharacter
     {
         ArgumentNullException.ThrowIfNull(skillId);
         return _learnedSkills.Add(skillId);
+    }
+
+    /// <summary>
+    /// Barra de ação do personagem (mutável, só na thread do ciclo; ver
+    /// <c>docs/tecnico/barra-de-acao.md</c>). Vazia até o <see cref="GameStep"/>
+    /// trocá-la pela carregada na entrada.
+    /// </summary>
+    public ActionBar ActionBar { get; set; } = new();
+
+    private readonly Dictionary<string, TimeSpan> _itemCooldowns = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Fim da recarga do item, no relógio do ciclo; <c>null</c> sem recarga
+    /// registrada. A recarga fica no personagem em jogo: sobrevive à troca de
+    /// zona e à morte e não é gravada.
+    /// </summary>
+    public TimeSpan? ItemCooldownEnd(string itemId) =>
+        _itemCooldowns.TryGetValue(itemId, out var end) ? end : null;
+
+    /// <summary>Marca o fim da recarga do item, no relógio do ciclo.</summary>
+    public void SetItemCooldownEnd(string itemId, TimeSpan end)
+    {
+        ArgumentNullException.ThrowIfNull(itemId);
+        _itemCooldowns[itemId] = end;
     }
 
     /// <summary>Inventário do personagem (mutável, só na thread do ciclo).</summary>
@@ -283,7 +308,8 @@ public sealed class OnlineCharacters
             character.Equipment.ToEntries(),
             character.LearnedSkills.Order(StringComparer.Ordinal).ToArray(),
             character.Quests.ActiveEntries(),
-            character.Quests.CompletedIds);
+            character.Quests.CompletedIds,
+            character.ActionBar.ToEntries());
     }
 
     /// <summary>Monta a cópia de todos os personagens dentro do jogo.</summary>

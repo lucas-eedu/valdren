@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Dialogs;
 using Valdren.Shared.Messages;
 
@@ -8,7 +9,7 @@ namespace Valdren.Client.Screens;
 /// <summary>
 /// Janela de diálogo com NPC: o nome do NPC, a fala e um botão numerado por
 /// escolha visível ("1. texto", "2. texto"...), no centro inferior da tela,
-/// acima da barra de skills, com um rodapé que lembra as teclas
+/// acima da barra de ação e da fileira de buffs, com um rodapé que lembra as teclas
 /// (<see cref="DialogKeyTexts.WindowHint"/>). Com a janela visível, a tecla F
 /// escolhe a primeira opção (<see cref="TryChooseFirst"/>) e as teclas 1 a 9
 /// escolhem pelo número (<see cref="TryChooseByNumber"/>), pela cena
@@ -24,10 +25,12 @@ namespace Valdren.Client.Screens;
 public partial class DialogWindow : PanelContainer
 {
     /// <summary>
-    /// Distância da borda de baixo, em pixels: a margem do HUD, a barra de
-    /// skills e a linha dos avisos curtos (que fica entre as duas). PROVISÓRIO.
+    /// Distância da borda de baixo, em pixels: a base da janela fica acima da
+    /// fileira de buffs da barra de ação (y 410 em 960×540; ver
+    /// <see cref="ActionBarLayout.DialogBottom"/>). PROVISÓRIO.
     /// </summary>
-    public const int BottomOffset = CombatHud.Margin + SkillBar.SlotPixels + 40;
+    public static int BottomOffset =>
+        ActionBarHud.BaseHeight - ActionBarLayout.For(ActionBarHud.BaseWidth, ActionBarHud.BaseHeight).DialogBottom;
 
     /// <summary>Maior número de escolha que uma tecla alcança (teclas 1 a 9). PROVISÓRIO.</summary>
     public const int MaxNumberedChoice = 9;

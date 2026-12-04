@@ -44,6 +44,21 @@ public class ItemDataLoaderTests
         return $"{{ {string.Join(", ", values)} }}";
     }
 
+    private static readonly (string Field, string Value)[] ConsumableFields =
+    [
+        ("id", "\"pocao-x\""),
+        ("name", "\"Poção X\""),
+        ("type", "\"consumivel\""),
+        ("stackable", "true"),
+        ("maxStack", "20"),
+        ("restoreHp", "30"),
+        ("restoreMp", "10"),
+        ("cooldownMs", "5000"),
+    ];
+
+    private static string Consumable(string? omit = null, params (string Field, string Value)[] overrides) =>
+        ItemsJson(Element(ConsumableFields, omit, overrides));
+
     private static string ItemsJson(params string[] elements) =>
         $$"""{ "provisorio": true, "items": [ {{string.Join(", ", elements)}} ] }""";
 
@@ -67,7 +82,26 @@ public class ItemDataLoaderTests
         // (que também dá itens reais de recompensa) é de coleta e sai aqui; as
         // outras principais do ato 1 não citam item.
         TestGameData.RemoveQuestsWithObjectives(files, "coletar");
+
+        // Desde a #233, a chegada e os coelhos dão tônicos reais de recompensa;
+        // os itens de recompensa saem de todas as missões que ficam.
+        files["quests.json"] = WithoutRewardItems(files["quests.json"]);
         return GameDataLoader.Load(files);
+    }
+
+    /// <summary>O texto de <c>quests.json</c> sem o <c>rewards.items</c> de nenhuma missão.</summary>
+    private static string WithoutRewardItems(string questsJson)
+    {
+        var root = System.Text.Json.Nodes.JsonNode.Parse(questsJson)!.AsObject();
+        foreach (var quest in root["quests"]!.AsArray())
+        {
+            if (quest!["rewards"] is System.Text.Json.Nodes.JsonObject rewards)
+            {
+                rewards.Remove("items");
+            }
+        }
+
+        return root.ToJsonString();
     }
 
     private static string[] Messages(GameDataLoadResult result) => result.Errors.Select(e => e.ToString()).ToArray();
@@ -142,7 +176,10 @@ public class ItemDataLoaderTests
     public void ItemsSpec_HasTheFields()
     {
         Assert.Equal(
-            ["name", "type", "stackable", "maxStack", "slot", "allowedClasses", "requiredLevel", "twoHanded", "bonuses", "visual"],
+            [
+                "name", "type", "stackable", "maxStack", "slot", "allowedClasses", "requiredLevel", "twoHanded", "bonuses", "visual",
+                "restoreHp", "restoreMp", "cooldownMs",
+            ],
             GameDataLoader.ItemsSpec.Fields.Select(f => f.Name));
         Assert.Equal("items.json", GameDataLoader.ItemsSpec.FileName);
     }
@@ -172,7 +209,7 @@ public class ItemDataLoaderTests
     }
 
     [Theory]
-    [InlineData("type", "\"arma\"", "valor 'arma' não é equipamento nem missao")]
+    [InlineData("type", "\"arma\"", "valor 'arma' não é equipamento, missao nem consumivel")]
     [InlineData("stackable", "\"sim\"", "esperado booleano (true ou false), veio texto")]
     [InlineData("stackable", "1", "esperado booleano (true ou false), veio número")]
     [InlineData("maxStack", "0", "0 é menor que o mínimo 1")]
@@ -407,6 +444,83 @@ public class ItemDataLoaderTests
         var result = Load(Equipment(null, ("slot", $"\"{slot}\""), ("visual", $"{{ \"piece\": \"{piece}\" }}")));
 
         Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+    }
+
+    // Consumível (#233)
+
+    [Fact]
+    public void ValidConsumable_Loads()
+    {
+        var result = Load(Consumable());
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+        Assert.Equal(
+            new ItemData("pocao-x", "Poção X", ItemType.Consumable, true, 20, null, new ConsumableData(30, 10, 5000)),
+            Assert.Single(result.Data.Items));
+    }
+
+    [Theory]
+    [InlineData("0", "10")]
+    [InlineData("30", "0")]
+    public void ConsumableThatRestoresOnlyOne_Loads(string hp, string mp)
+    {
+        var result = Load(Consumable(null, ("restoreHp", hp), ("restoreMp", mp), ("cooldownMs", "0")));
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, Messages(result)));
+    }
+
+    [Theory]
+    [InlineData("restoreHp")]
+    [InlineData("restoreMp")]
+    [InlineData("cooldownMs")]
+    public void MissingConsumableField_IsRefused(string field)
+    {
+        Assert.Equal(
+            $"items.json: pocao-x: {field}: campo obrigatório ausente em consumível",
+            SingleError(Load(Consumable(omit: field))));
+    }
+
+    [Fact]
+    public void ConsumableThatRestoresNothing_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: pocao-x: restoreHp: restoreHp + restoreMp precisa ser pelo menos 1, veio 0",
+            SingleError(Load(Consumable(null, ("restoreHp", "0"), ("restoreMp", "0")))));
+    }
+
+    [Theory]
+    [InlineData("restoreHp", "-1", "-1 é menor que o mínimo 0")]
+    [InlineData("cooldownMs", "-5", "-5 é menor que o mínimo 0")]
+    public void NegativeConsumableField_IsRefused(string field, string value, string message)
+    {
+        Assert.Equal($"items.json: pocao-x: {field}: {message}", SingleError(Load(Consumable(null, (field, value)))));
+    }
+
+    [Theory]
+    [InlineData("restoreHp", "só consumível restaura vida")]
+    [InlineData("restoreMp", "só consumível restaura mana")]
+    [InlineData("cooldownMs", "só consumível tem recarga")]
+    public void ConsumableFieldInQuestItem_IsRefused(string field, string message)
+    {
+        Assert.Equal(
+            $"items.json: pedra-x: {field}: {message}",
+            SingleError(Load(Quest(null, (field, "1")))));
+    }
+
+    [Fact]
+    public void ConsumableFieldInEquipment_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: espada-x: restoreHp: só consumível restaura vida",
+            SingleError(Load(Equipment(null, ("restoreHp", "5")))));
+    }
+
+    [Fact]
+    public void EquipmentFieldInConsumable_IsRefused()
+    {
+        Assert.Equal(
+            "items.json: pocao-x: slot: só equipamento tem espaço",
+            SingleError(Load(Consumable(null, ("slot", "\"torso\"")))));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using Valdren.Shared;
+using Valdren.Shared.ActionBar;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
@@ -142,6 +143,13 @@ public class MessageCodecTests
             (new SetAutoLoot(false), 26),
             (new AutoLootState(true), 147),
             (new ItemLooted("pedra-marcada", 1, LootDestination.Inventory), 148),
+            (new SetActionBarSlot(0, ActionBarSlotKind.Skill, "talho-firme", false), 27),
+            (new MoveActionBarSlot(0, 1), 28),
+            (new UseItem("tonico-de-cicatriz"), 29),
+            (new ActionBarState([]), 149),
+            (new ActionBarSlotChanged(0, ActionBarSlotKind.Empty, string.Empty, false), 150),
+            (new ItemUsed("tonico-de-cicatriz", 10000), 151),
+            (new ItemUseRejected("tonico-de-cicatriz", ItemUseRejectReason.OnCooldown), 152),
         ];
 
         foreach (var (message, tag) in expected)
@@ -489,6 +497,67 @@ public class MessageCodecTests
         {
             Assert.Equal(original, RoundTrip(original));
         }
+    }
+
+    [Fact]
+    public void RoundTrip_ActionBarAndItemUseMessages()
+    {
+        IMessage[] originals =
+        [
+            new SetActionBarSlot(0, ActionBarSlotKind.Skill, "talho-firme", true),
+            new SetActionBarSlot(23, ActionBarSlotKind.Item, "tonico-de-cicatriz", false),
+            new SetActionBarSlot(5, ActionBarSlotKind.Empty, string.Empty, false),
+            new SetActionBarSlot(-1, (ActionBarSlotKind)200, "x", false),
+            new MoveActionBarSlot(0, 23),
+            new UseItem("infusao-de-vigilia"),
+            new UseItem(string.Empty),
+            new ActionBarState([]),
+            new ActionBarState(
+            [
+                new ActionBarEntry(0, ActionBarSlotKind.Skill, "talho-firme", false),
+                new ActionBarEntry(12, ActionBarSlotKind.Item, "tonico-de-cicatriz", true),
+            ]),
+            new ActionBarSlotChanged(7, ActionBarSlotKind.Item, "infusao-de-vigilia", true),
+            new ActionBarSlotChanged(7, ActionBarSlotKind.Empty, string.Empty, false),
+            new ItemUsed("tonico-de-cicatriz", 10000),
+            new ItemUseRejected("tonico-de-cicatriz", ItemUseRejectReason.AlreadyFull),
+            new ItemUseRejected("x", (ItemUseRejectReason)200),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
+    public void ActionBarEntry_EqualityAndToString()
+    {
+        var a = new ActionBarState([new ActionBarEntry(3, ActionBarSlotKind.Skill, "talho-firme", true)]);
+        var b = new ActionBarState([new ActionBarEntry(3, ActionBarSlotKind.Skill, "talho-firme", true)]);
+
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.NotEqual(a, new ActionBarState([]));
+        Assert.Contains("talho-firme", a.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ActionBarSlotKind_AndItemUseRejectReason_HaveFixedValues()
+    {
+        Assert.Equal(
+            new byte[] { 0, 1, 2 },
+            new[] { (byte)ActionBarSlotKind.Empty, (byte)ActionBarSlotKind.Skill, (byte)ActionBarSlotKind.Item });
+        Assert.Equal(
+            new byte[] { 0, 1, 2, 3, 4 },
+            new[]
+            {
+                (byte)ItemUseRejectReason.Unknown,
+                (byte)ItemUseRejectReason.NotUsable,
+                (byte)ItemUseRejectReason.NotInInventory,
+                (byte)ItemUseRejectReason.OnCooldown,
+                (byte)ItemUseRejectReason.AlreadyFull,
+            });
     }
 
     [Fact]

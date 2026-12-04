@@ -11,7 +11,7 @@ Desde a #230 (decisão do Lucas, 2026-12-03), a exceção é a **skill inicial**
 ## Onde está o código
 
 - `src/Valdren.Shared/Skills/SkillLearning.cs`: regra pura de aprender (ordem das recusas abaixo).
-- `src/Valdren.Shared/Skills/SkillBar.cs`: estado da barra no cliente (espaços, recargas, mana, ação de cada tecla).
+- `src/Valdren.Shared/ActionBar/ClientActionBar.cs`: estado da barra no cliente (espaços, recargas, mana, ação de cada tecla); antes `Skills/SkillBar.cs`, substituído na #233.
 - `src/Valdren.Shared/Skills/AreaAim.cs`: quadrado do raio e alcance da mira.
 - `src/Valdren.Shared/Skills/SkillTexts.cs`: textos curtos das recusas e do aprendizado.
 - `src/Valdren.Shared/Skills/SkillIcons.cs`: chave do ícone de cada skill (`skills/<id>`).
@@ -20,7 +20,7 @@ Desde a #230 (decisão do Lucas, 2026-12-03), a exceção é a **skill inicial**
 - `src/Valdren.Server/World/DialogActionRegistry.cs`: a ação `ensinar-skill`.
 - `src/Valdren.Server/GameStep.cs`: `LearnedSkills` na entrada e a cópia das aprendidas para o personagem em jogo.
 - `src/Valdren.Server/Characters/` e `src/Valdren.Server/Persistence/`: carga, cópia de salvamento e tabela `CharacterSkills`.
-- Cliente: `client/SkillBar.cs`, `client/SkillIconTextures.cs`, `client/AreaAimIndicator.cs`, `client/Screens/DialogWindow.cs` e `client/Main.cs`.
+- Cliente: `client/ActionBarHud.cs` (antes `client/SkillBar.cs`), `client/SkillIconTextures.cs`, `client/AreaAimIndicator.cs`, `client/Screens/DialogWindow.cs` e `client/Main.cs`.
 
 ## Liberada e aprendida
 
@@ -74,19 +74,17 @@ A ordem também está em `SkillLearning.Check`, pura e testável. Pelo diálogo,
 
 ## Barra de skills no cliente
 
-O estado fica em `Valdren.Shared.Skills.SkillBar` (puro, testado); o controle `client/SkillBar.cs` só desenha.
+Desde a #233, a barra de 5 espaços montada sozinha foi trocada pela **barra de ação** de 24 espaços, salva por personagem no servidor, com skills e consumíveis, teclas configuráveis, livro de skills (tecla K) e uso automático marcado. As regras estão em `docs/tecnico/barra-de-acao.md`. O que continua daqui:
 
-- **Espaços**: as aprendidas (do `LearnedSkills` e de cada `SkillLearned`); primeiro as que são skill inicial de alguma classe (assim a inicial fica no espaço 1, desde a #230), depois em ordem de `requiredLevel`, empate pela ordem do arquivo (`GameData.InBarOrder`), no máximo 5. Tecla de espaço vazio não faz nada.
-- **Recarga**: começa ao receber `SkillUsed` com `CasterId` igual à própria entidade e dura `cooldownMs` da skill; o espaço fica escurecido com os segundos restantes (arredondados para cima).
-- **Falta de mana**: `CurrentMp` do último `PlayerStatus` menor que `manaCost` pinta o espaço de vermelho.
-- **Teclas físicas 1 a 5** (mesma posição em qualquer layout), só em jogo, vivo, sem a tela de carregamento e com a janela de diálogo escondida (com ela visível, as teclas 1 a 9 escolhem a opção do diálogo e nunca usam skill; ver `docs/tecnico/interface-de-missoes.md`):
+- **Ação de cada skill** (`ClientActionBar.Press`, antes `SkillBar.Press`, com a mesma regra):
   - `inimigo`: com um monstro no alvo, `UseSkill(skill, alvo)`; sem, recusa local "Selecione um alvo.", sem mandar nada;
   - `aliado`: o alvo se for jogador, senão o próprio;
   - `proprio`: `UseSkill(skill, própria entidade)`;
   - `area_no_chao`: entra no modo de mira.
+- **Recarga** pelo `SkillUsed` da própria entidade e **falta de mana** pelo último `PlayerStatus`, como antes; desde a #233 a recarga é radial (ver o documento da barra).
 - **Mira**: `AreaAimIndicator` desenha sob o cursor o quadrado do raio (`2r+1` tiles), branco translúcido no alcance e vermelho fora dele (`AreaAim`, Chebyshev como no servidor). Clique esquerdo no chão manda `UseSkillAtPoint(skill, x, y)` do tile e sai da mira; Esc cancela; a tecla da mesma skill cancela; a de outra skill troca. O servidor continua validando alcance, linha de visão e tile livre.
-- **Esc**, em ordem (desde a #227): com a janela de diálogo visível, só a esconde; senão sai da mira; senão fecha o diário de missões; senão fecha as janelas de itens; senão limpa o alvo. Quando a conversa abre com a mira ligada, a mira sai.
-- **Avisos**: `SkillRejected`, `SkillLearnRejected`, `DialogRejected`, as recusas locais, a dica da mira e "Você aprendeu <skill>." aparecem como texto curto acima da barra por 3 s (`SkillTexts`).
+- **Esc**, em ordem (desde a #227, com o livro de skills desde a #233): com a janela de diálogo visível, só a esconde; senão sai da mira; senão fecha o diário de missões; senão fecha o livro de skills; senão fecha as janelas de itens; senão limpa o alvo. Quando a conversa abre com a mira ligada, a mira sai.
+- **Avisos**: `SkillRejected`, `SkillLearnRejected`, `DialogRejected`, as recusas locais, a dica da mira e "Você aprendeu <skill>." aparecem como texto curto acima da fileira de buffs por 3 s (`SkillTexts`).
 - **Ícones**: `client/assets/provisorio/icones/skills/<id>.png`, 32×32, gerados por `tools/gerar-icones-de-skills-provisorios.cs` (cores provisórias por classe e nível; rodar de novo grava os mesmos bytes). Licença em `docs/arte/licencas.md`.
 
 ## Janela de diálogo
@@ -97,7 +95,7 @@ Desde a 6.4, o clique esquerdo num NPC só o escolhe como alvo; o segundo clique
 
 - `SkillLearningTests`: a regra pura (sucesso, cada recusa e a ordem); a ação na zona sem rede com o Bram e as skills reais (sucesso com `SkillLearned` e `DialogClosed`, classe errada, nível baixo mantendo o diálogo, já aprendida, distância com a ação chamada longe, skill inexistente, morto ou fora da zona); o fluxo do diálogo (interagir longe dá `DialogRejected(OutOfRange)`, afastar-se fecha sem aprender); aprender e usar na mesma sessão; as aprendidas na troca de zona; pelo `GameStep`, o `LearnedSkills` na entrada e a skill na cópia, inclusive aprendendo e desconectando no mesmo passo.
 - `StartingSkillTests` (#230): a skill inicial de cada classe nos dados; os mestres sem ela; a inicial no espaço 1 da barra (inclusive no Healer, antes do Toque de Alívio); o combate de cada classe no nível 1 só com a inicial contra o coelho-de-chifre nível 2; a criação gravando a inicial; a correção na entrada (sem skills, com a inicial e outras, com outra e sem a inicial, classe sem inicial) e a inicial chegando à cópia de salvamento pelo `GameStep`.
-- `SkillBarTests`: ordem (as iniciais primeiro), desempate, limite de 5, recarga pelo `SkillUsed` próprio, mana, ação por tipo de alvo e a conta da área.
+- `ClientActionBarTests` (antes `SkillBarTests`, desde a #233): recarga pelo `SkillUsed` próprio, mana, ação por tipo de alvo e a conta da área; a ordem (as iniciais primeiro) e o desempate passaram para os testes de `DefaultFor` do `ActionBarTests`, sem o limite de 5.
 - `SkillTextsTests`: um texto não vazio para cada valor de cada motivo de recusa e os textos provisórios.
 - `SkillIconsTests`: um PNG 32×32 para cada skill de `data/skills.json` e nenhum ícone sobrando.
 - `Persistence/SkillPersistenceTests` (Testcontainers): salvar e carregar, troca do conjunto, isolamento entre personagens, erro no meio sem gravação parcial, exclusão em cascata, a entrada descartando id inválido com log, o personagem novo criado e entrando com a skill inicial e a criação com nome repetido sem gravar skill. `Persistence/MigrationTests` confere a migração como a última, as colunas, a chave e a cascata.
@@ -106,4 +104,4 @@ Desde a 6.4, o clique esquerdo num NPC só o escolhe como alvo; o segundo clique
 ## O que fica fora
 
 - Custo para aprender e as skills dos níveis 15 e 20.
-- Arrastar skills na barra, mais de 5 espaços e teclas configuráveis.
+- Arrastar skills na barra, mais de 5 espaços e teclas configuráveis: feitos na #233 (`docs/tecnico/barra-de-acao.md`).

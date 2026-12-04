@@ -35,6 +35,8 @@ A conta usa os atributos do nível 1 sem equipamento e a fórmula de `docs/desig
    - trocar os níveis da cura e do lampejo: o Healer ficaria sem cura até o nível 5, contra o papel decidido da classe;
    - criar uma skill nova: gastaria uma das 5 vagas da classe e seria mecânica e conteúdo novos.
 2. **Ordem da barra.** A skill inicial de qualquer classe vem sempre primeiro (`GameData.InBarOrder`); só depois vale a ordem por nível e, no empate, a ordem do arquivo. É o jeito de garantir o espaço 1 sem mexer na ordem de `data/skills.json`. No Healer, o lampejo fica antes do Toque de Alívio, mesmo os dois sendo do nível 1.
+
+   Nota (#233): desde a barra de ação de 24 espaços, o "espaço 1" é o espaço 0 da barra (tecla `1`). Ele é montado pela barra padrão (`ActionBar.DefaultFor`, com a mesma `InBarOrder`) só quando o personagem não tem nenhuma linha da barra salva; depois disso, a barra é a que o jogador arrumou. Ver `docs/tecnico/barra-de-acao.md`.
 3. **Mestres.** Os mestres não oferecem mais a skill inicial, só as seguintes. A ação `ensinar-skill` continua recusando com `AlreadyKnown` se for chamada para ela.
 4. **Correção na entrada.** O personagem antigo sem a skill inicial a recebe ao entrar no mundo, sem linha de log e sem gravar na hora (não é erro de dados). A próxima cópia de salvamento a grava, pelo caminho de sempre. Não há migração do banco.
 5. **Título da tela de criação.** O título da lista de skills (`PlayerMessages.StartingSkillsTitle`) passa a ser "Skill inicial (já vem aprendida, no espaço 1 da barra)", porque o texto antigo mandava aprender com o mestre.

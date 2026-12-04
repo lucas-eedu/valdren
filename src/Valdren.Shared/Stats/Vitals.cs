@@ -145,6 +145,24 @@ public sealed class Vitals
     }
 
     /// <summary>
+    /// Devolve mana até a máxima. Morto (vida 0) não recebe; quantia ≤ 0 não
+    /// muda nada.
+    /// </summary>
+    /// <param name="amount">Mana pedida.</param>
+    /// <returns>Quanto a mana subiu de fato (0 a <paramref name="amount"/>).</returns>
+    public int RestoreMp(int amount)
+    {
+        if (amount <= 0 || CurrentHp == 0)
+        {
+            return 0;
+        }
+
+        var before = CurrentMp;
+        CurrentMp = (int)Math.Min(MaxMp, (long)CurrentMp + amount);
+        return CurrentMp - before;
+    }
+
+    /// <summary>
     /// Enche a vida e a mana até as máximas e zera os acumuladores da
     /// regeneração (monstro que volta ao ponto ou reaparece).
     /// </summary>
