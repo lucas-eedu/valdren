@@ -108,8 +108,15 @@ public static class Protocol
     /// registro <c>ShopListing</c> e os enums <c>PlayerShopKind</c>,
     /// <c>ShopRejectReason</c> e <c>ShopCloseReason</c>; os itens ganham o
     /// tipo <c>moeda</c> (o item <c>ouro</c>).
+    /// Versão 26: PvP com marcação e karma (ver <c>docs/tecnico/pvp.md</c>);
+    /// entram <c>ForceAttack</c> (tag 39), <c>EntityPvpStatus</c> (163), a quem
+    /// vê o tile, inclusive o próprio, e logo depois do <c>EntityAppearance</c>
+    /// e do <c>ShopSign</c> de quem está marcado ou com karma,
+    /// <c>KarmaChanged</c> (164) e <c>ItemDroppedOnDeath</c> (165), só ao
+    /// próprio, com o enum <c>PvpStatus</c>; <c>DialogRejectReason</c> ganha
+    /// <c>Karma</c> (6).
     /// </summary>
-    public const int Version = 25;
+    public const int Version = 26;
 
     /// <summary>
     /// Tamanho máximo, em bytes, do conteúdo de um quadro (64 KiB),

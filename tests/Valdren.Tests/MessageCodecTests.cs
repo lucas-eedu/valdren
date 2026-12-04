@@ -6,6 +6,7 @@ using Valdren.Shared.Appearance;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Shops;
 
 namespace Valdren.Tests;
@@ -170,6 +171,10 @@ public class MessageCodecTests
             (new ShopClosed(ShopCloseReason.Closed), 160),
             (new ShopRejected(ShopRejectReason.TooFar), 161),
             (new ShopDealCompleted(1, "ouro", 1, 10, 0, "Ana", false), 162),
+            (new ForceAttack(1), 39),
+            (new EntityPvpStatus(1, PvpStatus.Flagged), 163),
+            (new KarmaChanged(100), 164),
+            (new ItemDroppedOnDeath("ouro", 1), 165),
         ];
 
         foreach (var (message, tag) in expected)
@@ -691,6 +696,29 @@ public class MessageCodecTests
     }
 
     [Fact]
+    public void RoundTrip_PvpMessages()
+    {
+        IMessage[] originals =
+        [
+            new ForceAttack(42),
+            new ForceAttack(-1),
+            new EntityPvpStatus(42, PvpStatus.Flagged),
+            new EntityPvpStatus(42, PvpStatus.Karma),
+            new EntityPvpStatus(0, (PvpStatus)200),
+            new KarmaChanged(100),
+            new KarmaChanged(0),
+            new ItemDroppedOnDeath("espada-de-desbravador", 1),
+            new ItemDroppedOnDeath(string.Empty, 0),
+            new DialogRejected(DialogRejectReason.Karma),
+        ];
+
+        foreach (var original in originals)
+        {
+            Assert.Equal(original, RoundTrip(original));
+        }
+    }
+
+    [Fact]
     public void ShopListing_RoundTripsInsideTheContents()
     {
         var decoded = Assert.IsType<ShopContents>(
@@ -882,7 +910,7 @@ public class MessageCodecTests
     public void DialogRejectReason_ValuesAreFixed()
     {
         Assert.Equal(
-            [0, 1, 2, 3, 4, 5],
+            [0, 1, 2, 3, 4, 5, 6],
             new[]
             {
                 DialogRejectReason.Unknown,
@@ -891,7 +919,16 @@ public class MessageCodecTests
                 DialogRejectReason.NoDialogOpen,
                 DialogRejectReason.InvalidChoice,
                 DialogRejectReason.InCombat,
+                DialogRejectReason.Karma,
             }.Select(r => (int)r));
+    }
+
+    [Fact]
+    public void PvpStatus_ValuesAreFixed()
+    {
+        Assert.Equal(
+            [0, 1, 2],
+            new[] { PvpStatus.Normal, PvpStatus.Flagged, PvpStatus.Karma }.Select(s => (int)s));
     }
 
     [Fact]

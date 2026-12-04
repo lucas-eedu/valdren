@@ -266,6 +266,49 @@ public class LootTests
     }
 
     [Fact]
+    public void FreeItem_WithoutOwner_IsPickedUpByAnyPlayer()
+    {
+        // A queda da morte com karma (docs/tecnico/pvp.md): item no chão sem dono.
+        var zone = CreateZone();
+        var (combat, _, inventory, _) = Player();
+        var (biaCombat, _, biaInventory, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        zone.JoinAt(2, "Bia", 20, 10, biaCombat);
+
+        Assert.True(zone.DropFreeLoot(1, Stone, 3));
+        Assert.False(zone.DropFreeLoot(1, Stone, 0));
+        Assert.False(zone.DropFreeLoot(99, Stone, 1));
+        var dropped = Assert.Single(zone.LootIds);
+        Assert.True(zone.TryGetLoot(dropped, out var itemId, out var quantity, out var owner));
+        Assert.Equal((Stone, 3, 0L), (itemId, quantity, owner));
+        Assert.True(zone.TryGetEntityById(dropped, out var info));
+        Assert.Equal((19, 10), (info.X, info.Y));
+        _sessions.Sends.Clear();
+
+        zone.Interact(2, dropped);
+
+        Assert.Empty(Sent<GatherRejected>(2));
+        Assert.Equal(3, biaInventory.CountOf(Stone));
+        Assert.Equal(0, inventory.CountOf(Stone));
+        Assert.Empty(zone.LootIds);
+        Assert.Contains(new EntityDespawned(dropped), _sessions.SentTo(1));
+    }
+
+    [Fact]
+    public void FreeItem_DisappearsAfterTheSameLifetime()
+    {
+        var zone = CreateZone();
+        var (combat, _, _, _) = Player();
+        zone.JoinAt(1, "Ana", 19, 10, combat);
+        Assert.True(zone.DropFreeLoot(1, Stone, 1));
+
+        Advance(zone, (Zone.GroundLootLifetimeSeconds * 1000) - Tick);
+        Assert.Single(zone.LootIds);
+        Advance(zone);
+        Assert.Empty(zone.LootIds);
+    }
+
+    [Fact]
     public void Owner_TooFar_GetsOutOfRange_AndTheItemStays()
     {
         var zone = CreateZone();

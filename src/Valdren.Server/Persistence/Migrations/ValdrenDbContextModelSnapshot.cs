@@ -104,6 +104,9 @@ namespace Valdren.Server.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasDefaultValue("penteado-liso");
 
+                    b.Property<int>("Karma")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("LastSeenAt")
                         .HasColumnType("timestamp with time zone");
 

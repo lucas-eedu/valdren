@@ -56,6 +56,8 @@ Cada monstro morto dá ouro a quem recebe o abate, pelo ponto único do loot (`Z
 
 ### Abrir
 
+PvP (#238, ver `docs/tecnico/pvp.md`): ter karma não impede abrir loja nem comprar ou vender numa (a loja é de jogador, não de NPC). Como a loja só abre em zona segura, onde não há PvP, o dono de loja aberta não é atacado.
+
 `ShopOpen(Kind, Title, Listings)` de sessão em jogo; fora do jogo é ignorado sem resposta. As recusas vêm por `ShopRejected`, só a quem pediu, sem mudar nada, nesta ordem:
 
 1. tipo inválido (`Unknown` ou fora do enum) → `InvalidKind`;

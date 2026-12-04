@@ -109,13 +109,14 @@ public sealed partial class Zone
     /// <summary>
     /// Pedido de pegar o item no chão (pelo <see cref="Interact"/>): de outro
     /// jogador, longe demais ou sem espaço no inventário recusam com o
-    /// <see cref="GatherRejected"/> e o item fica. Aceito: a quantidade vai
+    /// <see cref="GatherRejected"/> e o item fica. Item sem dono (sessão de
+    /// dono 0) é de quem pegar. Aceito: a quantidade vai
     /// ao inventário (mesmo que nenhuma missão precise mais dela), o
     /// progresso de <c>coletar</c> é recalculado e o item some para todos.
     /// </summary>
     private void PickUpLoot(Entity player, Entity item, GroundLoot loot)
     {
-        if (loot.OwnerSessionId != player.SessionId)
+        if (loot.OwnerSessionId != 0 && loot.OwnerSessionId != player.SessionId)
         {
             Send(player, new GatherRejected(item.Id, GatherRejectReason.NotYours));
             return;
@@ -144,8 +145,11 @@ public sealed partial class Zone
     /// <see cref="EntityKind.Gatherable"/>, com o nome do item, nível 1,
     /// parada e sem combate, no tile indicado; quem vê o tile recebe o
     /// <see cref="EntitySpawned"/>. Some em <see cref="GroundLootLifetimeSeconds"/>.
+    /// Sem dono (<paramref name="owner"/> nulo, a queda da morte com karma, ver
+    /// <c>docs/tecnico/pvp.md</c>): o item fica com a sessão de dono 0 e
+    /// qualquer jogador pega.
     /// </summary>
-    private void DropLoot(Entity owner, string itemId, int quantity, int x, int y)
+    private void DropLoot(Entity? owner, string itemId, int quantity, int x, int y)
     {
         var name = _npcData is not null && _npcData.TryGetItem(itemId, out var item) ? item.Name : itemId;
         var entity = new Entity(_ids.Next(), sessionId: 0, hasSession: false, name, EntityKind.Gatherable, 1, x, y)
@@ -153,8 +157,8 @@ public sealed partial class Zone
             Loot = new GroundLoot(
                 itemId,
                 quantity,
-                owner.SessionId,
-                owner.Id,
+                owner?.SessionId ?? 0,
+                owner?.Id ?? 0,
                 _clock.Elapsed + TimeSpan.FromSeconds(GroundLootLifetimeSeconds)),
         };
         Register(entity);
@@ -200,8 +204,8 @@ public sealed partial class Zone
     /// <summary>Dados de um item no chão: o item, a quantidade, o dono e quando some.</summary>
     /// <param name="ItemId">Id do item.</param>
     /// <param name="Quantity">Quantidade.</param>
-    /// <param name="OwnerSessionId">Sessão do dono (só ele pega).</param>
-    /// <param name="OwnerEntityId">Id da entidade do dono.</param>
+    /// <param name="OwnerSessionId">Sessão do dono (só ele pega); 0 é sem dono (qualquer jogador pega).</param>
+    /// <param name="OwnerEntityId">Id da entidade do dono; 0 sem dono.</param>
     /// <param name="ExpiresAt">Instante em que o item some.</param>
     private sealed record GroundLoot(string ItemId, int Quantity, long OwnerSessionId, int OwnerEntityId, TimeSpan ExpiresAt);
 }

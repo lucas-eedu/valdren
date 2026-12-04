@@ -66,8 +66,9 @@ public sealed partial class Zone
     public IReadOnlyList<MonsterKill> Kills => _kills;
 
     /// <summary>
-    /// Sessões cujo jogador morreu por dano de monstro no último
-    /// <see cref="Step"/>, na ordem das mortes; a lista é refeita a cada passo.
+    /// Sessões cujo jogador morreu por dano de monstro ou de outro jogador
+    /// (PvP) no último <see cref="Step"/>, na ordem das mortes; a lista é
+    /// refeita a cada passo.
     /// </summary>
     public IReadOnlyList<long> Deaths => _deaths;
 
@@ -678,10 +679,20 @@ public sealed partial class Zone
     /// (inclusive ele) e a sessão entra em <see cref="Deaths"/>. Exceções dos
     /// chefes (ver <c>docs/tecnico/chefes.md</c>): chefe cujo comportamento
     /// escolhe outro alvo (o Arauto, pelo dano) segue perseguindo o novo
-    /// alvo; ajudante chamado não volta, some.
+    /// alvo; ajudante chamado não volta, some. Morte por jogador (com
+    /// <paramref name="killer"/>): o status de PvP da vítima é lido antes de
+    /// limpar a marcação dela, e o karma do matador sobe pelas regras de
+    /// <c>docs/tecnico/pvp.md</c> (ver <see cref="ApplyPvpKill"/>). Em toda
+    /// morte a marcação da vítima some e, se o status mudou, quem a vê recebe
+    /// o <see cref="EntityPvpStatus"/>.
     /// </summary>
-    private void KillPlayer(Entity player)
+    /// <param name="player">Jogador que morreu.</param>
+    /// <param name="killer">Jogador que deu o golpe que zerou a vida; <c>null</c> na morte por monstro.</param>
+    private void KillPlayer(Entity player, Entity? killer = null)
     {
+        var victimStatus = player.Pvp.StatusAt(_clock.Elapsed);
+        player.Pvp.FlaggedUntil = null;
+        player.ForcedTargetId = null;
         player.Intent = Direction.None;
         player.TargetId = null;
         ClearEffects(player, notify: true);
@@ -712,6 +723,11 @@ public sealed partial class Zone
 
         SendToViewers(player, new EntityDied(player.Id));
         _deaths.Add(player.SessionId);
+        UpdatePvpStatus(player, _clock.Elapsed);
+        if (killer is not null)
+        {
+            ApplyPvpKill(killer, victimStatus);
+        }
     }
 
     /// <summary>

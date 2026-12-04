@@ -5,6 +5,7 @@ using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Shops;
 using Valdren.Shared.Stats;
@@ -88,6 +89,15 @@ public readonly record struct ZoneExitRequest(long SessionId, ZoneExit Exit);
 /// no máximo o alcance (distância de Chebyshev) e há linha de visão
 /// (<see cref="LineOfSight"/>). Monstro de ponto voltando ao ponto não pode
 /// ser atacado.
+/// </para>
+/// <para>
+/// PvP (ver <c>docs/tecnico/pvp.md</c>): fora da zona segura, a partir do
+/// nível 20 e fora do mesmo grupo, o jogador também bate em outro jogador
+/// marcado ou com karma, ou no escolhido de propósito pelo
+/// <see cref="ForceAttack"/>. Quem bate em quem não tem karma fica marcado
+/// por 30 s; quem mata um jogador sem marcação e sem karma ganha karma. O
+/// karma vive no estado compartilhado com o personagem em jogo; a marcação,
+/// só em memória.
 /// </para>
 /// <para>
 /// Progressão (ver <c>docs/tecnico/progressao.md</c>): a zona registra por
@@ -688,7 +698,8 @@ public sealed partial class Zone
                 entity.Quests,
                 entity.Inventory,
                 entity.Look,
-                entity.LootPreferences)
+                entity.LootPreferences,
+                entity.SharedPvp)
             : null;
         lastCombatAt = entity.LastCombatAt;
         skills = SkillStateOf(entity, _clock.Elapsed);
@@ -789,9 +800,11 @@ public sealed partial class Zone
     /// <summary>
     /// Escolhe o alvo da entidade da sessão. Só vale entidade desta zona,
     /// visível à sessão (área de interesse) e diferente da própria; o resto é
-    /// ignorado, sem exceção e sem mudar o alvo atual. Jogador e NPC podem ser
-    /// escolhidos, mas não são atacados. Trocar de alvo não muda o ritmo do
-    /// ataque. Jogador morto não escolhe alvo.
+    /// ignorado, sem exceção e sem mudar o alvo atual. NPC pode ser escolhido,
+    /// mas não é atacado; jogador só é atacado pelas regras de PvP (ver
+    /// <c>docs/tecnico/pvp.md</c>): por esta escolha, só o marcado ou com
+    /// karma. A escolha aceita tira o alvo forçado do <see cref="ForceAttack"/>.
+    /// Trocar de alvo não muda o ritmo do ataque. Jogador morto não escolhe alvo.
     /// </summary>
     public void SetTarget(long sessionId, int entityId)
     {
@@ -805,14 +818,16 @@ public sealed partial class Zone
         }
 
         entity.TargetId = entityId;
+        entity.ForcedTargetId = null;
     }
 
-    /// <summary>Tira o alvo da entidade da sessão; sessão fora da zona: nada acontece.</summary>
+    /// <summary>Tira o alvo (e o forçado) da entidade da sessão; sessão fora da zona: nada acontece.</summary>
     public void ClearTarget(long sessionId)
     {
         if (_bySession.TryGetValue(sessionId, out var entity))
         {
             entity.TargetId = null;
+            entity.ForcedTargetId = null;
         }
     }
 
@@ -941,12 +956,14 @@ public sealed partial class Zone
     /// e ela recebe o <see cref="EntitySpawned"/> de cada entidade que entrou
     /// no alcance e o <see cref="EntityDespawned"/> de cada uma que saiu.
     /// Jogador morto não anda nem pede troca de zona. Antes de tudo, os efeitos
-    /// de skill vencidos saem. Depois do movimento dos jogadores, nesta ordem:
+    /// de skill vencidos saem e, logo depois, as marcações de PvP vencidas
+    /// (quem vê recebe o <see cref="EntityPvpStatus"/> quando o status muda;
+    /// ver <c>docs/tecnico/pvp.md</c>). Depois do movimento dos jogadores, nesta ordem:
     /// fechamento dos diálogos com NPC longe demais, reaparecimentos vencidos,
     /// sumiço dos itens no chão vencidos, IA e movimento dos monstros ativos, pedidos de
     /// skill na ordem de chegada (também em zona segura, ver
     /// <c>docs/tecnico/skills.md</c>), ataques dos jogadores (com a tabela de dano de cada
-    /// monstro), a fase dos chefes (fases, ajudantes, alvo e skill de área,
+    /// monstro e, pelas regras de PvP, contra jogadores), a fase dos chefes (fases, ajudantes, alvo e skill de área,
     /// ver <c>docs/tecnico/chefes.md</c>), ataques dos monstros (com as mortes de jogadores, em
     /// <see cref="Deaths"/>) e mortes dos monstros (com os abates, em
     /// <see cref="Kills"/>); ver <c>docs/tecnico/monstros.md</c> e
@@ -960,11 +977,13 @@ public sealed partial class Zone
         _kills.Clear();
         _deaths.Clear();
         _statusChangedSessions.Clear();
+        _karmaChangedSessions.Clear();
         RollHealed();
         RollLearnedSkills();
         RollQuestSaves();
 
         ExpireEffects(now);
+        ExpirePvpFlags(now);
 
         foreach (var entity in _entities)
         {
@@ -1067,6 +1086,11 @@ public sealed partial class Zone
     /// O monstro de ponto golpeado reage (ver <see cref="Provoke"/>) e soma o
     /// dano efetivo (limitado à vida que tinha antes do golpe) na tabela de
     /// dano por jogador, que decide quem recebe a experiência do abate.
+    /// Alvo jogador vale pelas regras de PvP (<see cref="CanHitPlayer"/>, ver
+    /// <c>docs/tecnico/pvp.md</c>), com o mesmo alcance, a mesma linha de
+    /// visão e o mesmo cálculo de dano; o golpe aplica a marcação
+    /// (<see cref="OnPlayerHitPlayer"/>) e, com a vida do alvo em 0, ele
+    /// morre com quem bateu como matador.
     /// </summary>
     private void TryAttack(Entity attacker, TimeSpan now)
     {
@@ -1077,7 +1101,7 @@ public sealed partial class Zone
             || attacker.Vitals is not { IsDead: false }
             || now < attacker.NextAttackAt
             || !_byId.TryGetValue(targetId, out var target)
-            || target.Kind != EntityKind.Monster
+            || !(target.Kind == EntityKind.Monster || CanHitPlayer(attacker, target, now))
             || target.Brain is { State: MonsterState.Return }
             || target.Stats is not { } targetStats
             || target.Vitals is not { IsDead: false } targetVitals
@@ -1100,6 +1124,15 @@ public sealed partial class Zone
         if (target.Brain is not null && !targetVitals.IsDead)
         {
             Provoke(target, attacker, now);
+        }
+
+        if (target.HasSession)
+        {
+            OnPlayerHitPlayer(attacker, target, now);
+            if (targetVitals.IsDead)
+            {
+                KillPlayer(target, attacker);
+            }
         }
     }
 
@@ -1222,7 +1255,9 @@ public sealed partial class Zone
 
     /// <summary>
     /// Envia ao receptor o <see cref="EntitySpawned"/> da entidade, logo
-    /// depois o <see cref="EntityAppearance"/> se ela é um jogador, o
+    /// depois o <see cref="EntityAppearance"/> se ela é um jogador (seguido
+    /// do <see cref="ShopSign"/> de quem tem loja e do
+    /// <see cref="EntityPvpStatus"/> de quem está marcado ou com karma), o
     /// <see cref="EntityDied"/> se ela é um jogador morto, e um
     /// <see cref="EffectApplied"/> por efeito ativo dela, com o tempo restante.
     /// </summary>
@@ -1240,6 +1275,12 @@ public sealed partial class Zone
             if (subject.ShopTitle.Length > 0)
             {
                 Send(receiver, new ShopSign(subject.Id, subject.ShopKind, subject.ShopTitle));
+            }
+
+            var pvp = subject.Pvp.StatusAt(_clock.Elapsed);
+            if (pvp != PvpStatus.Normal)
+            {
+                Send(receiver, new EntityPvpStatus(subject.Id, pvp));
             }
         }
 
@@ -1326,7 +1367,10 @@ public sealed partial class Zone
             Quests = combat?.Quests,
             Inventory = combat?.Inventory,
             LootPreferences = combat?.Loot,
+            Pvp = combat?.Pvp ?? new PvpState(),
+            SharedPvp = combat?.Pvp,
         };
+        entity.LastSentPvpStatus = entity.Pvp.StatusAt(_clock.Elapsed);
         foreach (var skillId in combat?.LearnedSkills ?? [])
         {
             entity.LearnedSkills.Add(skillId);
@@ -1487,6 +1531,29 @@ public sealed partial class Zone
         /// <c>null</c> é auto-loot ligado, e em criaturas não tem sentido.
         /// </summary>
         public LootPreferences? LootPreferences { get; set; }
+
+        /// <summary>
+        /// Estado de PvP do jogador, com o karma e a marcação: a instância do
+        /// personagem em jogo (<see cref="SharedPvp"/>) ou, quando ele entrou
+        /// sem ela, uma própria da entidade. Em criaturas fica vazio e sem uso.
+        /// </summary>
+        public PvpState Pvp { get; init; } = new();
+
+        /// <summary>
+        /// O estado de PvP recebido no perfil de combate (a instância do
+        /// personagem em jogo); <c>null</c> se o jogador entrou sem ele. É o
+        /// que a troca de zona leva adiante.
+        /// </summary>
+        public PvpState? SharedPvp { get; init; }
+
+        /// <summary>
+        /// Id do jogador escolhido pelo <c>ForceAttack</c> (ataque forçado);
+        /// <c>null</c> sem alvo forçado. Qualquer outra escolha de alvo o limpa.
+        /// </summary>
+        public int? ForcedTargetId { get; set; }
+
+        /// <summary>Último status de PvP enviado a quem vê; o <c>EntityPvpStatus</c> sai quando o calculado muda.</summary>
+        public PvpStatus LastSentPvpStatus { get; set; }
 
         /// <summary>Último marcador de missão enviado ao jogador, por id da entidade do NPC à vista (sem os <see cref="QuestMarker.None"/>).</summary>
         public Dictionary<int, QuestMarker> Markers { get; } = new();

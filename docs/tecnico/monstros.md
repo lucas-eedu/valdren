@@ -117,7 +117,7 @@ O uso reaproveita o caminho das skills do jogador (`Apply`, ver `docs/tecnico/sk
 
 - **Dano em jogador:** `EntityDamaged` como no ataque básico; o jogador entra em `Zone.DamagedSessions` (o `PlayerStatus` sai no mesmo passo) e, se chega a vida 0, morre pelo mesmo `KillPlayer` do ataque básico (`EntityDied`, `Zone.Deaths`). Os efeitos seguintes da mesma skill não se aplicam (o laço para em alvo morto), e a morte limpa os efeitos do jogador.
 - **Debuff em jogador:** `EffectApplied` a quem vê o jogador (e a ele); os atributos efetivos são recalculados e a sessão entra em `Zone.StatusChangedSessions`.
-- Monstro em `Return` não usa skill (não está em `Chase`). Skill do jogador continua sem atingir jogador (sem PvP): só a skill de monstro, usada pela IA ou pelo comportamento de chefe, tem jogador como alvo.
+- Monstro em `Return` não usa skill (não está em `Chase`). Skill de monstro, usada pela IA ou pelo comportamento de chefe, tem jogador como alvo; skill de jogador só atinge jogador pelas regras de PvP da #238 (alvo único, ver `docs/tecnico/pvp.md`).
 - **Área lançada por monstro** (chefe): atinge os jogadores vivos com perfil no raio e com linha de visão a partir do centro, nunca monstros; **próprio** (chefe): o efeito entra no próprio monstro (`EffectApplied`, atributos recalculados) e sai ao voltar ao ponto e na morte. Ver `docs/tecnico/chefes.md`.
 
 ## Tabela de dano e abate

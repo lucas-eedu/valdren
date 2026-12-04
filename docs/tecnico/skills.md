@@ -39,7 +39,7 @@ A primeira regra que falha decide. A recusa manda `SkillRejected` (com o id como
 5. Recarga que ainda não venceu → `OnCooldown`.
 6. Mana atual menor que `manaCost` → `NotEnoughMana`.
 7. Alvo inválido → `InvalidTarget`:
-   - `inimigo`: entidade da zona, visível à sessão (área de interesse), do tipo monstro, viva e que não está voltando ao ponto;
+   - `inimigo`: entidade da zona, visível à sessão (área de interesse), do tipo monstro, viva e que não está voltando ao ponto; ou, desde a #238, um jogador que quem lança pode bater pelas regras de PvP (`docs/tecnico/pvp.md`: fora da zona segura, os dois no nível 20 ou mais, fora do mesmo grupo, alvo marcado, com karma ou escolhido pelo `ForceAttack`);
    - `aliado`: jogador (o próprio ou outro) vivo e visível;
    - `proprio`: sempre o próprio (as regras 8 e 9 não valem);
    - `area_no_chao`: tile dentro da grade e livre.
@@ -52,7 +52,7 @@ A primeira regra que falha decide. A recusa manda `SkillRejected` (com o id como
 2. Envia `SkillUsed` a quem vê quem usou e sempre a ele (o cliente marca a recarga na barra com o `SkillUsed` próprio).
 3. Aplica os efeitos **em ordem** em cada alvo. Num alvo que morreu por um efeito, os efeitos seguintes da mesma skill não se aplicam.
 
-Alvos da área lançada por jogador: todos os monstros vivos, que não estão voltando ao ponto, a no máximo `areaRadiusTiles` (Chebyshev) do tile central e com linha de visão **a partir do tile central**, na ordem das entidades da zona. Jogadores e NPCs nunca são atingidos por dano nem por debuff (sem PvP). A área lançada por chefe segue a mesma regra com os jogadores vivos no lugar dos monstros (ver "Monstro como lançador"). Área sem ninguém dentro vale igual: gasta mana, inicia a recarga e põe quem usou em combate.
+Alvos da área lançada por jogador: todos os monstros vivos, que não estão voltando ao ponto, a no máximo `areaRadiusTiles` (Chebyshev) do tile central e com linha de visão **a partir do tile central**, na ordem das entidades da zona. Jogadores e NPCs nunca são atingidos pela área de jogador, nem com o PvP da #238 (decidido por delegação, a revisar: só a skill `inimigo` de alvo único atinge jogador, e o dano ou o debuff dela conta como golpe de PvP e aplica a marcação; cura e buff não marcam; ver `docs/tecnico/pvp.md`). A área lançada por chefe segue a mesma regra com os jogadores vivos no lugar dos monstros (ver "Monstro como lançador"). Área sem ninguém dentro vale igual: gasta mana, inicia a recarga e põe quem usou em combate.
 
 ### Efeitos
 
@@ -90,7 +90,7 @@ Alvos da área lançada por jogador: todos os monstros vivos, que não estão vo
 Um monstro com a lista `skills` em `data/monsters.json` usa skills de monstro pela IA, na vez do ataque (regras em `docs/tecnico/monstros.md`, seção "Skills de monstro"). Não há pedido nem a validação acima: a IA confere ela mesma a recarga, o alcance e a linha de visão (as regras 5, 8 e 9) contra o jogador que persegue, e o uso segue o "Uso aceito" sem gastar mana (skill de monstro tem `manaCost` 0). A IA comum só usa skill de alvo `inimigo`.
 
 - **Chefe (tarefa 8.7):** skill de monstro também pode ter alvo `area_no_chao` ou `proprio` (nunca `aliado`), mas só chefe a lista; quem a usa é o comportamento de chefe, não a IA comum (ver `docs/tecnico/chefes.md`). A área lançada por monstro atinge os **jogadores vivos** com perfil no raio e com linha de visão a partir do centro, na ordem das entidades, e nunca monstros (`AreaTargets` depende de quem lança: jogador atinge monstros, monstro atinge jogadores); o `SkillUsed` sai com alvo 0 e o tile. A skill `proprio` aplica os efeitos no próprio chefe (`EffectApplied` em monstro, atributos efetivos recalculados).
-- **Jogador como alvo:** só skill de monstro atinge jogador; as skills do jogador continuam sem atingir jogadores (sem PvP). O `dano` em jogador envia `EntityDamaged`, põe a sessão em `DamagedSessions` e, com vida 0, mata o jogador pelo mesmo caminho do ataque básico do monstro (`EntityDied`, `Deaths`; a morte limpa os efeitos). O `debuff` em jogador envia `EffectApplied`, recalcula os atributos efetivos e põe a sessão em `StatusChangedSessions`.
+- **Jogador como alvo:** skill de monstro atinge jogador; skill de jogador só atinge jogador pelas regras de PvP da #238 (alvo único `inimigo`; o golpe marca e a morte tem matador; ver `docs/tecnico/pvp.md`). O `dano` em jogador envia `EntityDamaged`, põe a sessão em `DamagedSessions` e, com vida 0, mata o jogador pelo mesmo caminho do ataque básico do monstro (`EntityDied`, `Deaths`; a morte limpa os efeitos). O `debuff` em jogador envia `EffectApplied`, recalcula os atributos efetivos e põe a sessão em `StatusChangedSessions`.
 - **Recargas do monstro:** ficam na entidade do monstro; o monstro reaparecido é entidade nova, sem recarga.
 - **Quem conhece:** `GameData.IsUnlocked` e `SkillLearning.Check` nunca liberam nem ensinam skill sem classe (inclusive para classe nula); o mestre recusa por classe (`WrongClass`).
 

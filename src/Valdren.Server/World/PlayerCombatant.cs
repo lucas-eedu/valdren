@@ -2,6 +2,7 @@ using Valdren.Shared.Appearance;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
 using Valdren.Shared.Stats;
 
@@ -48,11 +49,16 @@ namespace Valdren.Server.World;
 /// personagem em jogo; nula é auto-loot ligado. Vai junto na troca de zona e
 /// no renascimento.
 /// </param>
+/// <param name="Pvp">
+/// Estado de PvP (karma e marcação), a mesma instância do personagem em
+/// jogo; nulo é sem karma e sem marcação. Vai junto na troca de zona e no
+/// renascimento (ver <c>docs/tecnico/pvp.md</c>).
+/// </param>
 /// <remarks>
 /// A igualdade compara o conteúdo da aparência, com nulo igual a tudo vazio,
 /// o conjunto das skills aprendidas, com nulo igual a vazio, as missões, o
-/// inventário e as preferências de loot por referência e o <see cref="Look"/>,
-/// com nulo igual ao padrão.
+/// inventário, as preferências de loot e o estado de PvP por referência e o
+/// <see cref="Look"/>, com nulo igual ao padrão.
 /// </remarks>
 public sealed record PlayerCombatant(
     int Level,
@@ -65,7 +71,8 @@ public sealed record PlayerCombatant(
     QuestLog? Quests = null,
     Inventory? Inventory = null,
     CharacterLook? Look = null,
-    LootPreferences? Loot = null)
+    LootPreferences? Loot = null,
+    PvpState? Pvp = null)
 {
     /// <summary>A aparência escolhida na criação; nula vira a padrão (<see cref="CharacterLookDefaults.Look"/>).</summary>
     public CharacterLook LookOrDefault => Look ?? CharacterLookDefaults.Look;
@@ -83,7 +90,8 @@ public sealed record PlayerCombatant(
         && ReferenceEquals(Quests, other.Quests)
         && ReferenceEquals(Inventory, other.Inventory)
         && LookOrDefault == other.LookOrDefault
-        && ReferenceEquals(Loot, other.Loot);
+        && ReferenceEquals(Loot, other.Loot)
+        && ReferenceEquals(Pvp, other.Pvp);
 
     /// <inheritdoc />
     public override int GetHashCode()
@@ -108,6 +116,7 @@ public sealed record PlayerCombatant(
         hash.Add(Inventory is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Inventory));
         hash.Add(LookOrDefault);
         hash.Add(Loot is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Loot));
+        hash.Add(Pvp is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(Pvp));
         return hash.ToHashCode();
     }
 

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Godot;
 using Valdren.Shared.Appearance;
 using Valdren.Shared.Messages;
+using Valdren.Shared.Pvp;
 using Valdren.Shared.Quests;
 
 namespace Valdren.Client;
@@ -358,6 +359,35 @@ public partial class EntityAvatar : Node2D
         _to = TileCenter(tileX, tileY);
         _stepDuration = durationMs / 1000.0;
         _stepElapsed = 0;
+    }
+
+    /// <summary>
+    /// Cor do nome pelo status de PvP (<c>EntityPvpStatus</c>, ver
+    /// <c>docs/tecnico/pvp.md</c>): branco, roxo ou vermelho pelo
+    /// <see cref="PvpNameColors"/>. No próprio personagem, o
+    /// <see cref="PvpStatus.Normal"/> mantém a cor de sempre
+    /// (<see cref="SelfOutlineColor"/>). A compensação de luz continua valendo.
+    /// </summary>
+    public void SetPvpStatus(PvpStatus status)
+    {
+        if (_nameLabel is null)
+        {
+            return;
+        }
+
+        Color color;
+        if (IsSelf && status == PvpStatus.Normal)
+        {
+            color = SelfOutlineColor;
+        }
+        else
+        {
+            var (r, g, b) = PvpNameColors.Of(status);
+            color = Color.Color8(r, g, b);
+        }
+
+        _nameLabel.AddThemeColorOverride("font_color", color);
+        ApplyTextModulate(_nameLabel);
     }
 
     /// <summary>Troca o nível (e o rótulo, nos monstros).</summary>

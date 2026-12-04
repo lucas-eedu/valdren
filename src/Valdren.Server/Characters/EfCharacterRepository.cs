@@ -161,7 +161,7 @@ public sealed class EfCharacterRepository : ICharacterRepository
     }
 
     /// <summary>
-    /// Grava uma cópia no contexto já em transação: o personagem e as tabelas
+    /// Grava uma cópia no contexto já em transação: o personagem (com o karma) e as tabelas
     /// filhas (inventário, equipamento, skills, missões ativas e concluídas e
     /// barra de ação), trocadas inteiras. Não confirma a transação.
     /// </summary>
@@ -180,6 +180,7 @@ public sealed class EfCharacterRepository : ICharacterRepository
                     .SetProperty(c => c.Experience, snapshot.Experience)
                     .SetProperty(c => c.CurrentHp, snapshot.CurrentHp)
                     .SetProperty(c => c.CurrentMp, snapshot.CurrentMp)
+                    .SetProperty(c => c.Karma, snapshot.Karma)
                     .SetProperty(c => c.LastSeenAt, snapshot.TakenAt),
                 cancellationToken);
         if (updated == 0)
