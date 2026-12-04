@@ -21,6 +21,9 @@ public static class RepoPaths
     /// <summary>Pasta dos ícones provisórios das telas de itens.</summary>
     public static string IconsDir => Path.Combine(Root, "client", "assets", "provisorio", "icones");
 
+    /// <summary>Pasta dos sons (efeitos, músicas e ambientes) com o <c>CREDITS.csv</c>.</summary>
+    public static string AudioDir => Path.Combine(Root, "client", "assets", "audio");
+
     private static string FindRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

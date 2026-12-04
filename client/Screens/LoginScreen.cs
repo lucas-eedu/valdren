@@ -2,6 +2,7 @@ using System;
 using Godot;
 using Valdren.Client.Interface;
 using Valdren.Shared;
+using Valdren.Shared.Audio;
 using Valdren.Shared.Messages;
 
 namespace Valdren.Client.Screens;
@@ -56,6 +57,14 @@ public partial class LoginScreen : HBoxContainer
     private Button _optionsBackButton = null!;
     private Label _optionsNotice = null!;
 
+    // Som nas Opções (#273): quatro volumes e o silenciar fora de foco, montados em código.
+    private HSlider _masterSlider = null!;
+    private HSlider _musicSlider = null!;
+    private HSlider _effectsSlider = null!;
+    private HSlider _interfaceSlider = null!;
+    private CheckBox _muteUnfocusedCheck = null!;
+    private SoundSettings _soundSettings = SoundSettings.Default;
+
     // Coluna lateral.
     private Button _sideCreateButton = null!;
     private Button _sideOptionsButton = null!;
@@ -71,6 +80,9 @@ public partial class LoginScreen : HBoxContainer
     /// senha (como digitada) e a operação de conta.
     /// </summary>
     public event Action<string, int, string, string, AccountOperation>? LoginRequested;
+
+    /// <summary>Os ajustes de som mudaram nas Opções (aplicados ao vivo por quem escuta).</summary>
+    public event Action<SoundSettings>? SoundSettingsChanged;
 
     public override void _Ready()
     {
@@ -98,6 +110,7 @@ public partial class LoginScreen : HBoxContainer
         _portEdit = GetNode<LineEdit>(OptionsPath + "PortEdit");
         _optionsBackButton = GetNode<Button>(OptionsPath + "BackButton");
         _optionsNotice = GetNode<Label>(OptionsPath + "NoticeLabel");
+        BuildSoundOptions();
 
         _sideCreateButton = GetNode<Button>("SideColumn/CreateAccountButton");
         _sideOptionsButton = GetNode<Button>("SideColumn/OptionsButton");
@@ -285,6 +298,76 @@ public partial class LoginScreen : HBoxContainer
         _portEdit.Text = _preferences.Port.ToString();
     }
 
+    /// <summary>
+    /// Monta o som nas Opções (#273), em código e sem mexer no <c>.tscn</c>:
+    /// quatro sliders de 0 a 100 (passo 5) e a caixa de silenciar fora de
+    /// foco, antes do botão Voltar. Muda ao vivo pelo
+    /// <see cref="SoundSettingsChanged"/>; grava ao soltar o slider, ao
+    /// mudar a caixa e ao voltar das Opções.
+    /// </summary>
+    private void BuildSoundOptions()
+    {
+        _soundSettings = AudioPreferences.Load();
+        var panel = _optionsBackButton.GetParent();
+        var index = _optionsBackButton.GetIndex();
+
+        _masterSlider = AddVolumeRow(panel, ref index, SoundTexts.Master, _soundSettings.MasterPercent);
+        _musicSlider = AddVolumeRow(panel, ref index, SoundTexts.Music, _soundSettings.MusicPercent);
+        _effectsSlider = AddVolumeRow(panel, ref index, SoundTexts.Effects, _soundSettings.EffectsPercent);
+        _interfaceSlider = AddVolumeRow(panel, ref index, SoundTexts.Interface, _soundSettings.InterfacePercent);
+
+        _muteUnfocusedCheck = new CheckBox
+        {
+            Name = "MuteUnfocusedCheck",
+            Text = SoundTexts.MuteWhenUnfocused,
+            ButtonPressed = _soundSettings.MuteWhenUnfocused,
+        };
+        panel.AddChild(_muteUnfocusedCheck);
+        panel.MoveChild(_muteUnfocusedCheck, index);
+        _muteUnfocusedCheck.Toggled += _ =>
+        {
+            UpdateSoundSettings();
+            AudioPreferences.Save(_soundSettings);
+        };
+    }
+
+    /// <summary>Uma linha "rótulo + slider" antes de <paramref name="index"/>, que avança.</summary>
+    private HSlider AddVolumeRow(Node panel, ref int index, string text, int percent)
+    {
+        var row = new HBoxContainer { Name = "SoundRow" + index };
+        var label = new Label { Text = text, CustomMinimumSize = new Vector2(120, 0) };
+        var slider = new HSlider
+        {
+            MinValue = 0,
+            MaxValue = SoundSettings.MaxPercent,
+            Step = 5,
+            Value = percent,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+        };
+        row.AddChild(label);
+        row.AddChild(slider);
+        panel.AddChild(row);
+        panel.MoveChild(row, index);
+        index++;
+
+        slider.ValueChanged += _ => UpdateSoundSettings();
+        slider.DragEnded += _ => AudioPreferences.Save(_soundSettings);
+        return slider;
+    }
+
+    /// <summary>Lê os controles, guarda os ajustes e avisa quem aplica o som.</summary>
+    private void UpdateSoundSettings()
+    {
+        _soundSettings = new SoundSettings(
+            (int)Math.Round(_masterSlider.Value),
+            (int)Math.Round(_musicSlider.Value),
+            (int)Math.Round(_effectsSlider.Value),
+            (int)Math.Round(_interfaceSlider.Value),
+            _muteUnfocusedCheck.ButtonPressed).Clamp();
+        SoundSettingsChanged?.Invoke(_soundSettings);
+    }
+
     /// <summary>Valida o servidor e a porta como antes; válidos, guarda e volta ao login.</summary>
     private void SaveOptionsAndGoBack()
     {
@@ -292,6 +375,9 @@ public partial class LoginScreen : HBoxContainer
         {
             return;
         }
+
+        // O som também é gravado aqui: o slider mudado pelo teclado não emite DragEnded.
+        AudioPreferences.Save(_soundSettings);
 
         var host = _serverEdit.Text.Trim();
         if (host.Length == 0)

@@ -27,6 +27,7 @@ public class GameDataContentTests
         {
             "classes.json", "monsters.json", "levels.json", "skills.json", "items.json", "dialogs.json", "npcs.json",
             "quests.json", "appearance.json",
+            "sons.json",
         })
         {
             var text = File.ReadAllText(Path.Combine(TestGameData.DataDir, file));

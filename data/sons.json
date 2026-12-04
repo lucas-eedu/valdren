@@ -47,6 +47,7 @@
     "pedreira-velha": { "musica": "caca-tensa", "ambiente": "campo" },
     "guarnicao-caida": { "musica": "caca-tensa", "ambiente": "campo" }
   },
+  "padrao": { "musica": "caca-tharn", "ambiente": "campo" },
   "musicaDeChefe": "chefe",
   "crossfadeSegundos": 1.5
 }

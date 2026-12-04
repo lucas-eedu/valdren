@@ -461,6 +461,23 @@ As demais recusas são as de sempre: `option` fora dos quatro valores (`appearan
 
 Hoje o arquivo tem as 18 opções decididas. O `GameData` guarda os valores em `Appearance` (ordem do arquivo) e responde `TryGetAppearance(id)` e `IsAppearance(id, opção)` (o id existe **e** é da opção pedida; comparação exata). Quem monta o `GameData` à mão (testes) pode deixar a aparência vazia (parâmetro opcional); com ela vazia, nenhuma criação de personagem é aceita.
 
+## `data/sons.json`
+
+A tabela de sons do cliente (#273): evento para arquivos e zona para música e ambiente. Não segue o envelope dos outros arquivos e o `GameDataLoader` não a lê; quem lê é o `SoundDataParser` (`src/Valdren.Shared/Audio/`), no cliente. Os arquivos e as licenças estão em `docs/arte/2026-12-04-sons.md`; como o cliente usa a tabela, em `docs/tecnico/som.md`. Marcado com `"provisorio": true`.
+
+| Campo | Tipo | Regra |
+| --- | --- | --- |
+| `pasta` | texto | Começa com `res://` e termina com `/` (hoje `res://assets/audio/`). Os outros caminhos são relativos a ela. |
+| `efeitos` | objeto | Id do evento para a lista de arquivos. Todo evento de `SoundEvents.All` (22) precisa existir, com ao menos um arquivo; evento desconhecido é erro, para pegar erro de digitação. Arquivos `.ogg` ou `.wav`. |
+| `musicas` | objeto | Id da música para o arquivo, só `.ogg`. |
+| `ambientes` | objeto | Id do ambiente para o arquivo, só `.ogg`. |
+| `zonas` | objeto | Id da zona (e `login`, das telas de entrada) para `{ "musica", "ambiente" }`. A `musica` existe em `musicas`; o `ambiente` é `null` ou existe em `ambientes`. |
+| `padrao` | objeto | Música e ambiente da região para zona fora de `zonas`, com as mesmas regras. |
+| `musicaDeChefe` | texto | Existe em `musicas`; toca perto de um monstro com `"boss": true`. |
+| `crossfadeSegundos` | número | Maior que 0 e no máximo 10. |
+
+Todo arquivo é relativo: sem `/` no começo, sem `:`, sem `\` e sem `..`. O parser junta todos os erros numa lista, em vez de parar no primeiro. O `SoundAssetsTests` confere ainda que cada arquivo existe em `client/assets/audio/`, com o `.import` ao lado e a linha no `CREDITS.csv`, e que toda zona de `data/zones/` está em `zonas`.
+
 ## Como a validação funciona
 
 O carregador lê cada arquivo com `JsonDocument` e confere elemento por elemento contra a especificação do arquivo. Não para no primeiro problema: junta todos os erros de todos os arquivos numa única carga e só monta o `GameData` quando não há nenhum.
