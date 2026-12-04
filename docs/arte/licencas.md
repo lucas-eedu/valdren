@@ -188,3 +188,24 @@ As pontes de tábua dos carimbos de ponte vêm do `lpc-terreno.png` que já esta
 | Baixado em | 2026-12-02 |
 | Licença usada | CC0 (kit); OFL 1.1 (fontes, com o texto da licença ao lado de cada uma); CC-BY-SA 3.0 (cenas, que são montagens do LPC Tile Atlas) |
 | Detalhes | `client/assets/interface/CREDITS.csv` e `docs/arte/interface.md` |
+
+### LPC — camadas dos monstros humanoides e mortos-vivos (#226, 2026-12-04)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `client/assets/provisorio/lpc/`: `body/bodies/skeleton`, `body/bodies/zombie`, `head/heads/skeleton/adult`, `head/heads/zombie/adult`, `hat/cloth/hood/adult`, `hat/cloth/bandana/adult`, `torso/clothes/longsleeve/longsleeve/male`, `weapon/sword/dagger` e `weapon/ranged/crossbow` |
+| Origem | [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator), o mesmo commit `86a3719ee4a7e2e9fb27c7c152e29a741d3e930a` dos bonecos |
+| Baixado em | 2026-12-04 |
+| Licença usada | OGA-BY 3.0 em quase tudo; CC0 na besta; **CC-BY-SA 3.0** na cabeça de zumbi, que não existe em outra licença aceita. Autores e link de cada arquivo no `CREDITS.csv` da pasta do LPC |
+| Uso | Receitas de camadas dos monstros em `docs/arte/2026-12-04-sprites-dos-monstros.md` |
+
+### Criaturas LPC do OpenGameArt: coelho, javali, lobo e golem (#226, 2026-12-04)
+
+| Campo | Valor |
+| --- | --- |
+| Onde está | `client/assets/provisorio/criaturas/` (`coelho/`, `javali/`, `lobo/`, `golem/`), com `CREDITS.csv` na pasta |
+| Origem | [Reorganised LPC rabbit](https://opengameart.org/content/reorganised-lpc-rabbit), [LPC Wild Boar](https://opengameart.org/content/lpc-wild-boar), [[LPC] Wolf Animation](https://opengameart.org/content/lpc-wolf-animation) e [[LPC] Golem](https://opengameart.org/content/lpc-golem), no OpenGameArt |
+| Baixado em | 2026-12-04 |
+| Licença usada | OGA-BY 3.0 (coelho, lobo e golem); **CC-BY-SA 3.0** no javali, que só existe em CC-BY-SA 3.0 / GPL 3.0. O `Read Me.txt` do javali vai junto, como `criaturas/javali/LEIAME-original.txt` |
+| Alteração | Nenhuma: os arquivos estão como vieram, só com outro nome |
+| Uso | Monstros `coelho-de-chifre`, `javali-do-campo`, `lobo-das-colinas` e `guardiao-de-pedra` (ver `docs/arte/2026-12-04-sprites-dos-monstros.md`) |
