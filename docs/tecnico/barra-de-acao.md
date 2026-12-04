@@ -130,7 +130,7 @@ O fundo é o `panel_brown.png` do kit CC0 em 9-slice. O espaço central mostra o
 
 ### Livro de skills (`SkillBookWindow`, tecla K)
 
-Janela de 360×320 no centro, com todas as skills da classe em ordem de nível (`GameData.ClassSkills`). As aprendidas podem ser arrastadas (ícone ou nome) até um espaço; as não aprendidas ficam esmaecidas, com a dica "Aprenda com o mestre da classe." e o nível. O botão "Teclas" troca a lista pelos 24 espaços com a tecla de cada um: clicar num espaço e apertar uma tecla permitida troca a tecla (se ela já for de outro espaço, os dois trocam); tecla reservada mostra "Esta tecla já tem outra função." e não muda nada; Esc cancela a troca; "Restaurar padrão" volta às teclas da tabela. O Esc fecha o livro na ordem: diálogo, mira, diário, **livro de skills**, janelas de itens, alvo.
+Janela de 360×320 no centro, com todas as skills da classe em ordem de nível (`GameData.ClassSkills`). As aprendidas podem ser arrastadas (ícone ou nome) até um espaço; as não aprendidas ficam esmaecidas, com a dica "Aprenda com o mestre da classe." e o nível. O botão "Teclas" troca a lista pelos 24 espaços com a tecla de cada um: clicar num espaço e apertar uma tecla permitida troca a tecla (se ela já for de outro espaço, os dois trocam); tecla reservada mostra "Esta tecla já tem outra função." e não muda nada; Esc cancela a troca; "Restaurar padrão" volta às teclas da tabela. O Esc fecha o livro na ordem: diálogo, mira, diário, **livro de skills**, painel da caça (#232), janelas de itens, alvo.
 
 ### Buffs (`BuffRow`)
 
@@ -151,7 +151,7 @@ Buffs e debuffs da **própria entidade** (`ActiveEffectsView`, a partir do `Effe
 
 ## O que fica fora
 
-- O uso automático de fato e o limiar das poções (#232).
+- O uso automático de fato e o limiar das poções ficam no macro de caça (#232): ver `docs/tecnico/macro-de-caca.md`.
 - A ultimate no espaço central.
 - Os espaços extras de montaria e de retorno (os sistemas não existem).
 - A arte final dos ícones e da barra.

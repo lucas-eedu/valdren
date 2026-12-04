@@ -64,6 +64,8 @@ Os nomes das classes no jogo podem mudar; "DK" e "SK" são nomes de trabalho.
 
 **Todas as classes atacam à distância** (decidido pelo Lucas em 2026-12-03, #229): nenhuma classe precisa encostar no alvo. As classes físicas lançam o golpe, que viaja até o alvo (o corte da espada do DK corre pelo ar); o tipo de dano continua físico ou mágico. O servidor usa a mesma regra de alcance e de linha de visão para todas. Os alcances (DK 3, Healer 4, Mago 5, Arqueiro 6 tiles) e o efeito do golpe desenhado em código por tipo (corte, perfuração, impacto, magia) foram decididos por delegação, a revisar: ver `docs/design/2026-12-04-valores-provisorios-combate-a-distancia.md`. A regra vale também para SK e Assassino quando entrarem.
 
+**Macro de caça** (decidido pelo Lucas em 2026-12-03, #232): recurso oficial de auto-farm, no estilo do Lineage 2. O jogador marca na barra de ação as skills, os buffs e os consumíveis de uso automático e liga o macro, que caça sozinho em volta do ponto de partida, com o jogo aberto, pelas mesmas ações validadas pelo servidor. Decidido por delegação, a revisar: liberado desde o nível 1, de graça, raio máximo de 15 tiles, sem trocar de zona nem ligar em zona segura, para ao morrer, sem limite de tempo e sem mudar a economia. Ver `docs/design/2026-12-04-valores-provisorios-macro-de-caca.md` e `docs/tecnico/macro-de-caca.md`.
+
 ## Equipamento
 
 - Espaços: **mão principal, mão secundária, elmo, torso, perna, luva, bota e capa** (8). A arma de duas mãos vai na mão principal e bloqueia a secundária. *(proposta)*

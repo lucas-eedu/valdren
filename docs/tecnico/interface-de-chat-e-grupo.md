@@ -36,6 +36,7 @@ O chat e o quadro ficam na camada do HUD; o convite, na camada das janelas. As t
 | `/convidar <nome>` | `PartyInvite(0, nome)` com a primeira palavra; o cliente não valida o nome (o servidor responde `TargetNotFound`). Aviso "Convite enviado para <nome>." |
 | `/sair` | `PartyLeave`; o resto da linha é ignorado. |
 | `/recolher` | `SetAutoLoot` com o contrário do estado atual (auto-loot, #231); o resto da linha é ignorado. A linha de aviso vem com o `AutoLootState` do servidor. Ver `docs/tecnico/2026-12-04-auto-loot.md`. |
+| `/cacar` ou `/caçar` | Liga o macro de caça, ou o desliga se já está ligado (#232); o comando não vai ao servidor, e o macro manda só os pedidos normais das teclas. O resto da linha é ignorado. Ver `docs/tecnico/macro-de-caca.md`. |
 | `/g` ou `/convidar` sem argumento | Só aviso no chat. |
 | Outra palavra com `/` | Só aviso de comando desconhecido. |
 | Texto local ou de grupo com mais de 200 caracteres depois da limpeza | Só aviso de mensagem longa. |
@@ -65,7 +66,7 @@ O chat e o quadro ficam na camada do HUD; o convite, na camada das janelas. As t
 
 ## Testes
 
-- `tests/Valdren.Tests/ChatCommandParserTests.cs`: vazio, texto local limpo, `/g` (maiúsculas, sem texto, `/grupo`), `/convidar` (primeira palavra, sem nome), `/sair` com ou sem resto, `/recolher` (maiúsculas, espaços antes, resto ignorado), desconhecido, 200 aceitos e 201 recusados (local e grupo, depois da limpeza), controles removidos.
+- `tests/Valdren.Tests/ChatCommandParserTests.cs`: vazio, texto local limpo, `/g` (maiúsculas, sem texto, `/grupo`), `/convidar` (primeira palavra, sem nome), `/sair` com ou sem resto, `/recolher` (maiúsculas, espaços antes, resto ignorado), `/cacar` e `/caçar` (maiúsculas, resto ignorado), desconhecido, 200 aceitos e 201 recusados (local e grupo, depois da limpeza), controles removidos.
 - `tests/Valdren.Tests/ChatLogTests.cs`: ordem, limite de 100, `Clear`, `FromMessage` para local, grupo, sistema e canal desconhecido.
 - `tests/Valdren.Tests/ChatDisplayTests.cs`: U+2028, U+2029, controles viram espaço; U+202E e U+200B continuam; formato de cada tipo.
 - `tests/Valdren.Tests/ChatClientTextsTests.cs`: texto para todo valor dos enums (inclusive fora deles), nomes nos textos e os textos provisórios exatos.

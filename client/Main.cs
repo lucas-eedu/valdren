@@ -10,6 +10,7 @@ using Valdren.Shared.Chat;
 using Valdren.Shared.Combat;
 using Valdren.Shared.Data;
 using Valdren.Shared.Dialogs;
+using Valdren.Shared.Hunting;
 using Valdren.Shared.Interface;
 using Valdren.Shared.Items;
 using Valdren.Shared.Messages;
@@ -80,6 +81,11 @@ namespace Valdren.Client;
 /// ao chegar a um NPC, a conversa abre pelo mesmo pedido da tecla F. Tecla de
 /// movimento, novo clique no chão, diálogo aberto, dano dado ou recebido e
 /// morte cancelam a caminhada (ver <c>docs/tecnico/caminhada-automatica.md</c>).
+/// O macro de caça (<see cref="HuntMacro"/>, ligado por <c>/cacar</c> ou pelo
+/// painel da tecla <c>`</c>, <see cref="AutoHuntWindow"/>) caça sozinho em
+/// volta do ponto de partida com as marcas de uso automático da barra, pelos
+/// mesmos pedidos das teclas; tecla de movimento, clique no chão e duplo
+/// clique de missão o param (ver <c>docs/tecnico/macro-de-caca.md</c>).
 /// A conversa é mostrada na
 /// <see cref="DialogWindow"/>, onde F escolhe a primeira opção e as teclas 1 a
 /// 9 escolhem pelo número, com precedência sobre a barra; uma escolha por vez
@@ -91,7 +97,7 @@ namespace Valdren.Client;
 /// os NPCs e os pontos <c>local</c> dos objetivos <c>ir_ate</c> ativos (ver
 /// <c>docs/tecnico/interface-de-missoes.md</c>). Esc esconde o diálogo (e só
 /// isso, quando ele está aberto), senão sai da mira, depois fecha o diário,
-/// depois o livro de skills, depois as janelas de itens e por último limpa o
+/// depois o livro de skills, depois o painel da caça, depois as janelas de itens e por último limpa o
 /// alvo. Recusas, o aprendizado e os avisos de missão aparecem
 /// como aviso curto acima da fileira de buffs. O chat (<see cref="ChatWindow"/>, com o
 /// histórico em <see cref="ChatLog"/>) abre com Enter: enquanto digita, Enter
@@ -239,6 +245,12 @@ public partial class Main : Control
 
     // A caminhada atravessou uma saída: espera o próprio boneco na zona nova e o fim do carregamento.
     private bool _walkAwaitingZone;
+
+    // Macro de caça (#232): a máquina, o painel, o contorno da área e os ajustes da máquina.
+    private readonly HuntMacro _hunt = new();
+    private AutoHuntWindow _huntWindow = null!;
+    private AutoWalkMarker _huntMarker = null!;
+    private HuntSettings _huntSettings = HuntSettings.Default;
     private ChatWindow _chatWindow = null!;
     private PartyFrame _partyFrame = null!;
     private PartyInviteDialog _inviteDialog = null!;
@@ -405,6 +417,10 @@ public partial class Main : Control
         _walkMarker = new AutoWalkMarker { Name = "AutoWalkMarker", Visible = false, ZIndex = AimZIndex };
         _world.AddChild(_walkMarker);
 
+        // O contorno da área de caça, enquanto o macro está ligado, também.
+        _huntMarker = new AutoWalkMarker { Name = "HuntAreaMarker", Visible = false, ZIndex = AimZIndex };
+        _world.AddChild(_huntMarker);
+
         var deathLayer = new CanvasLayer { Name = "DeathLayer", Layer = 8 };
         AddChild(deathLayer);
         _deathScreen = new DeathScreen { Name = "DeathScreen" };
@@ -441,6 +457,14 @@ public partial class Main : Control
             _keymap = keymap;
             _actionBarHud.Keymap = keymap;
         };
+
+        // Painel do macro de caça (tecla `), na camada das janelas.
+        _huntSettings = HuntPreferences.Load();
+        _huntWindow = new AutoHuntWindow { Name = "AutoHunt" };
+        windowsLayer.AddChild(_huntWindow);
+        _huntWindow.ToggleRequested += ToggleHunt;
+        _huntWindow.SettingsChanged += ChangeHuntSettings;
+        RefreshHuntWindow();
 
         // Duplo clique numa missão (diário ou rastreador): caminhada automática até o objetivo.
         _questJournal.QuestActivated += StartQuestWalk;
@@ -482,8 +506,13 @@ public partial class Main : Control
             && _movement.TryGetChange(_chatWindow.IsTyping, out var direction))
         {
             // Tecla de movimento mudou: a caminhada automática para e vale a
-            // direção das teclas, sem repetir a que a caminhada já mandou.
-            if (_autoWalker is { IsActive: true } walker)
+            // direção das teclas, sem repetir a que a caminhada já mandou. O
+            // macro de caça também para, do mesmo jeito.
+            if (_hunt.IsActive)
+            {
+                ApplyHuntUpdate(_hunt.Stop(direction));
+            }
+            else if (_autoWalker is { IsActive: true } walker)
             {
                 _walkAwaitingZone = false;
                 SendWalkDirection(walker.Stop(direction));
@@ -497,6 +526,7 @@ public partial class Main : Control
         }
 
         UpdateAutoWalk();
+        UpdateHunt();
         UpdateMinimapMarker();
         UpdateAboveFade(delta);
         UpdateLighting(delta);
@@ -610,11 +640,15 @@ public partial class Main : Control
             case Key.K:
                 ToggleSkillBook();
                 break;
+            case Key.Quoteleft:
+                ToggleHuntWindow();
+                break;
             case Key.Escape:
                 // Esc: com o diálogo visível, só o esconde (sem escolha e sem
                 // mexer em outra janela); senão sai da mira; senão fecha o
-                // diário; senão fecha o livro de skills; senão fecha as
-                // janelas de itens; sem nada disso, limpa o alvo.
+                // diário; senão fecha o livro de skills; senão fecha o painel
+                // da caça; senão fecha as janelas de itens; sem nada disso,
+                // limpa o alvo.
                 if (_dialogWindow.Visible)
                 {
                     CloseDialog();
@@ -630,6 +664,10 @@ public partial class Main : Control
                 else if (_skillBook.Visible)
                 {
                     _skillBook.Close();
+                }
+                else if (_huntWindow.Visible)
+                {
+                    _huntWindow.Close();
                 }
                 else if (!CloseItemWindows())
                 {
@@ -786,6 +824,8 @@ public partial class Main : Control
 
         if (picked is not { } id)
         {
+            // O clique no chão para o macro de caça antes de caminhar.
+            StopHunt();
             WalkToClickedTile(point);
             return;
         }
@@ -896,6 +936,9 @@ public partial class Main : Control
             case ChatCommandKind.ToggleAutoLoot:
                 // A linha de aviso vem com o AutoLootState do servidor.
                 SendPartyRequest(new SetAutoLoot(!_autoLoot));
+                break;
+            case ChatCommandKind.ToggleHunt:
+                ToggleHunt();
                 break;
         }
     }
@@ -1096,6 +1139,9 @@ public partial class Main : Control
         {
             return;
         }
+
+        // O duplo clique de missão para o macro de caça antes de caminhar.
+        StopHunt();
 
         if (QuestDestinations.For(questId, progress, data, ZoneCatalog.Zones) is not { } destination)
         {
@@ -1314,6 +1360,198 @@ public partial class Main : Control
 
         _walkMarker.HideMarker();
         _minimap.SetWalkDestination(null);
+    }
+
+    /// <summary>Tecla `: abre ou fecha o painel do macro de caça (nada com a tela de carregamento visível).</summary>
+    private void ToggleHuntWindow()
+    {
+        if (_loadingScreen.Visible)
+        {
+            return;
+        }
+
+        RefreshHuntWindow();
+        _huntWindow.Toggle();
+    }
+
+    /// <summary>Mostra no painel os ajustes da máquina e o estado do macro.</summary>
+    private void RefreshHuntWindow()
+    {
+        _huntWindow.Refresh(_huntSettings, _hunt.IsActive, _hunt.Settings.RadiusTiles);
+    }
+
+    /// <summary>Ajuste mudado no painel: grava e passa ao macro (o raio vale ao ligar de novo).</summary>
+    private void ChangeHuntSettings(HuntSettings settings)
+    {
+        _huntSettings = settings.Clamp();
+        HuntPreferences.Save(_huntSettings);
+        _hunt.ChangeSettings(_huntSettings);
+        RefreshHuntWindow();
+    }
+
+    /// <summary><c>/cacar</c> ou o botão do painel: liga o macro de caça, ou o desliga se já está ligado.</summary>
+    private void ToggleHunt()
+    {
+        if (_hunt.IsActive)
+        {
+            StopHunt();
+        }
+        else
+        {
+            StartHunt();
+        }
+    }
+
+    /// <summary>
+    /// Liga o macro no tile atual, só em jogo, conectado e sem a tela de
+    /// carregamento. Recusado (morto, zona segura), só o aviso; ligado, a
+    /// caminhada automática para e o contorno da área aparece.
+    /// </summary>
+    private void StartHunt()
+    {
+        if (!_inGame || _connection is null || _loadingScreen.Visible)
+        {
+            return;
+        }
+
+        if (BuildHuntInput() is not { } input)
+        {
+            ShowNotice(HuntTexts.NotReady);
+            return;
+        }
+
+        var refusal = HuntTexts.ForStart(_hunt.Start(_huntSettings, input));
+        if (refusal is not null)
+        {
+            ShowNotice(refusal);
+            RefreshHuntWindow();
+            return;
+        }
+
+        StopAutoWalk();
+        ShowNotice(HuntTexts.Started(_hunt.Settings.RadiusTiles));
+        _huntMarker.SetAreas([_hunt.Area]);
+        RefreshHuntWindow();
+    }
+
+    /// <summary>
+    /// Para o macro pela mão do jogador (clique no chão, duplo clique de
+    /// missão, <c>/cacar</c>, painel) e devolve o controle às teclas.
+    /// </summary>
+    private void StopHunt()
+    {
+        if (_hunt.IsActive)
+        {
+            ApplyHuntUpdate(_hunt.Stop(_movement.LastSent));
+        }
+    }
+
+    /// <summary>A cada quadro, com o macro ligado: o retrato do momento vai ao <see cref="HuntMacro.Tick"/>.</summary>
+    private void UpdateHunt()
+    {
+        if (!_hunt.IsActive || BuildHuntInput() is not { } input)
+        {
+            return;
+        }
+
+        ApplyHuntUpdate(_hunt.Tick(input, _movement.LastSent));
+    }
+
+    /// <summary>
+    /// Retrato do momento para o macro: o próprio boneco, a zona, o último
+    /// <see cref="PlayerStatus"/>, o alvo, os monstros vivos, a barra, os
+    /// buffs e o inventário. <c>null</c> fora do jogo, sem o próprio boneco
+    /// ou antes do primeiro <see cref="PlayerStatus"/>.
+    /// </summary>
+    private HuntInput? BuildHuntInput()
+    {
+        if (!_inGame || _selfId is not { } selfId || !_avatars.TryGetValue(selfId, out var self)
+            || _lastStatus is not { } status)
+        {
+            return null;
+        }
+
+        var monsters = new List<HuntMonster>();
+        foreach (var avatar in _avatars.Values)
+        {
+            if (avatar.Kind == EntityKind.Monster && avatar.HpPermille > 0 && !avatar.IsDead)
+            {
+                monsters.Add(new HuntMonster(avatar.EntityId, avatar.TileX, avatar.TileY));
+            }
+        }
+
+        var map = _zoneView.Map;
+        return new HuntInput(
+            selfId,
+            self.TileX,
+            self.TileY,
+            !_selfDead,
+            _zoneView.ZoneId,
+            map?.IsSafe ?? false,
+            map?.Grid,
+            map?.Exits ?? [],
+            status.CurrentHp,
+            status.MaxHp,
+            status.CurrentMp,
+            status.MaxMp,
+            status.AttackRangeTiles,
+            _targetId,
+            monsters,
+            _skills,
+            _effects,
+            _items.CountOf,
+            _dialogWindow.Visible || _loadingScreen.Visible,
+            (long)Time.GetTicksMsec());
+    }
+
+    /// <summary>Manda os pedidos do macro e, se ele parou, mostra o motivo e esconde o contorno.</summary>
+    private void ApplyHuntUpdate(HuntUpdate update)
+    {
+        foreach (var command in update.Commands)
+        {
+            SendHuntCommand(command);
+        }
+
+        if (update.Stopped is { } reason)
+        {
+            ShowNotice(HuntTexts.ForStop(reason));
+            _huntMarker.HideMarker();
+            RefreshHuntWindow();
+        }
+    }
+
+    /// <summary>
+    /// Um pedido do macro, pelos mesmos caminhos das teclas e cliques; só em
+    /// jogo, conectado e sem a tela de carregamento.
+    /// </summary>
+    private void SendHuntCommand(HuntCommand command)
+    {
+        if (!_inGame || _loadingScreen.Visible || _connection is null)
+        {
+            return;
+        }
+
+        switch (command.Kind)
+        {
+            case HuntCommandKind.Move:
+                _connection.Send(new MoveIntent(command.Direction));
+                break;
+            case HuntCommandKind.SelectTarget:
+                RequestSelectTarget(command.EntityId);
+                break;
+            case HuntCommandKind.ClearTarget:
+                RequestClearTarget();
+                break;
+            case HuntCommandKind.UseSkill when command.SkillId is { } skillId:
+                _connection.Send(new UseSkill(skillId, command.EntityId));
+                break;
+            case HuntCommandKind.UseSkillAtPoint when command.SkillId is { } areaSkillId:
+                _connection.Send(new UseSkillAtPoint(areaSkillId, command.X, command.Y));
+                break;
+            case HuntCommandKind.UseItem when command.ItemId is { } itemId:
+                _connection.Send(new UseItem(itemId));
+                break;
+        }
     }
 
     /// <summary>
@@ -2304,6 +2542,12 @@ public partial class Main : Control
                     StopAutoWalk();
                 }
 
+                // Quem bate no próprio jogador ganha prioridade como alvo do macro de caça.
+                if (_selfId is { } huntSelf && damaged.TargetId == huntSelf && damaged.AttackerId != huntSelf)
+                {
+                    _hunt.NoteAttacker(damaged.AttackerId, (long)Time.GetTicksMsec());
+                }
+
                 ShowDamage(damaged);
                 break;
             case EntityAppearance appearance:
@@ -2634,6 +2878,7 @@ public partial class Main : Control
         if (entityId == _selfId)
         {
             StopAutoWalk();
+            ApplyHuntUpdate(_hunt.OnSelfDied(_movement.LastSent));
             _selfDead = true;
             ClearLocalTarget();
             CancelAim();
@@ -2770,6 +3015,8 @@ public partial class Main : Control
         _areaAim.LightMask = 0;
         _walkMarker.SelfModulate = _zoneLighting.TextCompensation;
         _walkMarker.LightMask = 0;
+        _huntMarker.SelfModulate = _zoneLighting.TextCompensation;
+        _huntMarker.LightMask = 0;
     }
 
     /// <summary>
@@ -2873,6 +3120,9 @@ public partial class Main : Control
             _walkAwaitingZone = true;
         }
 
+        // O macro de caça não troca de zona: para (nada sai com o carregamento visível).
+        ApplyHuntUpdate(_hunt.OnZoneChanged(_movement.LastSent));
+
         // Renascimento (ou saída): a tela de morte fecha e o alvo local sai;
         // o servidor já limpa o dele.
         _selfDead = false;
@@ -2959,6 +3209,13 @@ public partial class Main : Control
         _walkAwaitingZone = false;
         _walkMarker.HideMarker();
         _walkMarker.SelfModulate = Colors.White;
+
+        // O macro de caça também desliga sem mandar nada, e o painel fecha.
+        _hunt.Cancel();
+        _huntMarker.HideMarker();
+        _huntMarker.SelfModulate = Colors.White;
+        _huntWindow.Close();
+        RefreshHuntWindow();
         ClearLocalTarget();
         _selfDead = false;
         _deathScreen.Close();
