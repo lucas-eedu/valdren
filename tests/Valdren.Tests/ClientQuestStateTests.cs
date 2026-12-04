@@ -39,6 +39,40 @@ public class ClientQuestStateTests
     }
 
     [Fact]
+    public void Current_WithoutActiveQuests_IsNull()
+    {
+        Assert.Null(new ClientQuestState().Current);
+    }
+
+    [Fact]
+    public void Current_IsTheFirstActive_InTheReceivedOrder()
+    {
+        var state = new ClientQuestState();
+        state.Apply(Active(("teste-falar", [0]), ("teste-derrotar", [1])));
+        state.Apply(new QuestAccepted("c", [0]));
+
+        Assert.Equal("teste-falar", state.Current?.QuestId);
+        Assert.Equal([0], state.Current!.Progress);
+    }
+
+    [Fact]
+    public void Current_FollowsProgress_AndMovesOnWhenTheFirstLeaves()
+    {
+        var state = new ClientQuestState();
+        state.Apply(Active(("a", [0]), ("b", [2])));
+
+        state.Apply(new QuestProgress("a", 0, 1));
+        Assert.Equal([1], state.Current!.Progress);
+
+        state.Apply(new QuestCompleted("a"));
+        Assert.Equal("b", state.Current?.QuestId);
+        Assert.Equal([2], state.Current!.Progress);
+
+        state.Apply(new QuestAbandoned("b"));
+        Assert.Null(state.Current);
+    }
+
+    [Fact]
     public void QuestAccepted_AddsAtTheEnd_OrReplacesTheProgressInPlace()
     {
         var state = new ClientQuestState();

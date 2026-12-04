@@ -92,6 +92,28 @@ public static class QuestTexts
         return $"Pronta: fale com {NpcName(quest.ReceiverNpcId, data)}.";
     }
 
+    /// <summary>
+    /// Próximo passo da missão, para o painel da missão atual (#234): a linha
+    /// do primeiro objetivo incompleto, com o mesmo texto de
+    /// <see cref="Objective"/>, ou <see cref="ReadyToDeliver"/> quando todos
+    /// estão cumpridos (valor ausente conta como 0).
+    /// </summary>
+    public static string NextStep(QuestData quest, IReadOnlyList<int> progress, GameData? data)
+    {
+        ArgumentNullException.ThrowIfNull(quest);
+        ArgumentNullException.ThrowIfNull(progress);
+        for (var i = 0; i < quest.Objectives.Count; i++)
+        {
+            var value = i < progress.Count ? progress[i] : 0;
+            if (value < quest.Objectives[i].Count)
+            {
+                return Objective(quest.Objectives[i], value, data);
+            }
+        }
+
+        return ReadyToDeliver(quest, data);
+    }
+
     /// <summary>Aviso do aceite.</summary>
     public static string Accepted(string questName) => $"Missão aceita: {questName}.";
 

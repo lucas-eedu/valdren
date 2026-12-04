@@ -1,4 +1,5 @@
 using Valdren.Shared.ActionBar;
+using Valdren.Shared.Interface;
 
 namespace Valdren.Tests;
 
@@ -12,10 +13,11 @@ public class ActionBarLayoutTests
     // Elementos do HUD em 960×540 que a barra não pode cobrir.
     private static readonly LayoutRect Chat = new(8, 268, 380, 160);
     private static readonly LayoutRect LevelAndExperience = new(8, 488, 220, 44);
-    private static readonly LayoutRect Minimap = new(856, 8, 96, 96);
-    private static readonly LayoutRect Tracker = new(732, 112, 220, 300);
 
     private static readonly ActionBarLayout Base = ActionBarLayout.For(960, 540);
+
+    // Minimapa redondo e missão atual (#234), pelas posições reais.
+    private static readonly MinimapLayout Minimap = MinimapLayout.For(960, 540);
 
     private static IEnumerable<LayoutRect> BarParts(ActionBarLayout layout) =>
         Enumerable.Range(0, ActionBar.SlotCount).Select(layout.SlotRect)
@@ -81,8 +83,12 @@ public class ActionBarLayoutTests
             Assert.True(part.IsInside(960, 540), part.ToString());
             Assert.False(part.Intersects(Chat), $"{part} cobre o chat");
             Assert.False(part.Intersects(LevelAndExperience), $"{part} cobre o nível e a experiência");
-            Assert.False(part.Intersects(Minimap), $"{part} cobre o minimapa");
-            Assert.False(part.Intersects(Tracker), $"{part} cobre o rastreador");
+            foreach (var piece in new[] { Minimap.ZoneBar, Minimap.Circle, Minimap.ButtonZoomIn, Minimap.ButtonZoomOut, Minimap.ButtonCenter })
+            {
+                Assert.False(part.Intersects(piece), $"{part} cobre o minimapa");
+            }
+
+            Assert.False(part.Intersects(Minimap.QuestPanel), $"{part} cobre a missão atual");
         }
 
         // A base do diálogo fica acima da fileira de buffs.

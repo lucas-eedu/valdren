@@ -55,7 +55,7 @@ Pura e determinística; o relógio vem no `HuntInput`, em ms. Todas as constante
 - **Marcas**: o clique direito num espaço da barra liga ou desliga o uso automático (#233); o macro lê as marcas da `ClientActionBar`, as recargas e as skills aprendidas, os buffs da `ActiveEffectsView` e as quantidades do `ClientItemState`.
 - **Quadro a quadro**: o cliente monta o `HuntInput` (o próprio boneco, a zona do `ZoneView`, o último `PlayerStatus`, o alvo local, os monstros vivos à vista) e manda os pedidos devolvidos pelos mesmos métodos das teclas: `RequestSelectTarget`, `RequestClearTarget`, `UseSkill`, `UseSkillAtPoint`, `UseItem` e `MoveIntent`. Nada sai com a tela de carregamento visível; com o diálogo aberto, o `None` da pausa sai normalmente.
 - **Eventos**: `EntityDamaged` com o próprio jogador como vítima chama `NoteAttacker`; `EntityDied` do próprio chama `OnSelfDied`; `ZoneChange` chama `OnZoneChanged`.
-- **Param o macro** (pela mão do jogador): tecla de movimento (a direção nova sai uma vez só), clique no chão vazio, duplo clique de missão, `/cacar` e o botão do painel. Volta ao login e queda da conexão só desligam (`Cancel`), sem mandar nada. O aviso de cada parada vem de `HuntTexts.ForStop`.
+- **Param o macro** (pela mão do jogador): tecla de movimento (a direção nova sai uma vez só), clique no chão vazio, clique sem arrasto no minimapa (#234, como o clique no chão), duplo clique de missão, `/cacar` e o botão do painel. Volta ao login e queda da conexão só desligam (`Cancel`), sem mandar nada. O aviso de cada parada vem de `HuntTexts.ForStop`.
 
 ## Limites conhecidos
 

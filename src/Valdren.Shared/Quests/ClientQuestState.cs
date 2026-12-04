@@ -29,6 +29,13 @@ public sealed class ClientQuestState
     public IReadOnlyList<QuestProgressEntry> Active =>
         _order.Select(id => new QuestProgressEntry(id, _progress[id].ToArray())).ToArray();
 
+    /// <summary>
+    /// A missão atual, mostrada embaixo do minimapa (#234): a primeira ativa
+    /// na ordem recebida, com o progresso (cópia); <c>null</c> sem missão ativa.
+    /// </summary>
+    public QuestProgressEntry? Current =>
+        _order.Count == 0 ? null : new QuestProgressEntry(_order[0], _progress[_order[0]].ToArray());
+
     /// <summary>Marcadores guardados, por id da entidade do NPC (só os diferentes de <see cref="QuestMarker.None"/>).</summary>
     public IReadOnlyDictionary<int, QuestMarker> Markers => _markers;
 

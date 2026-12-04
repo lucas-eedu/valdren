@@ -4,6 +4,8 @@ Data: 2026-12-02
 
 Status: **proposta provisória, a revisar pelo Lucas.** Valores de interface da tarefa 1.5 (#30), escolhidos para a primeira versão da câmera e do minimapa. Nenhum é número de balanceamento nem texto de jogo; todos ficam em constantes marcadas `PROVISÓRIO` no código do cliente (`client/Main.cs` e `client/Minimap.cs`).
 
+> **Substituídos pela #234 (2026-12-04):** o minimapa quadrado de 1 px por tile no alto à direita deu lugar ao minimapa redondo e detalhado no canto inferior direito. `Minimap.PixelsPerTile`, `Minimap.Margin`, `Minimap.MarkerSize` e `Minimap.BorderColor` saíram; as cores livre, bloqueado e saída continuam como fundo e destaque da imagem detalhada. Os valores novos estão em [valores provisórios do minimapa redondo](2026-12-04-valores-provisorios-minimapa-redondo.md). A linha da câmera e a da resolução base continuam valendo.
+
 ## Valores
 
 | Valor | Proposta | Onde | Motivo |

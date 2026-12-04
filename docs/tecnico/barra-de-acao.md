@@ -143,7 +143,7 @@ Buffs e debuffs da **própria entidade** (`ActiveEffectsView`, a partir do `Effe
 ## Testes
 
 - `ActionBarTests`: `TrySet`, `TryMove`, conteúdo único, `PlaceInFirstEmpty`, cada descarte do `FromEntries` e o `DefaultFor` (a skill inicial no espaço 0, o resto em `InBarOrder`, sem o corte em 5; os testes de ordem da antiga `SkillBarTests`), e `GameData.ClassSkills`.
-- `ActionBarKeymapTests`, `ActionBarLayoutTests` (960×540 sem cobrir chat, nível e experiência, minimapa e rastreador; 1280×720 com os mesmos tamanhos), `CooldownSweepTests`, `ActiveEffectsViewTests`, `ConsumableRulesTests` e `ActionBarTextsTests`.
+- `ActionBarKeymapTests`, `ActionBarLayoutTests` (960×540 sem cobrir chat, nível e experiência, minimapa e missão atual, pelo `MinimapLayout` (#234); 1280×720 com os mesmos tamanhos), `CooldownSweepTests`, `ActiveEffectsViewTests`, `ConsumableRulesTests` e `ActionBarTextsTests`.
 - `ClientActionBarTests` (substitui `SkillBarTests`): recargas de skill e de item, mana, `Press` por tipo de alvo e de item, espaço vazio e a mira de área.
 - `ActionBarStepTests` (pelo `GameStep`, sem rede): `ActionBarState` na entrada, respostas a `SetActionBarSlot` e `MoveActionBarSlot`, skill aprendida no primeiro espaço vazio (e contando antes de passar ao personagem), barra na cópia, `UseItem` aceito, cada recusa, recarga e recarga mantida na troca de zona.
 - `Persistence/ActionBarPersistenceTests` (Testcontainers): salvar e carregar, troca da barra, isolamento, erro no meio sem gravação parcial, cascata e a entrada com a barra padrão e a salva. `Persistence/MigrationTests` confere a migração como a última, as colunas, a chave e a cascata.

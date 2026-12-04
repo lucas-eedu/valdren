@@ -61,8 +61,8 @@ Posições conferidas pelas constantes do código e pelos tamanhos mínimos dos 
 | --- | --- | --- | --- | --- |
 | Quadro do grupo (`PartyFrame`) | topo, esquerda | 200 × conforme o grupo | x 8..208, topo em y 8 | sim |
 | Quadro do alvo (`CombatHud`) | topo, centro | 220 × ≈ 72 | x 370..590, y 8..≈ 80 | sim (com a correção acima) |
-| Minimapa (`Minimap`) | topo, direita | 96 × 96 numa zona de 96×96 (1 px por tile) | x 856..952, y 8..104 | sim |
-| Rastreador de missões (`QuestTracker`) | topo, direita, abaixo do minimapa | 220 × conforme as missões | x 732..952, topo em y 112 | sim |
+| Minimapa (`Minimap`, #234) | baixo, direita | barra do nome 140 × 20; círculo de 140 (mapa de 128 e moldura de 6); 3 botões de 20 sobre a moldura, a 150°, 180° e 210° | barra x 802..942, y 304..324; círculo x 802..942, y 328..468, centro (872, 398); botões x 792..821, y 353..443 | sim; à direita do fundo da barra de ação (x ≤ 716) |
+| Missão atual (`QuestTracker`, #234) | baixo, direita, abaixo do círculo | 160 × 60 | x 792..952, y 472..532 | sim; continua visível com o minimapa desligado (M) |
 | Nível e experiência (`CombatHud`; desde a #233, sem a vida e a mana) | baixo, esquerda | 220 × ≈ 44 (dentro da reserva antiga de 220 × 96, abaixo do chat) | x 8..228, base em y 532 | sim (com a correção acima) |
 | Chat (`ChatWindow`) | baixo, esquerda, acima das barras | 380 × 160 (histórico) | x 8..388, y 268..428; com a caixa de digitação aberta, sobe ≈ 31 px | sim |
 | Barra de ação (`ActionBarHud`, #233) | baixo, centro | 464 × 66: dois blocos de 6 × 2 espaços de 32 px (folga 2, 202 × 66) e o espaço central de 44 × 44 (folga 8) | x 248..712, y 466..532 (esquerdo x 248..450, centro x 458..502, direito x 510..712) | sim |
@@ -96,7 +96,7 @@ O dono viu um retângulo verde-escuro translúcido "sobre o mapa". Um segundo pr
 
 **Causa provável: o painel do chat vazio** (`client/Screens/ChatWindow.cs`). O histórico tem exatamente 380×160 px (`ChatWindow.Width` e `ChatWindow.HistoryHeight`), fica no canto inferior esquerdo acima das barras e tem fundo preto a 35 % (`ChatWindow.HistoryBackground`). Sem nenhuma linha, ele aparece como um retângulo vazio; sobre a grama do LPC, o preto translúcido fica verde-escuro. É **intencional** (valores provisórios do chat em `docs/design/2026-12-02-valores-provisorios-interface-de-chat-e-grupo.md`), e nada muda no chat por causa disso.
 
-**Hipótese descartada: o minimapa** (`client/Minimap.cs`). Um quadrado de 96×96 px com a cor média do terreno (verde-escuro na Vila de Tharn), que era a primeira suspeita; o segundo print mostra o minimapa separado, no canto superior direito.
+**Hipótese descartada: o minimapa** (`client/Minimap.cs`). Um quadrado de 96×96 px com a cor média do terreno (verde-escuro na Vila de Tharn), que era a primeira suspeita; o segundo print mostra o minimapa separado, no canto superior direito. Desde a #234, o minimapa é redondo e fica no canto inferior direito (`docs/tecnico/minimapa.md`).
 
 Conferência no código: fora o chat e o minimapa, nada no cliente desenha um retângulo verde. `DrawRect` aparece só na mira de área (`AreaAimIndicator`, branca ou vermelha, só mirando), no minimapa e na barra de skills (desde a #233, na barra de ação e na fileira de buffs); `ColorRect` só na tela de morte (preta), na névoa da tela de entrada e na tela de carregamento; nenhum `Polygon2D`. A zona segura não tem desenho.
 
