@@ -26,7 +26,8 @@ public readonly record struct LayoutRect(int X, int Y, int Width, int Height)
 /// (ver <c>docs/tecnico/barra-de-acao.md</c>). Na base 960×540: barra em
 /// x 248..712, y 466..532; vida em x 248..450 e mana em x 510..712, y
 /// 448..462; buffs em x 510..712, y 414..444; avisos em x 400..712, y
-/// 384..406 e 360..382; base do diálogo em y 410. Valores PROVISÓRIOS.
+/// 384..406 e 360..382; diálogo em x 396..784 (preso à esquerda, à direita
+/// do chat), base em y 410, crescendo para cima. Valores PROVISÓRIOS.
 /// </summary>
 public sealed class ActionBarLayout
 {
@@ -74,6 +75,18 @@ public sealed class ActionBarLayout
 
     /// <summary>PROVISÓRIO: folga entre a base do diálogo e a fileira de buffs.</summary>
     public const int DialogGap = 4;
+
+    /// <summary>
+    /// PROVISÓRIO (#240): borda esquerda da janela de diálogo, presa à
+    /// esquerda da tela (borda direita do chat, x 388, mais folga de 8).
+    /// </summary>
+    public const int DialogLeft = 396;
+
+    /// <summary>
+    /// PROVISÓRIO (#240): largura da janela de diálogo (termina em x 784,
+    /// 8 antes dos botões do minimapa, em x 792).
+    /// </summary>
+    public const int DialogWidth = 388;
 
     /// <summary>Largura de um bloco de 6 × 2 espaços (202).</summary>
     public const int BlockWidth = Columns * SlotSize + (Columns - 1) * SlotGap;
@@ -136,6 +149,13 @@ public sealed class ActionBarLayout
 
     /// <summary>Layout para a viewport de <paramref name="width"/> × <paramref name="height"/>.</summary>
     public static ActionBarLayout For(int width, int height) => new(width, height);
+
+    /// <summary>
+    /// Retângulo da janela de diálogo com <paramref name="height"/> de altura:
+    /// x <see cref="DialogLeft"/> com <see cref="DialogWidth"/> de largura,
+    /// base em <see cref="DialogBottom"/>, crescendo para cima.
+    /// </summary>
+    public LayoutRect DialogRect(int height) => new(DialogLeft, DialogBottom - height, DialogWidth, height);
 
     /// <summary>Retângulo do espaço (0 a 23); vazio (0 × 0) fora da barra.</summary>
     public LayoutRect SlotRect(int slot)

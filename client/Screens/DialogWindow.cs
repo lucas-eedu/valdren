@@ -8,8 +8,8 @@ namespace Valdren.Client.Screens;
 
 /// <summary>
 /// Janela de diálogo com NPC: o nome do NPC, a fala e um botão numerado por
-/// escolha visível ("1. texto", "2. texto"...), no centro inferior da tela,
-/// acima da barra de ação e da fileira de buffs, com um rodapé que lembra as teclas
+/// escolha visível ("1. texto", "2. texto"...), à direita do chat (x 396..784
+/// em 960×540), acima da barra de ação e da fileira de buffs, com um rodapé que lembra as teclas
 /// (<see cref="DialogKeyTexts.WindowHint"/>). Com a janela visível, a tecla F
 /// escolhe a primeira opção (<see cref="TryChooseFirst"/>) e as teclas 1 a 9
 /// escolhem pelo número (<see cref="TryChooseByNumber"/>), pela cena
@@ -133,12 +133,21 @@ public partial class DialogWindow : PanelContainer
         NpcEntityId = null;
     }
 
-    /// <summary>Centro inferior da tela, acima da barra de skills. PROVISÓRIO.</summary>
+    /// <summary>
+    /// À direita do chat, acima dos buffs: preso ao canto inferior esquerdo,
+    /// em x <see cref="ActionBarLayout.DialogLeft"/> com
+    /// <see cref="ActionBarLayout.DialogWidth"/> de largura, crescendo para
+    /// cima. PROVISÓRIO (#240).
+    /// </summary>
     private void Place()
     {
         ResetSize();
-        SetAnchorsAndOffsetsPreset(LayoutPreset.CenterBottom, LayoutPresetMode.Minsize, BottomOffset);
-        GrowHorizontal = GrowDirection.Both;
+        SetAnchorsPreset(LayoutPreset.BottomLeft);
+        GrowHorizontal = GrowDirection.End;
         GrowVertical = GrowDirection.Begin;
+        OffsetLeft = ActionBarLayout.DialogLeft;
+        OffsetRight = ActionBarLayout.DialogLeft + ActionBarLayout.DialogWidth;
+        OffsetBottom = -BottomOffset;
+        OffsetTop = OffsetBottom;
     }
 }

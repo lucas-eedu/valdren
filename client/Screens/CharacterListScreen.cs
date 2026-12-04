@@ -48,8 +48,8 @@ public partial class CharacterListScreen : Control
     /// <summary>PROVISÓRIO: fade de entrada do boneco na troca de personagem, em segundos.</summary>
     public const double SwapFadeSeconds = 0.2;
 
-    /// <summary>PROVISÓRIO: tamanho do cartão.</summary>
-    public static readonly Vector2 CardSize = new(300, 72);
+    /// <summary>PROVISÓRIO: tamanho do cartão (64 de altura para a coluna caber em 960×540, #240).</summary>
+    public static readonly Vector2 CardSize = new(300, 64);
 
     /// <summary>PROVISÓRIO: tamanho do selo da classe no cartão.</summary>
     public static readonly Vector2 BadgeSize = new(40, 40);
@@ -653,9 +653,9 @@ public partial class CharacterListScreen : Control
         row.AddThemeConstantOverride("separation", 12);
         row.SetAnchorsPreset(LayoutPreset.FullRect);
         row.OffsetLeft = 12;
-        row.OffsetTop = 6;
+        row.OffsetTop = 4;
         row.OffsetRight = -12;
-        row.OffsetBottom = -6;
+        row.OffsetBottom = -4;
         card.AddChild(row);
         return row;
     }
