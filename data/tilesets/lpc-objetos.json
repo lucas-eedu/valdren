@@ -228,16 +228,16 @@
       "tileset": "construcoes",
       "x": 928,
       "y": 256,
-      "w": 96,
+      "w": 64,
       "h": 64,
       "base": {
         "x": 0,
         "y": 32,
-        "w": 96,
+        "w": 64,
         "h": 32
       },
       "acima": null,
-      "uso": "barris empilhados",
+      "uso": "dois barris (a terceira coluna da folha fica de fora: a pilha da direita é cortada pela borda da imagem)",
       "licencaConferida": true
     },
     {

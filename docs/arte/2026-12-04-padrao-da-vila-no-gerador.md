@@ -55,6 +55,6 @@ Não entrou arte nova. Todos os tiles e objetos já estão em `data/tilesets/`, 
 
 - **Sombras.** O critério da issue "camada de detalhe e sombras" ficou atendido só na parte do detalhe. Nenhum catálogo tem peças de sombra; o atlas LPC só cita um `shadow.png` no `lpc-tile-atlas-ATTRIBUTION.txt`, sem ids de tile. Catalogar as peças de sombra é uma issue de `área:arte`, fora da esteira.
 - **`lenha`, `sacos` e caixas.** Estão com `licencaConferida: false` no catálogo e ficaram fora da composição. Depois de conferir a licença (trabalho de arte), basta acrescentá-los a `acabamento.composicao.objetos`.
-- **Recorte dos `barris`.** O recorte de 96×64 do catálogo (`lpc-construcoes.tsj`, ids 317 a 319) corta o barril da direita. Os barris saíram da composição até o recorte ser corrigido no catálogo (trabalho de arte, fora da esteira); depois, basta devolvê-los a `acabamento.composicao.objetos`.
+- **Recorte dos `barris`.** O recorte de 96×64 do catálogo (`lpc-construcoes.tsj`, ids 317 a 319) cortava o barril da direita, porque a pilha da terceira coluna é cortada pela borda da folha. Desde 2026-12-04 o recorte é de 64×64 (ids 317 e 318, dois barris inteiros), e a Vila perdeu as duas colunas cortadas do mercado. Para os barris voltarem às zonas geradas, basta devolvê-los a `acabamento.composicao.objetos` e regerar as zonas.
 - **Contorno irregular de pedra.** Só a Vila tem pedra hoje; fica para quando uma zona gerada tiver ruas de pedra.
 - **Conferência no cliente Godot**, pelo Lucas.

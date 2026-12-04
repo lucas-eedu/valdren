@@ -19,7 +19,7 @@ Como funciona cada passada: `docs/tecnico/2026-12-03-gerador-de-zonas.md`, seç�
 | `manchasFloridas` tamanho | 3 a 6 de largura, 3 a 5 de altura | O mesmo tamanho da Vila. |
 | `bordaClareira.largura` | 2 | Um anel de árvores em volta das áreas abertas, sem fechar a passagem. |
 | `bordaClareira.densidade` | 0,2 | Entre o campo (0,015 a 0,02) e a floresta (0,25 a 0,35). Nenhum teste de zona precisou de valor menor. |
-| `composicao.objetos` | `tronco_cortado` (peso 1) | O único objeto do catálogo com licença conferida e recorte inteiro que cabe em "caixas, barris e lenha". Os `barris` saíram porque o recorte de 96×64 do catálogo corta o barril da direita. |
+| `composicao.objetos` | `tronco_cortado` (peso 1) | O único objeto do catálogo com licença conferida e recorte inteiro que cabe em "caixas, barris e lenha". Os `barris` saíram porque o recorte de 96×64 do catálogo cortava o barril da direita; o recorte foi corrigido para 64×64 em 2026-12-04 e eles podem voltar. |
 | `composicao.porCarimbo` | 2 | Um canto com objetos de cada lado, sem cercar a construção. |
 | `composicao.carimbos` | padrão vazio; Pastos: `moinho-abandonado`; Vau: `acampamento-brask`; Granjas: `granja-queimada` e `celeiro-queimado`; Guarnição: `torre-ruina`; Colinas, Orla e Pedreira: nenhum | Só construções. Ficam de fora o cemitério, as cercas, o espantalho, a ponte e o santuário, e a torre das Colinas, que fica no platô e tem pontos de missão em volta. |
 
@@ -28,7 +28,7 @@ Valores técnicos que não mudam o jogo: canais de ruído de `0xE00` a `0x1300`,
 ## Escolhas por delegação
 
 - **Sombras ficam fora desta issue.** Nem `lpc-terreno-blocos.json` nem `lpc-objetos.json` catalogam peças de sombra. Catalogar é trabalho de arte (`área:arte`), fora da esteira.
-- **A composição usa só `tronco_cortado`.** `lenha`, `sacos` e as caixas estão com `licencaConferida: false` no catálogo e entram quando a licença for conferida. Os `barris` têm licença, mas o recorte de 96×64 do catálogo corta o barril da direita; voltam quando o recorte for corrigido.
+- **A composição usa só `tronco_cortado`.** `lenha`, `sacos` e as caixas estão com `licencaConferida: false` no catálogo e entram quando a licença for conferida. Os `barris` têm licença, mas o recorte de 96×64 do catálogo cortava o barril da direita. O recorte foi corrigido para 64×64 em 2026-12-04; devolvê-los à composição exige regerar as zonas e fica a revisar.
 - **Material no `chao` dos carimbos.** Um piso de material que o carimbo traz no `chao` (a `mata_escura` do santuário da Orla) entra na transição como os do `chao_2`: com o `chao_2` vazio, vai para o `chao_2`, por cima da grama, com a peça do papel.
 - **Tabuleiro da ponte conta como água.** Nos carimbos `sobreAgua`, o piso duro do tabuleiro conta como água no cálculo das bordas, porque a água continua por baixo da ponte. A faixa de 1 tile de água entre o tabuleiro e a grama ganha a borda do lado da grama.
 - **As clareiras continuam sem árvore por dentro.** Elas protegem as áreas dos monstros; as árvores entram no anel em volta delas. Por isso, quando a construção fica dentro de uma clareira (como o moinho dos Pastos), o anel da composição cai na clareira e a construção pode ficar sem objetos em volta.
