@@ -15,6 +15,9 @@ public static class RepoPaths
     /// <summary>Pasta dos sprites LPC provisórios.</summary>
     public static string LpcDir => Path.Combine(Root, "client", "assets", "provisorio", "lpc");
 
+    /// <summary>Pasta das folhas provisórias das criaturas (monstros que não são bonecos LPC).</summary>
+    public static string CreaturesDir => Path.Combine(Root, "client", "assets", "provisorio", "criaturas");
+
     /// <summary>Pasta dos ícones provisórios das telas de itens.</summary>
     public static string IconsDir => Path.Combine(Root, "client", "assets", "provisorio", "icones");
 

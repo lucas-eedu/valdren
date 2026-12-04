@@ -1,6 +1,6 @@
 # Boneco em camadas
 
-Tarefa 5.3 (#62). Os jogadores deixam de ser um círculo e passam a ser um boneco em camadas: corpo, cabeça e cabelo da aparência escolhida na criação (desde a #158) mais as peças equipadas, montado a partir do `EntityAppearance` (tarefa 5.2: 8 ids na ordem de `EquipmentSlot`; desde a #155, também o `Look`). A arte é a **provisória** do LPC (`client/assets/provisorio/lpc/`, licenças em `docs/arte/licencas.md`). Este documento também fixa o **formato que a arte final precisa seguir**, fechando o risco do boneco em camadas apontado no plano técnico (`docs/tecnico/2026-11-30-como-construir.md`). Desde a #221, os NPCs `pessoa` com `appearance` em `data/npcs.json` também usam o boneco (seção "NPCs" abaixo); monstros continuam com o círculo.
+Tarefa 5.3 (#62). Os jogadores deixam de ser um círculo e passam a ser um boneco em camadas: corpo, cabeça e cabelo da aparência escolhida na criação (desde a #158) mais as peças equipadas, montado a partir do `EntityAppearance` (tarefa 5.2: 8 ids na ordem de `EquipmentSlot`; desde a #155, também o `Look`). A arte é a **provisória** do LPC (`client/assets/provisorio/lpc/`, licenças em `docs/arte/licencas.md`). Este documento também fixa o **formato que a arte final precisa seguir**, fechando o risco do boneco em camadas apontado no plano técnico (`docs/tecnico/2026-11-30-como-construir.md`). Desde a #221, os NPCs `pessoa` com `appearance` em `data/npcs.json` também usam o boneco (seção "NPCs" abaixo). Desde a #271, os monstros com `appearance` em `data/monsters.json` usam o boneco ou uma criatura em folha própria (seção "Monstros" abaixo).
 
 Os números (tempos, ponto de apoio, peças e cores) são **provisórios**: `docs/design/2026-12-02-valores-provisorios-boneco.md`. A tarefa 5.3 não mudou o protocolo (na época, versão 11; a atual fica em `Protocol.Version`) e o servidor só ganhou o campo `visual` no carregador compartilhado de `data/items.json`.
 
@@ -17,12 +17,14 @@ Lógica sem motor de jogo, em `src/Valdren.Shared/Appearance/` (testes em `tests
 - `CharacterLayers.cs`: a montagem a partir dos 8 ids, do `CharacterLook` e do `GameData`, e a do NPC (`ComposeNpc`, a partir do `NpcAppearance`).
 - `CharacterAnimator.cs`: o quadro por animação, direção e tempo; o fim das animações de uma vez; o ponto de apoio.
 - `AttackAnimations.cs`: a animação de ataque básico e de skill pela arma.
+- `MonsterLayers.cs`, `CreatureSheets.cs`, `CreatureAnimator.cs` e `MonsterVisuals.cs` (#271): a montagem do monstro em camadas, o catálogo e o quadro das criaturas e a escolha do desenho do monstro (testes em `MonsterLayersTests.cs`, `CreatureSheetsTests.cs`, `CreatureAnimatorTests.cs` e `MonsterVisualsTests.cs`).
 
 Cliente (Godot, conferido à mão):
 
 - `client/LpcTextures.cs`: cache das texturas, lidas do PNG cru em `res://assets/provisorio/lpc/` (`FileAccess.GetFileAsBytes` + `Image.LoadPngFromBuffer`, sem depender do import do editor). Sem o PNG cru (no cliente exportado só vai a versão importada), usa a textura importada (`ResourceLoader.Exists` + `GD.Load<Texture2D>`). Arquivo ausente nos dois caminhos, ou PNG cru ilegível: um erro no log por caminho e a camada fica oculta.
 - `client/LayeredCharacter.cs`: um `Sprite2D` por camada (região, sem centralizar, escala 1, filtro nearest herdado do projeto), todos com o mesmo relógio de animação.
-- `client/EntityAvatar.cs`: o boneco de qualquer entidade; o jogador e o NPC `pessoa` com aparência têm um `LayeredCharacter` filho, o quadro de avisos desenha uma placa e os demais (monstro, item de coleta, NPC sem aparência) desenham o círculo.
+- `client/CreatureSprite.cs` (#271): a criatura em folha própria, um `Sprite2D` com o recorte do quadro, os pés na origem do nó e o shader de dessaturação. As folhas vêm de `LpcTextures.GetCreature` (`res://assets/provisorio/criaturas/`).
+- `client/EntityAvatar.cs`: o boneco de qualquer entidade; o jogador, o NPC `pessoa` com aparência e o monstro em camadas têm um `LayeredCharacter` filho, a criatura tem um `CreatureSprite`, o quadro de avisos desenha uma placa e os demais (monstro sem aparência ou sem arte, item de coleta, NPC sem aparência) desenham o círculo.
 - `client/Main.cs`: `EntityAppearance`, `SkillUsed`, `EntityDamaged` e `EntityDied`; no `EntitySpawned` de NPC, acha o NPC pelo nome (`GameData.TryGetNpcByName`).
 - `client/Main.tscn`: Y-sort nos nós `World`, `World/ZoneView` e `World/Avatars` (quem está mais abaixo desenha por cima). Desde a #142, os bonecos e as células da camada `objetos` da zona entram na mesma ordenação por Y (ver `docs/tecnico/formato-de-zona.md`); o nome e o marcador de missão ficam com `ZIndex` 7, por cima da camada `acima`.
 
@@ -88,6 +90,16 @@ Desde a #221. Valores provisórios em `docs/design/2026-12-03-valores-provisorio
 - **Sem `EntityAppearance`:** o servidor não manda aparência de NPC, e `EntityAvatar.SetAppearance` só vale para jogador: nada troca o boneco de um NPC.
 - **Quadro de avisos (`kind: "quadro"`):** sem boneco nem círculo; o `EntityAvatar` desenha uma placa de madeira em código (tábua, dois postes e dois papéis, cores sólidas provisórias). O `TopHeight` é o topo da placa, para o nome, o marcador e os números flutuantes ficarem logo acima.
 - **Fallback:** NPC `pessoa` sem `appearance`, ou cujo nome não está nos dados, continua com o círculo verde (`EntityAvatar.NpcColor`, que também é a cor do NPC no minimapa).
+
+## Monstros
+
+Desde a #271. Formato do campo `appearance` de `data/monsters.json` em `docs/tecnico/formato-de-dados.md`; valores provisórios em `docs/design/2026-12-04-valores-provisorios-sprites-dos-monstros.md`; arte e licenças em `docs/arte/2026-12-04-sprites-dos-monstros.md`.
+
+- **Escolha do desenho:** `MonsterVisuals.Resolve(monstro)` dá boneco em camadas, criatura ou círculo. O cliente acha o monstro pelo nome do `EntitySpawned` (`GameData.TryGetMonsterByName`) e passa o `MonsterData` ao `EntityAvatar.Setup`.
+- **Boneco em camadas** (humanoides e mortos-vivos): `MonsterLayers.Compose` monta o corpo e a cabeça dados (o esqueleto, o zumbi ou o corpo da aparência) e as peças na ordem do arquivo, **sem cabelo, sem variante feminina e podendo repetir o tipo** (camisa por baixo do gibão: dentro da mesma posição da pilha vale a ordem do arquivo). O `LayeredCharacter.SetComposition` desenha. O ataque básico e a skill tocam a animação do `attack` da aparência (`MonsterVisuals.AttackAnimation`); o dano toca o `Hurt` e, com vida 0, a morte (`Die`).
+- **Criatura em folha própria** (coelho, javali, lobo e golem): o catálogo `CreatureSheets` recorta cada folha em faixas por animação (`Idle`, `Walk`, `Attack` e, menos no coelho, `Die`) e direção, com o ponto dos pés em cada faixa. O `CreatureAnimator` dá o quadro (os mesmos tempos do boneco) e o `CreatureSprite` desenha com os **pés na origem do nó**: a criatura maior que um tile, como o golem (quadro de ataque de 64×96), cresce para cima, e o nome fica acima do topo da folha (`CreatureSheet.TopAboveFeet`). Com `grayscale`, um shader troca a cor pela luminância antes do `modulate` (o lobo cinza).
+- **Golpe a distância** (#229): `MonsterVisuals.ProjectileFor` (ataque mágico dá magia; `shoot` e `thrust` dão perfuração; o resto, impacto), lido pelo `EntityAvatar.BasicProjectile`. A arma desenhada não conta: o `EntityAvatar.Weapon` continua `null` no monstro, e o golpe da skill de monstro não muda.
+- **Reserva no círculo:** monstro sem `appearance`, com corpo ou cabeça inválidos, com criatura desconhecida ou sem textura (`HasArt` falso depois de montar) fica com o círculo de cor, que avança ao atacar.
 
 ## Direção
 

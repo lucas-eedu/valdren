@@ -199,7 +199,8 @@ As pontes de tábua dos carimbos de ponte vêm do `lpc-terreno.png` que já esta
 | Origem | [Universal LPC Spritesheet Character Generator](https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator), o mesmo commit `86a3719ee4a7e2e9fb27c7c152e29a741d3e930a` dos bonecos |
 | Baixado em | 2026-12-04 |
 | Licença usada | OGA-BY 3.0 em quase tudo; CC0 na besta; **CC-BY-SA 3.0** na cabeça de zumbi, que não existe em outra licença aceita. Autores e link de cada arquivo no `CREDITS.csv` da pasta do LPC |
-| Uso | Receitas de camadas dos monstros em `docs/arte/2026-12-04-sprites-dos-monstros.md` |
+| Decisão | O uso da cabeça de zumbi em CC-BY-SA 3.0 foi **aceito pelo Lucas em 2026-12-04** (#271). O teste do catálogo (`LpcPiecesTests`) aceita essa peça como exceção explícita; a lista geral de licenças aceitas não muda |
+| Uso | Receitas de camadas dos monstros em `docs/arte/2026-12-04-sprites-dos-monstros.md`; no jogo desde a #271 (`appearance` de `data/monsters.json`) |
 
 ### Criaturas LPC do OpenGameArt: coelho, javali, lobo e golem (#226, 2026-12-04)
 
@@ -209,8 +210,9 @@ As pontes de tábua dos carimbos de ponte vêm do `lpc-terreno.png` que já esta
 | Origem | [Reorganised LPC rabbit](https://opengameart.org/content/reorganised-lpc-rabbit), [LPC Wild Boar](https://opengameart.org/content/lpc-wild-boar), [[LPC] Wolf Animation](https://opengameart.org/content/lpc-wolf-animation) e [[LPC] Golem](https://opengameart.org/content/lpc-golem), no OpenGameArt |
 | Baixado em | 2026-12-04 |
 | Licença usada | OGA-BY 3.0 (coelho, lobo e golem); **CC-BY-SA 3.0** no javali, que só existe em CC-BY-SA 3.0 / GPL 3.0. O `Read Me.txt` do javali vai junto, como `criaturas/javali/LEIAME-original.txt` |
-| Alteração | Nenhuma: os arquivos estão como vieram, só com outro nome |
-| Uso | Monstros `coelho-de-chifre`, `javali-do-campo`, `lobo-das-colinas` e `guardiao-de-pedra` (ver `docs/arte/2026-12-04-sprites-dos-monstros.md`) |
+| Alteração | Nenhuma: os arquivos estão como vieram, só com outro nome. O lobo fica cinza no jogo por dessaturação em código (shader do cliente), sem mexer na imagem |
+| Decisão | O uso do javali em CC-BY-SA 3.0 foi **aceito pelo Lucas em 2026-12-04** (#271), assim como o lobo cinza |
+| Uso | Monstros `coelho-de-chifre`, `javali-do-campo`, `lobo-das-colinas` e `guardiao-de-pedra`, desenhados no jogo desde a #271 (ver `docs/arte/2026-12-04-sprites-dos-monstros.md`) |
 
 ### Áudio: efeitos, músicas e ambientes (#273, 2026-12-04)
 

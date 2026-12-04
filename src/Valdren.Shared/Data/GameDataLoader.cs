@@ -104,7 +104,12 @@ public static class GameDataLoader
     /// fases do chefe (só com <c>boss: true</c>; ver <c>docs/tecnico/chefes.md</c>);
     /// <c>drops</c>, a tabela de loot (cada item com <c>itemId</c> de
     /// <c>items.json</c> sem repetir, <c>chancePercent</c> de 1 a 100 e
-    /// <c>quantity</c> de 1 ao <c>maxStack</c> do item; ver <c>docs/tecnico/monstros.md</c>).
+    /// <c>quantity</c> de 1 ao <c>maxStack</c> do item; ver <c>docs/tecnico/monstros.md</c>);
+    /// <c>appearance</c>, o desenho do monstro no cliente, numa de duas
+    /// formas: em camadas (<c>body</c> e <c>head</c> do catálogo LPC,
+    /// <c>pieces</c> opcional na ordem do arquivo e <c>attack</c>) ou
+    /// criatura (<c>creature</c> do catálogo de criaturas, <c>modulate</c> e
+    /// <c>grayscale</c> opcionais); ver <c>docs/tecnico/formato-de-dados.md</c>.
     /// </summary>
     public static DataFileSpec MonstersSpec { get; } = new(
         "monsters",
@@ -136,9 +141,30 @@ public static class GameDataLoader
                 MaxGroupSizeField, DataFieldKind.Integer, Required: false, MinValue: MinGroupSize, AtLeastField: MinGroupSizeField),
             new DataFieldSpec(PhasesField, DataFieldKind.ObjectList, Required: false),
             new DataFieldSpec(MonsterDropsField, DataFieldKind.ObjectList, Required: false),
+            new DataFieldSpec(MonsterAppearanceField, DataFieldKind.Object, Required: false),
         ]);
 
     private const string BossField = "boss";
+    private const string MonsterAppearanceField = "appearance";
+    private const string MonsterBodyField = "body";
+    private const string MonsterHeadField = "head";
+    private const string MonsterPiecesField = "pieces";
+    private const string MonsterAttackField = "attack";
+    private const string MonsterCreatureField = "creature";
+    private const string MonsterModulateField = "modulate";
+    private const string MonsterGrayscaleField = "grayscale";
+
+    /// <summary>Valores de <c>appearance.attack</c> dos monstros, na ordem de <see cref="MonsterAttackAnimations"/>.</summary>
+    public static IReadOnlyList<string> MonsterAttackNames { get; } = ["slash", "thrust", "shoot", "spellcast"];
+
+    private static readonly CharacterAnimation[] MonsterAttackAnimations =
+        [CharacterAnimation.Slash, CharacterAnimation.Thrust, CharacterAnimation.Shoot, CharacterAnimation.Spellcast];
+
+    private static readonly string[] MonsterLayeredFields =
+        [MonsterBodyField, MonsterHeadField, MonsterPiecesField, MonsterAttackField];
+
+    private static readonly string[] MonsterCreatureFields =
+        [MonsterCreatureField, MonsterModulateField, MonsterGrayscaleField];
     private const string MonsterDropsField = "drops";
 
     private static readonly DataFieldSpec MonsterDropItemId = new("itemId", DataFieldKind.Text);
@@ -591,6 +617,7 @@ public static class GameDataLoader
                 errors);
             ValidateMonsterGroupSize(groupMonsters, errors);
             ValidateMonsterPhases(groupMonsters, skillItems, errors);
+            ValidateMonsterAppearance(groupMonsters, errors);
 
             // As skills dos monstros só são conferidas quando monsters.json e
             // skills.json não tiveram outros erros (as referências já valeram).
@@ -2847,7 +2874,248 @@ public static class GameDataLoader
                     d.GetProperty(MonsterDropChance.Name).GetInt32(),
                     d.GetProperty(MonsterDropQuantity.Name).GetInt32()))
                 .ToArray()
-            : null);
+            : null,
+        ReadMonsterAppearance(item));
+
+    /// <summary>A aparência do monstro, ou <c>null</c> sem o campo (só depois da validação).</summary>
+    private static MonsterAppearance? ReadMonsterAppearance(ParsedItem item)
+    {
+        if (!item.Values.TryGetValue(MonsterAppearanceField, out var element))
+        {
+            return null;
+        }
+
+        if (element.TryGetProperty(MonsterCreatureField, out var creature))
+        {
+            return MonsterAppearance.OfCreature(
+                creature.GetString()!,
+                element.TryGetProperty(MonsterModulateField, out var color) ? color.GetString() : null,
+                element.TryGetProperty(MonsterGrayscaleField, out var gray) && gray.GetBoolean());
+        }
+
+        var pieces = element.TryGetProperty(MonsterPiecesField, out var list)
+            ? list.EnumerateArray()
+                .Select(p => new NpcAppearancePiece(
+                    p.GetProperty(VisualPieceField).GetString()!,
+                    p.TryGetProperty(VisualModulateField, out var pieceColor) ? pieceColor.GetString() : null))
+                .ToArray()
+            : [];
+        return MonsterAppearance.Layered(
+            element.GetProperty(MonsterBodyField).GetString()!,
+            element.GetProperty(MonsterHeadField).GetString()!,
+            pieces,
+            MonsterAttackAnimations[IndexOf(MonsterAttackNames, element.GetProperty(MonsterAttackField).GetString()!)]);
+    }
+
+    /// <summary>
+    /// Validações da <c>appearance</c> dos monstros depois da especificação:
+    /// só as chaves conhecidas, sem repetir; exatamente uma das formas, em
+    /// camadas (<c>body</c> e <c>head</c>) ou criatura (<c>creature</c>), sem
+    /// misturar os campos das duas. Em camadas: <c>body</c> peça de corpo e
+    /// <c>head</c> de cabeça do catálogo <see cref="LpcPieces"/>; <c>pieces</c>
+    /// opcional, lista de objetos de peça (ver <see cref="ValidatePieceObject"/>)
+    /// sem corpo, cabeça ou cabelo, podendo repetir o tipo; <c>attack</c>
+    /// obrigatório, um de <see cref="MonsterAttackNames"/>. Criatura:
+    /// <c>creature</c> do catálogo <see cref="CreatureSheets"/>; <c>modulate</c>
+    /// opcional, cor <c>#RRGGBB</c>; <c>grayscale</c> opcional, booleano.
+    /// </summary>
+    private static void ValidateMonsterAppearance(List<ParsedItem> monsters, List<DataError> errors)
+    {
+        var file = MonstersSpec.FileName;
+        foreach (var monster in monsters)
+        {
+            if (!monster.Values.TryGetValue(MonsterAppearanceField, out var element)
+                || element.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            foreach (var property in element.EnumerateObject())
+            {
+                var path = $"{MonsterAppearanceField}.{property.Name}";
+                if (!seen.Add(property.Name))
+                {
+                    errors.Add(new DataError(file, monster.Id, path, "campo repetido"));
+                    continue;
+                }
+
+                if (Array.IndexOf(MonsterLayeredFields, property.Name) < 0
+                    && Array.IndexOf(MonsterCreatureFields, property.Name) < 0)
+                {
+                    errors.Add(new DataError(file, monster.Id, path, "campo desconhecido"));
+                    continue;
+                }
+
+                values[property.Name] = property.Value;
+            }
+
+            var layered = values.ContainsKey(MonsterBodyField) || values.ContainsKey(MonsterHeadField);
+            var creature = values.ContainsKey(MonsterCreatureField);
+            if (layered && creature)
+            {
+                errors.Add(new DataError(
+                    file, monster.Id, MonsterAppearanceField, "use body e head ou creature, não as duas formas"));
+            }
+            else if (layered)
+            {
+                ValidateLayeredMonsterAppearance(file, monster.Id, values, errors);
+            }
+            else if (creature)
+            {
+                ValidateCreatureMonsterAppearance(file, monster.Id, values, errors);
+            }
+            else
+            {
+                errors.Add(new DataError(
+                    file, monster.Id, MonsterAppearanceField, "falta a forma: body e head, ou creature"));
+            }
+        }
+    }
+
+    /// <summary>Confere a forma em camadas da <c>appearance</c> de um monstro (ver <see cref="ValidateMonsterAppearance"/>).</summary>
+    private static void ValidateLayeredMonsterAppearance(
+        string file, string monster, Dictionary<string, JsonElement> values, List<DataError> errors)
+    {
+        foreach (var name in MonsterCreatureFields)
+        {
+            if (values.ContainsKey(name))
+            {
+                errors.Add(new DataError(
+                    file, monster, $"{MonsterAppearanceField}.{name}", "só na forma de criatura (creature)"));
+            }
+        }
+
+        ValidateMonsterBasePiece(file, monster, values, MonsterBodyField, LpcPieceKind.Body, errors);
+        ValidateMonsterBasePiece(file, monster, values, MonsterHeadField, LpcPieceKind.Head, errors);
+
+        if (values.TryGetValue(MonsterPiecesField, out var pieces))
+        {
+            var listPath = $"{MonsterAppearanceField}.{MonsterPiecesField}";
+            if (pieces.ValueKind != JsonValueKind.Array)
+            {
+                errors.Add(new DataError(file, monster, listPath, $"esperado lista de objetos, veio {Describe(pieces.ValueKind)}"));
+            }
+            else
+            {
+                var position = 0;
+                foreach (var entry in pieces.EnumerateArray())
+                {
+                    var path = $"{listPath}[{position}]";
+                    position++;
+                    if (entry.ValueKind != JsonValueKind.Object)
+                    {
+                        errors.Add(new DataError(file, monster, path, $"esperado objeto, veio {Describe(entry.ValueKind)}"));
+                        continue;
+                    }
+
+                    ValidatePieceObject(
+                        file,
+                        monster,
+                        path,
+                        entry,
+                        (_, found) => found.Kind switch
+                        {
+                            LpcPieceKind.Body => $"peça de {LpcPieces.KindName(found.Kind)} não entra em {MonsterPiecesField}; use body",
+                            LpcPieceKind.Head => $"peça de {LpcPieces.KindName(found.Kind)} não entra em {MonsterPiecesField}; use head",
+                            LpcPieceKind.Hair => $"peça de {LpcPieces.KindName(found.Kind)} não entra em {MonsterPiecesField}; o monstro não tem cabelo",
+                            _ => null,
+                        },
+                        errors);
+                }
+            }
+        }
+
+        var attackPath = $"{MonsterAppearanceField}.{MonsterAttackField}";
+        if (!values.TryGetValue(MonsterAttackField, out var attack))
+        {
+            errors.Add(new DataError(file, monster, attackPath, "campo obrigatório ausente"));
+        }
+        else if (ValidateValue(
+                new DataFieldSpec(MonsterAttackField, DataFieldKind.Choice, AllowedValues: MonsterAttackNames), attack, out _)
+            is { } problem)
+        {
+            errors.Add(new DataError(file, monster, attackPath, problem));
+        }
+    }
+
+    /// <summary>Confere o <c>body</c> ou o <c>head</c> da forma em camadas: obrigatório, texto, do catálogo e do tipo certo.</summary>
+    private static void ValidateMonsterBasePiece(
+        string file,
+        string monster,
+        Dictionary<string, JsonElement> values,
+        string field,
+        LpcPieceKind kind,
+        List<DataError> errors)
+    {
+        var path = $"{MonsterAppearanceField}.{field}";
+        if (!values.TryGetValue(field, out var value))
+        {
+            errors.Add(new DataError(file, monster, path, "campo obrigatório ausente"));
+            return;
+        }
+
+        if (ValidateValue(new DataFieldSpec(field, DataFieldKind.Text), value, out _) is { } problem)
+        {
+            errors.Add(new DataError(file, monster, path, problem));
+            return;
+        }
+
+        var id = value.GetString()!;
+        if (!LpcPieces.TryGet(id, out var found))
+        {
+            errors.Add(new DataError(file, monster, path, $"peça '{id}' não existe no catálogo"));
+        }
+        else if (found.Kind != kind)
+        {
+            errors.Add(new DataError(
+                file,
+                monster,
+                path,
+                $"peça '{id}' é de {LpcPieces.KindName(found.Kind)}, esperado {LpcPieces.KindName(kind)}"));
+        }
+    }
+
+    /// <summary>Confere a forma de criatura da <c>appearance</c> de um monstro (ver <see cref="ValidateMonsterAppearance"/>).</summary>
+    private static void ValidateCreatureMonsterAppearance(
+        string file, string monster, Dictionary<string, JsonElement> values, List<DataError> errors)
+    {
+        foreach (var name in MonsterLayeredFields)
+        {
+            if (values.ContainsKey(name))
+            {
+                errors.Add(new DataError(
+                    file, monster, $"{MonsterAppearanceField}.{name}", "só na forma em camadas (body e head)"));
+            }
+        }
+
+        var creaturePath = $"{MonsterAppearanceField}.{MonsterCreatureField}";
+        var creature = values[MonsterCreatureField];
+        if (ValidateValue(new DataFieldSpec(MonsterCreatureField, DataFieldKind.Text), creature, out _) is { } problem)
+        {
+            errors.Add(new DataError(file, monster, creaturePath, problem));
+        }
+        else if (!CreatureSheets.TryGet(creature.GetString(), out _))
+        {
+            errors.Add(new DataError(
+                file, monster, creaturePath, $"criatura '{creature.GetString()}' não existe no catálogo"));
+        }
+
+        if (values.TryGetValue(MonsterModulateField, out var color)
+            && (color.ValueKind != JsonValueKind.String || !ColorPattern.IsMatch(color.GetString()!)))
+        {
+            var came = color.ValueKind == JsonValueKind.String ? $"'{color.GetString()}'" : Describe(color.ValueKind);
+            errors.Add(new DataError(
+                file, monster, $"{MonsterAppearanceField}.{MonsterModulateField}", $"esperado cor #RRGGBB, veio {came}"));
+        }
+
+        if (values.TryGetValue(MonsterGrayscaleField, out var gray)
+            && ValidateValue(new DataFieldSpec(MonsterGrayscaleField, DataFieldKind.Boolean), gray, out _) is { } grayProblem)
+        {
+            errors.Add(new DataError(file, monster, $"{MonsterAppearanceField}.{MonsterGrayscaleField}", grayProblem));
+        }
+    }
 
     /// <summary>
     /// Tabela de loot dos monstros (<c>drops</c>, já uma lista não vazia de

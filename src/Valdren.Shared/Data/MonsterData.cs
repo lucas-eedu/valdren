@@ -13,7 +13,8 @@ namespace Valdren.Shared.Data;
 /// <remarks>
 /// Os campos depois de <paramref name="Behavior"/> têm padrão só para quem monta
 /// o monstro à mão (testes); o <see cref="GameDataLoader"/> exige todos, menos
-/// os opcionais <c>boss</c>, <c>skills</c>, <c>minGroupSize</c>, <c>maxGroupSize</c>, <c>phases</c> e <c>drops</c>.
+/// os opcionais <c>boss</c>, <c>skills</c>, <c>minGroupSize</c>, <c>maxGroupSize</c>, <c>phases</c>,
+/// <c>drops</c> e <c>appearance</c>.
 /// </remarks>
 /// <param name="Id">Id fixo (por exemplo <c>coelho-de-chifre</c>).</param>
 /// <param name="Name">Nome de exibição.</param>
@@ -65,6 +66,12 @@ namespace Valdren.Shared.Data;
 /// <c>docs/tecnico/monstros.md</c>. Como as outras listas do registro, entra
 /// na igualdade por referência.
 /// </param>
+/// <param name="Appearance">
+/// Aparência desenhada no cliente (campo opcional <c>appearance</c>): boneco
+/// em camadas ou criatura em folha própria; nulo é o círculo de cor. Ver
+/// <see cref="MonsterAppearance"/>. Como as listas do registro, entra na
+/// igualdade por referência (a lista de peças dentro dela).
+/// </param>
 public sealed record MonsterData(
     string Id,
     string Name,
@@ -85,7 +92,8 @@ public sealed record MonsterData(
     int? MinGroupSize = null,
     int? MaxGroupSize = null,
     IReadOnlyList<BossPhaseData>? Phases = null,
-    IReadOnlyList<MonsterDropData>? Drops = null)
+    IReadOnlyList<MonsterDropData>? Drops = null,
+    MonsterAppearance? Appearance = null)
 {
     /// <summary>Ids das skills do monstro, na ordem de preferência; vazia sem skills.</summary>
     public IReadOnlyList<string> SkillIds => Skills ?? [];
