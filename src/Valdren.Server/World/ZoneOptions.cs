@@ -1,3 +1,5 @@
+using Valdren.Shared.Dialogs;
+
 namespace Valdren.Server.World;
 
 /// <summary>
@@ -58,8 +60,10 @@ public sealed record ZoneOptions
     /// Alcance padrão da conversa com NPC, em tiles (Chebyshev). PROVISÓRIO:
     /// 3, da issue da tarefa 6.1 (ver
     /// <c>docs/design/2026-12-02-valores-provisorios-npcs-e-dialogos.md</c>).
+    /// Vem de <see cref="NpcInteraction.RangeTiles"/>, o mesmo alcance que o
+    /// cliente usa para a tecla F e a dica "F — Falar".
     /// </summary>
-    public const int DefaultNpcInteractRangeTiles = 3;
+    public const int DefaultNpcInteractRangeTiles = NpcInteraction.RangeTiles;
 
     /// <summary>
     /// Distância máxima (Chebyshev, sem linha de visão) para abrir e manter

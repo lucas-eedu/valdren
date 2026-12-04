@@ -100,7 +100,6 @@ public class QuestTextsTests
         Assert.Equal("sumida", QuestTexts.QuestName("sumida", TestGameData.Real));
         Assert.Equal("Nenhuma missão ativa.", QuestTexts.JournalEmpty);
         Assert.Equal("Diário de missões", QuestTexts.JournalTitle);
-        Assert.Equal("Selecione um NPC.", QuestTexts.SelectNpc);
     }
 
     [Fact]

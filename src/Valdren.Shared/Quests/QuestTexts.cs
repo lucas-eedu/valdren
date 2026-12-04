@@ -20,9 +20,6 @@ public static class QuestTexts
     /// <summary>Botão de abandonar, no diário.</summary>
     public const string AbandonButton = "Abandonar";
 
-    /// <summary>Aviso local da tecla F sem NPC (ou item de coleta) no alvo.</summary>
-    public const string SelectNpc = "Selecione um NPC.";
-
     /// <summary>Marcador de missão disponível, acima do NPC e no minimapa.</summary>
     public const string AvailableMarker = "!";
 

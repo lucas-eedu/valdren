@@ -8,7 +8,7 @@ Status: **proposta provisória, a revisar pelo Lucas.** Valores e textos de inte
 
 | Valor | Proposta | Onde | Motivo |
 | --- | --- | --- | --- |
-| Tecla de conversar | F (tecla física) | `Main._UnhandledInput` | Pedida na issue |
+| Tecla de conversar | F (tecla física); o comportamento mudou na #227 (ver `docs/design/2026-12-04-valores-provisorios-dialogo-pelo-teclado.md`) | `Main._UnhandledInput` | Pedida na issue |
 | Tecla do diário | L (tecla física) | `Main._UnhandledInput` | Pedida na issue |
 | Abrir conversa pelo clique | só o segundo clique no NPC já escolhido | `Main.HandleWorldClick` | Pedido na issue; o primeiro clique só escolhe o alvo, como em monstros |
 | Teclas numéricas no diálogo | 1 a 9, com precedência sobre a barra de skills enquanto a janela está visível | `Main.DialogChoiceKeys`, `DialogWindow.MaxNumberedChoice` | A barra usa 1 a 5; com a conversa aberta o jogador está escolhendo, e usar skill por engano seria pior |
@@ -48,7 +48,7 @@ Todos em `QuestTexts`, tom sóbrio do mundo.
 | Diário vazio | "Nenhuma missão ativa." |
 | Título do diário | "Diário de missões" |
 | Categorias | "Principal", "Secundária", "Repetível" |
-| F sem NPC no alvo | "Selecione um NPC." |
+| F sem NPC no alvo | Substituído pela #227: F conversa com o NPC mais próximo ao alcance e, sem NPC por perto, não faz nada nem mostra aviso. Ver `docs/design/2026-12-04-valores-provisorios-dialogo-pelo-teclado.md` |
 | `QuestRejected` | `OutOfRange`: "Chegue mais perto."; `WrongNpc`: "Este não é o NPC desta missão."; `AlreadyActive`: "Esta missão já está ativa."; `AlreadyCompleted`: "Você já concluiu esta missão."; `LevelTooLow`: "Seu nível ainda não basta para esta missão."; `MissingPrerequisite`: "Conclua as missões anteriores primeiro."; `TooManyActive`: "Você já tem missões demais. Abandone uma no diário (L)."; `NotActive`: "Esta missão não está ativa."; `ObjectivesIncomplete`: "Os objetivos ainda não foram cumpridos."; `InventoryFull`: "Inventário cheio: libere espaço para a recompensa."; `UnknownQuest` e o resto: "Não foi possível concluir o pedido da missão." |
 | `GatherRejected` | `OutOfRange`: "Chegue mais perto para pegar."; `NotNeeded`: "Você não precisa disto agora."; `InventoryFull`: "Inventário cheio."; o resto: "Não foi possível pegar." |
 

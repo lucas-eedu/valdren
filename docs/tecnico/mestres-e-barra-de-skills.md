@@ -82,13 +82,13 @@ O estado fica em `Valdren.Shared.Skills.SkillBar` (puro, testado); o controle `c
   - `proprio`: `UseSkill(skill, própria entidade)`;
   - `area_no_chao`: entra no modo de mira.
 - **Mira**: `AreaAimIndicator` desenha sob o cursor o quadrado do raio (`2r+1` tiles), branco translúcido no alcance e vermelho fora dele (`AreaAim`, Chebyshev como no servidor). Clique esquerdo no chão manda `UseSkillAtPoint(skill, x, y)` do tile e sai da mira; Esc cancela; a tecla da mesma skill cancela; a de outra skill troca. O servidor continua validando alcance, linha de visão e tile livre.
-- **Esc**, em ordem: sai da mira; senão esconde a janela de diálogo; senão fecha o diário de missões; senão fecha as janelas de itens; senão limpa o alvo.
+- **Esc**, em ordem (desde a #227): com a janela de diálogo visível, só a esconde; senão sai da mira; senão fecha o diário de missões; senão fecha as janelas de itens; senão limpa o alvo. Quando a conversa abre com a mira ligada, a mira sai.
 - **Avisos**: `SkillRejected`, `SkillLearnRejected`, `DialogRejected`, as recusas locais, a dica da mira e "Você aprendeu <skill>." aparecem como texto curto acima da barra por 3 s (`SkillTexts`).
 - **Ícones**: `client/assets/provisorio/icones/skills/<id>.png`, 32×32, gerados por `tools/gerar-icones-de-skills-provisorios.cs` (cores provisórias por classe e nível; rodar de novo grava os mesmos bytes). Licença em `docs/arte/licencas.md`.
 
 ## Janela de diálogo
 
-Desde a 6.4, o clique esquerdo num NPC só o escolhe como alvo; o segundo clique no NPC já escolhido, ou a tecla F com ele no alvo, manda `InteractWithEntity`. `DialogShown` abre a `DialogWindow` (nome, fala e um botão numerado por escolha); o clique num botão, ou a tecla do número, manda `ChooseDialogOption(i)`. `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela. Detalhes em `docs/tecnico/npcs-e-dialogos.md` e `docs/tecnico/interface-de-missoes.md`.
+Desde a 6.4, o clique esquerdo num NPC só o escolhe como alvo; o segundo clique no NPC já escolhido manda `InteractWithEntity`. Desde a #227, a tecla F conversa com o alvo (NPC ou item de coleta ao alcance) ou com o NPC mais próximo ao alcance. `DialogShown` abre a `DialogWindow` (nome, fala, um botão numerado por escolha e o rodapé com as teclas); o clique num botão, a tecla do número ou a tecla F (a primeira opção) manda `ChooseDialogOption(i)`, uma escolha por vez até a resposta. No mestre, F tenta ensinar a primeira skill da classe; já aprendida, o servidor recusa e a conversa fica aberta. `DialogClosed`, `ZoneChange`, a morte do próprio jogador e a desconexão escondem a janela. Detalhes em `docs/tecnico/npcs-e-dialogos.md` e `docs/tecnico/interface-de-missoes.md`.
 
 ## Testes
 

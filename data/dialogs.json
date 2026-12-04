@@ -5,8 +5,6 @@
       "id": "mareth-boas-vindas",
       "text": "Mais uma leva de Desbravadores. Bom: Tharn precisa de braços, não de heróis. Sou a Capitã Mareth Ivenn e respondo pela Regência neste posto. Dentro da paliçada você está seguro. Lá fora, não.",
       "choices": [
-        { "text": "O que aconteceu com este lugar?", "next": "mareth-sobre-tharn" },
-        { "text": "Estou pronto para servir.", "next": "mareth-pronto" },
         { "text": "Cheguei com a leva do sul.", "action": "aceitar_missao", "questId": "chegada-a-tharn" },
         { "text": "Falei com o templo e com a forja.", "action": "entregar_missao", "questId": "chegada-a-tharn" },
         { "text": "Há trabalho nos pastos?", "action": "aceitar_missao", "questId": "coelhos-dos-pastos" },
@@ -31,6 +29,8 @@
         { "text": "Achei o santuário na Orla da Mata.", "action": "entregar_missao", "questId": "o-rastro-ate-a-mata" },
         { "text": "Quem guarda o santuário?", "action": "aceitar_missao", "questId": "o-arauto-cinzento" },
         { "text": "O Arauto Cinzento caiu. Ele guardava isto.", "action": "entregar_missao", "questId": "o-arauto-cinzento" },
+        { "text": "O que aconteceu com este lugar?", "next": "mareth-sobre-tharn" },
+        { "text": "Estou pronto para servir.", "next": "mareth-pronto" },
         { "text": "Quem são os Desbravadores?", "next": "mareth-desbravadores" },
         { "text": "Do que o posto precisa?", "next": "mareth-suprimentos" },
         { "text": "Até logo.", "action": "fechar" }
@@ -40,32 +40,32 @@
       "id": "mareth-sobre-tharn",
       "text": "A Noite das Cinzas. O reino caiu numa só noite, e o norte ficou para os saqueadores e para o que vive nas ruínas. A Regência quer o norte de volta, e começa por esta vila.",
       "choices": [
-        { "text": "Voltar.", "next": "mareth-boas-vindas" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "mareth-boas-vindas" }
       ]
     },
     {
       "id": "mareth-pronto",
       "text": "Servir é fazer o que é pedido, quando é pedido. Quando eu tiver trabalho para você, vai saber.",
       "choices": [
-        { "text": "Voltar.", "next": "mareth-boas-vindas" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "mareth-boas-vindas" }
       ]
     },
     {
       "id": "mareth-desbravadores",
       "text": "A Regência governa do sul o que restou do reino, e abriu o norte a quem quiser trabalhar por ele. Cada palmo retomado vale terra e título. Vocês são os Desbravadores. Eu cuido para que vivam o bastante para receber.",
       "choices": [
-        { "text": "Voltar.", "next": "mareth-boas-vindas" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "mareth-boas-vindas" }
       ]
     },
     {
       "id": "mareth-suprimentos",
       "text": "Comida e madeira. Chega mais gente do que a vila consegue alimentar, e tudo vem do sul, de carroça, pela estrada dos pastos. Os saqueadores atacam as carroças no caminho. Cada carroça perdida é uma semana de fome aqui dentro.",
       "choices": [
-        { "text": "Voltar.", "next": "mareth-boas-vindas" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "mareth-boas-vindas" }
       ]
     },
     {
@@ -119,13 +119,13 @@
       "id": "doran-inicio",
       "text": "O templo é pouco mais que um telhado e uma mesa, mas aqui ninguém sangra sozinho. Sou o Irmão Doran. Se estiver ferido, deite ali e me deixe ver.",
       "choices": [
-        { "text": "Cuide dos meus ferimentos.", "action": "curar" },
-        { "text": "Que templo é este?", "next": "doran-templo" },
-        { "text": "O que acontece com quem cai lá fora?", "next": "doran-renascimento" },
         { "text": "Faltam curativos?", "action": "aceitar_missao", "questId": "erva-para-o-templo" },
         { "text": "Trouxe a erva-de-cicatriz.", "action": "entregar_missao", "questId": "erva-para-o-templo" },
         { "text": "Como preparo o templo para o ataque?", "action": "aceitar_missao", "questId": "juncos-do-vau" },
         { "text": "Trouxe os juncos do vau.", "action": "entregar_missao", "questId": "juncos-do-vau" },
+        { "text": "Cuide dos meus ferimentos.", "action": "curar" },
+        { "text": "Que templo é este?", "next": "doran-templo" },
+        { "text": "O que acontece com quem cai lá fora?", "next": "doran-renascimento" },
         { "text": "Até logo.", "action": "fechar" }
       ]
     },
@@ -133,29 +133,29 @@
       "id": "doran-templo",
       "text": "Era a capela da vila antes de Tharn ficar vazia. O telhado caiu, as paredes ficaram. Levantei o resto com as mãos que a Regência mandou. Não peço que reze. Peço que volte vivo.",
       "choices": [
-        { "text": "Voltar.", "next": "doran-inicio" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "doran-inicio" }
       ]
     },
     {
       "id": "doran-renascimento",
       "text": "Quem cai nos campos acorda aqui, ao lado do altar, inteiro, mas com parte do que aprendeu lá fora perdida. Eu cuido do corpo. O resto, você recupera com o tempo. Só não volte para o mesmo erro.",
       "choices": [
-        { "text": "Voltar.", "next": "doran-inicio" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "doran-inicio" }
       ]
     },
     {
       "id": "olna-inicio",
       "text": "Cuidado com a bigorna. Sou Olna. Faço o que dá com o ferro que chega, e chega pouco.",
       "choices": [
-        { "text": "Por que falta ferro?", "next": "olna-ferro" },
-        { "text": "O que você forja?", "next": "olna-sets" },
         { "text": "Posso arranjar ferro?", "action": "aceitar_missao", "questId": "ferro-roubado" },
         { "text": "Trouxe o ferro dos saqueadores.", "action": "entregar_missao", "questId": "ferro-roubado" },
         { "text": "Pedra que anda?", "action": "aceitar_missao", "questId": "pedra-que-anda" },
         { "text": "Trouxe os núcleos dos guardiões.", "action": "entregar_missao", "questId": "pedra-que-anda" },
         { "text": "A Capitã mandou mostrar estas pedras.", "action": "entregar_missao", "questId": "ferro-e-pedra" },
+        { "text": "Por que falta ferro?", "next": "olna-ferro" },
+        { "text": "O que você forja?", "next": "olna-sets" },
         { "text": "Até logo.", "action": "fechar" }
       ]
     },
@@ -163,28 +163,28 @@
       "id": "olna-ferro",
       "text": "Ferro novo vem do sul, nas mesmas carroças da comida. O que havia por aqui ficou nas ruínas, enferrujando desde a Noite das Cinzas. Quando uma carroça não chega, a forja esfria.",
       "choices": [
-        { "text": "Voltar.", "next": "olna-inicio" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "olna-inicio" }
       ]
     },
     {
       "id": "olna-sets",
       "text": "Armadura não é para quem só passa. Quando alguém ajuda o posto, a Capitã me avisa, e eu preparo um conjunto à medida, conforme o ofício de cada um. Faça o seu trabalho lá fora e volte quando ela mandar.",
       "choices": [
-        { "text": "Voltar.", "next": "olna-inicio" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "olna-inicio" }
       ]
     },
     {
       "id": "tobias-inicio",
       "text": "Senta, se quiser. Sou Tobias. Nasci nesta vila, quando ainda havia gente de Tharn nela. Dos que nasceram aqui, sou o mais velho que resta.",
       "choices": [
-        { "text": "Conte sobre a Noite das Cinzas.", "next": "tobias-noite" },
         { "text": "Quem servia na torre das colinas?", "action": "aceitar_missao", "questId": "a-insignia-do-vigia" },
         { "text": "Trouxe a insígnia do vigia.", "action": "entregar_missao", "questId": "a-insignia-do-vigia" },
         { "text": "E a granja do norte?", "action": "aceitar_missao", "questId": "a-casa-da-granja-norte" },
         { "text": "Trouxe a caixa da granja do norte.", "action": "entregar_missao", "questId": "a-casa-da-granja-norte" },
         { "text": "A Capitã mandou mostrar esta carta.", "action": "entregar_missao", "questId": "as-marcas-da-carta" },
+        { "text": "Conte sobre a Noite das Cinzas.", "next": "tobias-noite" },
         { "text": "Até logo.", "action": "fechar" }
       ]
     },
@@ -194,24 +194,24 @@
       "choices": [
         { "text": "E o rei?", "next": "tobias-rei" },
         { "text": "E a vila, depois?", "next": "tobias-vila" },
-        { "text": "Voltar.", "next": "tobias-inicio" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "tobias-inicio" }
       ]
     },
     {
       "id": "tobias-rei",
       "text": "Ninguém sabe. Uns dizem que morreu no trono, outros que fugiu. A coroa sumiu com ele. Quem diz que sabe mais está querendo vender alguma coisa.",
       "choices": [
-        { "text": "Voltar.", "next": "tobias-noite" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "tobias-noite" }
       ]
     },
     {
       "id": "tobias-vila",
       "text": "As granjas queimaram, e ninguém voltou a elas. Quem tinha para onde ir, foi para o sul. A minha família ficou: os antigos diziam que terra largada não espera ninguém. Depois, a vila foi esvaziando aos poucos, geração após geração. Nasci quando ainda havia fumaça em algumas chaminés, e fiquei até a Regência chegar. Tudo o que sei daquela noite, ouvi deles.",
       "choices": [
-        { "text": "Voltar.", "next": "tobias-noite" },
-        { "text": "Até logo.", "action": "fechar" }
+        { "text": "Até logo.", "action": "fechar" },
+        { "text": "Voltar.", "next": "tobias-noite" }
       ]
     }
   ]
