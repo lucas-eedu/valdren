@@ -89,6 +89,8 @@ A* em 8 direções sobre o `ZoneGrid`, puro e determinístico:
 - desempate: menor custo estimado total, depois menor heurística, depois a ordem de descoberta; os vizinhos são vistos sempre na ordem N, NE, L, SE, S, SO, O, NO;
 - devolve a lista de tiles até o destino (sem o de partida) ou `null` sem caminho.
 
+Desde a #228, a mesma classe tem o `FindPathToAreas`, usado só pela caminhada automática do cliente (ver `docs/tecnico/caminhada-automatica.md`). O miolo do A* é compartilhado, e o `FindPath` dos monstros devolve o mesmo caminho de antes.
+
 Na perseguição, o destino é o tile do alvo; o monstro anda um tile e, no fim do passo, confere de novo alcance e visão, parando ao entrar no alcance com visão. Na volta, o destino é o tile do ponto. Sem caminho até o ponto (não deve acontecer nos mapas atuais), o monstro some (`EntityDespawned`) e reaparece no tile do ponto com vida cheia (`EntitySpawned`), mantendo o id.
 
 ## Ataque contra jogador
