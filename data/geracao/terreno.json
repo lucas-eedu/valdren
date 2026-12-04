@@ -56,7 +56,7 @@
     "blocoCorrecao": "grama_florida"
   },
   "acabamento": {
-    "blocosMaterial": ["terra", "terra_escura", "terra_vermelha", "areia", "cascalho_escuro"],
+    "blocosMaterial": ["terra", "terra_escura", "terra_vermelha", "areia", "cascalho_escuro", "mata_escura"],
     "pisosDuros": [
       { "nome": "espinha", "tiles": [[513, 514, 515], [545, 546, 547], [577, 578, 579]] },
       { "nome": "lajota", "tiles": [[848, 849, 850, 851], [880, 881, 882, 883], [912, 913, 914, 915]] },
@@ -78,7 +78,6 @@
     "bordaClareira": { "largura": 2, "densidade": 0.2 },
     "composicao": {
       "objetos": [
-        { "objeto": "barris", "peso": 2 },
         { "objeto": "tronco_cortado", "peso": 1 }
       ],
       "porCarimbo": 2,

@@ -2559,6 +2559,107 @@ public sealed class ZoneGenTests
         }
 
         Assert.Equal(15, cells);
+
+        // Vau do Tharn: a água continua por baixo do tabuleiro da ponte, então
+        // a faixa de 1 tile de água entre o tabuleiro e a grama ganha a borda
+        // do lado da grama em vez do miolo.
+        var vauInputs = LoadRealZone("vau-do-tharn");
+        var vau = TerrainGenerator.Generate(vauInputs);
+        var bridge = vau.StampAreas.Single(a => a.Name == "ponte-quebrada");
+        var deckTiles = vau.Finishing.HardFloors.SelectMany(f => f.Tiles).SelectMany(r => r).ToHashSet();
+        var vauWater = GroundWater(vauInputs, vau);
+        var vauMask = vauWater.Clone();
+        for (var y = bridge.Y; y < bridge.Y + bridge.Height; y++)
+        {
+            for (var x = bridge.X; x < bridge.X + bridge.Width; x++)
+            {
+                var i = Index(vau, x, y);
+                var gid = vau.Ground2[i] != 0 ? vau.Ground2[i] : vau.Ground[i];
+                if (gid != 0 && gid <= 1024 && deckTiles.Contains((int)gid - 1))
+                {
+                    vauMask[x, y] = true;
+                }
+            }
+        }
+
+        var strip = 0;
+        for (var y = bridge.Y - 2; y <= bridge.Y + bridge.Height + 1; y++)
+        {
+            for (var x = bridge.X - 2; x <= bridge.X + bridge.Width + 1; x++)
+            {
+                if (!vauWater[x, y])
+                {
+                    continue;
+                }
+
+                var role = Transitions.RoleOf(vauMask, x, y);
+                var expected = role == TileRole.None ? water.Roles[TileRole.Center] : water.Roles[role];
+                Assert.Equal((uint)expected + 1, vau.Ground[Index(vau, x, y)]);
+                if (Transitions.RoleOf(vauWater, x, y) == TileRole.None && role != TileRole.None)
+                {
+                    strip++;
+                }
+            }
+        }
+
+        foreach (var (x, y) in new[] { (62, 66), (62, 68), (62, 70) })
+        {
+            var role = Transitions.RoleOf(vauMask, x, y);
+            Assert.True(vauWater[x, y], $"sem água na faixa do Vau em ({x}, {y})");
+            Assert.True(role != TileRole.None && role != TileRole.Center, $"faixa do Vau com papel {role} em ({x}, {y})");
+            Assert.NotEqual((uint)water.Roles[TileRole.Center] + 1, vau.Ground[Index(vau, x, y)]);
+        }
+
+        Assert.True(strip >= 4, $"faixa de água do Vau sem borda: {strip} células");
+    }
+
+    [Fact]
+    public void Acabamento_mata_escura_do_chao_do_santuario_vai_para_o_chao_2_com_as_pecas_do_papel()
+    {
+        var inputs = LoadRealZone("orla-da-mata");
+        var zone = TerrainGenerator.Generate(inputs);
+        var block = inputs.Blocks.Find("mata_escura")!;
+        var centers = block.Variations.Append(block.Roles[TileRole.Center]).ToHashSet();
+        var area = zone.StampAreas.Single(a => a.Name == "santuario-arauto");
+        var top = LayerMask(zone, zone.Ground2, block);
+        var bottom = LayerMask(zone, zone.Ground, block);
+        var mask = top.Clone();
+        mask.UnionWith(bottom);
+
+        // O chao do carimbo é todo de mata_escura: o retângulo inteiro conta
+        // na máscara, inclusive onde o cascalho do chao_2 ficou por cima.
+        Mark(mask, area.X, area.Y, area.X + area.Width - 1, area.Y + area.Height - 1);
+        var lifted = 0;
+        var edges = 0;
+        for (var y = area.Y; y < area.Y + area.Height; y++)
+        {
+            for (var x = area.X; x < area.X + area.Width; x++)
+            {
+                var i = Index(zone, x, y);
+                var where = $"({x}, {y})";
+                Assert.False(zone.Ground2[i] == 0 && bottom[x, y], $"mata_escura no chao sem nada por cima em {where}");
+                if (!top[x, y])
+                {
+                    continue;
+                }
+
+                lifted++;
+                Assert.False(bottom[x, y], $"mata_escura dobrada no chao e no chao_2 em {where}");
+                var tile = (int)zone.Ground2[i] - 1;
+                var role = Transitions.RoleOf(mask, x, y);
+                if (role == TileRole.Center || role == TileRole.None)
+                {
+                    Assert.True(centers.Contains(tile), $"miolo com tile {tile} em {where}");
+                    continue;
+                }
+
+                edges++;
+                Assert.True(block.Roles[role] == tile, $"papel {role} com tile {tile} em {where}");
+            }
+        }
+
+        Assert.True(lifted >= 30, $"poucas células de mata_escura no chao_2 do santuário: {lifted}");
+        Assert.True(edges > 0, "a mata_escura do santuário não ganhou nenhuma borda");
     }
 
     public static IEnumerable<object[]> WaterCases() =>

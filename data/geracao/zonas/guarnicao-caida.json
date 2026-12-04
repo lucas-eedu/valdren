@@ -75,7 +75,6 @@
     "bordaClareira": { "largura": 2, "densidade": 0.2 },
     "composicao": {
       "objetos": [
-        { "objeto": "barris", "peso": 2 },
         { "objeto": "tronco_cortado", "peso": 1 }
       ],
       "porCarimbo": 2,

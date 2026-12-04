@@ -244,6 +244,7 @@ public sealed class Finishing
         var near = new Mask(_width, _height);
         var wide = new Mask(_width, _height);
         var waterArea = new Mask(_width, _height);
+        var overWater = new Mask(_width, _height);
         foreach (var a in areas)
         {
             MarkRect(inside, a.X, a.Y, a.X + a.Width - 1, a.Y + a.Height - 1);
@@ -252,6 +253,7 @@ public sealed class Finishing
             if (a.OverWater)
             {
                 MarkRect(waterArea, a.X - 2, a.Y - 2, a.X + a.Width + 1, a.Y + a.Height + 1);
+                MarkRect(overWater, a.X, a.Y, a.X + a.Width - 1, a.Y + a.Height - 1);
             }
         }
 
@@ -264,9 +266,20 @@ public sealed class Finishing
 
         bool IsFloor(int x, int y) => Inside(x, y) && floor[Index(x, y)] >= 0;
 
+        // Tabuleiro dos carimbos sobreAgua: piso duro dentro do retângulo. A
+        // água continua por baixo dele, então ele conta como água nos papéis.
+        var deck = new Mask(_width, _height);
+        for (var y = 0; y < _height; y++)
+        {
+            for (var x = 0; x < _width; x++)
+            {
+                deck[x, y] = overWater[x, y] && floor[Index(x, y)] >= 0;
+            }
+        }
+
         HardFloors(layers, near, floor, IsFloor);
         Materials(layers, inside, wide, floor, IsFloor);
-        StampWater(layers, waterArea);
+        StampWater(layers, waterArea, deck);
     }
 
     /// <summary>
@@ -309,6 +322,13 @@ public sealed class Finishing
         }
     }
 
+    /// <summary>Grama base para o <c>chao</c> da célula, escolhida pelo hash.</summary>
+    private int GrassUnder(int x, int y)
+    {
+        var grass = _blocks.GrassBase;
+        return grass[(int)(Noise.Hash(x, y, _seed, ChannelGrassUnder) % (ulong)grass.Count)];
+    }
+
     /// <summary>Valor do primeiro vizinho (de 8, na ordem norte, sul, oeste, leste e diagonais) que não é -1.</summary>
     private static int FirstNeighbor(int x, int y, Func<int, int, int> value)
     {
@@ -340,9 +360,21 @@ public sealed class Finishing
 
         var size = _width * _height;
         var owner = new int[size];
+
+        // Material que o carimbo traz no chao (como a mata_escura do
+        // santuário): entra na máscara do bloco. Com o chao_2 vazio, a célula
+        // é levada para o chao_2, por cima da grama, e ganha a peça do papel.
+        var under = new int[size];
+        var lift = new bool[size];
         for (var i = 0; i < size; i++)
         {
             owner[i] = MaterialAt(layers.Ground2[i]);
+            under[i] = fillArea[i % _width, i / _width] ? MaterialAt(layers.Ground[i]) : -1;
+            if (owner[i] < 0 && layers.Ground2[i] == 0 && under[i] >= 0)
+            {
+                owner[i] = under[i];
+                lift[i] = true;
+            }
         }
 
         int OwnerAt(int x, int y) => Inside(x, y) ? owner[Index(x, y)] : -1;
@@ -391,7 +423,7 @@ public sealed class Finishing
             var mask = new Mask(_width, _height);
             for (var i = 0; i < size; i++)
             {
-                mask[i % _width, i / _width] = owner[i] == b;
+                mask[i % _width, i / _width] = owner[i] == b || under[i] == b;
             }
 
             var centers = block.Variations.Append(block.Roles[TileRole.Center]).ToHashSet();
@@ -400,9 +432,28 @@ public sealed class Finishing
                 for (var x = 0; x < _width; x++)
                 {
                     var i = Index(x, y);
-                    if (!wide[x, y] || owner[i] != b)
+                    if (!wide[x, y])
                     {
                         continue;
+                    }
+
+                    if (owner[i] != b)
+                    {
+                        // Material do chao coberto por outro material do chao_2:
+                        // na beira, o chao vira grama, para a borda de cima
+                        // assentar na grama e não numa divisa reta.
+                        if (under[i] == b && owner[i] >= 0 && Transitions.RoleOf(mask, x, y) != TileRole.Center)
+                        {
+                            SetGround(layers, i, TerrainGid(GrassUnder(x, y)), Collides);
+                        }
+
+                        continue;
+                    }
+
+                    if (lift[i])
+                    {
+                        layers.Ground2[i] = layers.Ground[i];
+                        SetGround(layers, i, TerrainGid(GrassUnder(x, y)), Collides);
                     }
 
                     var role = Transitions.RoleOf(mask, x, y);
@@ -445,11 +496,11 @@ public sealed class Finishing
                     {
                         SetGround(layers, i, TerrainGid(_settings.HardFloors[f].TileAt(x, y)), Collides);
                     }
-                    else if (!IsGrassGround(layers.Ground[i]))
+                    else if (!IsGrassGround(layers.Ground[i]) && (under[i] < 0 || under[i] == b))
                     {
-                        var grass = _blocks.GrassBase;
-                        var pick = (int)(Noise.Hash(x, y, _seed, ChannelGrassUnder) % (ulong)grass.Count);
-                        SetGround(layers, i, TerrainGid(grass[pick]), Collides);
+                        // Outro material do carimbo no chao fica por baixo; a
+                        // passada dele troca por grama se ali for a beira dele.
+                        SetGround(layers, i, TerrainGid(GrassUnder(x, y)), Collides);
                     }
                 }
             }
@@ -489,11 +540,16 @@ public sealed class Finishing
     /// <summary>
     /// Água dos carimbos <c>sobreAgua</c>: as células de água da área ganham
     /// os papéis do bloco de água do <c>chao</c> (como a poça do cais da
-    /// Vila). A água continua água, com o mesmo <c>colide</c>.
+    /// Vila). As células do tabuleiro (<paramref name="deck"/>) contam como
+    /// água nos papéis, porque a água continua por baixo da ponte: a faixa de
+    /// água entre o tabuleiro e a grama ganha a borda do lado da grama. A água
+    /// continua água, com o mesmo <c>colide</c>.
     /// </summary>
-    private void StampWater(MapLayers layers, Mask area)
+    private void StampWater(MapLayers layers, Mask area, Mask deck)
     {
         var water = WaterMask(layers.Ground);
+        var roles = water.Clone();
+        roles.UnionWith(deck);
         for (var y = 0; y < _height; y++)
         {
             for (var x = 0; x < _width; x++)
@@ -503,7 +559,7 @@ public sealed class Finishing
                     continue;
                 }
 
-                var role = Transitions.RoleOf(water, x, y);
+                var role = Transitions.RoleOf(roles, x, y);
                 var tile = role == TileRole.None ? _waterBlock.Roles[TileRole.Center] : _waterBlock.Roles[role];
                 SetGround(layers, Index(x, y), TerrainGid(tile), Collides);
             }

@@ -11,11 +11,11 @@ A Vila de Tharn feita à mão (#224, `docs/arte/2026-12-04-vila-de-tharn-feita-a
 | Na Vila (`tools/arte/compor-vila-de-tharn.mjs`) | No gerador (`tools/Valdren.ZoneGen/Finishing.cs`) |
 | --- | --- |
 | Grama de borda (bloco `grama`) por cima da pedra e do deque, com o piso também na camada de baixo | Passada dos **pisos duros** nos carimbos: a grama vizinha (de 8) de um piso de espinha, lajota ou deque recebe o piso no `chao` e a peça do bloco `grama` no `chao_2`, com a mesma ordem de cantos, bordas e internos |
-| Terra, terra escura, terra vermelha, areia e cascalho com as bordas do próprio bloco; faixa de 1 tile com a grama recortando por cima | Passada dos **pisos de material** nos carimbos: cada célula ganha a peça do papel pela regra de transição; a faixa de 1 tile fica no miolo e a grama vizinha recorta por cima |
-| Poça do cais com as bordas do bloco `agua_na_grama` | Passada da **água dos carimbos `sobreAgua`** (a ponte quebrada do Vau), com os papéis do `agua_na_grama` |
+| Terra, terra escura, terra vermelha, areia e cascalho com as bordas do próprio bloco; faixa de 1 tile com a grama recortando por cima | Passada dos **pisos de material** nos carimbos (também a `mata_escura`): cada célula ganha a peça do papel pela regra de transição; a faixa de 1 tile fica no miolo e a grama vizinha recorta por cima. O material que o carimbo traz no `chao` (a mata do santuário da Orla) vai para o `chao_2`, por cima da grama, e ganha as bordas |
+| Poça do cais com as bordas do bloco `agua_na_grama` | Passada da **água dos carimbos `sobreAgua`** (a ponte quebrada do Vau), com os papéis do `agua_na_grama`; o tabuleiro da ponte conta como água, e a faixa de água entre ele e a grama ganha a borda |
 | Nada de árvore, flor ou pedra dentro da água | Objetos, manchas floridas e detalhes ficam fora da água e da faixa de 1 tile colada nela |
 | Bosque em volta da paliçada | **Borda de clareira**: anel de 2 tiles em volta de cada clareira com árvores da lista da floresta |
-| Barris em volta do mercado | **Composição**: até 2 objetos (barris ou tronco cortado) a 2 ou 3 tiles das construções, nos lados oeste, leste e norte |
+| Barris em volta do mercado | **Composição**: até 2 objetos (por enquanto só tronco cortado; ver Pendências) a 2 ou 3 tiles das construções, nos lados oeste, leste e norte |
 | Manchas de grama florida 3–6 × 3–5 | **Manchas floridas** isoladas, com o bloco `grama_florida` |
 | Pedrinhas e tufos espalhados, mais tufos junto da pedra | **Detalhes de chão** na `decoracao`, com densidade e agrupamento por zona e densidade maior nas beiras do caminho e dos pisos de material |
 
@@ -27,7 +27,7 @@ A Vila não foi regerada (`ajustada_a_mao = true`; o gerador recusa com código 
 
 As sete zonas com gerador v2 foram regeradas com o acabamento: as cinco dos Campos (`pastos-do-moinho`, `vau-do-tharn`, `colinas-do-vigia`, `granjas-queimadas`, `orla-da-mata`) e os dois pontos de caça da #239 (`pedreira-velha`, `guarnicao-caida`). Os testes de cada zona (áreas de monstros livres, campo aberto, alcance das chegadas, portão do cemitério e os demais) passaram sem mudar nenhuma asserção nem nenhum valor do `acabamento`.
 
-A composição está configurada para o `moinho-abandonado` nos Pastos, o `acampamento-brask` no Vau, as casas e celeiros queimados nas Granjas e a `torre-ruina` na Guarnição. Na regeração, os barris apareceram no Vau e nas Granjas. Onde a construção fica dentro de uma clareira (como o moinho dos Pastos), o anel cai na clareira e fica sem objetos. As Granjas não têm manchas floridas (terra queimada).
+A composição está configurada para o `moinho-abandonado` nos Pastos, o `acampamento-brask` no Vau, as casas e celeiros queimados nas Granjas e a `torre-ruina` na Guarnição. Na primeira regeração, a composição pôs objetos no Vau e nas Granjas; desde a retirada dos barris, ela só usa troncos cortados. Onde a construção fica dentro de uma clareira (como o moinho dos Pastos), o anel cai na clareira e fica sem objetos. As Granjas não têm manchas floridas (terra queimada).
 
 ## Prévias
 
@@ -55,5 +55,6 @@ Não entrou arte nova. Todos os tiles e objetos já estão em `data/tilesets/`, 
 
 - **Sombras.** O critério da issue "camada de detalhe e sombras" ficou atendido só na parte do detalhe. Nenhum catálogo tem peças de sombra; o atlas LPC só cita um `shadow.png` no `lpc-tile-atlas-ATTRIBUTION.txt`, sem ids de tile. Catalogar as peças de sombra é uma issue de `área:arte`, fora da esteira.
 - **`lenha`, `sacos` e caixas.** Estão com `licencaConferida: false` no catálogo e ficaram fora da composição. Depois de conferir a licença (trabalho de arte), basta acrescentá-los a `acabamento.composicao.objetos`.
+- **Recorte dos `barris`.** O recorte de 96×64 do catálogo (`lpc-construcoes.tsj`, ids 317 a 319) corta o barril da direita. Os barris saíram da composição até o recorte ser corrigido no catálogo (trabalho de arte, fora da esteira); depois, basta devolvê-los a `acabamento.composicao.objetos`.
 - **Contorno irregular de pedra.** Só a Vila tem pedra hoje; fica para quando uma zona gerada tiver ruas de pedra.
 - **Conferência no cliente Godot**, pelo Lucas.
