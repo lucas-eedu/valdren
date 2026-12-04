@@ -1,0 +1,43 @@
+{
+  "nota": "Caso de teste do acabamento (issue #225): o carimbo teste-piso colado duas vezes, uma em terra firme e outra com sobreAgua, com composição de objetos em volta. Não é uma zona do jogo.",
+  "semente": 225,
+  "largura": 64,
+  "altura": 48,
+  "carimbos": [
+    { "arquivo": "teste-piso", "x": 10, "y": 14 },
+    { "arquivo": "teste-piso", "x": 44, "y": 14, "sobreAgua": true }
+  ],
+  "saidas": [
+    { "nome": "saida_norte", "x": 28, "y": 0, "largura": 8, "altura": 2, "destino_zona": "vau-do-tharn", "destino_x": 80, "destino_y": 155 }
+  ],
+  "pontos": [
+    { "nome": "entrada", "tipo": "entrada", "x": 32, "y": 40 }
+  ],
+  "acabamento": {
+    "blocosMaterial": ["terra", "terra_escura", "terra_vermelha", "areia", "cascalho_escuro"],
+    "pisosDuros": [
+      { "nome": "lajota", "tiles": [[848, 849, 850, 851], [880, 881, 882, 883], [912, 913, 914, 915]] },
+      { "nome": "deque", "tiles": [[657, 658], [658, 657]] }
+    ],
+    "detalhes": {
+      "tiles": [
+        { "tile": 774, "peso": 1 },
+        { "tile": 694, "peso": 2 }
+      ],
+      "densidade": 0.07,
+      "densidadeBeira": 0.12,
+      "agrupamento": 0.6,
+      "escala": 6
+    },
+    "manchasFloridas": { "tentativas": 60, "larguraMin": 3, "larguraMax": 6, "alturaMin": 3, "alturaMax": 5 },
+    "bordaClareira": { "largura": 2, "densidade": 0.2 },
+    "composicao": {
+      "objetos": [
+        { "objeto": "barris", "peso": 2 },
+        { "objeto": "tronco_cortado", "peso": 1 }
+      ],
+      "porCarimbo": 3,
+      "carimbos": ["teste-piso"]
+    }
+  }
+}

@@ -193,6 +193,77 @@ public static class Transitions
     }
 
     /// <summary>
+    /// Papel da peça do bloco <c>grama</c> que recorta por cima de um piso
+    /// vizinho (regra da Vila feita à mão, <c>tools/arte/compor-vila-de-tharn.mjs</c>):
+    /// <paramref name="other"/> diz se a célula é do piso. Primeiro os cantos
+    /// (dois lados), depois as bordas (um lado), depois os internos (só a
+    /// diagonal). Sem piso em volta, <see cref="TileRole.None"/>.
+    /// </summary>
+    public static TileRole GrassOverRole(Func<int, int, bool> other, int x, int y)
+    {
+        var n = other(x, y - 1);
+        var s = other(x, y + 1);
+        var w = other(x - 1, y);
+        var e = other(x + 1, y);
+        if (n && w)
+        {
+            return TileRole.CornerTopLeft;
+        }
+
+        if (n && e)
+        {
+            return TileRole.CornerTopRight;
+        }
+
+        if (s && w)
+        {
+            return TileRole.CornerBottomLeft;
+        }
+
+        if (s && e)
+        {
+            return TileRole.CornerBottomRight;
+        }
+
+        if (n)
+        {
+            return TileRole.EdgeTop;
+        }
+
+        if (s)
+        {
+            return TileRole.EdgeBottom;
+        }
+
+        if (w)
+        {
+            return TileRole.EdgeLeft;
+        }
+
+        if (e)
+        {
+            return TileRole.EdgeRight;
+        }
+
+        if (other(x - 1, y - 1))
+        {
+            return TileRole.InnerMissingTopLeft;
+        }
+
+        if (other(x + 1, y - 1))
+        {
+            return TileRole.InnerMissingTopRight;
+        }
+
+        if (other(x - 1, y + 1))
+        {
+            return TileRole.InnerMissingBottomLeft;
+        }
+
+        return other(x + 1, y + 1) ? TileRole.InnerMissingBottomRight : TileRole.None;
+    }
+
+    /// <summary>
     /// Remove, repetidamente, as células sem peça válida até estabilizar.
     /// Altera a própria máscara e a devolve.
     /// </summary>

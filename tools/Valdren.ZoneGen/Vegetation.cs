@@ -132,6 +132,15 @@ public sealed class ObjectPlacer
         return mask;
     }
 
+    /// <summary>Quantos objetos já entraram (inclusive os retirados); o próximo terá este índice.</summary>
+    public int Count => _placed.Count;
+
+    /// <summary>O objeto de índice <paramref name="index"/> continua no mapa (não foi retirado).</summary>
+    public bool IsAlive(int index) => _placed[index].Alive;
+
+    /// <summary>Objeto de índice <paramref name="index"/>: nome e canto superior esquerdo.</summary>
+    public PlacedObject At(int index) => new(_placed[index].Object.Name, _placed[index].X, _placed[index].Y);
+
     /// <summary>Objetos colocados e não retirados, na ordem em que entraram.</summary>
     public IReadOnlyList<PlacedObject> Placed() =>
         _placed.Where(p => p.Alive).Select(p => new PlacedObject(p.Object.Name, p.X, p.Y)).ToList();
@@ -178,11 +187,21 @@ public static class Vegetation
     }
 
     /// <summary>
+    /// Borda de clareira (#225): anel de <paramref name="width"/> tiles em
+    /// volta das clareiras, fora de todas elas. Com largura 0, vazia.
+    /// </summary>
+    public static Mask ClearingBorderMask(Mask clearings, int width) =>
+        width <= 0 ? new Mask(clearings.Width, clearings.Height) : clearings.Dilate(width).Except(clearings);
+
+    /// <summary>
     /// Em ordem de linha, um hash da célula com a semente decide se ela é
     /// âncora (com a densidade da floresta ou do campo) e qual objeto da lista
-    /// ponderada entra.
+    /// ponderada entra. Fora da floresta, a célula da
+    /// <paramref name="clearingBorder"/> usa a lista da floresta com a
+    /// densidade <paramref name="clearingBorderDensity"/> (árvores em volta
+    /// das áreas abertas).
     /// </summary>
-    public static void Place(ObjectPlacer placer, ZoneConfig config, WorldObjectCatalog catalog, Mask forest, ulong seed)
+    public static void Place(ObjectPlacer placer, ZoneConfig config, WorldObjectCatalog catalog, Mask forest, ulong seed, Mask? clearingBorder = null, double clearingBorderDensity = 0)
     {
         var settings = config.Vegetation;
         for (var y = 0; y < config.Height; y++)
@@ -190,8 +209,9 @@ public static class Vegetation
             for (var x = 0; x < config.Width; x++)
             {
                 var inForest = forest[x, y];
-                var list = inForest ? settings.ForestObjects : settings.FieldObjects;
-                var density = inForest ? settings.ForestDensity : settings.FieldDensity;
+                var inBorder = !inForest && clearingBorder is not null && clearingBorder[x, y];
+                var list = inForest || inBorder ? settings.ForestObjects : settings.FieldObjects;
+                var density = inForest ? settings.ForestDensity : inBorder ? clearingBorderDensity : settings.FieldDensity;
                 if (list.Count == 0)
                 {
                     continue;

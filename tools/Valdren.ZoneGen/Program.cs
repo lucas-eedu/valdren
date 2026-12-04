@@ -164,11 +164,23 @@ public static class ZoneGenCli
         var blocks = TerrainBlocks.Parse(ReadText(blocksPath), blocksPath);
         var objects = WorldObjectCatalog.Parse(ReadText(objectsPath), objectsPath, list);
         var tilesets = LoadTilesets(root, list);
-        var terrain = ZoneGenConfig.ParseTerrain(ReadText(terrainPath), terrainPath, blocks, objects);
-        var zone = ZoneGenConfig.ParseZone(ReadText(configPath), configPath, terrain, blocks, objects);
+        var terrainIndex = list.IndexOf(blocks.Tileset);
+        var terrainTileCount = terrainIndex >= 0 ? tilesets[terrainIndex].TileCount : ZoneGenConfig.DefaultTerrainTileCount;
+        var terrain = ZoneGenConfig.ParseTerrain(ReadText(terrainPath), terrainPath, blocks, objects, terrainTileCount);
+        var zone = ZoneGenConfig.ParseZone(ReadText(configPath), configPath, terrain, blocks, objects, terrainTileCount);
+        if (terrainIndex >= 0)
+        {
+            CheckFinishingTiles(terrain.Finishing, terrainPath, tilesets[terrainIndex]);
+            if (zone.Finishing is { } own)
+            {
+                CheckFinishingTiles(own, configPath, tilesets[terrainIndex]);
+            }
+        }
+
+        var finishing = zone.Finishing ?? terrain.Finishing;
 
         // Toda célula da base de todo objeto que o gerador vai usar precisa de 'colide'.
-        var used = zone.Vegetation.ForestObjects.Concat(zone.Vegetation.FieldObjects).Select(o => o.Name).Distinct();
+        var used = zone.Vegetation.ForestObjects.Concat(zone.Vegetation.FieldObjects).Concat(finishing.Composition.Objects).Select(o => o.Name).Distinct();
         foreach (var obj in used.Select(n => objects.Find(n)!))
         {
             var missing = objects.MissingCollides(tilesets, new[] { obj.Name });
@@ -195,6 +207,39 @@ public static class ZoneGenCli
         }
 
         return new ZoneGenInputs(terrain, blocks, zone, objects, tilesets, stamps, list);
+    }
+
+    /// <summary>
+    /// Os detalhes e os pisos duros do <c>acabamento</c> não podem ter
+    /// <c>colide</c> no <c>lpc-terreno.tsj</c>: o acabamento nunca muda a
+    /// grade bloqueada.
+    /// </summary>
+    /// <exception cref="ConfigException">Tile com <c>colide</c> (cita o arquivo e o campo).</exception>
+    private static void CheckFinishingTiles(FinishingSettings finishing, string file, ZoneTileset terrain)
+    {
+        for (var i = 0; i < finishing.Details.Tiles.Count; i++)
+        {
+            var tile = finishing.Details.Tiles[i].Tile;
+            if (terrain.Collides(tile))
+            {
+                throw new ConfigException(file, $"o campo 'acabamento.detalhes.tiles[{i}].tile' é {tile}, que tem 'colide' no lpc-terreno.tsj; detalhe de chão não pode bloquear.");
+            }
+        }
+
+        for (var i = 0; i < finishing.HardFloors.Count; i++)
+        {
+            var rows = finishing.HardFloors[i].Tiles;
+            for (var r = 0; r < rows.Count; r++)
+            {
+                for (var c = 0; c < rows[r].Count; c++)
+                {
+                    if (terrain.Collides(rows[r][c]))
+                    {
+                        throw new ConfigException(file, $"o campo 'acabamento.pisosDuros[{i}].tiles[{r}][{c}]' é {rows[r][c]}, que tem 'colide' no lpc-terreno.tsj; piso duro não pode bloquear.");
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>
