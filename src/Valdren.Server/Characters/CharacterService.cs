@@ -219,9 +219,9 @@ public sealed class CharacterService
     /// <summary>
     /// Cria o personagem na conta, com nível 1 e experiência 0, no ponto de
     /// nascimento, vestindo o equipamento inicial da classe (vida e mana
-    /// cheias já com os bônus), com o inventário vazio, a aparência pedida e
-    /// a missão inicial (se houver) já ativa com o progresso inicial, tudo
-    /// numa única transação. Recusas, nesta ordem: <see cref="RejectReason.InvalidName"/>,
+    /// cheias já com os bônus), com o inventário vazio, a aparência pedida,
+    /// a missão inicial (se houver) já ativa com o progresso inicial e a skill
+    /// inicial da classe (se houver) já aprendida, tudo numa única transação. Recusas, nesta ordem: <see cref="RejectReason.InvalidName"/>,
     /// <see cref="RejectReason.InvalidClass"/>,
     /// <see cref="RejectReason.InvalidAppearance"/> (sem consultar o banco),
     /// <see cref="RejectReason.CharacterLimitReached"/> e
@@ -298,8 +298,14 @@ public sealed class CharacterService
 
             var startingQuests = await StartingQuestsAsync();
 
+            // Skill inicial da classe (data/classes.json, startingSkill): já
+            // aprendida, para ir ao espaço 1 da barra; sem ela, nenhuma.
+            IReadOnlyList<string> startingSkills = _gameData.StartingSkillOf(cls.Id) is { } startingSkill
+                ? [startingSkill.Id]
+                : [];
+
             return await _repository.TryAddAsync(
-                    character, startingEquipment.ToEntries(), startingQuests, cancellationToken)
+                    character, startingEquipment.ToEntries(), startingQuests, startingSkills, cancellationToken)
                 ? CharacterOutcome.Created()
                 : CharacterOutcome.Failed(kind, RejectReason.NameInUse);
         }
@@ -321,7 +327,10 @@ public sealed class CharacterService
     /// <c>data/items.json</c> é descartado com uma linha de log, sem recusar a
     /// entrada; o resto é validado como antes, e a próxima gravação troca as
     /// linhas (nada é apagado do banco na entrada). Skill aprendida inexistente em <c>data/skills.json</c> ou de outra classe
-    /// é descartada com uma linha de log, sem recusar a entrada. Missões
+    /// é descartada com uma linha de log, sem recusar a entrada. Sem a skill
+    /// inicial da classe (<see cref="ClassData.StartingSkill"/>) entre as
+    /// aprendidas, ela é acrescentada à lista devolvida, sem log e sem gravar
+    /// no banco na entrada: a próxima cópia de salvamento a grava. Missões
     /// inexistentes em <c>data/quests.json</c> também (ver <c>docs/tecnico/missoes.md</c>).
     /// </summary>
     public async Task<CharacterOutcome> EnterAsync(long accountId, string? name, CancellationToken cancellationToken = default)
@@ -421,6 +430,16 @@ public sealed class CharacterService
                     await _log.WriteLineAsync(
                         $"Skill '{skillId}' do personagem {fresh.Id} descartada: não existe em data/skills.json ou é de outra classe.");
                 }
+            }
+
+            // Personagem criado antes da skill inicial (ou sem ela no banco):
+            // ganha a skill inicial da classe na entrada, sem log e sem gravar
+            // agora; a próxima cópia de salvamento a grava.
+            if (_gameData.StartingSkillOf(fresh.ClassId) is { } startingSkill
+                && string.Equals(startingSkill.ClassId, fresh.ClassId, StringComparison.Ordinal)
+                && !learned.Contains(startingSkill.Id, StringComparer.Ordinal))
+            {
+                learned.Add(startingSkill.Id);
             }
 
             var (activeQuests, completedQuests) = await LoadQuestsAsync(fresh.Id, loadedInventory, cancellationToken);

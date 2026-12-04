@@ -32,6 +32,11 @@ namespace Valdren.Shared.Data;
 /// Texto curto da classe na tela de criação (campo <c>description</c>,
 /// opcional e provisório); nulo é sem texto.
 /// </param>
+/// <param name="StartingSkill">
+/// Id da skill inicial da classe (campo <c>startingSkill</c>, opcional e
+/// provisório): o personagem novo já nasce com ela aprendida e no espaço 1 da
+/// barra. Nulo é nenhuma.
+/// </param>
 public sealed record ClassData(
     string Id,
     string Name,
@@ -41,7 +46,8 @@ public sealed record ClassData(
     CharacterStats PerLevel,
     AttackType BasicAttack = AttackType.Physical,
     IReadOnlyList<string>? StartingEquipment = null,
-    string? Description = null)
+    string? Description = null,
+    string? StartingSkill = null)
 {
     /// <summary>Igualdade pelo conteúdo, inclusive o da lista do equipamento inicial.</summary>
     public bool Equals(ClassData? other) =>
@@ -54,6 +60,7 @@ public sealed record ClassData(
         && PerLevel == other.PerLevel
         && BasicAttack == other.BasicAttack
         && string.Equals(Description, other.Description, StringComparison.Ordinal)
+        && string.Equals(StartingSkill, other.StartingSkill, StringComparison.Ordinal)
         && (StartingEquipment ?? []).SequenceEqual(other.StartingEquipment ?? [], StringComparer.Ordinal);
 
     /// <inheritdoc />
@@ -68,6 +75,7 @@ public sealed record ClassData(
         hash.Add(PerLevel);
         hash.Add(BasicAttack);
         hash.Add(Description, StringComparer.Ordinal);
+        hash.Add(StartingSkill, StringComparer.Ordinal);
         foreach (var itemId in StartingEquipment ?? [])
         {
             hash.Add(itemId, StringComparer.Ordinal);

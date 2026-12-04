@@ -174,12 +174,17 @@ public class GameDataContentTests
         }
     }
 
+    /// <summary>
+    /// Níveis das skills de cada classe. Desde a #230, o Lampejo do Cetro (a
+    /// skill inicial do Healer) desce do nível 5 para o 1: o Healer fica com
+    /// duas no nível 1 e nenhuma no 5.
+    /// </summary>
     [Theory]
-    [InlineData("dk")]
-    [InlineData("arqueiro")]
-    [InlineData("mago")]
-    [InlineData("healer")]
-    public void Skills_EachClassHasOneSkillAtLevels1_5_10(string classId)
+    [InlineData("dk", new[] { 1, 5, 10 })]
+    [InlineData("arqueiro", new[] { 1, 5, 10 })]
+    [InlineData("mago", new[] { 1, 5, 10 })]
+    [InlineData("healer", new[] { 1, 1, 10 })]
+    public void Skills_EachClassHasTheExpectedSkillLevels(string classId, int[] expected)
     {
         var levels = TestGameData.Real.Skills
             .Where(s => s.ClassId == classId)
@@ -187,22 +192,22 @@ public class GameDataContentTests
             .Order()
             .ToArray();
 
-        Assert.Equal(new[] { 1, 5, 10 }, levels);
+        Assert.Equal(expected, levels);
     }
 
     [Theory]
-    [InlineData("dk")]
-    [InlineData("arqueiro")]
-    [InlineData("mago")]
-    [InlineData("healer")]
-    public void UnlockedSkills_AtLevel10_AreTheThreeOfTheClass(string classId)
+    [InlineData("dk", new[] { "talho-firme" })]
+    [InlineData("arqueiro", new[] { "flecha-certeira" })]
+    [InlineData("mago", new[] { "seta-de-brasa" })]
+    [InlineData("healer", new[] { "toque-de-alivio", "lampejo-do-cetro" })]
+    public void UnlockedSkills_AtLevel10_AreTheThreeOfTheClass(string classId, string[] atLevel4Expected)
     {
         var ofClass = TestGameData.Real.Skills.Where(s => s.ClassId == classId).ToArray();
 
         Assert.Equal(ofClass, TestGameData.Real.UnlockedSkills(classId, 10));
-        var atLevel4 = Assert.Single(TestGameData.Real.UnlockedSkills(classId, 4));
-        Assert.Equal(1, atLevel4.RequiredLevel);
-        Assert.Equal(classId, atLevel4.ClassId);
+        var atLevel4 = TestGameData.Real.UnlockedSkills(classId, 4);
+        Assert.Equal(atLevel4Expected, atLevel4.Select(s => s.Id));
+        Assert.All(atLevel4, s => Assert.Equal((1, classId), (s.RequiredLevel, s.ClassId)));
     }
 
     /// <summary>
@@ -357,20 +362,25 @@ public class GameDataContentTests
     /// <c>docs/design/2026-12-01-regiao-campos-de-tharn.md</c>), com os nomes e
     /// as falas provisórios de
     /// <c>docs/design/2026-12-02-valores-provisorios-mestres-e-barra-de-skills.md</c>.
+    /// Desde a #230, o mestre não oferece a skill inicial da classe (o
+    /// personagem já nasce com ela), só as seguintes.
     /// </summary>
     [Theory]
     [InlineData("mestre-bram", "Bram, mestre de armas", "bram-inicio", "dk")]
     [InlineData("mestra-kaela", "Kaela, mestra do arco", "kaela-inicio", "arqueiro")]
     [InlineData("mestre-velmor", "Velmor, mestre de magia", "velmor-inicio", "mago")]
     [InlineData("irma-ilsa", "Irmã Ilsa, mestra curandeira", "ilsa-inicio", "healer")]
-    public void Npcs_Masters_TeachTheThreeSkillsOfTheirClass(string npcId, string name, string nodeId, string classId)
+    public void Npcs_Masters_TeachTheSkillsOfTheirClass_ExceptTheStartingOne(
+        string npcId, string name, string nodeId, string classId)
     {
         Assert.True(TestGameData.Real.TryGetNpc(npcId, out var npc));
         Assert.Equal(new NpcData(npcId, name, nodeId), npc with { Appearance = null });
         Assert.True(TestGameData.Real.TryGetDialog(nodeId, out var node));
         Assert.StartsWith("Só ensino a quem", node.Text);
 
-        var skills = SkillsOf(classId).OrderBy(s => s.RequiredLevel).ToArray();
+        var starting = TestGameData.Real.StartingSkillOf(classId);
+        Assert.NotNull(starting);
+        var skills = SkillsOf(classId).Where(s => s.Id != starting.Id).OrderBy(s => s.RequiredLevel).ToArray();
         var expected = skills
             .Select(s => new DialogChoiceData(
                 $"Aprender {s.Name} (nível {s.RequiredLevel}).",
@@ -733,7 +743,8 @@ public class GameDataContentTests
             [
                 "espada-de-desbravador", "escudo-de-tabuas",
                 "elmo-do-recruta", "gibao-do-recruta", "calcas-do-recruta", "luvas-do-recruta", "botas-do-recruta", "capa-do-recruta",
-            ]),
+            ],
+            StartingSkill: "talho-firme"),
         new ClassData(
             "arqueiro", "Arqueiro", "Dano físico à distância", "Arco (duas mãos)",
             new CharacterStats(90, 40, 14, 2, 6, 5, 1200, 6, 15, 6),
@@ -742,7 +753,8 @@ public class GameDataContentTests
             [
                 "arco-de-freixo",
                 "capuz-do-batedor", "gibao-do-batedor", "calcas-do-batedor", "luvas-do-batedor", "botas-do-batedor", "capa-do-batedor",
-            ]),
+            ],
+            StartingSkill: "flecha-certeira"),
         new ClassData(
             "mago", "Mago", "Dano mágico em área", "Cajado (duas mãos)",
             new CharacterStats(70, 80, 4, 16, 4, 8, 1600, 5, 10, 15),
@@ -751,7 +763,8 @@ public class GameDataContentTests
             [
                 "cajado-de-aprendiz",
                 "capuz-do-aprendiz", "tunica-do-aprendiz", "calcas-do-aprendiz", "luvas-do-aprendiz", "botas-do-aprendiz", "capa-do-aprendiz",
-            ]),
+            ],
+            StartingSkill: "seta-de-brasa"),
         new ClassData(
             "healer", "Healer", "Cura e buffs", "Cetro e escudo",
             new CharacterStats(85, 70, 6, 10, 6, 10, 1400, 4, 12, 14),
@@ -760,7 +773,8 @@ public class GameDataContentTests
             [
                 "cetro-do-templo", "escudo-de-tabuas",
                 "capuz-do-novico", "tunica-do-novico", "calcas-do-novico", "luvas-do-novico", "botas-do-novico", "capa-do-novico",
-            ]),
+            ],
+            StartingSkill: "lampejo-do-cetro"),
     ];
 
     [Fact]

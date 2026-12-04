@@ -133,7 +133,7 @@ public static class PlayerMessages
     public const string ClassStatsTitle = "Atributos no nível 1";
 
     /// <summary>PROVISÓRIO: título das skills iniciais no painel da classe.</summary>
-    public const string StartingSkillsTitle = "Skill inicial (aprendida com o mestre da classe)";
+    public const string StartingSkillsTitle = "Skill inicial (já vem aprendida, no espaço 1 da barra)";
 
     /// <summary>PROVISÓRIO: linha da arma no painel da classe.</summary>
     public static string WeaponLine(string weapon) => $"Arma: {weapon}";

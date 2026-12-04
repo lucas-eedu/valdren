@@ -7,7 +7,7 @@ Status: formato da tarefa 3.1; aplica o item 9 do plano técnico (`docs/tecnico/
 Os arquivos ficam em `data/` na raiz do repositório e valem igual para o servidor e o cliente. O código fica em `src/Valdren.Shared/Data/`:
 
 - `ClassData`, `MonsterData`, `MonsterBehavior`, `LevelData`, `SkillData` (com `SkillEffectData` e os enums `SkillTargetType`, `SkillEffectType`, `ModifiedStat` e `StatModifierMode`), `ItemData` (com `EquipmentData`, `ItemBonuses` e os enums `ItemType` e `EquipmentSlot`), `DialogNodeData` (com `DialogChoiceData`), `NpcData`, `QuestData` (com `QuestObjectiveData`, `QuestDropData` e os enums `QuestCategory` e `QuestObjectiveType`) e `AppearanceOptionData` (com o enum `AppearanceOption`): um `record` (ou enum) por formato. Os atributos da classe são dois `CharacterStats` (`src/Valdren.Shared/Stats/`). `DialogActionIds` lista as ações de diálogo conhecidas e `DialogRules.VisibleChoices` é a regra das escolhas visíveis.
-- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `Quests`, `Appearance`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `TryGetQuest`, `TryGetAppearance`, `IsAppearance(id, opção)`, `UnlockedSkills(classe, nível)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
+- `GameData`: o conjunto carregado, com as coleções na ordem dos arquivos e consultas por id (comparação exata): `Classes`, `Monsters`, `Levels`, `Skills`, `Items`, `Dialogs`, `Npcs`, `Quests`, `Appearance`, `TryGetClass`, `IsClass`, `ClassDisplayName`, `TryGetMonster`, `TryGetSkill`, `TryGetItem`, `TryGetDialog`, `TryGetNpc`, `TryGetQuest`, `TryGetAppearance`, `IsAppearance(id, opção)`, `UnlockedSkills(classe, nível)`, `StartingSkillOf(classe)`, `IsStartingSkill(id)`, `InBarOrder(ids)`, e por nível: `ExperienceToNext`, `DeathLossPercent`.
 - `GameDataLoader`: lê e valida; entrada por conteúdo (`Load`, nome do arquivo → texto) ou por pasta (`LoadDirectory`). Devolve um `GameDataLoadResult` com os dados ou com a lista completa de erros.
 - `DataFileSpec` e `DataFieldSpec`: a especificação de cada arquivo (campos, tipos, obrigatórios, valores permitidos, referências).
 - `DataError`: um erro, com arquivo, id (ou posição) e campo.
@@ -51,6 +51,7 @@ As classes jogáveis, na ordem em que aparecem na tela de criação (a primeira 
 | `basicAttack` | texto | `fisico` ou `magico` (`AttackType.Physical`, `Magic`). Tipo do ataque básico: qual ataque da classe e qual defesa do alvo entram no dano (ver `docs/tecnico/combate.md`). |
 | `description` | texto | Opcional; não vazio se presente (ausente é `null` em `ClassData.Description`). Texto curto da classe no painel da tela de criação de personagem (#157). Provisório: ver `docs/design/2026-12-03-valores-provisorios-criacao-de-personagem.md`. Vazio é recusado, por exemplo `classes.json: dk: description: texto vazio`. |
 | `startingEquipment` | lista de referências | Opcional. Ids de `items.json` que o personagem novo já nasce vestindo, cada um no espaço do próprio `slot` (`ClassData.StartingEquipment`; ausente é nenhum). Lista não vazia e sem repetição. |
+| `startingSkill` | referência | Opcional (#230). Id de `skills.json` da skill que o personagem novo já nasce sabendo, no espaço 1 da barra (`ClassData.StartingSkill`; ausente é `null`, nenhuma). Provisório: ver `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`. |
 | `maxHp` / `maxHpPerLevel` | inteiro | Vida máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `maxMp` / `maxMpPerLevel` | inteiro | Mana máxima no nível 1 (pelo menos 1) / ganho por nível (pelo menos 0). |
 | `physicalAttack` / `physicalAttackPerLevel` | inteiro | Ataque físico (pelo menos 0) / ganho (pelo menos 0). |
@@ -75,6 +76,15 @@ O campo `startingEquipment` (tarefa 5.2) é uma lista de referências para `item
 - nada na mão secundária quando a lista tem arma de duas mãos: `classes.json: dk: startingEquipment[0]: item 'escudo' na mao_secundaria com a arma de duas mãos 'montante'`.
 
 Hoje as quatro classes têm `startingEquipment` (arma, e escudo no DK e no Healer, mais gibão, calças e botas); os itens são provisórios: ver `docs/design/2026-12-02-valores-provisorios-equipamento.md`. O uso na criação do personagem está em `docs/tecnico/equipamento.md`. Quem troca `items.json` por itens de teste precisa tirar o campo das classes reais, senão as referências quebram.
+
+O campo `startingSkill` (#230) é uma referência para `skills.json`. Além da regra de toda referência (id existente, por exemplo `classes.json: dk: startingSkill: id 'sumida' não existe em skills.json`), a validação extra, feita depois de resolver as referências, exige:
+
+- a skill da própria classe (`classId`): `classes.json: dk: startingSkill: a skill 'seta' é da classe 'mago'; a skill inicial precisa ser da classe 'dk'`;
+- `requiredLevel` 1: `classes.json: dk: startingSkill: a skill 'golpe-alto' exige o nível 5; a skill inicial precisa ser do nível 1`;
+- alvo `inimigo`: `classes.json: dk: startingSkill: a skill 'muralha' tem alvo proprio; a skill inicial precisa de alvo inimigo`;
+- ao menos um efeito `dano`: `classes.json: dk: startingSkill: a skill 'rasteira' não tem efeito dano; a skill inicial precisa causar dano`.
+
+Hoje: DK `talho-firme`, Arqueiro `flecha-certeira`, Mago `seta-de-brasa` e Healer `lampejo-do-cetro` (provisório). Consultas: `GameData.StartingSkillOf(classe)` e `GameData.IsStartingSkill(id)`. O uso na criação e na entrada está em `docs/tecnico/mestres-e-barra-de-skills.md`. Quem troca `skills.json` por skills de teste precisa tirar o campo das classes reais (como faz `TestSkills`), senão as referências quebram.
 
 Hoje: `dk`, `arqueiro`, `mago`, `healer`. O servidor só aceita criar personagem com um desses ids (`InvalidClass` para o resto); o cliente monta a tela de criação e o nome da classe na lista de personagens a partir deste arquivo.
 
@@ -168,7 +178,7 @@ O `GameData` guarda a curva em `Levels` (ordem do arquivo) e responde `Experienc
 
 ## `data/skills.json`
 
-As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje: 16 skills, as 12 da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; valores em `docs/design/2026-12-02-valores-provisorios-skills.md`) e, no fim do arquivo, as 4 skills de monstro: as 2 da tarefa 8.3 (`marca-da-fraqueza` e `lanca-de-cinza`, do Acólito do culto; valores em `docs/design/2026-12-02-valores-provisorios-monstros.md`) e as 2 dos chefes da tarefa 8.7 (`furia-do-meio-nome`, do Brask, e `chuva-de-cinzas`, do Arauto Cinzento; valores em `docs/design/2026-12-02-valores-provisorios-chefes.md`). As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
+As skills (tarefa 4.1). O formato e o comportamento de cada tipo estão aqui e em `docs/tecnico/skills.md`; os números e as fórmulas são provisórios: ver `docs/design/2026-12-02-valores-provisorios-skills.md`. Hoje: 16 skills, as 12 da tarefa 4.2 (níveis 1, 5 e 10 das quatro classes; desde a #230, o `lampejo-do-cetro` do Healer é do nível 1; valores em `docs/design/2026-12-02-valores-provisorios-skills.md` e `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`) e, no fim do arquivo, as 4 skills de monstro: as 2 da tarefa 8.3 (`marca-da-fraqueza` e `lanca-de-cinza`, do Acólito do culto; valores em `docs/design/2026-12-02-valores-provisorios-monstros.md`) e as 2 dos chefes da tarefa 8.7 (`furia-do-meio-nome`, do Brask, e `chuva-de-cinzas`, do Arauto Cinzento; valores em `docs/design/2026-12-02-valores-provisorios-chefes.md`). As skills de teste ficam em `tests/Valdren.Tests/GameData/skills-de-teste/skills.json` e nunca aparecem no jogo.
 
 | Campo | Tipo | Regra |
 | --- | --- | --- |
@@ -209,7 +219,7 @@ O campo `effects` usa o tipo de campo `DataFieldKind.ObjectList` (lista não vaz
 - skill de monstro (sem `classId`) com o alvo `aliado` (aceita `inimigo`, `area_no_chao` e `proprio` desde a tarefa 8.7; área e próprio só servem a chefe, conferido em `monsters.json`): `skills.json: x: targetType: skill de monstro (sem classId) só aceita os alvos inimigo, area_no_chao e proprio, veio aliado`;
 - skill de monstro com mana (monstro não tem mana): `skills.json: x: manaCost: skill de monstro (sem classId) precisa de manaCost 0, veio 5`.
 
-O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetSkill(id)`, `UnlockedSkills(classe, nível)` (as skills da classe com `requiredLevel` até o nível, na ordem do arquivo, nunca as de monstro, nem para classe nula: **liberadas**, não conhecidas; desde a tarefa 4.3 o personagem só usa a que aprendeu com o mestre, ver `docs/tecnico/mestres-e-barra-de-skills.md`) e `InBarOrder(ids)` (a ordem da barra: `requiredLevel`, empate pela ordem do arquivo). Quem monta o `GameData` à mão (testes) pode deixar as skills vazias (parâmetro opcional).
+O `GameData` guarda as skills em `Skills` (ordem do arquivo) e responde `TryGetSkill(id)`, `UnlockedSkills(classe, nível)` (as skills da classe com `requiredLevel` até o nível, na ordem do arquivo, nunca as de monstro, nem para classe nula: **liberadas**, não conhecidas; desde a tarefa 4.3 o personagem só usa a que aprendeu com o mestre, ver `docs/tecnico/mestres-e-barra-de-skills.md`) e `InBarOrder(ids)` (a ordem da barra: desde a #230, primeiro as que são skill inicial de alguma classe, depois `requiredLevel`, empate pela ordem do arquivo). Quem monta o `GameData` à mão (testes) pode deixar as skills vazias (parâmetro opcional).
 
 ## `data/items.json`
 
@@ -416,7 +426,7 @@ Recusa, cada caso com uma mensagem:
 - lista de referências (`allowedClasses` e `startingEquipment`, tipo de campo `DataFieldKind.ReferenceList`) que não é lista, vazia, com elemento que não é texto, vazio ou repetido; cada elemento vira uma referência, com erro no campo `<nome>[n]`;
 - campo desconhecido, no envelope ou no elemento, e campo repetido no mesmo objeto;
 - `id` ausente, fora da convenção ou repetido na coleção;
-- referência a id que não existe na coleção alvo (campo do tipo referência ou lista de referências: o `classId` de `skills.json`, o `allowedClasses` de `items.json`, o `startingEquipment` de `classes.json` e o `dialog` de `npcs.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
+- referência a id que não existe na coleção alvo (campo do tipo referência ou lista de referências: o `classId` de `skills.json`, o `allowedClasses` de `items.json`, o `startingEquipment` e o `startingSkill` de `classes.json` e o `dialog` de `npcs.json`), por exemplo `skills.json: golpe: classId: id 'guerreiro' não existe em classes.json`;
 - `minLevel` menor que 1 ou `maxLevel` menor que `minLevel`;
 - atributo de classe abaixo do mínimo (`maxHp`, `maxMp` e `attackRangeTiles` menores que 1, `attackIntervalMs` menor que 100, qualquer outro atributo ou ganho por nível negativo), por exemplo `classes.json: dk: attackIntervalMs: 99 é menor que o mínimo 100`;
 - número de monstro abaixo do mínimo (`maxHp`, `attackRangeTiles` e `chaseRadiusTiles` menores que 1, `attackIntervalMs` menor que 100, `stepDurationMs` menor que 50, `respawnMs` menor que 1000, qualquer outro número negativo) ou `chaseRadiusTiles` menor que `perceptionRadiusTiles`, por exemplo `monsters.json: saqueador: respawnMs: 999 é menor que o mínimo 1000` e `monsters.json: saqueador: chaseRadiusTiles: 4 é menor que perceptionRadiusTiles (5)`;
@@ -424,6 +434,7 @@ Recusa, cada caso com uma mensagem:
 - skill fora das regras de `data/skills.json` (seção acima): nível acima de 30, alcance ou raio incoerentes com o tipo de alvo, efeito com tipo, campo ou valor inválido, ou incompatível com o alvo;
 - item fora das regras de `data/items.json` (seção acima): campos de equipamento fora do tipo ou faltando, pilha incoerente, duas mãos fora da mão principal, nível acima de 30, bônus inválido ou visual inválido;
 - equipamento inicial fora das regras de `startingEquipment` em `data/classes.json` (seção acima): item que não é equipamento, de outra classe ou acima do nível 1, dois itens no mesmo espaço ou mão secundária com arma de duas mãos;
+- skill inicial fora das regras de `startingSkill` em `data/classes.json` (seção acima): de outra classe, acima do nível 1, com alvo diferente de `inimigo` ou sem efeito de dano;
 - nó de diálogo fora das regras de `data/dialogs.json` (seção acima): escolha sem texto, sem `next` nem `action` ou com os dois, `next` inexistente, ação desconhecida, `minLevel` fora de 1 a 30, `classId` inexistente, `skillId` ausente com `ensinar-skill`, presente em outra escolha ou inexistente, `questId` ausente com `aceitar_missao` ou `entregar_missao`, presente em outra escolha ou inexistente, campo desconhecido, ou nó sem escolha sem condição;
 - missão fora das regras de `data/quests.json` (seção acima): categoria, nível, NPC, objetivo (tipo, campos, valores, referências, item que não é de missão, chefe sem `boss`, quedas), item coletado em duas missões, pré-requisito inexistente, da própria missão ou em ciclo, recompensa inválida (experiência negativa, item inexistente, do tipo `missao` ou repetido, quantidade menor que 1, lista vazia, campo desconhecido, `classId` inexistente, que não é texto ou de classe que não pode usar o equipamento).
 

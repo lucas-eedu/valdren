@@ -21,7 +21,7 @@ Atualizado em 2026-12-04. Este é o ponto de partida de qualquer nova conversa s
 | Escopo do jogo | Nível 1–50; PvP e grinding depois do 30. Só a linha de missão principal, cada missão levando à seguinte (decidido pelo Lucas em 2026-12-03, #222). A cadeia leva ao nível 20: hoje chega ao 10, e do 10 ao 20 continua com o Bosque de Ysmer (até lá, caça); do 20 ao 30, grind em pontos de caça (#232) (decidido por delegação, 2026-12-03, #222, a revisar) |
 | Escopo da base | Nível 1–30: cadeia principal até o 10 (até o 20 quando houver o Bosque de Ysmer), grind depois; sem crafting; três regiões (1–10, 10–20, 20–30) |
 | Equipamento | Set a cada 5 níveis, arma a cada 10; visível no boneco em camadas |
-| Skills | 5 por classe |
+| Skills | 5 por classe. Todo personagem novo nasce com a skill inicial da classe aprendida, no espaço 1 da barra; o antigo a recebe ao entrar (decidido pelo Lucas em 2026-12-03, #230). Skill inicial do Healer = Lampejo do Cetro, descendo para o nível 1; mestres sem a skill inicial; custo e recarga menores nas quatro iniciais (decidido por delegação, 2026-12-04, a revisar: `docs/design/2026-12-04-valores-provisorios-skill-inicial.md`) |
 | Combate | Alvo selecionado. Todas as classes atacam à distância; as físicas lançam o golpe, que viaja até o alvo (decidido pelo Lucas em 2026-12-03, #229). Alcances (DK 3, Healer 4, Mago 5, Arqueiro 6 tiles) e efeito do golpe desenhado em código por tipo decididos por delegação, a revisar: `docs/design/2026-12-04-valores-provisorios-combate-a-distancia.md` |
 | Classes planejadas | DK, Arqueiro, Mago, Healer, SK, Assassino, Mago das sombras |
 | Cliente | Instalável (Windows e macOS), com launcher que baixa, instala e mantém o jogo atualizado. Não é web |

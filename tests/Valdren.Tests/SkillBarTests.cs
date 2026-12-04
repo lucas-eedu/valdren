@@ -45,16 +45,24 @@ public class SkillBarTests
     }
 
     [Fact]
-    public void Slots_TieBreakByFileOrder_AndStopAtFive()
+    public void Slots_StartingSkillsFirst_ThenTieBreakByFileOrder_AndStopAtFive()
     {
         // Só as skills de classe: as de monstro nunca são aprendidas por jogador.
         var bar = Bar(TestGameData.Real.Skills.Where(s => !s.IsMonsterSkill).Select(s => s.Id).Reverse().ToArray());
 
         Assert.Equal(5, SkillBar.SlotCount);
         Assert.Equal(
-            ["talho-firme", "flecha-certeira", "seta-de-brasa", "toque-de-alivio", "postura-de-muralha"],
+            ["talho-firme", "flecha-certeira", "seta-de-brasa", "lampejo-do-cetro", "toque-de-alivio"],
             Ids(bar));
         Assert.Equal(12, bar.Learned.Count);
+    }
+
+    [Fact]
+    public void Slots_HealerStartingSkill_ComesBeforeTheHealOfTheSameLevel()
+    {
+        var bar = Bar("toque-de-alivio", "lampejo-do-cetro");
+
+        Assert.Equal(["lampejo-do-cetro", "toque-de-alivio"], Ids(bar));
     }
 
     [Fact]
@@ -87,12 +95,13 @@ public class SkillBarTests
         Assert.Equal(0, bar.RemainingCooldownMs("talho-firme", 1000));
 
         Assert.True(bar.OnSkillUsed(new SkillUsed(Self, "talho-firme", 3, 1, 1), Self, 1000));
-        Assert.Equal(4000, bar.RemainingCooldownMs("talho-firme", 1000));
-        Assert.Equal(4, bar.RemainingCooldownSeconds("talho-firme", 1000));
-        Assert.Equal(3, bar.RemainingCooldownSeconds("talho-firme", 2000));
-        Assert.Equal(1, bar.RemainingCooldownSeconds("talho-firme", 4999));
-        Assert.Equal(0, bar.RemainingCooldownMs("talho-firme", 5000));
-        Assert.Equal(0, bar.RemainingCooldownSeconds("talho-firme", 6000));
+        // Recarga provisória de 2000 ms desde a #230.
+        Assert.Equal(2000, bar.RemainingCooldownMs("talho-firme", 1000));
+        Assert.Equal(2, bar.RemainingCooldownSeconds("talho-firme", 1000));
+        Assert.Equal(1, bar.RemainingCooldownSeconds("talho-firme", 2000));
+        Assert.Equal(1, bar.RemainingCooldownSeconds("talho-firme", 2999));
+        Assert.Equal(0, bar.RemainingCooldownMs("talho-firme", 3000));
+        Assert.Equal(0, bar.RemainingCooldownSeconds("talho-firme", 4000));
     }
 
     [Fact]
