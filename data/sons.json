@@ -1,0 +1,52 @@
+{
+  "provisorio": true,
+  "pasta": "res://assets/audio/",
+  "efeitos": {
+    "golpe-corte": ["efeitos/golpe-corte-1.ogg", "efeitos/golpe-corte-2.ogg", "efeitos/golpe-corte-3.wav"],
+    "golpe-impacto": ["efeitos/golpe-impacto-1.ogg", "efeitos/golpe-impacto-2.ogg", "efeitos/golpe-impacto-3.wav"],
+    "flecha": ["efeitos/flecha-1.wav"],
+    "magia-lancar": ["efeitos/magia-lancar-1.wav", "efeitos/magia-lancar-2.ogg"],
+    "magia-acertar": ["efeitos/magia-acertar-1.wav", "efeitos/magia-acertar-2.wav", "efeitos/magia-acertar-3.wav"],
+    "cura": ["efeitos/cura-1.wav", "efeitos/cura-2.wav"],
+    "acerto-alvo": ["efeitos/acerto-alvo-1.wav", "efeitos/acerto-alvo-2.wav", "efeitos/acerto-alvo-3.wav"],
+    "dano-levado": ["efeitos/dano-levado-1.wav", "efeitos/dano-levado-2.wav", "efeitos/dano-levado-3.wav"],
+    "morte-monstro": ["efeitos/morte-monstro-1.ogg", "efeitos/morte-monstro-2.wav", "efeitos/morte-monstro-3.wav"],
+    "morte-jogador": ["efeitos/morte-jogador-1.wav", "efeitos/morte-jogador-2.wav"],
+    "loot": ["efeitos/loot-1.ogg", "efeitos/loot-2.ogg"],
+    "ouro": ["efeitos/ouro-1.ogg", "efeitos/ouro-2.ogg"],
+    "subir-nivel": ["efeitos/subir-nivel-1.wav"],
+    "missao-aceita": ["efeitos/missao-aceita-1.ogg"],
+    "missao-concluida": ["efeitos/missao-concluida-1.ogg"],
+    "troca-concluida": ["efeitos/troca-concluida-1.ogg"],
+    "negocio-loja": ["efeitos/negocio-loja-1.wav", "efeitos/negocio-loja-2.wav"],
+    "passo": ["efeitos/passo-1.ogg", "efeitos/passo-2.ogg", "efeitos/passo-3.ogg", "efeitos/passo-4.ogg", "efeitos/passo-5.ogg"],
+    "interface-clique": ["efeitos/interface-clique-1.ogg", "efeitos/interface-clique-2.ogg"],
+    "janela-abrir": ["efeitos/janela-abrir-1.ogg"],
+    "janela-fechar": ["efeitos/janela-fechar-1.ogg"],
+    "erro": ["efeitos/erro-1.ogg"]
+  },
+  "musicas": {
+    "login": "musica/login.ogg",
+    "vila": "musica/vila.ogg",
+    "caca-tharn": "musica/caca-tharn.ogg",
+    "caca-tensa": "musica/caca-tensa.ogg",
+    "chefe": "musica/chefe.ogg"
+  },
+  "ambientes": {
+    "vila": "ambiente/vila.ogg",
+    "campo": "ambiente/campo.ogg"
+  },
+  "zonas": {
+    "login": { "musica": "login", "ambiente": null },
+    "vila-de-tharn": { "musica": "vila", "ambiente": "vila" },
+    "pastos-do-moinho": { "musica": "caca-tharn", "ambiente": "campo" },
+    "vau-do-tharn": { "musica": "caca-tharn", "ambiente": "campo" },
+    "colinas-do-vigia": { "musica": "caca-tharn", "ambiente": "campo" },
+    "granjas-queimadas": { "musica": "caca-tharn", "ambiente": "campo" },
+    "orla-da-mata": { "musica": "caca-tharn", "ambiente": "campo" },
+    "pedreira-velha": { "musica": "caca-tensa", "ambiente": "campo" },
+    "guarnicao-caida": { "musica": "caca-tensa", "ambiente": "campo" }
+  },
+  "musicaDeChefe": "chefe",
+  "crossfadeSegundos": 1.5
+}

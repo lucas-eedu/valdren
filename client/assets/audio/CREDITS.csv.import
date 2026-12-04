@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ctwmx76nj4onk"
+
+[deps]
+
+files=["res://assets/audio/CREDITS.notes.translation", "res://assets/audio/CREDITS.authors.translation", "res://assets/audio/CREDITS.licenses.translation", "res://assets/audio/CREDITS.urls.translation"]
+
+source_file="res://assets/audio/CREDITS.csv"
+dest_files=["res://assets/audio/CREDITS.notes.translation", "res://assets/audio/CREDITS.authors.translation", "res://assets/audio/CREDITS.licenses.translation", "res://assets/audio/CREDITS.urls.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true
